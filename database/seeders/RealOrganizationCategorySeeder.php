@@ -15,7 +15,7 @@ class RealOrganizationCategorySeeder extends Seeder
      */
     public function run()
     {
-        $file_path = base_path('aram_centers_data.php');
+        $file_path = database_path('data/aram_centers_data.php');
 
         if (!file_exists($file_path)) {
             $this->command->error("File not found: {$file_path}");

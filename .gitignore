@@ -26,3 +26,15 @@ yarn-error.log
 *.sql
 *.sql.gz
 /storage/backups/
+
+# Uploaded and seeded media (runtime content, not source code).
+# Folders stay in git through .gitkeep so the app can write into them.
+/public/images/**
+/public/videos/**
+/public/uploads/**
+!/public/images/**/
+!/public/videos/**/
+!/public/uploads/**/
+!/public/images/**/.gitkeep
+!/public/videos/**/.gitkeep
+!/public/uploads/**/.gitkeep

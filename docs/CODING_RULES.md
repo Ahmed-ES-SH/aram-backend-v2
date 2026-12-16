@@ -353,6 +353,7 @@ No direct pushes to `main`. Every change goes through a branch and a reviewed PR
 - File moves use `git mv` in their own commit, with no logic changes, so history stays readable.
 - Keep a PR under about 400 lines of logic changes. Moves and generated files don’t count.
 - Each PR description says what changed, why, and how it was tested.
+- Before opening a PR, run the guard skills in `.claude/skills/`: `clean-code-guard` on production code, `test-guard` on tests, and `docs-guard` on docs. Fix what they flag or note why not in the PR.
 
 **Checklist:**
 
@@ -364,3 +365,4 @@ No direct pushes to `main`. Every change goes through a branch and a reviewed PR
 - [ ] New env keys added to `.env.example`
 - [ ] No uploads, dumps or secrets in the diff
 - [ ] Routes, Controllers and Requests sit in the right domain folder
+- [ ] Guard skills run on the diff (clean-code, test, docs)

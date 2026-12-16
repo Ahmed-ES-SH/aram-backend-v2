@@ -21,3 +21,20 @@ yarn-error.log
 /.nova
 /.vscode
 /.zed
+
+# Database dumps and backups (never commit, they hold user data and tokens)
+*.sql
+*.sql.gz
+/storage/backups/
+
+# Uploaded and seeded media (runtime content, not source code).
+# Folders stay in git through .gitkeep so the app can write into them.
+/public/images/**
+/public/videos/**
+/public/uploads/**
+!/public/images/**/
+!/public/videos/**/
+!/public/uploads/**/
+!/public/images/**/.gitkeep
+!/public/videos/**/.gitkeep
+!/public/uploads/**/.gitkeep

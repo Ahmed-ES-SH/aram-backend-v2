@@ -21,3 +21,8 @@ yarn-error.log
 /.nova
 /.vscode
 /.zed
+
+# Database dumps and backups (never commit, they hold user data and tokens)
+*.sql
+*.sql.gz
+/storage/backups/

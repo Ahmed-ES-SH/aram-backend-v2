@@ -3,9 +3,7 @@
 namespace App\Http\Controllers\Billing;
 
 use App\Http\Controllers\Controller;
-use App\Models\Organization;
 use App\Models\Transaction;
-use App\Models\User;
 use App\Models\WithdrawRequest;
 use App\Support\Http\ApiResponse;
 use Exception;
@@ -39,15 +37,13 @@ class WithdrawRequestController extends Controller
     {
         try {
             $request->validate([
-                'user_id' => 'required|integer',
-                'type' => 'required|in:user,organization',
                 'amount' => 'required|numeric|min:1',
                 'bank_number' => 'required|',
                 'method' => 'required|string', // e.g., bank, paypal, etc.
                 'details' => 'nullable',
             ]);
 
-            $user = $request->type == 'user' ? User::findOrFail($request->user_id) : Organization::findOrFail($request->user_id);
+            $user = $request->user();
 
             $wallet = $user->wallet;
 

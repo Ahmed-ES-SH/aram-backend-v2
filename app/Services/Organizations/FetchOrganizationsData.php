@@ -2,7 +2,7 @@
 
 namespace App\Services\Organizations;
 
-use App\Http\Resources\SelectedOrganizationDataResource;
+use App\Http\Resources\Organizations\SelectedOrganizationDataResource;
 use App\Support\Http\ApiResponse;
 use App\Models\Organization;
 use Illuminate\Support\Facades\Cache;

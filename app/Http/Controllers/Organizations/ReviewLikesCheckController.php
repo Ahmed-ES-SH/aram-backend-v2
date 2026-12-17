@@ -5,21 +5,27 @@ namespace App\Http\Controllers\Organizations;
 use App\Http\Controllers\Controller;
 use App\Models\OrganizationReview;
 use App\Models\ReviewLikesCheck;
+use App\Support\Auth\AccountAccess;
 use Illuminate\Http\Request;
 
 class ReviewLikesCheckController extends Controller
 {
     public function store(Request $request)
     {
+        $user = $request->user();
+
+        if (AccountAccess::type($user) !== 'user') {
+            return response()->json(['message' => 'Only user accounts can react to reviews.'], 403);
+        }
+
         try {
             $request->validate([
-                'user_id' => 'required|exists:users,id',
                 'organization_id' => 'required|exists:organizations,id',
                 'review_id' => 'required|exists:organization_reviews,id',
             ]);
 
             // تحقق مما إذا كان المستخدم قد تفاعل مع المراجعة من قبل
-            $existingReaction = ReviewLikesCheck::where('user_id', $request->user_id)
+            $existingReaction = ReviewLikesCheck::where('user_id', $user->id)
                 ->where('review_id', $request->review_id)
                 ->first();
 
@@ -32,7 +38,7 @@ class ReviewLikesCheckController extends Controller
 
             // إذا لم يكن قد تفاعل مسبقًا، يتم حفظ التفاعل الجديد
             $check = new ReviewLikesCheck;
-            $check->user_id = $request->user_id;
+            $check->user_id = $user->id;
             $check->review_id = $request->review_id;
             $check->organization_id = $request->organization_id;
             $check->save();
@@ -68,8 +74,12 @@ class ReviewLikesCheckController extends Controller
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy($reviewId, $userId)
+    public function destroy(Request $request, $reviewId, $userId)
     {
+        if (! AccountAccess::owns($request->user(), 'user', $userId)) {
+            return response()->json(['message' => 'You can only remove your own reaction.'], 403);
+        }
+
         try {
             // تحقق من وجود التفاعل الخاص بالمراجعة والمستخدم
             $check = ReviewLikesCheck::where('review_id', $reviewId)

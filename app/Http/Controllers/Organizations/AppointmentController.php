@@ -8,9 +8,11 @@ use App\Models\Organization;
 use App\Services\Organizations\AppointmentResponseService;
 use App\Services\Organizations\AppointmentService;
 use App\Services\Organizations\CancelAppointmentService;
+use App\Support\Auth\AccountAccess;
 use App\Support\Http\ApiResponse;
 use Carbon\Carbon;
 use Exception;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class AppointmentController extends Controller
@@ -212,6 +214,10 @@ class AppointmentController extends Controller
                 ], 400);
             }
 
+            if (! AccountAccess::canManage($request->user(), $type, $id)) {
+                return $this->forbidden();
+            }
+
             // Base query
             $query = Appointment::query()
                 ->with(['user:id,name,image,email', 'organization:id,title,logo,email'])
@@ -242,7 +248,14 @@ class AppointmentController extends Controller
     public function store(Request $request, Organization $organization, AppointmentService $appointmentService)
     {
         try {
-            $result = $appointmentService->create($request->all(), $organization);
+            $user = $request->user();
+
+            if (AccountAccess::type($user) !== 'user') {
+                return $this->forbidden();
+            }
+
+            $data = array_merge($request->all(), ['user_id' => $user->id]);
+            $result = $appointmentService->create($data, $organization);
 
             if (! $result['success']) {
                 return $this->errorResponse($result['errors'], $result['code']);
@@ -260,6 +273,10 @@ class AppointmentController extends Controller
 
     public function cancelAppointmentsByOwner(Request $request, Organization $organization)
     {
+        if (! AccountAccess::owns($request->user(), 'organization', $organization->id)) {
+            return $this->forbidden();
+        }
+
         try {
             // التحقق من وجود المواعيد في الطلب
             if (! $request->has('appointments')) {
@@ -280,16 +297,12 @@ class AppointmentController extends Controller
 
             foreach ($appointments as $appointment) {
                 // التحقق من الحقول الأساسية
-                if (
-                    empty($appointment['organization_id']) ||
-                    empty($appointment['start_time']) ||
-                    empty($appointment['end_time'])
-                ) {
+                if (empty($appointment['start_time']) || empty($appointment['end_time'])) {
                     continue; // تجاهل أي موعد ناقص البيانات الأساسية
                 }
 
                 // التأكد من عدم وجود موعد بنفس start/end لنفس المركز
-                $exists = Appointment::where('organization_id', $appointment['organization_id'])
+                $exists = Appointment::where('organization_id', $organization->id)
                     ->where('start_time', $appointment['start_time'])
                     ->where('end_time', $appointment['end_time'])
                     ->exists();
@@ -300,7 +313,7 @@ class AppointmentController extends Controller
 
                 $insertData[] = [
                     'user_id' => null,
-                    'organization_id' => $appointment['organization_id'],
+                    'organization_id' => $organization->id,
                     'start_time' => $appointment['start_time'],
                     'end_time' => $appointment['end_time'],
                     'price' => null,
@@ -335,6 +348,10 @@ class AppointmentController extends Controller
 
     public function respond(Request $request, Organization $organization, Appointment $appointment, AppointmentResponseService $service)
     {
+        if (! AccountAccess::owns($request->user(), 'organization', $organization->id)) {
+            return $this->forbidden();
+        }
+
         $result = $service->respondToAppointment($appointment, $request->all(), $organization);
 
         if (! $result['success']) {
@@ -348,11 +365,14 @@ class AppointmentController extends Controller
     {
         $validated = $request->validate([
             'appointment_id' => 'required|exists:appointments,id',
-            'cancler_id' => 'required|integer',
-            'cancler_type' => 'required|in:user,organization',
         ]);
 
-        $result = $appointmentService->cancelAppointment($validated);
+        $account = $request->user();
+        $result = $appointmentService->cancelAppointment([
+            'appointment_id' => $validated['appointment_id'],
+            'cancler_id' => $account->id,
+            'cancler_type' => AccountAccess::type($account),
+        ]);
 
         if ($result['success']) {
             return $this->successResponse($result['message'], 200);
@@ -367,22 +387,12 @@ class AppointmentController extends Controller
             // ✅ Validate incoming data
             $validated = $request->validate([
                 'appointment_id' => 'required|exists:appointments,id',
-                'deleter_id' => 'required|integer',
-                'deleter_type' => 'required|in:user,organization',
             ]);
 
             $appointment = Appointment::findOrFail($validated['appointment_id']);
 
-            // ✅ Ensure deleter is one of the parties involved in the appointment
-            $isAuthorized =
-                ($validated['deleter_type'] === 'user' && $validated['deleter_id'] == $appointment->user_id) ||
-                ($validated['deleter_type'] === 'organization' && $validated['deleter_id'] == $appointment->organization_id);
-
-            if (! $isAuthorized) {
-                return $this->errorResponse([
-                    'ar' => 'غير مصرح لك بحذف هذا الموعد.',
-                    'en' => 'You are not authorized to delete this appointment.',
-                ], 403);
+            if (! $this->isParty($request->user(), $appointment)) {
+                return $this->forbidden();
             }
 
             // ✅ Optional: Prevent deletion of active (pending/confirmed) appointments
@@ -405,5 +415,19 @@ class AppointmentController extends Controller
 
             return $this->errorResponse($e->getMessage(), 500);
         }
+    }
+
+    private function isParty(mixed $account, Appointment $appointment): bool
+    {
+        return AccountAccess::owns($account, 'user', (int) $appointment->user_id)
+            || AccountAccess::owns($account, 'organization', $appointment->organization_id);
+    }
+
+    private function forbidden(): JsonResponse
+    {
+        return $this->errorResponse([
+            'ar' => 'غير مصرح لك بتنفيذ هذا الإجراء.',
+            'en' => 'You are not allowed to do this.',
+        ], 403);
     }
 }

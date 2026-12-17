@@ -5,7 +5,9 @@ namespace App\Http\Controllers\Organizations;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Organizations\StoreOrganizationReview;
 use App\Models\OrganizationReview;
+use App\Support\Auth\AccountAccess;
 use App\Support\Http\ApiResponse;
+use Illuminate\Http\Request;
 
 class OrganizationReviewController extends Controller
 {
@@ -90,9 +92,9 @@ class OrganizationReviewController extends Controller
     public function store(StoreOrganizationReview $request)
     {
         try {
-            $data = $request->validated();
             $review = new OrganizationReview;
-            $review->fill($data);
+            $review->fill($request->validated());
+            $review->user_id = $request->user()->id;
             $review->save();
             $reviewWithUser = $review->load('user');
 
@@ -105,10 +107,15 @@ class OrganizationReviewController extends Controller
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy($id)
+    public function destroy(Request $request, $id)
     {
         try {
             $review = OrganizationReview::findOrFail($id);
+
+            if (! AccountAccess::canManage($request->user(), 'user', $review->user_id)) {
+                return $this->errorResponse('You are not allowed to do this.', 403);
+            }
+
             $review->delete();
         } catch (\Exception $e) {
             return $this->errorResponse($e->getMessage(), 500);

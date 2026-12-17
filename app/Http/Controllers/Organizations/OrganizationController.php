@@ -11,6 +11,7 @@ use App\Services\Organizations\CreateOrganizationService;
 use App\Services\Organizations\DeleteOrganizationService;
 use App\Services\Organizations\FetchOrganizationsData;
 use App\Services\Organizations\UpdateOrganizationService;
+use App\Support\Auth\AccountAccess;
 use App\Support\Http\ApiResponse;
 use Exception;
 use Illuminate\Http\Request;
@@ -200,8 +201,12 @@ class OrganizationController extends Controller
     // ===============================
     // Case 16: Delete organization
     // ===============================
-    public function destroy($id)
+    public function destroy(Request $request, $id)
     {
+        if (! AccountAccess::canManage($request->user(), 'organization', $id)) {
+            return $this->errorResponse('You are not allowed to do this.', 403);
+        }
+
         return $this->deleteOrganizationService->destroy($id);
     }
 
@@ -240,6 +245,10 @@ class OrganizationController extends Controller
     // ===============================
     public function checkOrgPassword(Request $request, $id)
     {
+        if (! AccountAccess::owns($request->user(), 'organization', $id)) {
+            return $this->errorResponse('You are not allowed to do this.', 403);
+        }
+
         $request->validate([
             'password' => 'required|string',
         ]);

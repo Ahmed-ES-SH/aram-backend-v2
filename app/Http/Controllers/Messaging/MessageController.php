@@ -8,6 +8,7 @@ use App\Models\Conversation;
 use App\Models\Message;
 use App\Services\Media\ImageService;
 use App\Services\Messaging\ChatService;
+use App\Support\Auth\AccountAccess;
 use App\Support\Http\ApiResponse;
 use Illuminate\Http\Request;
 
@@ -66,6 +67,10 @@ class MessageController extends Controller
             $messageId = $request->message_id;
 
             $message = Message::findOrFail($messageId);
+
+            if (! AccountAccess::owns($request->user(), $message->sender_type, $message->sender_id)) {
+                return $this->errorResponse('You can only delete your own messages.', 403);
+            }
 
             if (isset($message->attachment)) {
                 $this->imageservice->deleteChatAttachment($message);

@@ -81,7 +81,7 @@ The approved plan has 5 phases, one PR each:
 4. **HTTP layer:** done (PR #5). Controllers, Requests and Resources live in `app/Http/{Controllers,Requests,Resources}/{Domain}`; the base `Controller`, `BaseFormRequest` and the Breeze controllers in `Controllers/Auth` stay where they were. Routes are in `routes/api/{domain}.php`.
 5. **Naming and duplicates:** done in the Phase 5 PR. Misspelled class and method names fixed, unused controllers and classes removed, SMS sending goes through `SMSService`, and the whole codebase is formatted with Pint (that commit is in `.git-blame-ignore-revs`). The Breeze controllers are still there; see Known issues.
 
-Two security passes followed (PR #8 and the PR after it): protected routes take the acting account from the login token, admin-only routes sit behind `checkAdmin`, and sign-in and code routes are rate limited. For chats, `Conversation::hasParticipant()` checks that an account is in a conversation; it accepts both the class name and the short alias as the stored participant type.
+Two security passes followed (PRs #8 and #9): protected routes take the acting account from the login token, admin-only routes sit behind `checkAdmin`, and sign-in and code routes are rate limited. For chats, `Conversation::hasParticipant()` checks that an account is in a conversation; it accepts both the class name and the short alias as the stored participant type.
 
 After that comes the switch from Thawani to Stripe, as described in the coding rules.
 

@@ -20,6 +20,8 @@ use Laravel\Socialite\Facades\Socialite;
 
 class AuthController extends Controller
 {
+    private const OTP_LIFETIME_MINUTES = 5;
+
     use ApiResponse;
 
     public function redirectToGoogle()
@@ -177,7 +179,7 @@ class AuthController extends Controller
     {
         $otp = '';
         for ($i = 0; $i < $length; $i++) {
-            $otp .= mt_rand(0, 9);
+            $otp .= random_int(0, 9);
         }
 
         return $otp;
@@ -220,17 +222,13 @@ class AuthController extends Controller
             'otp' => 'required|string|size:5',
         ]);
 
-        $record = DB::table('password_reset_tokens')
-            ->where('email', $request->email)
-            ->where('token', $request->otp)
-            ->first();
+        $record = $this->findOtpRecord($request->email, $request->otp);
 
         if (! $record) {
             return response()->json(['message' => 'الكود غير صحيح.'], 422);
         }
 
-        // تحقق من صلاحية الكود (5 دقائق)
-        if (Carbon::now()->diffInMinutes($record->created_at) > 5) {
+        if ($this->otpExpired($record)) {
             return response()->json(['message' => 'انتهت صلاحية الكود.'], 422);
         }
 
@@ -254,12 +252,9 @@ class AuthController extends Controller
         }
 
         // 2 - Check OTP from password_reset_tokens
-        $resetRecord = DB::table('password_reset_tokens')
-            ->where('email', $request->email)
-            ->where('token', $request->otp)
-            ->first();
+        $resetRecord = $this->findOtpRecord($request->email, $request->otp);
 
-        if (! $resetRecord) {
+        if (! $resetRecord || $this->otpExpired($resetRecord)) {
             return response()->json([
                 'status' => false,
                 'message' => 'Invalid or expired OTP',
@@ -371,5 +366,18 @@ class AuthController extends Controller
                 'message' => $e->getMessage(),
             ], 401);
         }
+    }
+
+    private function findOtpRecord(string $email, string $otp): ?object
+    {
+        return DB::table('password_reset_tokens')
+            ->where('email', $email)
+            ->where('token', $otp)
+            ->first();
+    }
+
+    private function otpExpired(object $record): bool
+    {
+        return Carbon::parse($record->created_at)->addMinutes(self::OTP_LIFETIME_MINUTES)->isPast();
     }
 }

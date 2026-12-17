@@ -1,0 +1,42 @@
+<?php
+
+namespace App\Support\Auth;
+
+use App\Models\Organization;
+use App\Models\User;
+
+/**
+ * Answers "who is calling and may they touch this account?" for routes that
+ * accept both user and organization Sanctum tokens.
+ */
+final class AccountAccess
+{
+    private const ADMIN_ROLES = ['admin', 'super_admin'];
+
+    public static function isAdmin(mixed $account): bool
+    {
+        return $account instanceof User && in_array($account->role, self::ADMIN_ROLES, true);
+    }
+
+    /**
+     * The morph type of the logged-in account: 'user', 'organization' or null.
+     */
+    public static function type(mixed $account): ?string
+    {
+        return match (true) {
+            $account instanceof User => 'user',
+            $account instanceof Organization => 'organization',
+            default => null,
+        };
+    }
+
+    public static function owns(mixed $account, string $type, int|string $id): bool
+    {
+        return self::type($account) === $type && (int) $account->id === (int) $id;
+    }
+
+    public static function canManage(mixed $account, string $type, int|string $id): bool
+    {
+        return self::owns($account, $type, $id) || self::isAdmin($account);
+    }
+}

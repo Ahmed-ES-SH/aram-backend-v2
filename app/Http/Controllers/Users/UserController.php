@@ -13,6 +13,7 @@ use App\Models\PromotionActivity;
 use App\Models\Referral;
 use App\Models\User;
 use App\Services\Media\ImageService;
+use App\Support\Auth\AccountAccess;
 use App\Support\Http\ApiResponse;
 use Exception;
 use Illuminate\Http\Request;
@@ -273,6 +274,10 @@ class UserController extends Controller
 
     public function checkPassword(Request $request, $id)
     {
+        if (! AccountAccess::owns($request->user(), 'user', $id)) {
+            return $this->errorResponse('You are not allowed to do this.', 403);
+        }
+
         $request->validate([
             'password' => 'required|string',
         ]);

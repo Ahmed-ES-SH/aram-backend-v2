@@ -3,15 +3,19 @@
 namespace App\Http\Requests\Users;
 
 use App\Http\Requests\BaseFormRequest;
+use App\Support\Auth\AccountAccess;
 
 class UpdateUserRequest extends BaseFormRequest
 {
+    /** Fields only an admin may change. */
+    private const ADMIN_ONLY = ['role', 'status', 'failed_attempts', 'last_login_at'];
+
     /**
      * Determine if the user is authorized to make this request.
      */
     public function authorize(): bool
     {
-        return true;
+        return AccountAccess::canManage($this->user(), 'user', $this->route('id'));
     }
 
     /**
@@ -21,7 +25,7 @@ class UpdateUserRequest extends BaseFormRequest
      */
     public function rules(): array
     {
-        return [
+        $rules = [
             'name' => 'sometimes|unique:users,name|min:3',
             'email' => 'sometimes|email|unique:users,email',
             'password' => 'sometimes|string',
@@ -37,5 +41,9 @@ class UpdateUserRequest extends BaseFormRequest
             'is_signed' => 'sometimes',
             'location' => 'nullable|string',
         ];
+
+        return AccountAccess::isAdmin($this->user())
+            ? $rules
+            : array_diff_key($rules, array_flip(self::ADMIN_ONLY));
     }
 }

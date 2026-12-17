@@ -25,13 +25,16 @@ Route::middleware(['auth:sanctum'])->group(function () {
     //  wallet-user Routes -----
 
     Route::get('/wallet', [WalletController::class, 'show']);
-    Route::post('/wallet/deposit', [WalletController::class, 'deposit']);
-    Route::post('/wallet/add-pending', [WalletController::class, 'addPending']);
-    Route::post('/wallet/release-pending', [WalletController::class, 'releasePending']);
     Route::get('/user-transactions', [TransactionController::class, 'getUserTransactions']);
 });
 
 Route::middleware(['auth:sanctum', 'checkAdmin'])->group(function () {
+    //  Wallet balance Routes --------------
+
+    Route::post('/wallet/deposit', [WalletController::class, 'deposit']);
+    Route::post('/wallet/add-pending', [WalletController::class, 'addPending']);
+    Route::post('/wallet/release-pending', [WalletController::class, 'releasePending']);
+
     // WithdrawRequest Routes --------------
 
     Route::post('/admin/withdraw-requests/{id}/approve', [WithdrawRequestController::class, 'approve']);

@@ -16,12 +16,31 @@ Read this file at the start of every session. It holds what an agent needs to wo
 ## Working rules for agents
 
 1. **Follow [docs/CODING_RULES.md](docs/CODING_RULES.md).** It covers structure, naming, validation, services, database, API responses, Stripe, security, jobs, tests and Git.
-2. **Run the guard skills** in `.claude/skills/` before you present or commit work: `clean-code-guard` for production code, `test-guard` for tests, `docs-guard` for docs.
+2. **Review every change with the guard skills before you present, commit or push it.** This is required in every session and for every change, however small. See [Guard review](#guard-review-required).
 3. **English everywhere:** code, comments, docs, commit messages, PR text. The project owner also wants chat in English.
 4. **Git:** never push to `main`. One branch and one PR per goal, named `{type}/{short-description}`. Conventional Commits. File moves (`git mv`) go in their own commit with no logic changes. End commit messages with the attribution trailer your tool requires.
 5. **Refactor, don't rewrite:** keep observable behavior the same unless the task says to change it. A bug fix found during a refactor is flagged and done as its own change.
 6. **Ask the owner first** before anything that touches production data (migrations already run in production, the `migrations` table, deleting records), adding a Composer package, or changing payment behavior beyond the task.
 7. **Never commit** `.env` files, `.sql` dumps, backups or uploaded media. `public/images`, `public/videos` and `public/uploads` are ignored, and each folder keeps a `.gitkeep`.
+
+## Guard review (required)
+
+Every change gets a guard review before you present it, commit it or push it. No exceptions for small fixes, follow-up commits or docs-only changes.
+
+| What changed | Guard to run |
+| --- | --- |
+| Production code: `app/`, `routes/`, `config/`, `bootstrap/`, `database/` (migrations, seeders) | `clean-code-guard` |
+| Tests: `tests/`, and factories added for tests | `test-guard` |
+| Docs: any `.md` file, docblocks, comments | `docs-guard` |
+
+How to run them:
+
+1. The skills live in `.claude/skills/{clean-code-guard,test-guard,docs-guard}/`. If your tool loads skills by name, load them. If it doesn't, open each `SKILL.md` and its `references/` and apply them yourself.
+2. Read the skill files in the current session. Don't work from memory of an earlier session.
+3. Run each guard on your whole diff (`git diff main...HEAD`), not only the last edit. Follow each skill's self-check, fix what it finds, and run it again after every later edit.
+4. Report the result in your message to the owner and in the PR description, one line per guard, for example `clean-code-guard: 3 fixed, 2 flagged for author`. Use `not applicable` with the reason when a guard had nothing to review.
+
+A PR without guard results is not ready for review.
 
 ## Local setup
 
@@ -47,7 +66,9 @@ vendor/bin/pest
 php artisan route:list
 ```
 
-- Tests use Pest (`tests/Feature`, `tests/Unit`).
+- Tests use Pest (`tests/Feature`, `tests/Unit`). Sign in with `actingAsAccount($userOrOrganization)` from `tests/Pest.php`; `Sanctum::actingAs()` does not take organizations.
+- Mock `Pusher\Pusher` in tests that reach chat or notifications; it is bound once in `AppServiceProvider`.
+- `tests/Feature/Security` covers who may call each protected route. Add a case there when you add one.
 - `phpunit.xml` does not set a database, so tests use whatever `DB_*` the environment gives them. **Create `.env.testing` pointing at a separate MySQL database before running tests**, or `RefreshDatabase` wipes your dev database. `.env.testing` is not in `.gitignore` yet, so do not commit it.
 
 ## Refactor status
@@ -59,6 +80,8 @@ The approved plan has 5 phases, one PR each:
 3. **Services and support:** done (PR #4). Services live in `app/Services/{Billing,Marketing,Media,Messaging,Organizations,Services}`; the `ApiResponse` trait is in `app/Support/Http` and `TextNormalizer` in `app/Support/Helpers`. `Media` holds `ImageService`, which every domain uses for uploads. Put new services in the matching domain folder.
 4. **HTTP layer:** done (PR #5). Controllers, Requests and Resources live in `app/Http/{Controllers,Requests,Resources}/{Domain}`; the base `Controller`, `BaseFormRequest` and the Breeze controllers in `Controllers/Auth` stay where they were. Routes are in `routes/api/{domain}.php`.
 5. **Naming and duplicates:** done in the Phase 5 PR. Misspelled class and method names fixed, unused controllers and classes removed, SMS sending goes through `SMSService`, and the whole codebase is formatted with Pint (that commit is in `.git-blame-ignore-revs`). The Breeze controllers are still there; see Known issues.
+
+A security pass followed: protected routes take the acting account from the login token, admin-only routes sit behind `checkAdmin`, and sign-in and code routes are rate limited.
 
 After that comes the switch from Thawani to Stripe, as described in the coding rules.
 

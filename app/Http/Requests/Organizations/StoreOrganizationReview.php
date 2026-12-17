@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Organizations;
 
+use App\Support\Auth\AccountAccess;
 use Illuminate\Foundation\Http\FormRequest;
 
 class StoreOrganizationReview extends FormRequest
@@ -11,7 +12,7 @@ class StoreOrganizationReview extends FormRequest
      */
     public function authorize(): bool
     {
-        return true;
+        return AccountAccess::type($this->user()) === 'user';
     }
 
     /**
@@ -25,8 +26,6 @@ class StoreOrganizationReview extends FormRequest
             'stars' => 'required|integer|min:1|max:5',
             'head_line' => 'required|string|max:255',
             'content' => 'required|string|min:4',
-            'like_counts' => 'nullable|integer|min:0',
-            'user_id' => 'required|exists:users,id',
             'organization_id' => 'required|exists:organizations,id',
         ];
     }

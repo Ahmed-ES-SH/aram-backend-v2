@@ -2,16 +2,23 @@
 
 namespace App\Http\Requests\Organizations;
 
+use App\Support\Auth\AccountAccess;
 use Illuminate\Foundation\Http\FormRequest;
 
 class UpdateOrganizationRequest extends FormRequest
 {
+    /** Fields only an admin may change. */
+    private const ADMIN_ONLY = [
+        'email_verified', 'email_verification_token', 'verification_code', 'active',
+        'status', 'rating', 'number_of_reservations', 'order', 'account_type',
+    ];
+
     /**
      * Determine if the user is authorized to make this request.
      */
     public function authorize(): bool
     {
-        return true;
+        return AccountAccess::canManage($this->user(), 'organization', $this->route('id'));
     }
 
     /**
@@ -23,7 +30,7 @@ class UpdateOrganizationRequest extends FormRequest
     {
         $orgId = $this->route('id'); // لو بتستخدم route model binding
 
-        return [
+        $rules = [
             'email' => 'sometimes|required|email|max:255|unique:organizations,email,'.$orgId,
             'password' => 'sometimes|nullable',
             'title' => 'sometimes|required|string|max:255',
@@ -53,6 +60,10 @@ class UpdateOrganizationRequest extends FormRequest
             'cooperation_file' => 'nullable|string',
             'account_type' => 'string|in:organization',
         ];
+
+        return AccountAccess::isAdmin($this->user())
+            ? $rules
+            : array_diff_key($rules, array_flip(self::ADMIN_ONLY));
     }
 
     protected function prepareForValidation()

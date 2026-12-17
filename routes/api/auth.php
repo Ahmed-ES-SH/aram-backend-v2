@@ -5,10 +5,13 @@ use Illuminate\Support\Facades\Route;
 
 //  Auth Routes ------------
 
-Route::post('/login', [AuthController::class, 'login']);
-Route::post('/send-otp', [AuthController::class, 'sendOTP']);
-Route::post('/verify-otp', [AuthController::class, 'verifyOTP']);
-Route::post('/reset-password', [AuthController::class, 'resetPassword']);
+Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:login');
+
+Route::middleware('throttle:one-time-codes')->group(function () {
+    Route::post('/send-otp', [AuthController::class, 'sendOTP']);
+    Route::post('/verify-otp', [AuthController::class, 'verifyOTP']);
+    Route::post('/reset-password', [AuthController::class, 'resetPassword']);
+});
 
 //  google Routes ----------
 

@@ -8,13 +8,6 @@ use App\Http\Controllers\Marketing\PromoterTrackingController;
 use App\Http\Controllers\Marketing\PromotionActivityController;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/newsletters', [NewsletterController::class, 'index']);
-Route::post('/newsletters', [NewsletterController::class, 'store']);
-Route::get('/newsletters/{id}', [NewsletterController::class, 'show']);
-Route::put('/newsletters/{id}', [NewsletterController::class, 'update']);
-Route::delete('/newsletters/{id}', [NewsletterController::class, 'destroy']);
-Route::post('/newsletters/{id}/send', [NewsletterController::class, 'send']);
-
 //  promotion visit Routes ----------------
 
 Route::post('/promotion-visit', [PromotionActivityController::class, 'store']);
@@ -39,6 +32,17 @@ Route::middleware(['auth:sanctum'])->group(function () {
 });
 
 Route::middleware(['auth:sanctum', 'checkAdmin'])->group(function () {
+    //  Newsletters Routes ----------------
+
+    Route::controller(NewsletterController::class)->group(function () {
+        Route::get('/newsletters', 'index');
+        Route::post('/newsletters', 'store');
+        Route::get('/newsletters/{id}', 'show');
+        Route::put('/newsletters/{id}', 'update');
+        Route::delete('/newsletters/{id}', 'destroy');
+        Route::post('/newsletters/{id}/send', 'send');
+    });
+
     //  Promoter Ratio Routes ----------------
 
     Route::get('/get-ratios', [PromoterRatioController::class, 'getRatiosRatio']);

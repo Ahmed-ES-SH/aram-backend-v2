@@ -50,21 +50,29 @@ Route::controller(AppointmentController::class)->group(function () {
     Route::get('/organizations/{organization}/available-times', 'getAvailableTimes');
     Route::get('/all-times/{organization}', 'getAllAppointments');
     Route::get('/organizations/{organization}/all-times', 'getAllTimes');
-    Route::post('/organizations/{organization}/appointments', 'store');
-    Route::post('/pending-appointments/{organization}', 'cancelAppointmentsByOwner');
-    Route::post('/organizations/{organization}/appointments/{appointment}/response', 'respond');
-    Route::get('/appointments/{type}/{id}', 'index');
-    Route::post('/cancel-appointment', 'cancel');
-    Route::delete('/delete-appointment', 'destroy');
 });
 
 // Check reviews Likes Routes ///////////
 
-Route::post('/react-review', [ReviewLikesCheckController::class, 'store']);
 Route::get('/review-like-user/{orgId}/{userId}', [ReviewLikesCheckController::class, 'GetReviewsForUser']);
-Route::delete('/review-like/{reviewId}/{userId}', [ReviewLikesCheckController::class, 'destroy']);
 
 Route::middleware(['auth:sanctum'])->group(function () {
+    //  Appointments Routes ------------------
+
+    Route::controller(AppointmentController::class)->group(function () {
+        Route::post('/organizations/{organization}/appointments', 'store');
+        Route::post('/pending-appointments/{organization}', 'cancelAppointmentsByOwner');
+        Route::post('/organizations/{organization}/appointments/{appointment}/response', 'respond');
+        Route::get('/appointments/{type}/{id}', 'index');
+        Route::post('/cancel-appointment', 'cancel');
+        Route::delete('/delete-appointment', 'destroy');
+    });
+
+    // Check reviews Likes Routes ///////////
+
+    Route::post('/react-review', [ReviewLikesCheckController::class, 'store']);
+    Route::delete('/review-like/{reviewId}/{userId}', [ReviewLikesCheckController::class, 'destroy']);
+
     //  Organizations Routes ------------------
 
     Route::controller(OrganizationController::class)->group(function () {

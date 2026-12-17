@@ -15,18 +15,9 @@ class ChatService
 
     protected $imageService;
 
-    public function __construct(ImageService $imageService)
+    public function __construct(ImageService $imageService, Pusher $pusher)
     {
-        $this->pusher = new Pusher(
-            config('broadcasting.connections.pusher.key'),
-            config('broadcasting.connections.pusher.secret'),
-            config('broadcasting.connections.pusher.app_id'),
-            [
-                'cluster' => config('broadcasting.connections.pusher.options.cluster'),
-                'useTLS' => config('broadcasting.connections.pusher.options.useTLS'),
-            ]
-        );
-
+        $this->pusher = $pusher;
         $this->imageService = $imageService;
     }
 

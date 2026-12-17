@@ -58,7 +58,7 @@ The approved plan has 5 phases, one PR each:
 2. **Database:** done (PR #3). Migration names sort correctly (production runs `php artisan migrations:rename-legacy` once before `migrate`); service pages are built from `database/data/service_pages/*.php`; seeders are split into `database/seeders/Core` (reference data and site content) and `database/seeders/Demo` (fake users and activity).
 3. **Services and support:** done (PR #4). Services live in `app/Services/{Billing,Marketing,Media,Messaging,Organizations,Services}`; the `ApiResponse` trait is in `app/Support/Http` and `TextNormalizer` in `app/Support/Helpers`. `Media` holds `ImageService`, which every domain uses for uploads. Put new services in the matching domain folder.
 4. **HTTP layer:** done (PR #5). Controllers, Requests and Resources live in `app/Http/{Controllers,Requests,Resources}/{Domain}`; the base `Controller`, `BaseFormRequest` and the Breeze controllers in `Controllers/Auth` stay where they were. Routes are in `routes/api/{domain}.php`.
-5. **Naming and duplicates:** fix typo'd class names and remove duplicate code.
+5. **Naming and duplicates:** done in the Phase 5 PR. Misspelled class and method names fixed, unused controllers and classes removed, SMS sending goes through `SMSService`, and the whole codebase is formatted with Pint (that commit is in `.git-blame-ignore-revs`). The Breeze controllers are still there; see Known issues.
 
 After that comes the switch from Thawani to Stripe, as described in the coding rules.
 
@@ -69,8 +69,7 @@ Domains: Auth, Users, Organizations, Cards, Billing, Marketing, Services, Blog, 
 Check each against the code before relying on it. Remove an item here in the PR that fixes it.
 
 - Payments (to fix with the Stripe work): the callback fulfills orders from client-sent parameters without checking with the gateway; the webhook route sits behind `auth:sanctum`, so the gateway cannot reach it; prices and totals come from the request; outgoing HTTP calls set `verify => false`; `ProcessPaymentJob` has no `deal_service` case.
-- `env()` is called outside `config/` in 17 files under `app/` and `database/seeders/`.
-- `vendor/bin/pint --test` fails on most files. Format only the files you touch.
-- Duplicates: Breeze auth controllers and `routes/auth.php` exist beside the custom `AuthController`; `NewsletterEmail` and `NewsletterMail` overlap.
-- `db:seed` stops on a fresh clone: 8 seeders (for example `Core/SlideSeeder` and `Core/CategorySeeder`) pick a random file from a `public/images/*` folder, and those folders are empty since media left git. Copy `public/images` from the server first.
+- `env()` is called outside `config/` in 16 files under `app/` and `database/seeders/`.
+- Duplicates: the Breeze auth controllers and `routes/auth.php` (loaded from `routes/web.php`, so `/login`, `/register` and the others have no `/api` prefix) exist beside the custom `AuthController`. Removing them removes live endpoints and the tests in `tests/Feature/Auth`, so ask the owner first.
+- Seeders that need an image pick a random file from a `public/images/*` folder through `Database\Seeders\Concerns\PicksSeedImage`. On a fresh clone those folders are empty, so seeded URLs point to `missing.png`. Copy `public/images` from the server for real images.
 - `Demo/UsersSeeder` creates users, some with admin roles, all with the password `asd`. `DatabaseSeeder` skips Demo in production; keep it that way.

@@ -25,7 +25,6 @@ Route::controller(OrganizationController::class)->group(function () {
     Route::post('/register-org', 'StoreOgranizationWithOffer');
     Route::post('/validate-org-email', 'validateEmail');
     Route::get('/organizations-locations', 'getLocations');
-    // Route::delete('/multi-delete', 'multiDestroy');
     Route::get('/all-org-without-times', 'getAllOrgsWithoutTimes');
 });
 
@@ -44,8 +43,6 @@ Route::controller(OrganizationReviewController::class)->group(function () {
     Route::get('/org-reviews-numbers/{id}', 'ReviewsNumbers');
 });
 
-// End public Routes ------------
-
 Route::get('/active-offers', [OfferController::class, 'activeOffers']);
 Route::get('/active-offers/{orgId}', [OfferController::class, 'activeOffersByOrganization']);
 
@@ -60,10 +57,6 @@ Route::controller(AppointmentController::class)->group(function () {
     Route::post('/cancel-appointment', 'cancel');
     Route::delete('/delete-appointment', 'destroy');
 });
-
-//  End Protected Auth Routes ------------
-
-// start  Admin  Routes ----------
 
 // Check reviews Likes Routes ///////////
 

@@ -103,7 +103,7 @@ final class InvoiceController extends Controller
 - Return Resources, never raw Models or arrays built by hand.
 - Use resource controllers (`index`, `store`, `show`, `update`, `destroy`). A non-CRUD action gets a single-action controller with `__invoke`.
 
-**Routes:** `routes/api.php` only loads one file per domain from `routes/api/`. Each file declares its own prefix, name and middleware, such as `auth:sanctum` and admin.
+**Routes:** `routes/api.php` only loads one file per domain from `routes/api/`. New route groups declare their own prefix, name and middleware, such as `auth:sanctum` and admin. The routes moved there in Phase 4 keep their original URLs with no prefix or names, because the frontend calls them as they are.
 
 ```php
 // routes/api/billing.php

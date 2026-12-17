@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Organizations;
 
+use App\Support\Auth\AccountAccess;
 use Illuminate\Foundation\Http\FormRequest;
 
 class StoreOfferRequest extends FormRequest
@@ -11,7 +12,7 @@ class StoreOfferRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        return true;
+        return AccountAccess::canManage($this->user(), 'organization', (int) $this->input('organization_id'));
     }
 
     /**

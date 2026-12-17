@@ -15,6 +15,7 @@ use App\Models\ServiceTrackingFile;
 use App\Models\User;
 use App\Services\Messaging\NotificationService;
 use App\Services\Services\TempUploadService;
+use App\Support\Auth\AccountAccess;
 use App\Support\Http\ApiResponse;
 use Exception;
 use Illuminate\Http\JsonResponse;
@@ -446,7 +447,7 @@ class ServiceTrackingController extends Controller
      */
     public function getByOrder(int $orderId): JsonResponse
     {
-        $tracking = ServiceTracking::where('order_id', $orderId)
+        $tracking = ServiceTracking::where('service_order_id', $orderId)
             ->with(['service', 'invoice'])
             ->first();
 
@@ -455,6 +456,10 @@ class ServiceTrackingController extends Controller
                 'success' => false,
                 'message' => 'No tracking found for this order',
             ], 404);
+        }
+
+        if (! $this->belongsToCaller($tracking)) {
+            return $this->trackingForbidden();
         }
 
         return response()->json([
@@ -477,6 +482,10 @@ class ServiceTrackingController extends Controller
                 'success' => false,
                 'message' => 'No tracking found for this invoice',
             ], 404);
+        }
+
+        if (! $this->belongsToCaller($tracking)) {
+            return $this->trackingForbidden();
         }
 
         return response()->json([
@@ -567,5 +576,18 @@ class ServiceTrackingController extends Controller
                 'uploaded_by_type' => $uploadedByType,
             ]);
         }
+    }
+
+    private function belongsToCaller(ServiceTracking $tracking): bool
+    {
+        return AccountAccess::owns(Auth::user(), (string) $tracking->user_type, $tracking->user_id);
+    }
+
+    private function trackingForbidden(): JsonResponse
+    {
+        return response()->json([
+            'success' => false,
+            'message' => 'Unauthorized access to this tracking',
+        ], 403);
     }
 }

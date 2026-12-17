@@ -5,7 +5,9 @@ namespace App\Http\Controllers\Blog;
 use App\Http\Controllers\Controller;
 use App\Models\ArticleInteractions;
 use App\Models\UserArticleInteraction;
+use App\Support\Auth\AccountAccess;
 use App\Support\Http\ApiResponse;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
 
@@ -15,6 +17,11 @@ class ArticleInteractionsController extends Controller
 
     public function checkUserInteraction(Request $request)
     {
+        if (! $this->callerIsUser($request)) {
+            return $this->onlyUserAccounts();
+        }
+        $request->merge(['user_id' => $request->user()->id]);
+
         try {
             // Validate request
             $request->validate([
@@ -44,6 +51,11 @@ class ArticleInteractionsController extends Controller
 
     public function addInterAction(Request $request)
     {
+        if (! $this->callerIsUser($request)) {
+            return $this->onlyUserAccounts();
+        }
+        $request->merge(['user_id' => $request->user()->id]);
+
         try {
             // Validate request
             $validation = Validator::make($request->all(), [
@@ -119,6 +131,11 @@ class ArticleInteractionsController extends Controller
 
     public function updateInteraction(Request $request)
     {
+        if (! $this->callerIsUser($request)) {
+            return $this->onlyUserAccounts();
+        }
+        $request->merge(['user_id' => $request->user()->id]);
+
         try {
             // التحقق من صحة البيانات
             $validation = Validator::make($request->all(), [
@@ -184,6 +201,11 @@ class ArticleInteractionsController extends Controller
 
     public function removeInteraction(Request $request)
     {
+        if (! $this->callerIsUser($request)) {
+            return $this->onlyUserAccounts();
+        }
+        $request->merge(['user_id' => $request->user()->id]);
+
         try {
             // التحقق من صحة البيانات
             $validation = Validator::make($request->all(), [
@@ -228,5 +250,15 @@ class ArticleInteractionsController extends Controller
         } catch (\Exception $e) {
             return $this->errorResponse($e->getMessage(), 500);
         }
+    }
+
+    private function callerIsUser(Request $request): bool
+    {
+        return AccountAccess::type($request->user()) === 'user';
+    }
+
+    private function onlyUserAccounts(): JsonResponse
+    {
+        return $this->errorResponse('Only user accounts can react to articles.', 403);
     }
 }

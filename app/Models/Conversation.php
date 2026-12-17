@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\Auth\AccountAccess;
 use Illuminate\Database\Eloquent\Model;
 
 class Conversation extends Model
@@ -17,6 +18,24 @@ class Conversation extends Model
     protected $casts = [
         'deleted_by' => 'array',
     ];
+
+    /**
+     * ConversationService stores participant types as class names, while the
+     * morph map registers short aliases, so a row may hold either spelling.
+     */
+    public function hasParticipant(mixed $account): bool
+    {
+        $types = [AccountAccess::type($account), $account::class];
+
+        return $this->isParticipant('one', $account->id, $types)
+            || $this->isParticipant('two', $account->id, $types);
+    }
+
+    private function isParticipant(string $slot, int $id, array $types): bool
+    {
+        return (int) $this->{"participant_{$slot}_id"} === $id
+            && in_array($this->{"participant_{$slot}_type"}, $types, true);
+    }
 
     public function participantOne()
     {

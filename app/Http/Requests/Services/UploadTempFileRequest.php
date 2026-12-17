@@ -2,7 +2,9 @@
 
 namespace App\Http\Requests\Services;
 
+use App\Models\ServiceOrder;
 use App\Services\Services\TempUploadService;
+use App\Support\Auth\AccountAccess;
 use Illuminate\Foundation\Http\FormRequest;
 
 class UploadTempFileRequest extends FormRequest
@@ -12,7 +14,11 @@ class UploadTempFileRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        return true;
+        $order = ServiceOrder::find($this->input('service_order_id'));
+
+        // A missing order is left to the exists rule, which answers 422.
+        return $order === null
+            || AccountAccess::owns($this->user(), (string) $order->user_type, $order->user_id);
     }
 
     /**

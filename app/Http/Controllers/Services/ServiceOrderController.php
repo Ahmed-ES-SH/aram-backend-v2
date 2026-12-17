@@ -11,6 +11,7 @@ use App\Models\ServiceOrder;
 use App\Models\User;
 use App\Services\Messaging\NotificationService;
 use App\Services\Services\StoreServiceOrderService;
+use App\Support\Auth\AccountAccess;
 use App\Support\Http\ApiResponse;
 use Exception;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
@@ -162,6 +163,9 @@ class ServiceOrderController extends Controller
     public function StoreServiceOrder(StoreServiceOrderRequest $request)
     {
         try {
+            $account = $request->user();
+            // The order service reads the owner from the request, so pin it to the caller.
+            $request->merge(['user_id' => $account->id, 'account_type' => AccountAccess::type($account)]);
             $order = $this->storeServiceOrderService->store($request);
 
             if (! $order) {
@@ -257,6 +261,10 @@ class ServiceOrderController extends Controller
 
     public function showOrder(ServiceOrder $serviceOrder, Request $request)
     {
+        if (! AccountAccess::owns($request->user(), (string) $serviceOrder->user_type, $serviceOrder->user_id)) {
+            return $this->errorResponse('You can only view your own orders.', 403);
+        }
+
         $serviceOrder->load([
             'service',
             'service.galleryImages',

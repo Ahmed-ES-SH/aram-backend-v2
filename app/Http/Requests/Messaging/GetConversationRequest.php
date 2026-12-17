@@ -2,13 +2,14 @@
 
 namespace App\Http\Requests\Messaging;
 
+use App\Support\Auth\AccountAccess;
 use Illuminate\Foundation\Http\FormRequest;
 
 class GetConversationRequest extends FormRequest
 {
     public function authorize()
     {
-        return true;
+        return AccountAccess::owns($this->user(), (string) $this->input('participant_type'), (int) $this->input('participant_id'));
     }
 
     public function rules()

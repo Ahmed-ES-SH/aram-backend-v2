@@ -7,6 +7,7 @@ use App\Http\Requests\Marketing\StorePromoterRequest;
 use App\Models\Organization;
 use App\Models\Promoter;
 use App\Models\User;
+use App\Support\Auth\AccountAccess;
 use App\Support\Http\ApiResponse;
 use Exception;
 use Illuminate\Http\Request;
@@ -96,6 +97,10 @@ class PromoterController extends Controller
                 'activities' => 'nullable|boolean',
                 'type' => 'required|in:user,organization',
             ]);
+
+            if (! AccountAccess::canManage($request->user(), $request->type, $id)) {
+                return $this->errorResponse('You can only view your own promoter profile.', 403);
+            }
 
             // ===============================
             // Case 1: Get promoter basic info

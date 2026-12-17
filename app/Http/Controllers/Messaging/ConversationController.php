@@ -8,6 +8,7 @@ use App\Http\Requests\Messaging\GetConversationRequest;
 use App\Http\Requests\Messaging\SetActiveConversationRequest;
 use App\Http\Requests\Messaging\StoreConversationRequest;
 use App\Services\Messaging\ConversationService;
+use App\Support\Auth\AccountAccess;
 use App\Support\Http\ApiResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -82,17 +83,12 @@ class ConversationController extends Controller
     public function getUserConversations(Request $request)
     {
         try {
-            $participantId = $request->input('participant_id');
-            $participantTypeShort = $request->input('participant_type');
+            $account = $request->user();
+            $participantId = $request->input('participant_id') ?: $account->id;
+            $participantTypeShort = $request->input('participant_type') ?: AccountAccess::type($account);
 
-            // Fallback to authenticated user if participant details are not provided
-            if (! $participantId || ! $participantTypeShort) {
-                $user = $request->user();
-                if (! $user) {
-                    return $this->errorResponse('Participant not provided and user not authenticated', 422);
-                }
-                $participantId = $participantId ?? $user->id;
-                $participantTypeShort = $participantTypeShort ?? ($user->account_type ?? 'user');
+            if (! AccountAccess::canManage($account, $participantTypeShort, $participantId)) {
+                return $this->errorResponse('You can only list your own conversations.', 403);
             }
 
             $conversations = $this->conversationService->getUserConversations($participantId, $participantTypeShort);

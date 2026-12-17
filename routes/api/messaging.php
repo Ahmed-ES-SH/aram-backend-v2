@@ -14,13 +14,7 @@ Route::post('/internal/send-sms', [SMSController::class, 'send'])->middleware('c
 
 Route::post('/add-contact-message', [ContactMessageController::class, 'store']);
 
-Route::post('/send-sms', [SMSController::class, 'send']);
-
 Route::middleware(['auth:sanctum'])->group(function () {
-    //  sms Routes -------------
-
-    Route::post('/send-sms', [SMSController::class, 'send']);
-
     //  Notifications   Routes -----
 
     Route::controller(NotificationController::class)->group(function () {
@@ -52,6 +46,8 @@ Route::middleware(['auth:sanctum'])->group(function () {
 });
 
 Route::middleware(['auth:sanctum', 'checkAdmin'])->group(function () {
+    Route::post('/send-sms', [SMSController::class, 'send']);
+
     Route::controller(NotificationController::class)->group(function () {
         Route::post('/send-multiple-notification', 'sendMultipleNotification');
     });

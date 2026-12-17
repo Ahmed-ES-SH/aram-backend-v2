@@ -26,8 +26,6 @@ class SendNotificationRequest extends FormRequest
             'content' => 'required|string',
             'recipient_id' => 'required|integer',
             'recipient_type' => 'required|in:user,organization',
-            'sender_id' => 'required|integer',
-            'sender_type' => 'required|in:user,organization',
         ];
     }
 

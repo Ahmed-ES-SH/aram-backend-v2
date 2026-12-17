@@ -8,6 +8,7 @@ use App\Models\Notification;
 use App\Models\Organization;
 use App\Models\User;
 use App\Services\Messaging\NotificationService;
+use App\Support\Auth\AccountAccess;
 use App\Support\Http\ApiResponse;
 use Illuminate\Http\Request;
 
@@ -24,9 +25,11 @@ class NotificationController extends Controller
 
     public function sendNotification(SendNotificationRequest $request)
     {
+        $account = $request->user();
         $data = $request->validated();
-        $sender = $data['sender_type'] == 'user' ? User::where('id', $data['sender_id'])->select('id', 'name', 'email', 'image', 'account_type')->first()
-            : Organization::where('id', $data['sender_id'])->select('id', 'title as name', 'email', 'logo as image', 'account_type')->first();
+        $data['sender_id'] = $account->id;
+        $data['sender_type'] = AccountAccess::type($account);
+        $sender = $this->senderProfile($data['sender_type'], $data['sender_id']);
         $result = $this->notificationService->sendNotification($data, $sender);
 
         if (! $result['success']) {
@@ -71,8 +74,12 @@ class NotificationController extends Controller
         return $this->successResponse($result['notifications'], 200);
     }
 
-    public function getNotificationsForAccount($id, $type = 'user')
+    public function getNotificationsForAccount(Request $request, $id, $type = 'user')
     {
+        if (! AccountAccess::canManage($request->user(), $type, $id)) {
+            return $this->forbidden();
+        }
+
         try {
             $notifications = Notification::where('recipient_id', $id)
                 ->where('recipient_type', $type)
@@ -124,11 +131,18 @@ class NotificationController extends Controller
         }
     }
 
-    public function makeAllNotificationsAsRead($id)
+    public function makeAllNotificationsAsRead(Request $request, $id)
     {
+        $account = $request->user();
+        $type = AccountAccess::type($account);
+        if (! AccountAccess::owns($account, $type, $id)) {
+            return $this->forbidden();
+        }
+
         try {
             // Update all unread notifications for the recipient
             $updatedCount = Notification::where('recipient_id', $id)
+                ->where('recipient_type', $type)
                 ->where('is_read', 0) // assuming is_read is TINYINT(0/1)
                 ->update(['is_read' => 1]);
 
@@ -148,8 +162,12 @@ class NotificationController extends Controller
         }
     }
 
-    public function getLastTenNotifications($id, $type = 'user')
+    public function getLastTenNotifications(Request $request, $id, $type = 'user')
     {
+        if (! AccountAccess::canManage($request->user(), $type, $id)) {
+            return $this->forbidden();
+        }
+
         try {
             $notifications = Notification::where('recipient_id', $id)
                 ->where('recipient_type', $type)
@@ -207,5 +225,20 @@ class NotificationController extends Controller
         } catch (\Exception $e) {
             return $this->errorResponse($e->getMessage(), 500);
         }
+    }
+
+    private function senderProfile(string $type, int $id): User|Organization|null
+    {
+        return $type === 'user'
+            ? User::where('id', $id)->select('id', 'name', 'email', 'image', 'account_type')->first()
+            : Organization::where('id', $id)->select('id', 'title as name', 'email', 'logo as image', 'account_type')->first();
+    }
+
+    private function forbidden()
+    {
+        return $this->errorResponse([
+            'ar' => 'لا تملك صلاحية الوصول إلى هذه الإشعارات.',
+            'en' => 'You do not have access to these notifications.',
+        ], 403);
     }
 }

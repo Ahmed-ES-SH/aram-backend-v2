@@ -33,10 +33,14 @@ class MessageController extends Controller
     {
         try {
             $data = $request->validated();
+            $account = $request->user();
 
-            // تأكد من إضافة نوع الحساب من المستخدم الحالي
-            $data['sender_id'] = $request->user()->id;
-            $data['sender_type'] = $request->user()->account_type;
+            if (! Conversation::find($data['conversation_id'])?->hasParticipant($account)) {
+                return $this->errorResponse('You are not a participant in this conversation.', 403);
+            }
+
+            $data['sender_id'] = $account->id;
+            $data['sender_type'] = AccountAccess::type($account);
 
             $response = $this->chatService->sendMessage($data);
 

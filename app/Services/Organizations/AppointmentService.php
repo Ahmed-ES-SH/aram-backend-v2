@@ -7,7 +7,7 @@ use App\Services\Messaging\NotificationService;
 use App\Models\Appointment;
 use App\Models\Organization;
 use App\Models\User;
-use App\Http\Requests\SendNotificationRequest;
+use App\Http\Requests\Messaging\SendNotificationRequest;
 use Carbon\Carbon;
 use Exception;
 use Illuminate\Support\Facades\DB;

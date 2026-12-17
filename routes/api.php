@@ -1,65 +1,65 @@
 <?php
 
-use App\Http\Controllers\AboutController; // wait
-use App\Http\Controllers\ServicePageController;
-use App\Http\Controllers\AppointmentController;
-use App\Http\Controllers\ArticleCategoryController; // wait
-use App\Http\Controllers\ArticleCommentController; // wait
-use App\Http\Controllers\ArticleController; // wait
-use App\Http\Controllers\ArticleInteractionsController; // wait
-use App\Http\Controllers\AuthController; // wait
-use App\Http\Controllers\CardCategoryController;
-use App\Http\Controllers\CardController;
-use App\Http\Controllers\CategoryController; // wait
-use App\Http\Controllers\ContactMessageController; // wait
-use App\Http\Controllers\ConversationController; // wait
-use App\Http\Controllers\CouponController;
-use App\Http\Controllers\CurrencyController;
-use App\Http\Controllers\DashboardMainPageController;
-use App\Http\Controllers\FamilyMemberController;
-use App\Http\Controllers\FooterLinkController; // wait
-use App\Http\Controllers\KeywordController;
-use App\Http\Controllers\MemberController; // wait
-use App\Http\Controllers\MessageController;
-use App\Http\Controllers\NotificationController; // wait
-use App\Http\Controllers\OfferController;
-use App\Http\Controllers\OrganizationController;
-use App\Http\Controllers\OrganizationPrivacyPolicyController;
-use App\Http\Controllers\QuestionAnswerController; // wait
-use App\Http\Controllers\SocialAccountController; // wait
-use App\Http\Controllers\SubCategoryController;
-use App\Http\Controllers\TermsConditionController; // wait
-use App\Http\Controllers\OrganizationTermsConditionController; // wait
-use App\Http\Controllers\PrivacyPolicyController; // wait
-use App\Http\Controllers\PromoterController;
-use App\Http\Controllers\TransactionController;
-use App\Http\Controllers\UserController; // wait
-use App\Http\Controllers\WalletController;
-use App\Http\Controllers\HomePageController;
-use App\Http\Controllers\NewsletterController;
-use App\Http\Controllers\OrganizationReviewController;
-use App\Http\Controllers\PaymentController;
-use App\Http\Controllers\ReviewLikesCheckController;
-use App\Http\Controllers\SlideController;
-use App\Http\Controllers\SMSController;
-use App\Http\Controllers\TagController;
-use App\Http\Controllers\WithdrawRequestController;
-use App\Http\Controllers\OwnedCardController;
-use App\Http\Controllers\PromoterRatioController;
-use App\Http\Controllers\PromoterTrackingController;
-use App\Http\Controllers\PromotionActivityController;
-use App\Http\Controllers\ServiceCategoryController;
-use App\Http\Controllers\VariableDataController;
-use App\Http\Controllers\WebsiteVideoController;
-use App\Http\Controllers\ServiceTrackingController;
-use App\Http\Controllers\ServiceFormController;
-use App\Http\Controllers\ServiceFormFieldController;
-use App\Http\Controllers\ServiceFormSubmissionController;
-use App\Http\Controllers\ServiceOrderController;
-use App\Http\Controllers\ServicePageContactMessageController;
-use App\Http\Controllers\TempUploadController;
+use App\Http\Controllers\Content\AboutController; // wait
+use App\Http\Controllers\Services\ServicePageController;
+use App\Http\Controllers\Organizations\AppointmentController;
+use App\Http\Controllers\Blog\ArticleCategoryController; // wait
+use App\Http\Controllers\Blog\ArticleCommentController; // wait
+use App\Http\Controllers\Blog\ArticleController; // wait
+use App\Http\Controllers\Blog\ArticleInteractionsController; // wait
+use App\Http\Controllers\Auth\AuthController; // wait
+use App\Http\Controllers\Cards\CardCategoryController;
+use App\Http\Controllers\Cards\CardController;
+use App\Http\Controllers\Content\CategoryController; // wait
+use App\Http\Controllers\Messaging\ContactMessageController; // wait
+use App\Http\Controllers\Messaging\ConversationController; // wait
+use App\Http\Controllers\Marketing\CouponController;
+use App\Http\Controllers\Billing\CurrencyController;
+use App\Http\Controllers\Admin\DashboardMainPageController;
+use App\Http\Controllers\Users\FamilyMemberController;
+use App\Http\Controllers\Content\FooterLinkController; // wait
+use App\Http\Controllers\Content\KeywordController;
+use App\Http\Controllers\Content\MemberController; // wait
+use App\Http\Controllers\Messaging\MessageController;
+use App\Http\Controllers\Messaging\NotificationController; // wait
+use App\Http\Controllers\Organizations\OfferController;
+use App\Http\Controllers\Organizations\OrganizationController;
+use App\Http\Controllers\Organizations\OrganizationPrivacyPolicyController;
+use App\Http\Controllers\Content\QuestionAnswerController; // wait
+use App\Http\Controllers\Content\SocialAccountController; // wait
+use App\Http\Controllers\Content\SubCategoryController;
+use App\Http\Controllers\Content\TermsConditionController; // wait
+use App\Http\Controllers\Organizations\OrganizationTermsConditionController; // wait
+use App\Http\Controllers\Content\PrivacyPolicyController; // wait
+use App\Http\Controllers\Marketing\PromoterController;
+use App\Http\Controllers\Billing\TransactionController;
+use App\Http\Controllers\Users\UserController; // wait
+use App\Http\Controllers\Billing\WalletController;
+use App\Http\Controllers\Content\HomePageController;
+use App\Http\Controllers\Marketing\NewsletterController;
+use App\Http\Controllers\Organizations\OrganizationReviewController;
+use App\Http\Controllers\Billing\PaymentController;
+use App\Http\Controllers\Organizations\ReviewLikesCheckController;
+use App\Http\Controllers\Content\SlideController;
+use App\Http\Controllers\Messaging\SMSController;
+use App\Http\Controllers\Blog\TagController;
+use App\Http\Controllers\Billing\WithdrawRequestController;
+use App\Http\Controllers\Cards\OwnedCardController;
+use App\Http\Controllers\Marketing\PromoterRatioController;
+use App\Http\Controllers\Marketing\PromoterTrackingController;
+use App\Http\Controllers\Marketing\PromotionActivityController;
+use App\Http\Controllers\Services\ServiceCategoryController;
+use App\Http\Controllers\Content\VariableDataController;
+use App\Http\Controllers\Content\WebsiteVideoController;
+use App\Http\Controllers\Services\ServiceTrackingController;
+use App\Http\Controllers\Services\ServiceFormController;
+use App\Http\Controllers\Services\ServiceFormFieldController;
+use App\Http\Controllers\Services\ServiceFormSubmissionController;
+use App\Http\Controllers\Services\ServiceOrderController;
+use App\Http\Controllers\Services\ServicePageContactMessageController;
+use App\Http\Controllers\Services\TempUploadController;
 use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\TodoController;
+use App\Http\Controllers\Users\TodoController;
 
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------

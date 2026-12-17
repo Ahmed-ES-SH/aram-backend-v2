@@ -4,7 +4,7 @@ namespace App\Services\Services;
 
 use App\Services\Messaging\NotificationService;
 
-use App\Http\Requests\StoreServiceOrderRequest;
+use App\Http\Requests\Services\StoreServiceOrderRequest;
 use App\Models\Invoice;
 use App\Models\PromoterRatio;
 use App\Models\PromotionActivity;

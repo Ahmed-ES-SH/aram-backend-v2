@@ -45,3 +45,14 @@ function something()
 {
     // ..
 }
+
+/**
+ * Sign in with a real Sanctum token. Organizations aren't Authenticatable, so
+ * Sanctum::actingAs() can't take them; a token works for both account types.
+ */
+function actingAsAccount(Illuminate\Database\Eloquent\Model $account): Tests\TestCase
+{
+    app('auth')->forgetGuards();
+
+    return test()->withToken($account->createToken('test')->plainTextToken);
+}

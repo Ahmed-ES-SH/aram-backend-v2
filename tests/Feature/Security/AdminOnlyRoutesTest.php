@@ -1,0 +1,27 @@
+<?php
+
+use App\Models\User;
+
+dataset('admin-only routes', [
+    'list newsletters' => ['GET', '/api/newsletters'],
+    'create newsletter' => ['POST', '/api/newsletters'],
+    'send newsletter' => ['POST', '/api/newsletters/1/send'],
+    'delete newsletter' => ['DELETE', '/api/newsletters/1'],
+    'wallet deposit' => ['POST', '/api/wallet/deposit'],
+    'wallet add pending' => ['POST', '/api/wallet/add-pending'],
+    'wallet release pending' => ['POST', '/api/wallet/release-pending'],
+]);
+
+it('rejects guests on admin-only routes', function (string $method, string $uri) {
+    $this->json($method, $uri)->assertUnauthorized();
+})->with('admin-only routes');
+
+it('rejects regular users on admin-only routes', function (string $method, string $uri) {
+    actingAsAccount(User::factory()->create())->json($method, $uri)->assertForbidden();
+})->with('admin-only routes');
+
+it('lets an admin create a newsletter', function () {
+    actingAsAccount(User::factory()->create(['role' => 'admin']))
+        ->postJson('/api/newsletters', ['subject' => 'Monthly news', 'content' => 'Hello'])
+        ->assertSuccessful();
+});

@@ -5,12 +5,16 @@ namespace App\Providers;
 use App\Events\SubscriptionExpired;
 use App\Listeners\SendSubscriptionExpiredNotification;
 use Illuminate\Auth\Notifications\ResetPassword;
+use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\ServiceProvider;
 use League\Flysystem\Filesystem;
 use Masbug\Flysystem\GoogleDriveAdapter;
+use Pusher\Pusher;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -19,7 +23,16 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // One Pusher client for chat and notifications; tests swap it for a fake.
+        $this->app->singleton(Pusher::class, fn () => new Pusher(
+            config('broadcasting.connections.pusher.key'),
+            config('broadcasting.connections.pusher.secret'),
+            config('broadcasting.connections.pusher.app_id'),
+            [
+                'cluster' => config('broadcasting.connections.pusher.options.cluster'),
+                'useTLS' => config('broadcasting.connections.pusher.options.useTLS'),
+            ]
+        ));
     }
 
     /**
@@ -58,5 +71,24 @@ class AppServiceProvider extends ServiceProvider
             SubscriptionExpired::class,
             SendSubscriptionExpiredNotification::class
         );
+
+        $this->configureRateLimiting();
+    }
+
+    /**
+     * Sign-in and one-time-code routes are throttled per account and per IP,
+     * so a 5-digit code can't be guessed by retrying.
+     */
+    private function configureRateLimiting(): void
+    {
+        RateLimiter::for('login', fn (Request $request) => [
+            Limit::perMinute(5)->by('login:'.mb_strtolower((string) $request->input('login'))),
+            Limit::perMinute(20)->by('login-ip:'.$request->ip()),
+        ]);
+
+        RateLimiter::for('one-time-codes', fn (Request $request) => [
+            Limit::perMinute(5)->by('code:'.mb_strtolower((string) $request->input('email'))),
+            Limit::perMinute(20)->by('code-ip:'.$request->ip()),
+        ]);
     }
 }

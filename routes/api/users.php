@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\Route;
 
 //  verify email Routes ----------------
 
-Route::post('/send-verify-email', [UserController::class, 'sendVerifyEmail']);
+Route::post('/send-verify-email', [UserController::class, 'sendVerifyEmail'])->middleware('throttle:one-time-codes');
 Route::get('/verify-email/{id}', [UserController::class, 'verifyEmail']);
 Route::post('/register', [UserController::class, 'store']);
 

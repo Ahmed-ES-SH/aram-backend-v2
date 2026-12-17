@@ -55,7 +55,7 @@ php artisan route:list
 The approved plan has 5 phases, one PR each:
 
 1. **Repo cleanup:** done (PR #1). Dumps, backups and media untracked; translations in `lang/`; seed data in `database/data/`; coding rules added.
-2. **Database:** fix migration file names so they sort correctly, merge the `ServicePageSeeder_1..8` seeders, split seeders into `database/seeders/Core` and `database/seeders/Demo`.
+2. **Database:** done in the Phase 2 PR. Migration names sort correctly (production runs `php artisan migrations:rename-legacy` once before `migrate`); service pages are built from `database/data/service_pages/*.php`; seeders are split into `database/seeders/Core` (reference data and site content) and `database/seeders/Demo` (fake users and activity).
 3. **Services and support:** move `app/Http/Services` to `app/Services/{Domain}`, and `app/Helpers` plus `app/Http/Traits` to `app/Support`.
 4. **HTTP layer:** move Controllers, Requests and Resources into domain folders and split `routes/api.php` into `routes/api/{domain}.php`.
 5. **Naming and duplicates:** fix typo'd class names and remove duplicate code.
@@ -68,9 +68,9 @@ Domains: Auth, Users, Organizations, Cards, Billing, Marketing, Services, Blog, 
 
 Check each against the code before relying on it. Remove an item here in the PR that fixes it.
 
-- `php artisan migrate:fresh` fails on an empty database. Some migration names are not zero-padded (`2025_5_*`, `2025_8_*`, `2025_9_*`) and one has a 9-digit time part (`2026_10_27_444440407_create_referrals_table.php`), so tables are created before the tables they reference. This also blocks the Pest suite. Fixed in Phase 2.
 - Payments (to fix with the Stripe work): the callback fulfills orders from client-sent parameters without checking with the gateway; the webhook route sits behind `auth:sanctum`, so the gateway cannot reach it; prices and totals come from the request; outgoing HTTP calls set `verify => false`; `ProcessPaymentJob` has no `deal_service` case.
 - `env()` is called outside `config/` in 17 files under `app/` and `database/seeders/`.
 - `vendor/bin/pint --test` fails on most files. Format only the files you touch.
 - Duplicates: Breeze auth controllers and `routes/auth.php` exist beside the custom `AuthController`; `NewsletterEmail` and `NewsletterMail` overlap.
-- Seeders point at images in `public/images`, which are no longer in git, so a fresh clone shows broken images.
+- `db:seed` stops on a fresh clone: 8 seeders (for example `Core/SlideSeeder` and `Core/CategorySeeder`) pick a random file from a `public/images/*` folder, and those folders are empty since media left git. Copy `public/images` from the server first.
+- `Demo/UsersSeeder` creates users, some with admin roles, all with the password `asd`. `DatabaseSeeder` skips Demo in production; keep it that way.

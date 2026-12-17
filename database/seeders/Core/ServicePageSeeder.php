@@ -67,20 +67,8 @@ class ServicePageSeeder extends Seeder
         $pageKey = ['service_page_id' => $page->id];
 
         ServicePageHeroSection::create($pageKey + $data['hero']);
-
-        $problemItems = $data['problem']['items'];
-        unset($data['problem']['items']);
-        $problem = ServicePageProblemSection::create($pageKey + $data['problem']);
-        foreach ($problemItems as $item) {
-            ServicePageProblemItem::create(['problem_section_id' => $problem->id] + $item);
-        }
-
-        $features = $data['solution']['features'];
-        unset($data['solution']['features']);
-        $solution = ServicePageSolutionSection::create($pageKey + $data['solution']);
-        foreach ($features as $feature) {
-            ServicePageSolutionFeature::create(['solution_section_id' => $solution->id] + $feature);
-        }
+        $this->seedProblemSection($pageKey, $data['problem']);
+        $this->seedSolutionSection($pageKey, $data['solution']);
 
         foreach ($data['gallery'] as $image) {
             ServicePageGalleryImage::create($pageKey + $image);
@@ -93,5 +81,35 @@ class ServicePageSeeder extends Seeder
         }
 
         ServicePageCtaSection::create($pageKey + $data['cta']);
+    }
+
+    /**
+     * @param  array{service_page_id: int}  $pageKey
+     * @param  array<string, mixed>  $section
+     */
+    private function seedProblemSection(array $pageKey, array $section): void
+    {
+        $items = $section['items'];
+        unset($section['items']);
+
+        $problem = ServicePageProblemSection::create($pageKey + $section);
+        foreach ($items as $item) {
+            ServicePageProblemItem::create(['problem_section_id' => $problem->id] + $item);
+        }
+    }
+
+    /**
+     * @param  array{service_page_id: int}  $pageKey
+     * @param  array<string, mixed>  $section
+     */
+    private function seedSolutionSection(array $pageKey, array $section): void
+    {
+        $features = $section['features'];
+        unset($section['features']);
+
+        $solution = ServicePageSolutionSection::create($pageKey + $section);
+        foreach ($features as $feature) {
+            ServicePageSolutionFeature::create(['solution_section_id' => $solution->id] + $feature);
+        }
     }
 }

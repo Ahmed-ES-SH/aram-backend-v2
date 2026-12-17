@@ -34,25 +34,28 @@ final class RenameLegacyMigrations extends Command
 
         DB::transaction(function () use ($table, $isDryRun): void {
             foreach (self::RENAMES as $oldName => $newName) {
-                $isRecorded = DB::table($table)->where('migration', $oldName)->exists();
-
-                if (! $isRecorded) {
-                    $this->line("Skipped {$oldName}: not in the {$table} table.");
-
-                    continue;
-                }
-
-                if ($isDryRun) {
-                    $this->line("Would rename {$oldName} to {$newName}.");
-
-                    continue;
-                }
-
-                DB::table($table)->where('migration', $oldName)->update(['migration' => $newName]);
-                $this->info("Renamed {$oldName} to {$newName}.");
+                $this->renameMigration($table, $oldName, $newName, $isDryRun);
             }
         });
 
         return self::SUCCESS;
+    }
+
+    private function renameMigration(string $table, string $oldName, string $newName, bool $isDryRun): void
+    {
+        if (! DB::table($table)->where('migration', $oldName)->exists()) {
+            $this->line("Skipped {$oldName}: not in the {$table} table.");
+
+            return;
+        }
+
+        if ($isDryRun) {
+            $this->line("Would rename {$oldName} to {$newName}.");
+
+            return;
+        }
+
+        DB::table($table)->where('migration', $oldName)->update(['migration' => $newName]);
+        $this->info("Renamed {$oldName} to {$newName}.");
     }
 }

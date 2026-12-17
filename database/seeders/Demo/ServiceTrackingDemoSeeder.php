@@ -39,27 +39,33 @@ class ServiceTrackingDemoSeeder extends Seeder
 
             foreach ($data['demo']['trackings'] as $tracking) {
                 $owner = $owners[$tracking['owner']];
-                if (! $owner) {
-                    continue;
-                }
-
-                $files = $tracking['files'] ?? [];
-                unset($tracking['owner'], $tracking['files']);
-
-                $record = ServiceTracking::create([
-                    'service_id' => $page->id,
-                    'user_id' => $owner->id,
-                    'user_type' => $owner instanceof User ? 'user' : 'organization',
-                ] + $tracking);
-
-                foreach ($files as $file) {
-                    $this->seedFile($record, $file['url'], $file['name']);
+                if ($owner) {
+                    $this->seedTracking($page, $owner, $tracking);
                 }
             }
 
             foreach ($data['demo']['contact_messages'] as $message) {
                 ServicePageContactMessage::create(['service_page_id' => $page->id] + $message);
             }
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $tracking
+     */
+    private function seedTracking(ServicePage $page, User|Organization $owner, array $tracking): void
+    {
+        $files = $tracking['files'] ?? [];
+        unset($tracking['owner'], $tracking['files']);
+
+        $record = ServiceTracking::create([
+            'service_id' => $page->id,
+            'user_id' => $owner->id,
+            'user_type' => $owner instanceof User ? 'user' : 'organization',
+        ] + $tracking);
+
+        foreach ($files as $file) {
+            $this->seedFile($record, $file['url'], $file['name']);
         }
     }
 

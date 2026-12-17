@@ -3,7 +3,7 @@
 namespace App\Listeners;
 
 use App\Events\SubscriptionExpired;
-use App\Http\Services\NotificationService;
+use App\Services\Messaging\NotificationService;
 use App\Models\ServiceOrder;
 use App\Models\User;
 use Illuminate\Contracts\Queue\ShouldQueue;

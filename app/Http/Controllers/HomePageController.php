@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers;
 
-use App\Http\Services\ImageService;
-use App\Http\Traits\ApiResponse;
+use App\Services\Media\ImageService;
+use App\Support\Http\ApiResponse;
 use App\Models\HomePage;
 use App\Models\WebsiteVideo;
 use Exception;

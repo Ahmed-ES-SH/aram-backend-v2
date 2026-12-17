@@ -10,7 +10,7 @@ Read this file at the start of every session. It holds what an agent needs to wo
 - Search: Laravel Scout. The driver comes from `SCOUT_DRIVER` (the config default is `algolia`; the Meilisearch client is installed).
 - Realtime: Pusher (`pusher/pusher-php-server`).
 - Backups: `spatie/laravel-backup`, written to the `google` disk.
-- Payments: currently Thawani (Oman), in `app/Http/Services/ThawaniService.php` and `PaymentService.php`. It is being replaced by Stripe (see "Refactor status").
+- Payments: currently Thawani (Oman), in `app/Services/Billing/ThawaniService.php` and `PaymentService.php`. It is being replaced by Stripe (see "Refactor status").
 - Route middleware aliases (in `bootstrap/app.php`): `checkAdmin` for admin routes and `check.api.key` for API-key routes. All routes are in `routes/api.php` (about 400 route lines) for now.
 
 ## Working rules for agents
@@ -55,8 +55,8 @@ php artisan route:list
 The approved plan has 5 phases, one PR each:
 
 1. **Repo cleanup:** done (PR #1). Dumps, backups and media untracked; translations in `lang/`; seed data in `database/data/`; coding rules added.
-2. **Database:** done in the Phase 2 PR. Migration names sort correctly (production runs `php artisan migrations:rename-legacy` once before `migrate`); service pages are built from `database/data/service_pages/*.php`; seeders are split into `database/seeders/Core` (reference data and site content) and `database/seeders/Demo` (fake users and activity).
-3. **Services and support:** move `app/Http/Services` to `app/Services/{Domain}`, and `app/Helpers` plus `app/Http/Traits` to `app/Support`.
+2. **Database:** done (PR #3). Migration names sort correctly (production runs `php artisan migrations:rename-legacy` once before `migrate`); service pages are built from `database/data/service_pages/*.php`; seeders are split into `database/seeders/Core` (reference data and site content) and `database/seeders/Demo` (fake users and activity).
+3. **Services and support:** done in the Phase 3 PR. Services live in `app/Services/{Billing,Marketing,Media,Messaging,Organizations,Services}`; the `ApiResponse` trait is in `app/Support/Http` and `TextNormalizer` in `app/Support/Helpers`. `Media` holds `ImageService`, which every domain uses for uploads. Put new services in the matching domain folder.
 4. **HTTP layer:** move Controllers, Requests and Resources into domain folders and split `routes/api.php` into `routes/api/{domain}.php`.
 5. **Naming and duplicates:** fix typo'd class names and remove duplicate code.
 

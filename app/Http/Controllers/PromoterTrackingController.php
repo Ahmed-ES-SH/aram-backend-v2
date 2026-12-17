@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use App\Http\Traits\ApiResponse;
+use App\Support\Http\ApiResponse;
 use App\Models\Promoter;
 use App\Models\PromotionActivity;
 use Illuminate\Http\Request;

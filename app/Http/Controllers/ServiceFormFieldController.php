@@ -4,7 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\StoreServiceFormFieldRequest;
 use App\Http\Requests\UpdateServiceFormFieldRequest;
-use App\Http\Traits\ApiResponse;
+use App\Support\Http\ApiResponse;
 use App\Models\ServiceForm;
 use App\Models\ServiceFormField;
 use Exception;

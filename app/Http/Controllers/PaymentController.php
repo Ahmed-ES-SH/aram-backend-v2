@@ -3,12 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Models\Invoice;
-use App\Http\Services\PaymentService;
-use App\Http\Services\ProcessBookPaymentService;
-use App\Http\Services\ProcessCardsPaymentService;
-use App\Http\Services\ProcessServiceDealPayment;
-use App\Http\Services\ProcessServicePayment;
-use App\Http\Traits\ApiResponse;
+use App\Services\Billing\PaymentService;
+use App\Services\Billing\ProcessBookPaymentService;
+use App\Services\Billing\ProcessCardsPaymentService;
+use App\Services\Billing\ProcessServiceDealPayment;
+use App\Services\Billing\ProcessServicePayment;
+use App\Support\Http\ApiResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use App\Jobs\ProcessPaymentJob;

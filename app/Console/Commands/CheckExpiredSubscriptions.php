@@ -3,7 +3,7 @@
 namespace App\Console\Commands;
 
 use Illuminate\Console\Command;
-use App\Http\Services\SubscriptionService;
+use App\Services\Organizations\SubscriptionService;
 
 class CheckExpiredSubscriptions extends Command
 {

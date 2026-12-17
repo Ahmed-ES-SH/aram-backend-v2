@@ -2,7 +2,7 @@
 
 namespace App\Models;
 
-use App\Helpers\TextNormalizer;
+use App\Support\Helpers\TextNormalizer;
 use Illuminate\Database\Eloquent\Model;
 
 class Promoter extends Model

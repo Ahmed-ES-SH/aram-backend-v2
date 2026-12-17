@@ -187,11 +187,11 @@ class AuthController extends Controller
 
     public function sendOTP(Request $request)
     {
-        try {
-            $request->validate([
-                'email' => 'required|email|exists:users,email',
-            ]);
+        $request->validate([
+            'email' => 'required|email|exists:users,email',
+        ]);
 
+        try {
             $email = $request->email;
             $otp = $this->generateOTP();
 

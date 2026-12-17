@@ -63,6 +63,7 @@ it('refuses another account\'s order and its tracking', function (string $uri) {
     actingAsAccount($owner)->getJson($uri)->assertOk();
 })->with([
     'order' => '/api/user-service-orders/{order}',
+    // Regression: until 2026-12-17 this route queried a missing order_id column and always failed.
     'tracking by order' => '/api/tracking-by-order/{order}',
     'tracking by invoice' => '/api/tracking-by-invoice/{invoice}',
 ]);

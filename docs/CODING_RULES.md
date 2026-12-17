@@ -99,7 +99,8 @@ final class InvoiceController extends Controller
 
 - No queries, no `DB::transaction`, no file handling and no external HTTP calls inside a Controller.
 - Use route model binding instead of `Model::find($id)` with a manual 404.
-- Authorize with Policies (`$this->authorize()` or the `can` middleware), never with inline `if ($user->role === ...)` checks.
+- Authorize with Policies (`$this->authorize()` or the `can` middleware), never with inline `if ($user->role === ...)` checks. Routes that accept both user and organization tokens use `App\Support\Auth\AccountAccess` (`owns`, `canManage`, `isAdmin`), so one owner check covers both account types. `Organization` is not an `Authenticatable` model, so helpers such as `Sanctum::actingAs()` refuse it.
+- Take the acting account from `$request->user()`. Never trust a `user_id`, `organization_id` or account type sent in the body or URL to decide who is acting.
 - Return Resources, never raw Models or arrays built by hand.
 - Use resource controllers (`index`, `store`, `show`, `update`, `destroy`). A non-CRUD action gets a single-action controller with `__invoke`.
 
@@ -300,7 +301,8 @@ app/Models/StripeEvent.php
 **Security:**
 
 - Never disable TLS verification (`verify => false`). Set explicit `timeout()` and `retry()` on every outgoing HTTP call.
-- Every model action is authorized through a Policy.
+- Every model action is authorized through a Policy or `AccountAccess`.
+- Sign-in and one-time-code routes use the `login` and `one-time-codes` rate limiters from `AppServiceProvider`.
 - Use `lockForUpdate()` inside a transaction for anything that changes money, stock or a status that must change once.
 - Never build SQL with string concatenation. Use the query builder or bindings.
 - Hash passwords with `Hash::make()`, and never log passwords, tokens or card data.

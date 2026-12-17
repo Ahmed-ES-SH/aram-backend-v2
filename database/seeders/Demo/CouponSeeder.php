@@ -4,12 +4,15 @@ namespace Database\Seeders\Demo;
 
 use App\Models\Coupon;
 use App\Models\CouponCategory;
+use Database\Seeders\Concerns\PicksSeedImage;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class CouponSeeder extends Seeder
 {
+    use PicksSeedImage;
+
     /**
      * Run the database seeds.
      */
@@ -142,8 +145,8 @@ class CouponSeeder extends Seeder
         ];
 
         foreach ($coupons as $couponData) {
-            $randomImages = collect($imagesArray)->random(1)->values();
-            $mainImageUrl = env('BACK_END_URL').'/'.$relativePath.'/'.$randomImages[0];
+            $randomImage = $this->randomImageName($imagesArray);
+            $mainImageUrl = env('BACK_END_URL').'/'.$relativePath.'/'.$randomImage;
 
             $coupon = Coupon::create([
                 'code' => $couponData['code'].'_'.strtoupper(Str::random(5)),

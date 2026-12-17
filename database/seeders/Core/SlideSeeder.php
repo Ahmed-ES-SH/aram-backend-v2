@@ -16,15 +16,6 @@ class SlideSeeder extends Seeder
         DB::statement('SET FOREIGN_KEY_CHECKS = 0;');
         DB::table('slides')->truncate();
 
-        $path = 'images/slides'; // Folder inside public
-        $fullpath = public_path($path);
-
-        // Get images from public/images/users
-        $images = scandir($fullpath);
-        $imagesArray = array_filter($images, function ($image) {
-            return in_array(pathinfo($image, PATHINFO_EXTENSION), ['jpg', 'jpeg', 'png', 'gif', 'webp']);
-        });
-
         $slides = [
             [
                 'title' => json_encode([
@@ -81,7 +72,6 @@ class SlideSeeder extends Seeder
         ];
 
         foreach ($slides as $index => $slide) {
-            $randomImage = $imagesArray[array_rand($imagesArray)];
             // Direct public URL (no Storage facade)
             $imageUrl = env('BACK_END_URL').'/images/slides'.'/slide-'.($index + 1).'.png';
 

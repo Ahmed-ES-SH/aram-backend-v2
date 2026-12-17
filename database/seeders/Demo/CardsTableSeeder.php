@@ -5,11 +5,14 @@ namespace Database\Seeders\Demo;
 use App\Models\Card;
 use App\Models\CardBenefit;
 use App\Models\Keyword;
+use Database\Seeders\Concerns\PicksSeedImage;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
 class CardsTableSeeder extends Seeder
 {
+    use PicksSeedImage;
+
     /**
      * Run the database seeds.
      */
@@ -154,9 +157,9 @@ class CardsTableSeeder extends Seeder
         foreach ($cardsData as $card) {
             $maxOrder = Card::max('order') ?? 0;
 
-            $randomImages = collect($imagesArray)->random(1)->values();
+            $randomImage = $this->randomImageName($imagesArray);
             // الصورة الرئيسية (الأولى فقط)
-            $mainImageUrl = env('BACK_END_URL').'/'.$relativePath.'/'.$randomImages[0];
+            $mainImageUrl = env('BACK_END_URL').'/'.$relativePath.'/'.$randomImage;
             $priceBefore = rand(50, 200);
             $priceAfter = rand(20, $priceBefore - 5);
 

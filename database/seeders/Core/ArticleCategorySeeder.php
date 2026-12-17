@@ -2,11 +2,14 @@
 
 namespace Database\Seeders\Core;
 
+use Database\Seeders\Concerns\PicksSeedImage;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
 class ArticleCategorySeeder extends Seeder
 {
+    use PicksSeedImage;
+
     /**
      * Run the database seeds.
      */
@@ -120,7 +123,7 @@ class ArticleCategorySeeder extends Seeder
             ],
         ];
         foreach ($categories as $cat) {
-            $imageuser = $imagesarray[array_rand($imagesarray)];
+            $imageuser = $this->randomImageName($imagesarray);
             // $imageurl = $urlimage . '/' . 'public/'  . $path . '/' . $imageuser;
             $imageurl = $urlimage.'/'.$path.'/'.$imageuser;
             DB::table('article_categories')->insert([

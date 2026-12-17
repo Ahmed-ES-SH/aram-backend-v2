@@ -2,11 +2,14 @@
 
 namespace Database\Seeders\Core;
 
+use Database\Seeders\Concerns\PicksSeedImage;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
 class SubCategorySeeder extends Seeder
 {
+    use PicksSeedImage;
+
     /**
      * Run the database seeds.
      */
@@ -49,7 +52,7 @@ class SubCategorySeeder extends Seeder
         ];
 
         foreach ($categories as $cat) {
-            $imageuser = $imagesarray[array_rand($imagesarray)];
+            $imageuser = $this->randomImageName($imagesarray);
             $imageurl = $urlimage.'/'.$path.'/'.$imageuser;
             $bgColor = '#'.strtoupper(dechex(rand(0x000000, 0xFFFFFF)));
 

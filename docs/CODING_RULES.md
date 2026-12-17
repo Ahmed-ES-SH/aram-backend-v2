@@ -270,24 +270,26 @@ An order is never fulfilled because the browser came back to a success URL. It i
 app/Services/Billing/Contracts/PaymentGateway.php
 app/Services/Billing/StripeGateway.php
 app/Services/Billing/CheckoutService.php
+app/Services/Billing/Checkout/CartBuilder.php
+app/Support/Billing/Money.php
 app/Http/Controllers/Billing/CheckoutController.php
 app/Http/Controllers/Billing/StripeWebhookController.php
 app/Jobs/Billing/FulfillInvoiceJob.php
 app/Models/StripeEvent.php
 ```
 
-1. The client sends only item IDs, quantities and an optional promo code. `CheckoutService` loads prices from the database and computes the total.
-2. The server creates a pending invoice, then a Stripe Checkout Session through the `PaymentGateway` contract, with the invoice ID in `metadata`.
-3. The client is redirected to Stripe. The success page only shows “processing” and polls the invoice status.
+1. The client sends only item IDs, quantities and an optional referral code (`ref_code`). `CartBuilder` loads prices from the database, and `CheckoutService` computes the total.
+2. The server creates a pending invoice, then a Stripe Checkout Session through the `PaymentGateway` contract, with the invoice number in `metadata`.
+3. The client is redirected to Stripe. The success page only shows “processing” and polls `GET /api/payment/invoices/{invoiceNumber}/status`.
 4. `StripeWebhookController` verifies the signature with `Webhook::constructEvent()` using the webhook secret. An invalid signature returns 400.
-5. The event ID is stored in a `stripe_events` table with a unique `event_id`. A duplicate event is acknowledged and ignored.
+5. The event ID is stored in a `stripe_events` table with a unique `event_id`, in the same transaction that handles the event. A duplicate event is acknowledged and ignored.
 6. On `checkout.session.completed` (when paid) or `checkout.session.async_payment_succeeded`, the controller dispatches `FulfillInvoiceJob`. The job locks the invoice with `lockForUpdate()`, checks it is still pending and that the amount matches, then fulfills it once.
 
-- Amounts are integers in the smallest currency unit. Never use floats for money. Check Stripe’s rules for OMR, which has three decimals, before going live.
-- Keys live in `config/services.php` under `stripe.key`, `stripe.secret` and `stripe.webhook_secret`, read from env only there.
+- Amounts are integers in the smallest currency unit. Never use floats for money. `Money::toMinor()` converts a stored price; OMR has three decimals, and Stripe accepts only amounts whose last digit is 0.
+- Keys live in `config/services.php` under `stripe.secret`, `stripe.webhook_secret` and `stripe.currency`, read from env only there.
 - Return 200 to Stripe quickly. Heavy work happens in the queued job.
-- Test with `stripe listen --forward-to` locally and with faked gateway calls in Pest.
-- After Stripe is live, remove `ThawaniService`, the `/payment/callback` route and all `THAWANI_*` env keys.
+- Test with `stripe listen --forward-to` locally and in Pest with `Tests\Support\FakeStripeHttpClient` in place of Stripe's HTTP client.
+- After Stripe is live, remove `ThawaniService`, `PaymentService`, `PaymentController`, `PaymentDTO`, `ProcessPaymentJob` and the `THAWANI_*` env keys.
 
 ## Security, config & files
 

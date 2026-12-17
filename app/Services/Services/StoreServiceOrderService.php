@@ -158,8 +158,8 @@ class StoreServiceOrderService
                 'owner_id' => $data['user_id'],
                 'owner_type' => $data['user_type'],
                 'status' => 'pending',
-                'currency' => 'OMR',
-                'payment_method' => 'thawani',
+                'currency' => strtoupper(config('services.stripe.currency')),
+                'payment_method' => 'stripe',
             ]);
 
             $order->update([

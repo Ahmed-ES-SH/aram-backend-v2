@@ -2,7 +2,6 @@
 
 namespace App\Services\Marketing;
 
-use App\DTOs\PaymentDTO;
 use App\Models\Organization;
 use App\Models\Promoter;
 use App\Models\PromotionActivity;
@@ -12,14 +11,6 @@ use App\Support\Auth\AccountAccess;
 
 class PromotionService
 {
-    public function process(PaymentDTO $dto, ProvisionalData $provisionalData): void
-    {
-        if ($dto->refCode) {
-            $member = $dto->accountType === 'organization' ? Organization::find($dto->userId) : User::find($dto->userId);
-            $this->recordPurchase($dto->refCode, $provisionalData, $member, ['country' => $dto->country, 'device_type' => $dto->deviceType]);
-        }
-    }
-
     /**
      * Log a purchase made with a promoter's referral code and link it to the pending payment,
      * so the promoter is credited once the payment is confirmed.

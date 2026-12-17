@@ -208,7 +208,7 @@ enum PaymentType: string
 }
 ```
 
-Then use `Rule::enum(PaymentType::class)` in validation and `match` on the enum in logic, so a missing case (like the missing `deal_service` branch in `ProcessPaymentJob`) fails loudly.
+Then use `Rule::enum(PaymentType::class)` in validation and `match` on the enum in logic, so a missing case (such as a forgotten `deal_service` branch) fails loudly.
 
 ## Models & database
 
@@ -289,7 +289,6 @@ app/Models/StripeEvent.php
 - Keys live in `config/services.php` under `stripe.secret`, `stripe.webhook_secret` and `stripe.currency`, read from env only there.
 - Return 200 to Stripe quickly. Heavy work happens in the queued job.
 - Test with `stripe listen --forward-to` locally and in Pest with `Tests\Support\FakeStripeHttpClient` in place of Stripe's HTTP client.
-- After Stripe is live, remove `ThawaniService`, `PaymentService`, `PaymentController`, `PaymentDTO`, `ProcessPaymentJob` and the `THAWANI_*` env keys.
 
 ## Security, config & files
 

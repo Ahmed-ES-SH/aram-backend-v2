@@ -6,8 +6,10 @@ use App\Http\Controllers\Controller;
 use App\Jobs\Billing\FulfillInvoiceJob;
 use App\Models\Invoice;
 use App\Models\StripeEvent;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Stripe\Checkout\Session;
 use Stripe\Event;
 use Stripe\Exception\SignatureVerificationException;
@@ -28,8 +30,14 @@ class StripeWebhookController extends Controller
             return response()->json(['message' => 'Invalid signature'], 400);
         }
 
-        if (StripeEvent::recordFirstDelivery($event->id, $event->type)) {
-            $this->handle($event);
+        try {
+            // One transaction, so a failure leaves no record and Stripe's retry gets handled.
+            DB::transaction(function () use ($event) {
+                StripeEvent::create(['event_id' => $event->id, 'type' => $event->type]);
+                $this->handle($event);
+            });
+        } catch (UniqueConstraintViolationException) {
+            // Stripe retries deliveries; this event was already handled.
         }
 
         return response()->json(['received' => true]);

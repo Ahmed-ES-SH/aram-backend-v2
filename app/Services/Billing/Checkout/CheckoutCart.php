@@ -24,6 +24,11 @@ final class CheckoutCart
         public readonly ?array $newServiceOrder = null,
     ) {}
 
+    public function withDiscount(int $discountMinor, string $refCode): self
+    {
+        return new self($this->dataType, $this->currency, $this->lines, $this->items, $discountMinor, $refCode, $this->existingOrderId, $this->newServiceOrder);
+    }
+
     public function subtotalMinor(): int
     {
         return array_sum(array_map(fn (CartLine $line) => $line->totalMinor(), $this->lines));

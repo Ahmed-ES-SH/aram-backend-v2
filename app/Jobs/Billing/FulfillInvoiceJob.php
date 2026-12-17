@@ -39,7 +39,13 @@ class FulfillInvoiceJob implements ShouldQueue
             // The lock makes a second delivery of the same payment wait, then see 'paid' and stop.
             $invoice = Invoice::where('invoice_number', $this->invoiceNumber)->lockForUpdate()->first();
 
-            if (! $invoice || $invoice->status === 'paid' || ! $this->paidInFull($invoice)) {
+            if (! $invoice || $invoice->status === 'paid') {
+                return;
+            }
+
+            if (! $this->paidInFull($invoice)) {
+                $this->reportMismatch($invoice);
+
                 return;
             }
 
@@ -53,32 +59,31 @@ class FulfillInvoiceJob implements ShouldQueue
 
     private function paidInFull(Invoice $invoice): bool
     {
-        $matches = $invoice->amount_minor === $this->amountPaid
+        return $invoice->amount_minor === $this->amountPaid
             && strtolower($invoice->currency) === strtolower($this->currency);
+    }
 
-        if (! $matches) {
-            Log::critical('Payment amount does not match the invoice; not fulfilling.', [
-                'invoice' => $this->invoiceNumber,
-                'expected' => [$invoice->amount_minor, $invoice->currency],
-                'paid' => [$this->amountPaid, $this->currency],
-            ]);
-        }
-
-        return $matches;
+    private function reportMismatch(Invoice $invoice): void
+    {
+        Log::critical('Payment amount does not match the invoice; not fulfilling.', [
+            'invoice' => $this->invoiceNumber,
+            'expected' => [$invoice->amount_minor, $invoice->currency],
+            'paid' => [$this->amountPaid, $this->currency],
+        ]);
     }
 
     private function deliver(Invoice $invoice): void
     {
-        $data = [
+        $paymentRef = [
             'invoice_number' => $invoice->invoice_number,
             'provisionalData_id' => ProvisionalData::where('payment_id', $invoice->invoice_number)->value('uniqueId'),
         ];
 
         match ($invoice->invoice_type) {
-            'cards' => app(ProcessCardsPaymentService::class)->processCardsPayment($data),
-            'book' => app(ProcessBookPaymentService::class)->processBookPayment($data),
-            'service' => app(ProcessServicePayment::class)->processServicePayment($data),
-            'deal_service' => app(ProcessServiceDealPayment::class)->processServiceDealPayment($data),
+            'cards' => app(ProcessCardsPaymentService::class)->processCardsPayment($paymentRef),
+            'book' => app(ProcessBookPaymentService::class)->processBookPayment($paymentRef),
+            'service' => app(ProcessServicePayment::class)->processServicePayment($paymentRef),
+            'deal_service' => app(ProcessServiceDealPayment::class)->processServiceDealPayment($paymentRef),
         };
     }
 }

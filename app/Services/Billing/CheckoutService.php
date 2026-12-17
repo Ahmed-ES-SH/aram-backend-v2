@@ -61,20 +61,7 @@ class CheckoutService
 
     private function recordPendingPurchase(CheckoutCart $cart, array $input, User|Organization $payer): Invoice
     {
-        $invoice = Invoice::create([
-            'invoice_number' => (string) Str::uuid(),
-            'total_invoice' => Money::toMajor($cart->totalMinor(), $cart->currency),
-            'amount_minor' => $cart->totalMinor(),
-            'before_discount' => $cart->discountMinor > 0 ? Money::toMajor($cart->subtotalMinor(), $cart->currency) : null,
-            'discount' => $cart->discountMinor > 0 ? Money::toMajor($cart->discountMinor, $cart->currency) : null,
-            'invoice_type' => $cart->dataType,
-            'owner_id' => $payer->id,
-            'owner_type' => AccountAccess::type($payer),
-            'status' => 'pending',
-            'currency' => strtoupper($cart->currency),
-            'payment_method' => 'stripe',
-            'ref_code' => $cart->refCode,
-        ]);
+        $invoice = $this->createInvoice($cart, $payer);
 
         $orderId = $cart->existingOrderId ?? $this->createServiceOrder($cart, $invoice, $input['files'] ?? []);
         $provisional = $this->createProvisionalData($cart, $invoice, $orderId, $input);
@@ -84,6 +71,26 @@ class CheckoutService
         }
 
         return $invoice;
+    }
+
+    private function createInvoice(CheckoutCart $cart, User|Organization $payer): Invoice
+    {
+        $discounted = $cart->discountMinor > 0;
+
+        return Invoice::create([
+            'invoice_number' => (string) Str::uuid(),
+            'total_invoice' => Money::toMajor($cart->totalMinor(), $cart->currency),
+            'amount_minor' => $cart->totalMinor(),
+            'before_discount' => $discounted ? Money::toMajor($cart->subtotalMinor(), $cart->currency) : null,
+            'discount' => $discounted ? Money::toMajor($cart->discountMinor, $cart->currency) : null,
+            'invoice_type' => $cart->dataType,
+            'owner_id' => $payer->id,
+            'owner_type' => AccountAccess::type($payer),
+            'status' => 'pending',
+            'currency' => strtoupper($cart->currency),
+            'payment_method' => 'stripe',
+            'ref_code' => $cart->refCode,
+        ]);
     }
 
     private function createServiceOrder(CheckoutCart $cart, Invoice $invoice, array $files): ?int

@@ -110,13 +110,13 @@ class CartBuilder
         $promoter = $refCode ? Promoter::where('referral_code', $refCode)->where('status', 'active')->first() : null;
 
         if (! $promoter) {
-            return new CheckoutCart($cart->dataType, $cart->currency, $cart->lines, $cart->items, 0, null, $cart->existingOrderId, $cart->newServiceOrder);
+            return $cart;
         }
 
         // discount_percentage has two decimals, so read it as basis points to stay in integers.
         $basisPoints = Money::toMinor($promoter->discount_percentage, 'usd');
         $discount = Money::roundDown(intdiv($cart->subtotalMinor() * $basisPoints, 10000), $cart->currency);
 
-        return new CheckoutCart($cart->dataType, $cart->currency, $cart->lines, $cart->items, $discount, $refCode, $cart->existingOrderId, $cart->newServiceOrder);
+        return $cart->withDiscount($discount, $refCode);
     }
 }

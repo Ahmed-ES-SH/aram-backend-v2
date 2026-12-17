@@ -12,7 +12,7 @@ final class Money
 
     private const ZERO_DECIMAL = ['bif', 'clp', 'djf', 'gnf', 'jpy', 'kmf', 'krw', 'mga', 'pyg', 'rwf', 'ugx', 'vnd', 'vuv', 'xaf', 'xof', 'xpf'];
 
-    public static function decimals(string $currency): int
+    private static function decimals(string $currency): int
     {
         $currency = strtolower($currency);
 

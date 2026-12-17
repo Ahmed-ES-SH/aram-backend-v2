@@ -76,7 +76,6 @@ Route::middleware(['auth:sanctum'])->group(function () {
     //  Organizations Routes ------------------
 
     Route::controller(OrganizationController::class)->group(function () {
-        Route::post('/add-organization', 'store');
         Route::post('/update-organization/{id}', 'update');
         Route::post('/ckeck-organization-password/{id}', 'checkOrgPassword');
         Route::delete('/delete-organization/{id}', 'destroy');
@@ -99,6 +98,7 @@ Route::middleware(['auth:sanctum', 'checkAdmin'])->group(function () {
     //  Organizations Routes ------------------
 
     Route::controller(OrganizationController::class)->group(function () {
+        Route::post('/add-organization', 'store');
         Route::get('/dashboard/organizations', 'index');
         Route::get('/dashboard/organizations-table', 'OrganizationsForSelectionTable');
         Route::get('/dashboard/organizations-ids', 'getOrganizationsIds');

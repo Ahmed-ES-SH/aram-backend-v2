@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Blog;
 
 use App\Http\Requests\BaseFormRequest;
+use App\Support\Auth\AccountAccess;
 
 class StoreArticleComment extends BaseFormRequest
 {
@@ -11,7 +12,7 @@ class StoreArticleComment extends BaseFormRequest
      */
     public function authorize(): bool
     {
-        return true;
+        return AccountAccess::type($this->user()) === 'user';
     }
 
     /**
@@ -23,7 +24,6 @@ class StoreArticleComment extends BaseFormRequest
     {
         return [
             'content' => 'required|string|max:255',
-            'user_id' => 'required|exists:users,id',
             'parent_id' => 'nullable|exists:article_comments,id', // الحقل اختياري لكن إذا أُرسل يجب أن يكون معرفًا صالحًا
             'article_id' => 'required|exists:articles,id',
         ];

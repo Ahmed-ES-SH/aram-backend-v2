@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Blog;
 use App\Http\Controllers\Controller;
 use App\Models\ArticleInteractions;
 use App\Models\UserArticleInteraction;
+use App\Support\Auth\AccountAccess;
 use App\Support\Http\ApiResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
@@ -15,6 +16,10 @@ class ArticleInteractionsController extends Controller
 
     public function checkUserInteraction(Request $request)
     {
+        if ($denied = $this->actAsCaller($request)) {
+            return $denied;
+        }
+
         try {
             // Validate request
             $request->validate([
@@ -44,6 +49,10 @@ class ArticleInteractionsController extends Controller
 
     public function addInterAction(Request $request)
     {
+        if ($denied = $this->actAsCaller($request)) {
+            return $denied;
+        }
+
         try {
             // Validate request
             $validation = Validator::make($request->all(), [
@@ -119,6 +128,10 @@ class ArticleInteractionsController extends Controller
 
     public function updateInteraction(Request $request)
     {
+        if ($denied = $this->actAsCaller($request)) {
+            return $denied;
+        }
+
         try {
             // التحقق من صحة البيانات
             $validation = Validator::make($request->all(), [
@@ -184,6 +197,10 @@ class ArticleInteractionsController extends Controller
 
     public function removeInteraction(Request $request)
     {
+        if ($denied = $this->actAsCaller($request)) {
+            return $denied;
+        }
+
         try {
             // التحقق من صحة البيانات
             $validation = Validator::make($request->all(), [
@@ -228,5 +245,20 @@ class ArticleInteractionsController extends Controller
         } catch (\Exception $e) {
             return $this->errorResponse($e->getMessage(), 500);
         }
+    }
+
+    /**
+     * Interactions belong to user accounts, and the caller acts only as themselves.
+     */
+    private function actAsCaller(Request $request)
+    {
+        $account = $request->user();
+        if (AccountAccess::type($account) !== 'user') {
+            return $this->errorResponse('Only user accounts can react to articles.', 403);
+        }
+
+        $request->merge(['user_id' => $account->id]);
+
+        return null;
     }
 }

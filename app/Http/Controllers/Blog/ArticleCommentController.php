@@ -36,6 +36,7 @@ class ArticleCommentController extends Controller
     {
         try {
             $data = $request->validated();
+            $data['user_id'] = $request->user()->id;
             $comment = ArticleComment::create($data);
 
             return $this->successResponse($comment, 201);

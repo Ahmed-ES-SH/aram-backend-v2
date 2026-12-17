@@ -3,17 +3,16 @@
 namespace App\Http\Controllers\Messaging;
 
 use App\Http\Controllers\Controller;
-
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Http;
+use App\Services\Messaging\SMSService;
 use Illuminate\Http\Client\RequestException;
+use Illuminate\Http\Request;
 
 
 class SMSController extends Controller
 {
 
 
-    public function send(Request $request)
+    public function send(Request $request, SMSService $smsService)
     {
         // ✅ Validate request
         $request->validate([
@@ -25,21 +24,14 @@ class SMSController extends Controller
             'referenceIds' => 'nullable|string'
         ]);
 
-        // ✅ Prepare payload
-        $payload = [
-            'UserId'       => env('ISMARTSMS_USER'),
-            'Password'     => env('ISMARTSMS_PASS'),
-            'MobileNo'     => implode(',', $request->numbers), // multiple numbers allowed
-            'Message'      => $request->message,
-            'PushDateTime' => $request->schedule ?? '',
-            'Lang'         => $request->lang ?? 0,
-            'Header'       => env('ISMARTSMS_HEADER'),
-            'referenceIds' => $request->referenceIds ?? ''
-        ];
-
         try {
-            // ✅ Send SMS request to API
-            $response = Http::asForm()->timeout(10)->post(env('ISMARTSMS_URL'), $payload);
+            $response = $smsService->send(
+                $request->message,
+                $request->numbers,
+                (int) ($request->lang ?? 0),
+                $request->schedule,
+                $request->referenceIds,
+            );
 
             return response()->json([
                 'status'      => $response->successful() ? 'success' : 'failed',

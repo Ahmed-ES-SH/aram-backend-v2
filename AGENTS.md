@@ -10,7 +10,7 @@ Read this file at the start of every session. It holds what an agent needs to wo
 - Search: Laravel Scout. The driver comes from `SCOUT_DRIVER` (the config default is `algolia`; the Meilisearch client is installed).
 - Realtime: Pusher (`pusher/pusher-php-server`).
 - Backups: `spatie/laravel-backup`, written to the `google` disk.
-- Payments: currently Thawani (Oman), in `app/Services/Billing/ThawaniService.php` and `PaymentService.php`. It is being replaced by Stripe (see "Refactor status").
+- Payments: Stripe Checkout. `CheckoutService` prices the cart on the server and opens a session through `StripeGateway`; `POST /api/stripe/webhook` queues `FulfillInvoiceJob`. See the Stripe section of the coding rules. The old Thawani classes (`ThawaniService`, `PaymentService`, `PaymentController`, `PaymentDTO`, `ProcessPaymentJob`) are no longer routed and get removed once Stripe is live.
 - Route middleware aliases (in `bootstrap/app.php`): `checkAdmin` for admin routes and `check.api.key` for API-key routes. API routes are split by domain in `routes/api/{domain}.php`; `routes/api.php` only requires them. Each file holds its public routes, then its `auth:sanctum` group, then its admin group. Laravel matches routes in registration order: when a new route can match the same URL as an existing one (a fixed segment where the other has a `{param}`), register the fixed one first.
 
 ## Working rules for agents
@@ -83,7 +83,7 @@ The approved plan has 5 phases, one PR each:
 
 Two security passes followed (PRs #8 and #9): protected routes take the acting account from the login token, admin-only routes sit behind `checkAdmin`, and sign-in and code routes are rate limited. For chats, `Conversation::hasParticipant()` checks that an account is in a conversation; it accepts both the class name and the short alias as the stored participant type.
 
-After that comes the switch from Thawani to Stripe, as described in the coding rules.
+Then new payments moved from Thawani to Stripe, as described in the coding rules. Set `STRIPE_SECRET`, `STRIPE_WEBHOOK_SECRET` and `STRIPE_CURRENCY` (see `.env.example`) and run a queue worker, because fulfillment is a queued job.
 
 Domains: Auth, Users, Organizations, Cards, Billing, Marketing, Services, Blog, Messaging, Content, Admin. `app/Models` stays flat, because model class names are stored in polymorphic columns such as `personal_access_tokens.tokenable_type`.
 
@@ -91,7 +91,7 @@ Domains: Auth, Users, Organizations, Cards, Billing, Marketing, Services, Blog, 
 
 Check each against the code before relying on it. Remove an item here in the PR that fixes it.
 
-- Payments (to fix with the Stripe work): the callback fulfills orders from client-sent parameters without checking with the gateway; the webhook route sits behind `auth:sanctum`, so the gateway cannot reach it; prices and totals come from the request; outgoing HTTP calls set `verify => false`; `ProcessPaymentJob` has no `deal_service` case.
+- Payments: the unused Thawani classes still call `env()` and set `verify => false`; delete them rather than fix them once Stripe is live. `AppServiceProvider` also sets `verify => false` for the Google Drive client.
 - `env()` is called outside `config/` in 16 files under `app/` and `database/seeders/`.
 - Duplicates: the Breeze auth controllers and `routes/auth.php` (loaded from `routes/web.php`, so `/login`, `/register` and the others have no `/api` prefix) exist beside the custom `AuthController`. Removing them removes live endpoints and the tests in `tests/Feature/Auth`, so ask the owner first.
 - Seeders that need an image pick a random file from a `public/images/*` folder through `Database\Seeders\Concerns\PicksSeedImage`. On a fresh clone those folders are empty, so seeded URLs point to `missing.png`. Copy `public/images` from the server for real images.

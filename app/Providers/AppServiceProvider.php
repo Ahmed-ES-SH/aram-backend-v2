@@ -4,6 +4,8 @@ namespace App\Providers;
 
 use App\Events\SubscriptionExpired;
 use App\Listeners\SendSubscriptionExpiredNotification;
+use App\Services\Billing\Contracts\PaymentGateway;
+use App\Services\Billing\StripeGateway;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Relations\Relation;
@@ -15,6 +17,7 @@ use Illuminate\Support\ServiceProvider;
 use League\Flysystem\Filesystem;
 use Masbug\Flysystem\GoogleDriveAdapter;
 use Pusher\Pusher;
+use Stripe\StripeClient;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -33,6 +36,11 @@ class AppServiceProvider extends ServiceProvider
                 'useTLS' => config('broadcasting.connections.pusher.options.useTLS'),
             ]
         ));
+
+        $this->app->singleton(StripeClient::class, fn () => new StripeClient([
+            'api_key' => config('services.stripe.secret'),
+        ]));
+        $this->app->bind(PaymentGateway::class, StripeGateway::class);
     }
 
     /**

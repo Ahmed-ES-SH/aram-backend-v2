@@ -1,0 +1,14 @@
+<?php
+
+return [
+    'invalid_login_format' => 'Invalid login format',
+    'invalid_credentials' => 'Invalid credentials',
+    'login_successful' => ':type login successful',
+    'logged_out' => 'Logged out successfully',
+    'reset_code_sent' => 'A verification code has been sent to your email.',
+    'reset_code_invalid' => 'The code is incorrect.',
+    'reset_code_expired' => 'The code has expired.',
+    'reset_code_verified' => 'The code was verified.',
+    'reset_code_rejected' => 'Invalid or expired OTP',
+    'password_reset' => 'Password has been reset successfully',
+];

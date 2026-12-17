@@ -1,28 +1,46 @@
 <?php
 
 use App\Http\Controllers\Auth\AuthController;
+use App\Http\Middleware\DeprecatedRoute;
 use Illuminate\Support\Facades\Route;
 
-//  Auth Routes ------------
+// Auth routes. Login works for users and organizations; the reset-code flow is for users only.
 
-Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:login');
+Route::controller(AuthController::class)->prefix('auth')->name('auth.')->group(function () {
+    Route::post('/login', 'login')->middleware('throttle:login')->name('login');
 
-Route::middleware('throttle:one-time-codes')->group(function () {
-    Route::post('/send-otp', [AuthController::class, 'sendOTP']);
-    Route::post('/verify-otp', [AuthController::class, 'verifyOTP']);
-    Route::post('/reset-password', [AuthController::class, 'resetPassword']);
+    Route::middleware('throttle:one-time-codes')->prefix('password')->name('password.')->group(function () {
+        Route::post('/reset-code', 'sendOTP')->name('reset-code.send');
+        Route::post('/reset-code/verify', 'verifyOTP')->name('reset-code.verify');
+        Route::post('/reset', 'resetPassword')->name('reset');
+    });
+
+    Route::get('/google/redirect', 'redirectToGoogle')->name('google.redirect');
+    Route::get('/google/callback', 'handleGoogleCallback')->name('google.callback');
+
+    Route::middleware('auth:sanctum')->group(function () {
+        Route::get('/me', 'getCurrentUser')->name('me');
+        Route::post('/logout', 'logout')->name('logout');
+    });
 });
 
-//  google Routes ----------
+// Deprecated URLs. They answer exactly like the routes above, plus a Deprecation header that
+// names the new URL. The rate limiters are keyed by input and IP, so both URLs share one limit.
+// Remove in the final cleanup phase (docs/CLEANUP_PLAN.md).
 
-Route::get('/auth/google/redirect', [AuthController::class, 'redirectToGoogle']);
-Route::get('/auth/google/callback', [AuthController::class, 'handleGoogleCallback']);
+$deprecated = fn (string $successor): string => DeprecatedRoute::ALIAS.':/api/auth/'.$successor;
 
-Route::middleware(['auth:sanctum'])->group(function () {
-    //  Current-user Routes ----
+Route::controller(AuthController::class)->group(function () use ($deprecated) {
+    Route::post('/login', 'login')->middleware(['throttle:login', $deprecated('login')]);
 
-    Route::controller(AuthController::class)->group(function () {
-        Route::get('/current-user', 'getCurrentUser');
-        Route::post('/logout', 'logout');
+    Route::middleware('throttle:one-time-codes')->group(function () use ($deprecated) {
+        Route::post('/send-otp', 'sendOTP')->middleware($deprecated('password/reset-code'));
+        Route::post('/verify-otp', 'verifyOTP')->middleware($deprecated('password/reset-code/verify'));
+        Route::post('/reset-password', 'resetPassword')->middleware($deprecated('password/reset'));
+    });
+
+    Route::middleware('auth:sanctum')->group(function () use ($deprecated) {
+        Route::get('/current-user', 'getCurrentUser')->middleware($deprecated('me'));
+        Route::post('/logout', 'logout')->middleware($deprecated('logout'));
     });
 });

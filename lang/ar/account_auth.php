@@ -1,0 +1,14 @@
+<?php
+
+return [
+    'invalid_login_format' => 'صيغة البريد الإلكتروني أو رقم الهاتف غير صحيحة',
+    'invalid_credentials' => 'بيانات الدخول غير صحيحة',
+    'login_successful' => 'تم تسجيل الدخول بنجاح',
+    'logged_out' => 'تم تسجيل الخروج بنجاح',
+    'reset_code_sent' => 'تم إرسال كود التحقق إلى بريدك الإلكتروني.',
+    'reset_code_invalid' => 'الكود غير صحيح.',
+    'reset_code_expired' => 'انتهت صلاحية الكود.',
+    'reset_code_verified' => 'تم التحقق بنجاح.',
+    'reset_code_rejected' => 'الكود غير صحيح أو منتهي الصلاحية.',
+    'password_reset' => 'تم تغيير كلمة المرور بنجاح',
+];

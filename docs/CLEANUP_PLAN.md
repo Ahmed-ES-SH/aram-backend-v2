@@ -1,0 +1,34 @@
+# Domain cleanup plan
+
+The API is cleaned up one domain at a time. Each phase is one branch and one PR, and the next phase starts only after the owner has reviewed the previous one. The rules each phase follows are in [CODING_RULES.md](CODING_RULES.md); this file says what each phase covers.
+
+## What every domain phase does
+
+1. **Remove unused code:** controller methods, Requests, Resources, services and imports that no route or class uses. Check with `grep` and `php artisan route:list` before deleting.
+2. **Merge duplicated code:** repeated queries, upload handling and response building move into the domain's Service, a model scope or a shared helper.
+3. **Validation in Form Requests:** inline `$request->validate()` and `Validator::make()` calls move into Form Requests, which also lets Scramble document the request body.
+4. **Responses:** controllers build JSON through `ApiResponse` and return Resources, not raw models.
+5. **REST URLs:** action-style URLs move to resource URLs and HTTP verbs, following "Changing a URL" in the coding rules. Old URLs stay as deprecated aliases until Phase 11.
+6. **Comments:** a short comment on each non-obvious point (a business rule, an ordering constraint, a security check), saying why rather than what.
+7. **API docs:** a one-line PHPDoc summary on every action, and `php artisan scramble:analyze` clean for the domain.
+8. **Tests:** a feature test for every changed URL, plus a case in `tests/Feature/Security` for any new protected route.
+9. **Guards:** clean-code-guard, test-guard and docs-guard on the whole diff, with the results in the PR.
+
+Every PR lists each changed URL (method, old URL, new URL) so the frontend can follow.
+
+## Phases
+
+| Phase | Domain | Route file | Notes |
+| --- | --- | --- | --- |
+| 0 | Foundation | none | Scramble, these rules, this plan. |
+| 1 | Auth | `routes/api/auth.php` | The Breeze controllers and `routes/auth.php` stay unless the owner agrees to remove them. |
+| 2 | Users | `routes/api/users.php` | |
+| 3 | Cards | `routes/api/cards.php` | |
+| 4 | Blog | `routes/api/blog.php` | |
+| 5 | Marketing | `routes/api/marketing.php` | |
+| 6 | Messaging | `routes/api/messaging.php` | |
+| 7 | Organizations | `routes/api/organizations.php` | |
+| 8 | Billing | `routes/api/billing.php` | Starts after the Thawani removal PR is merged. Payment behavior changes only with the owner's OK. |
+| 9 | Services | `routes/api/services.php` | Largest controllers. `ServiceFormSubmissionController::submit` builds its rules at runtime, so Scramble cannot document it yet. |
+| 10 | Content | `routes/api/content.php` | `HomePageController::updateSection` builds its rules at runtime too. |
+| 11 | Admin and final pass | `routes/api/admin.php` | Remove the deprecated aliases, run `scramble:analyze` on the whole API, update `AGENTS.md`. |

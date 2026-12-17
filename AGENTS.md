@@ -85,6 +85,8 @@ Two security passes followed (PRs #8 and #9): protected routes take the acting a
 
 Then payments moved from Thawani to Stripe, as described in the coding rules, and the Thawani code was removed. Set `STRIPE_SECRET`, `STRIPE_WEBHOOK_SECRET` and `STRIPE_CURRENCY` (see `.env.example`) and run a queue worker, because fulfillment is a queued job.
 
+Now the API is being cleaned up one domain at a time (unused and duplicated code, Form Requests, REST URLs, comments, API docs), one PR per phase. The phases and their status are in [docs/CLEANUP_PLAN.md](docs/CLEANUP_PLAN.md).
+
 Domains: Auth, Users, Organizations, Cards, Billing, Marketing, Services, Blog, Messaging, Content, Admin. `app/Models` stays flat, because model class names are stored in polymorphic columns such as `personal_access_tokens.tokenable_type`.
 
 ## Known issues

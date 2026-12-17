@@ -4,7 +4,7 @@ namespace App\Http\Controllers\Organizations;
 
 use App\Http\Controllers\Controller;
 
-use App\Models\organizationReview;
+use App\Models\OrganizationReview;
 use App\Models\ReviewLikesCheck;
 use Illuminate\Http\Request;
 
@@ -40,7 +40,7 @@ class ReviewLikesCheckController extends Controller
             $check->organization_id = $request->organization_id;
             $check->save();
 
-            $review = organizationReview::findOrFail($request->review_id);
+            $review = OrganizationReview::findOrFail($request->review_id);
             $review->like_counts += 1;
             $review->save();
 
@@ -88,7 +88,7 @@ class ReviewLikesCheckController extends Controller
             }
 
             // ابحث عن المراجعة وحدث العداد
-            $review = organizationReview::findOrFail($reviewId);
+            $review = OrganizationReview::findOrFail($reviewId);
             if ($review->like_counts > 0) {
                 $review->like_counts -= 1;
                 $review->save();

@@ -14,6 +14,6 @@ class ReviewLikesCheck extends Model
     }
     public function review()
     {
-        return $this->belongsTo(organizationReview::class);
+        return $this->belongsTo(OrganizationReview::class);
     }
 }

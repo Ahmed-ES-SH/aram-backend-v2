@@ -27,7 +27,6 @@ class StoreFamilyMemberRequest extends FormRequest
         ];
     }
 
-
     /**
      * Custom messages.
      */

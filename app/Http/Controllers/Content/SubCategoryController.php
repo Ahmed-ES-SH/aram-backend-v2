@@ -3,19 +3,18 @@
 namespace App\Http\Controllers\Content;
 
 use App\Http\Controllers\Controller;
-
-use App\Support\Helpers\TextNormalizer;
 use App\Http\Requests\Content\StoreSubCategoryRequest;
 use App\Http\Requests\Content\UpdateSubCategoryRequest;
-use App\Services\Media\ImageService;
-use App\Support\Http\ApiResponse;
 use App\Models\SubCategory;
+use App\Services\Media\ImageService;
+use App\Support\Helpers\TextNormalizer;
+use App\Support\Http\ApiResponse;
 use Illuminate\Http\Request;
 
 class SubCategoryController extends Controller
 {
-
     use ApiResponse;
+
     protected $imageservice;
 
     public function __construct(ImageService $imageService)
@@ -33,25 +32,24 @@ class SubCategoryController extends Controller
             if ($Categories->total() === 0) {
                 return $this->noContentResponse();
             }
+
             return $this->paginationResponse($Categories, 200);
         } catch (\Exception $e) {
             return $this->errorResponse($e->getMessage(), 500);
         }
     }
 
-
     public function getSubCategoriesByParent(Request $request)
     {
         try {
             $request->validate([
                 'parent_id' => 'required|exists:categories,id',
-                'query'     => 'nullable|string|max:255',
+                'query' => 'nullable|string|max:255',
             ]);
 
             $categories = SubCategory::with('parent:id,image,title_en')->withCount('organizations')->where('parent_id', $request->parent_id);
 
-
-            if (!empty($request->query('query'))) {
+            if (! empty($request->query('query'))) {
                 $query = $request->query('query', ''); // default string
 
                 // ✅ Normalize Arabic search term
@@ -62,7 +60,7 @@ class SubCategoryController extends Controller
 
                 // ✅ Fulltext search
                 $categories->where(function ($q) use ($normalizedQuery, $normalizedSql, $query) {
-                    $q->whereRaw("MATCH(title_en) AGAINST (? IN BOOLEAN MODE)", [$query])
+                    $q->whereRaw('MATCH(title_en) AGAINST (? IN BOOLEAN MODE)', [$query])
                         ->orWhereRaw("MATCH($normalizedSql) AGAINST (? IN BOOLEAN MODE)", [$normalizedQuery]);
                 });
             }
@@ -79,9 +77,6 @@ class SubCategoryController extends Controller
         }
     }
 
-
-
-
     public function activeSubCategories(Request $request)
     {
         try {
@@ -92,6 +87,7 @@ class SubCategoryController extends Controller
             if ($Categories->total() === 0) {
                 return $this->noContentResponse();
             }
+
             return $this->paginationResponse($Categories, 200);
         } catch (\Exception $e) {
             return $this->errorResponse($e->getMessage(), 500);
@@ -105,12 +101,12 @@ class SubCategoryController extends Controller
             if ($Categories->isEmpty()) {
                 return $this->noContentResponse();
             }
+
             return $this->paginationResponse($Categories, 200);
         } catch (\Exception $e) {
             return $this->errorResponse($e->getMessage(), 500);
         }
     }
-
 
     public function AllSubCategories()
     {
@@ -119,6 +115,7 @@ class SubCategoryController extends Controller
             if ($Categories->isEmpty()) {
                 return $this->noContentResponse();
             }
+
             return $this->successResponse($Categories, 200);
         } catch (\Exception $e) {
             return $this->errorResponse($e->getMessage(), 500);
@@ -132,11 +129,12 @@ class SubCategoryController extends Controller
     {
         try {
             $data = $request->validated();
-            $category = new SubCategory();
+            $category = new SubCategory;
             $category->fill($data);
             if ($request->has('image')) {
                 $this->imageservice->ImageUploaderwithvariable($request, $category, 'images/subcategories', 'image');
             }
+
             return $this->successResponse($category, 201);
         } catch (\Exception $e) {
             return $this->errorResponse($e->getMessage(), 500);
@@ -149,14 +147,13 @@ class SubCategoryController extends Controller
     public function show($id)
     {
         $category = SubCategory::findOrFail($id);
+
         return $this->successResponse($category, 200);
         try {
         } catch (\Exception $e) {
             return $this->errorResponse($e->getMessage(), 500);
         }
     }
-
-
 
     /**
      * Update the specified resource in storage.
@@ -170,13 +167,12 @@ class SubCategoryController extends Controller
             if ($request->has('image')) {
                 $this->imageservice->ImageUploaderwithvariable($request, $category, 'images/subcategories');
             }
+
             return $this->successResponse($category->fresh(), 200);
         } catch (\Exception $e) {
             return $this->errorResponse($e->getMessage(), 500);
         }
     }
-
-
 
     public function updateState($id, Request $request)
     {
@@ -188,7 +184,7 @@ class SubCategoryController extends Controller
 
             // Update using correct array syntax
             $category->update([
-                'is_active' => $is_active
+                'is_active' => $is_active,
             ]);
 
             // Return the fresh updated model

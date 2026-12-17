@@ -2,24 +2,23 @@
 
 namespace App\Services\Organizations;
 
-use App\Support\Http\ApiResponse;
 use App\Models\Organization;
-use Illuminate\Support\Facades\DB;
 use App\Services\Media\ImageService;
+use App\Support\Http\ApiResponse;
 use Exception;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Support\Facades\DB;
 
 class DeleteOrganizationService
 {
-
     use ApiResponse;
+
     protected $imageservice;
 
     public function __construct(ImageService $imageService)
     {
         $this->imageservice = $imageService;
     }
-
 
     public function destroy($id)
     {
@@ -28,16 +27,16 @@ class DeleteOrganizationService
                 $org = Organization::findOrFail($id);
 
                 // Delete org images
-                if (!empty($org->image)) {
+                if (! empty($org->image)) {
                     $this->imageservice->deleteOldImage($org, 'images/organizations');
                 }
-                if (!empty($org->logo)) {
+                if (! empty($org->logo)) {
                     $this->imageservice->deleteOldImage($org, 'images/logo-organizations');
                 }
 
                 // Delete offers images
                 foreach ($org->offers as $offer) {
-                    if (!empty($offer->image)) {
+                    if (! empty($offer->image)) {
                         $this->imageservice->deleteOldImage($offer, 'images/offers');
                     }
                 }

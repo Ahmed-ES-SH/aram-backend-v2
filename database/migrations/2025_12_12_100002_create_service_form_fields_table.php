@@ -36,7 +36,7 @@ return new class extends Migration
                 'multi_select',
                 'phone',
                 'time',
-                'datetime'
+                'datetime',
             ]);
 
             // Localized labels

@@ -3,7 +3,6 @@
 namespace Database\Seeders\Core;
 
 use App\Models\PromoterRatio;
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 
 class PromoterRatioSeeder extends Seeder

@@ -3,33 +3,32 @@
 namespace App\Http\Controllers\Services;
 
 use App\Http\Controllers\Controller;
-
 use App\Http\Requests\Services\StoreServiceTrackingRequest;
+use App\Http\Requests\Services\UpdateServiceTrackingPhaseRequest;
 use App\Http\Requests\Services\UpdateServiceTrackingRequest;
 use App\Http\Requests\Services\UpdateServiceTrackingStatusRequest;
-use App\Http\Requests\Services\UpdateServiceTrackingPhaseRequest;
-use App\Services\Messaging\NotificationService;
-use App\Services\Services\TempUploadService;
-use App\Support\Http\ApiResponse;
-use App\Models\ServiceTracking;
 use App\Models\Organization;
 use App\Models\PendingServiceOrderFile;
 use App\Models\ServicePage;
-use Illuminate\Http\Request;
-use Illuminate\Http\JsonResponse;
-use Illuminate\Support\Facades\Auth;
+use App\Models\ServiceTracking;
 use App\Models\ServiceTrackingFile;
 use App\Models\User;
+use App\Services\Messaging\NotificationService;
+use App\Services\Services\TempUploadService;
+use App\Support\Http\ApiResponse;
 use Exception;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
 class ServiceTrackingController extends Controller
 {
-
     use ApiResponse;
 
     protected $notificationService;
+
     protected $tempUploadService;
 
     public function __construct(NotificationService $notificationService, TempUploadService $tempUploadService)
@@ -109,17 +108,15 @@ class ServiceTrackingController extends Controller
                 'recipient_type' => $request->user_type,
                 'sender_id' => 1,
                 'sender_type' => 'user',
-                'content' => 'هناك تحديث جديد بخصوص الطلب ذو الرقم ' . $request->service_order_id . ' بخصوص الخدمة ' . $service->slug,
+                'content' => 'هناك تحديث جديد بخصوص الطلب ذو الرقم '.$request->service_order_id.' بخصوص الخدمة '.$service->slug,
             ];
 
             $tracking = null;
 
             $pending_files = PendingServiceOrderFile::where('service_order_id', $request->service_order_id)->get();
 
-            DB::transaction(function () use ($data,  $pending_files, &$tracking) {
+            DB::transaction(function () use ($data, $pending_files, &$tracking) {
                 $tracking = ServiceTracking::create($data);
-
-
 
                 foreach ($pending_files as $file) {
                     $isImage = $file->mime_type && str_starts_with($file->mime_type, 'image/');
@@ -135,7 +132,6 @@ class ServiceTrackingController extends Controller
                         'uploaded_by' => $data['user_id'],
                         'uploaded_by_type' => $data['user_type'],
                     ]);
-
 
                     $file->delete();
                 }
@@ -255,7 +251,7 @@ class ServiceTrackingController extends Controller
     {
         $nextPhase = $serviceTracking->getNextPhase();
 
-        if (!$nextPhase) {
+        if (! $nextPhase) {
             return response()->json([
                 'success' => false,
                 'message' => 'Already at the final phase',
@@ -266,7 +262,7 @@ class ServiceTrackingController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => 'Advanced to phase: ' . $nextPhase,
+            'message' => 'Advanced to phase: '.$nextPhase,
             'data' => $serviceTracking->fresh(),
         ]);
     }
@@ -454,7 +450,7 @@ class ServiceTrackingController extends Controller
             ->with(['service', 'invoice'])
             ->first();
 
-        if (!$tracking) {
+        if (! $tracking) {
             return response()->json([
                 'success' => false,
                 'message' => 'No tracking found for this order',
@@ -476,7 +472,7 @@ class ServiceTrackingController extends Controller
             ->with(['service', 'order'])
             ->first();
 
-        if (!$tracking) {
+        if (! $tracking) {
             return response()->json([
                 'success' => false,
                 'message' => 'No tracking found for this invoice',
@@ -488,12 +484,13 @@ class ServiceTrackingController extends Controller
             'data' => $tracking,
         ]);
     }
+
     /**
      * Handle file uploads for service tracking.
      */
     private function handleFileUploads(Request $request, ServiceTracking $serviceTracking): void
     {
-        if (!$request->hasFile('files')) {
+        if (! $request->hasFile('files')) {
             return;
         }
 
@@ -508,12 +505,12 @@ class ServiceTrackingController extends Controller
         $absolutePath = public_path($relativePath);
 
         // Ensure directory exists (secure permissions)
-        if (!is_dir($absolutePath)) {
+        if (! is_dir($absolutePath)) {
             mkdir($absolutePath, 0755, true);
         }
 
         foreach ($files as $file) {
-            if (!$file instanceof UploadedFile || !$file->isValid()) {
+            if (! $file instanceof UploadedFile || ! $file->isValid()) {
                 continue;
             }
 
@@ -523,9 +520,9 @@ class ServiceTrackingController extends Controller
          |----------------------------------------------------------
          */
             $originalName = $file->getClientOriginalName();
-            $extension    = $file->getClientOriginalExtension();
-            $mimeType     = $file->getMimeType();
-            $size         = $file->getSize();
+            $extension = $file->getClientOriginalExtension();
+            $mimeType = $file->getMimeType();
+            $size = $file->getSize();
 
             $isImage = in_array($mimeType, [
                 'image/jpeg',
@@ -544,7 +541,7 @@ class ServiceTrackingController extends Controller
             $safeName = pathinfo($originalName, PATHINFO_FILENAME);
             $safeName = preg_replace('/[^A-Za-z0-9_\-]/', '_', $safeName);
 
-            $filename = $safeName . '_' . uniqid() . '.' . $extension;
+            $filename = $safeName.'_'.uniqid().'.'.$extension;
 
             /*
          |----------------------------------------------------------
@@ -560,14 +557,14 @@ class ServiceTrackingController extends Controller
          */
             ServiceTrackingFile::create([
                 'service_tracking_id' => $serviceTracking->id,
-                'disk'                => 'public_path',
-                'path'                => url($relativePath . '/' . $filename),
-                'file_type'           => $fileType,
-                'original_name'       => $originalName,
-                'mime_type'           => $mimeType,
-                'size'                => $size,
-                'uploaded_by'         => $user->id,
-                'uploaded_by_type'    => $uploadedByType,
+                'disk' => 'public_path',
+                'path' => url($relativePath.'/'.$filename),
+                'file_type' => $fileType,
+                'original_name' => $originalName,
+                'mime_type' => $mimeType,
+                'size' => $size,
+                'uploaded_by' => $user->id,
+                'uploaded_by_type' => $uploadedByType,
             ]);
         }
     }

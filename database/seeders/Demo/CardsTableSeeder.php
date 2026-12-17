@@ -5,7 +5,6 @@ namespace Database\Seeders\Demo;
 use App\Models\Card;
 use App\Models\CardBenefit;
 use App\Models\Keyword;
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
@@ -144,7 +143,6 @@ class CardsTableSeeder extends Seeder
             ],
         ];
 
-
         $cardBenefits = [
             'Fast delivery',
             '24/7 support',
@@ -153,13 +151,12 @@ class CardsTableSeeder extends Seeder
             'Eco-friendly',
         ];
 
-
         foreach ($cardsData as $card) {
             $maxOrder = Card::max('order') ?? 0;
 
             $randomImages = collect($imagesArray)->random(1)->values();
             // الصورة الرئيسية (الأولى فقط)
-            $mainImageUrl = env('BACK_END_URL') . '/' . $relativePath . '/' . $randomImages[0];
+            $mainImageUrl = env('BACK_END_URL').'/'.$relativePath.'/'.$randomImages[0];
             $priceBefore = rand(50, 200);
             $priceAfter = rand(20, $priceBefore - 5);
 
@@ -169,10 +166,10 @@ class CardsTableSeeder extends Seeder
                 'price_before_discount' => $priceBefore,
                 'price' => $priceAfter,
                 'number_of_promotional_purchases' => rand(0, 100),
-                'duration' => rand(10, 24) . ' months',
+                'duration' => rand(10, 24).' months',
                 'image' => $mainImageUrl,
                 'order' => $maxOrder + 1,
-                'active' => (bool)rand(0, 1),
+                'active' => (bool) rand(0, 1),
                 'category_id' => $categories[array_rand($categories)],
                 'created_at' => now(),
                 'updated_at' => now(),
@@ -184,7 +181,6 @@ class CardsTableSeeder extends Seeder
                     'title' => $benefit,
                 ]);
             }
-
 
             // إضافة كلمات مفتاحية (Keywords)
             $randomKeywordIds = collect($keywordIds)

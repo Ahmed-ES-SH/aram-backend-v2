@@ -10,6 +10,6 @@ class CouponOrganization extends Model
         'coupon_id',
         'organization_id',
         'usage_limit',
-        'current_usage'
+        'current_usage',
     ];
 }

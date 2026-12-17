@@ -2,10 +2,9 @@
 
 namespace Database\Seeders\Demo;
 
+use Carbon\Carbon;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
-use Carbon\Carbon;
 
 class ReferralSeeder extends Seeder
 {
@@ -18,7 +17,7 @@ class ReferralSeeder extends Seeder
         DB::table('referrals')->truncate();
 
         $promoters = DB::table('promoters')->pluck('id')->toArray();
-        $users     = DB::table('users')->pluck('id')->toArray();
+        $users = DB::table('users')->pluck('id')->toArray();
 
         $statuses = ['pending', 'converted', 'rewarded', 'fraud'];
 
@@ -31,13 +30,13 @@ class ReferralSeeder extends Seeder
                 : null;
 
             $referrals[] = [
-                'promoter_id'      => $promoters[array_rand($promoters)],
+                'promoter_id' => $promoters[array_rand($promoters)],
                 'referred_user_id' => $users[array_rand($users)],
-                'ip'               => rand(0, 1) ? "192.168.1." . rand(2, 254) : null,
-                'status'           => $status,
-                'converted_at'     => $convertedAt,
-                'created_at'       => now(),
-                'updated_at'       => now(),
+                'ip' => rand(0, 1) ? '192.168.1.'.rand(2, 254) : null,
+                'status' => $status,
+                'converted_at' => $convertedAt,
+                'created_at' => now(),
+                'updated_at' => now(),
             ];
         }
 

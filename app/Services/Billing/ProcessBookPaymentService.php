@@ -2,9 +2,6 @@
 
 namespace App\Services\Billing;
 
-use App\Services\Messaging\NotificationService;
-
-use App\Support\Http\ApiResponse;
 use App\Models\Appointment;
 use App\Models\Invoice;
 use App\Models\Organization;
@@ -12,15 +9,17 @@ use App\Models\ProvisionalData;
 use App\Models\Transaction;
 use App\Models\User;
 use App\Models\Wallet;
-use Illuminate\Support\Facades\Mail;
+use App\Services\Messaging\NotificationService;
+use App\Support\Http\ApiResponse;
 use Exception;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 
 class ProcessBookPaymentService
 {
-
     use ApiResponse;
+
     protected $notificationService;
 
     public function __construct(NotificationService $notificationService)
@@ -52,7 +51,7 @@ class ProcessBookPaymentService
                 'price' => $book['price'],
                 'user_notes' => $book['notes'],
                 'status' => 'pending',
-                'is_paid' => $book['is_paid']
+                'is_paid' => $book['is_paid'],
             ]);
 
             if (! $appointment) {
@@ -65,7 +64,7 @@ class ProcessBookPaymentService
                 'sender_id' => $book['userId'],
                 'recipient_type' => 'organization',
                 'recipient_id' => $book['orgId'],
-                'content' => "قام المستخدم بإرسال طلب حجز بتاريخ {$book['formatDate']}"
+                'content' => "قام المستخدم بإرسال طلب حجز بتاريخ {$book['formatDate']}",
             ];
 
             $this->notificationService->sendNotification($notificationData, User::find($book['userId']));
@@ -78,23 +77,22 @@ class ProcessBookPaymentService
                     ->subject('New Appointment Request');
             });
 
-
             Transaction::create([
-                "user_id" => $book['userId'],
-                "account_type" => 'user',
-                "type" => "book",
-                "direction" => "out",
-                "amount" => $book['price'],
-                "status" => "completed",
+                'user_id' => $book['userId'],
+                'account_type' => 'user',
+                'type' => 'book',
+                'direction' => 'out',
+                'amount' => $book['price'],
+                'status' => 'completed',
             ]);
 
             Transaction::create([
-                "user_id" => $book['orgId'],
-                "account_type" => 'organization',
-                "type" => "book",
-                "direction" => "in",
-                "amount" => $book['price'],
-                "status" => "completed",
+                'user_id' => $book['orgId'],
+                'account_type' => 'organization',
+                'type' => 'book',
+                'direction' => 'in',
+                'amount' => $book['price'],
+                'status' => 'completed',
             ]);
 
             $wallet = Wallet::firstOrCreate(
@@ -115,11 +113,10 @@ class ProcessBookPaymentService
             $wallet->pending_balance = (float) $wallet->pending_balance + $amount;
             $wallet->save();
 
-
             $invoice->update(['status' => 'paid', 'payment_date' => now()]);
 
             $organization->update([
-                'number_of_reservations' => $organization->number_of_reservations + 1
+                'number_of_reservations' => $organization->number_of_reservations + 1,
             ]);
 
             $provisionalData->delete();
@@ -129,6 +126,7 @@ class ProcessBookPaymentService
             return $this->successResponse($appointment, 201);
         } catch (Exception $e) {
             DB::rollBack();
+
             return $this->errorResponse($e->getMessage(), 500);
         }
     }

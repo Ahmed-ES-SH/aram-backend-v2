@@ -18,19 +18,15 @@ class Message extends Model
         'is_read',
     ];
 
-
-
     public function conversation()
     {
         return $this->belongsTo(Conversation::class, 'conversation_id');
     }
 
-
     public function sender()
     {
         return $this->morphTo();
     }
-
 
     public function receiver()
     {

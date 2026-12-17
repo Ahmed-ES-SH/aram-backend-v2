@@ -3,9 +3,8 @@
 namespace App\Http\Controllers\Content;
 
 use App\Http\Controllers\Controller;
-
-use App\Support\Http\ApiResponse;
 use App\Models\Member;
+use App\Support\Http\ApiResponse;
 use Illuminate\Http\Request;
 
 class MemberController extends Controller
@@ -38,10 +37,6 @@ class MemberController extends Controller
         }
     }
 
-
-
-
-
     public function getMembersEmails()
     {
         try {
@@ -52,8 +47,6 @@ class MemberController extends Controller
             return $this->errorResponse($e->getMessage(), 500);
         }
     }
-
-
 
     /**
      * اشتراك في النشرة البريدية
@@ -69,15 +62,13 @@ class MemberController extends Controller
         return response()->json(['message' => 'Subscription successful!'], 201);
     }
 
-
-
-
     public function unsubscribe($id)
     {
         try {
             $member = Member::findOrFail($id);
             $member->delete();
-            return $this->successResponse([],  200, 'Member Deleted Successfully');
+
+            return $this->successResponse([], 200, 'Member Deleted Successfully');
         } catch (\Exception $e) {
             return $this->errorResponse($e->getMessage(), 500);
         }

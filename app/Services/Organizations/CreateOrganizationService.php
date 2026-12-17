@@ -2,24 +2,23 @@
 
 namespace App\Services\Organizations;
 
-use App\Support\Http\ApiResponse;
 use App\Mail\VerifyEmail;
 use App\Models\Organization;
 use App\Models\Promoter;
+use App\Models\PromoterRatio;
 use App\Models\PromotionActivity;
 use App\Models\Referral;
+use App\Services\Media\ImageService;
+use App\Support\Http\ApiResponse;
 use Exception;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
-use Illuminate\Support\Facades\File;
-use App\Services\Media\ImageService;
-use App\Models\PromoterRatio;
 
 class CreateOrganizationService
 {
-
     use ApiResponse;
 
     protected $imageservice;
@@ -29,11 +28,9 @@ class CreateOrganizationService
         $this->imageservice = $imageService;
     }
 
-
-
-    /////////////////////////////////////////////////////////////////////////////////////////////////
-    ///////////////////////////  Store Organization with offer ///////////////////////////////////
-    /////////////////////////////////////////////////////////////////////////////////////////////////
+    // ///////////////////////////////////////////////////////////////////////////////////////////////
+    // /////////////////////////  Store Organization with offer ///////////////////////////////////
+    // ///////////////////////////////////////////////////////////////////////////////////////////////
     public function storeOrganizationWithOffer($request)
     {
         try {
@@ -148,7 +145,7 @@ class CreateOrganizationService
                 $offerImageFile = $request->file('offer.image') ?? ($request['offer']['image'] ?? null);
                 Log::info('🖼️ Checking offer image', [
                     'has_offer_image' => $offerImageFile !== null,
-                    'is_file' => $offerImageFile instanceof \Illuminate\Http\UploadedFile
+                    'is_file' => $offerImageFile instanceof \Illuminate\Http\UploadedFile,
                 ]);
 
                 if ($offerImageFile && $offerImageFile instanceof \Illuminate\Http\UploadedFile) {
@@ -157,19 +154,19 @@ class CreateOrganizationService
                     // Generate unique filename
                     $originalName = pathinfo($offerImageFile->getClientOriginalName(), PATHINFO_FILENAME);
                     $extension = $offerImageFile->getClientOriginalExtension();
-                    $filename = $originalName . '_' . uniqid() . '.' . $extension;
+                    $filename = $originalName.'_'.uniqid().'.'.$extension;
 
                     $storagePath = 'images/offers';
 
                     // Move the file to public path
                     $offerImageFile->move(public_path($storagePath), $filename);
-                    $fullImagePath = url('/') . '/' . $storagePath . '/' . $filename;
+                    $fullImagePath = url('/').'/'.$storagePath.'/'.$filename;
 
                     // Delete old image if exists
                     $old_image = $offer->image;
                     if ($old_image) {
                         $old_image_name = basename(parse_url($old_image, PHP_URL_PATH));
-                        $file_path = public_path($storagePath . '/' . $old_image_name);
+                        $file_path = public_path($storagePath.'/'.$old_image_name);
                         if (File::exists($file_path)) {
                             File::delete($file_path);
                         }
@@ -194,24 +191,21 @@ class CreateOrganizationService
 
                 return [
                     'offer' => $offer,
-                    'organization' => $organization
+                    'organization' => $organization,
                 ];
             });
         } catch (Exception $e) {
             Log::error('❌ storeOrganizationWithOffer failed', [
                 'error' => $e->getMessage(),
-                'trace' => $e->getTraceAsString()
+                'trace' => $e->getTraceAsString(),
             ]);
             throw $e;
         }
     }
 
-
-    /////////////////////////////////////////////////////////////////////////////////////////////////
-    ///////////////////////////  Store Organization without offer ///////////////////////////////////
-    /////////////////////////////////////////////////////////////////////////////////////////////////
-
-
+    // ///////////////////////////////////////////////////////////////////////////////////////////////
+    // /////////////////////////  Store Organization without offer ///////////////////////////////////
+    // ///////////////////////////////////////////////////////////////////////////////////////////////
 
     public function store($request)
     {
@@ -284,9 +278,9 @@ class CreateOrganizationService
         }
     }
 
-    /////////////////////////////////////////////////////////////////////////////////////////////////
-    /////////////////////////// help functions //////////////////////////////////////////////////////
-    /////////////////////////////////////////////////////////////////////////////////////////////////
+    // ///////////////////////////////////////////////////////////////////////////////////////////////
+    // ///////////////////////// help functions //////////////////////////////////////////////////////
+    // ///////////////////////////////////////////////////////////////////////////////////////////////
 
     // Sync Keywords
     private function syncKeywords(Organization $organization, $keywords)
@@ -299,15 +293,13 @@ class CreateOrganizationService
                 if (is_object($item) && isset($item->id)) {
                     return $item->id;
                 }
+
                 return $item;
             })
             ->toArray();
 
         $organization->keywords()->sync($keywordIds);
     }
-
-
-
 
     // Process Referral
     private function processReferral(Organization $organization, string $refCode, ?string $ip, $device_type = null)

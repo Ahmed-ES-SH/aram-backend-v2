@@ -3,18 +3,14 @@
 namespace App\Http\Controllers\Blog;
 
 use App\Http\Controllers\Controller;
-
-use App\Support\Http\ApiResponse;
 use App\Models\Tag;
+use App\Support\Http\ApiResponse;
 use Exception;
 use Illuminate\Http\Request;
 
 class TagController extends Controller
 {
-
     use ApiResponse;
-
-
 
     /**
      * Display a listing of the resource.
@@ -26,18 +22,17 @@ class TagController extends Controller
 
             if ($limit > 0) {
                 $query = Tag::latest()->limit($limit)->get();
+
                 return $this->successResponse($query, 200);
             }
 
             $query = Tag::latest()->paginate(40);
+
             return $this->paginationResponse($query, 200);
         } catch (Exception $e) {
             return $this->errorResponse($e->getMessage(), 500);
         }
     }
-
-
-
 
     /**
      * Store a newly created resource in storage.
@@ -46,11 +41,11 @@ class TagController extends Controller
     {
         try {
             $request->validate([
-                'tag' => 'required|string'
+                'tag' => 'required|string',
             ]);
 
             $tag = Tag::create([
-                'tag' => $request->tag
+                'tag' => $request->tag,
             ]);
 
             return $this->successResponse($tag, 201);
@@ -58,8 +53,6 @@ class TagController extends Controller
             return $this->errorResponse($e->getMessage(), 500);
         }
     }
-
-
 
     /**
      * Update the specified resource in storage.
@@ -70,14 +63,14 @@ class TagController extends Controller
 
             $request->validate([
                 'tag_id' => 'required|exists:tags,id',
-                'tag' => 'required|string'
+                'tag' => 'required|string',
             ]);
             $tag_id = $request->tag_id;
 
             $tag = Tag::findOrFail($tag_id);
 
             $tag->update([
-                'tag' => $request->tag
+                'tag' => $request->tag,
             ]);
 
             return $this->successResponse($tag, 200);

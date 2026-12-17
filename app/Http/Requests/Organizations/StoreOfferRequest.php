@@ -41,14 +41,12 @@ class StoreOfferRequest extends FormRequest
         ];
     }
 
-
     public function prepareForValidation()
     {
         $this->merge([
             'categories' => json_decode($this->categories, true),
         ]);
     }
-
 
     public function messages(): array
     {

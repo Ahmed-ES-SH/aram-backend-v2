@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Services;
 
 use App\Http\Controllers\Controller;
-
 use App\Http\Requests\Services\UploadTempFileRequest;
 use App\Services\Services\TempUploadService;
 use App\Support\Http\ApiResponse;
@@ -24,9 +23,6 @@ class TempUploadController extends Controller
      * Upload a single file to temporary storage.
      *
      * POST /api/uploads/temp
-     *
-     * @param UploadTempFileRequest $request
-     * @return JsonResponse
      */
     public function upload(UploadTempFileRequest $request): JsonResponse
     {
@@ -57,15 +53,12 @@ class TempUploadController extends Controller
      * Delete a pending upload by UUID.
      *
      * DELETE /api/uploads/temp/{uuid}
-     *
-     * @param string $uuid
-     * @return JsonResponse
      */
     public function destroy(string $uuid): JsonResponse
     {
         $deleted = $this->tempUploadService->deleteByUuid($uuid);
 
-        if (!$deleted) {
+        if (! $deleted) {
             return response()->json([
                 'success' => false,
                 'message' => 'File not found or already attached.',

@@ -2,24 +2,23 @@
 
 namespace App\Services\Marketing;
 
-use App\Services\Billing\ProvisionalService;
-
 use App\DTOs\PaymentDTO;
 use App\Models\Promoter;
 use App\Models\PromotionActivity;
 use App\Models\ProvisionalData;
+use App\Services\Billing\ProvisionalService;
 
 class PromotionService
 {
     public function process(PaymentDTO $dto, ProvisionalData $provisionalData): void
     {
-        if (!$dto->refCode) {
+        if (! $dto->refCode) {
             return;
         }
 
         $promoter = Promoter::where('referral_code', $dto->refCode)->where('status', 'active')->first();
 
-        if (!$promoter) {
+        if (! $promoter) {
             return;
         }
 

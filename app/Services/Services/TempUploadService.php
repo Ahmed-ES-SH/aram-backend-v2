@@ -2,13 +2,12 @@
 
 namespace App\Services\Services;
 
+use App\Models\Organization;
 use App\Models\PendingServiceOrderFile;
 use App\Models\ServiceTrackingFile;
-use App\Models\Organization;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\File;
-use Illuminate\Support\Str;
 
 class TempUploadService
 {
@@ -45,8 +44,6 @@ class TempUploadService
     /**
      * Upload a single file to temporary storage.
      *
-     * @param UploadedFile $file
-     * @return PendingServiceOrderFile
      * @throws \Exception
      */
     public function upload(UploadedFile $file, $orderId): PendingServiceOrderFile
@@ -61,7 +58,7 @@ class TempUploadService
         $relativePath = self::UPLOAD_DIR;
         $absolutePath = public_path($relativePath);
 
-        if (!is_dir($absolutePath)) {
+        if (! is_dir($absolutePath)) {
             mkdir($absolutePath, 0755, true);
         }
 
@@ -74,7 +71,7 @@ class TempUploadService
         // Generate safe unique filename
         $safeName = pathinfo($originalName, PATHINFO_FILENAME);
         $safeName = preg_replace('/[^A-Za-z0-9_\-]/', '_', $safeName);
-        $filename = $safeName . '_' . uniqid() . '.' . $extension;
+        $filename = $safeName.'_'.uniqid().'.'.$extension;
 
         // Move file to public path
         $file->move($absolutePath, $filename);
@@ -83,7 +80,7 @@ class TempUploadService
         $pendingFile = PendingServiceOrderFile::create([
             'disk' => 'public_path',
             'service_order_id' => $orderId,
-            'file_path' => env('BACK_END_URL') . '/' . $relativePath . '/' . $filename,
+            'file_path' => env('BACK_END_URL').'/'.$relativePath.'/'.$filename,
             'original_name' => $originalName,
             'mime_type' => $mimeType,
             'size' => $size,
@@ -96,12 +93,11 @@ class TempUploadService
     /**
      * Validate uploaded file.
      *
-     * @param UploadedFile $file
      * @throws \Exception
      */
     public function validateFile(UploadedFile $file): void
     {
-        if (!$file->isValid()) {
+        if (! $file->isValid()) {
             throw new \Exception('Invalid file upload.');
         }
 
@@ -109,16 +105,13 @@ class TempUploadService
             throw new \Exception('File size exceeds maximum allowed size of 10MB.');
         }
 
-        if (!in_array($file->getMimeType(), self::ALLOWED_MIMES)) {
+        if (! in_array($file->getMimeType(), self::ALLOWED_MIMES)) {
             throw new \Exception('File type not allowed. Allowed types: images, PDF, Word, Excel.');
         }
     }
 
     /**
      * Get pending file by UUID.
-     *
-     * @param string $uuid
-     * @return PendingServiceOrderFile|null
      */
     public function getByUuid(string $uuid): ?PendingServiceOrderFile
     {
@@ -131,8 +124,7 @@ class TempUploadService
     /**
      * Attach temp files to a ServiceTracking entity.
      *
-     * @param array $uuids
-     * @param \App\Models\ServiceTracking $serviceTracking
+     * @param  \App\Models\ServiceTracking  $serviceTracking
      * @return array Array of created ServiceTrackingFile records
      */
     public function attachToServiceTracking(array $uuids, $serviceTracking): array
@@ -145,7 +137,7 @@ class TempUploadService
         foreach ($uuids as $uuid) {
             $pendingFile = $this->getByUuid($uuid);
 
-            if (!$pendingFile) {
+            if (! $pendingFile) {
                 continue; // Skip invalid/expired/already attached files
             }
 
@@ -182,9 +174,6 @@ class TempUploadService
 
     /**
      * Delete a pending file by UUID.
-     *
-     * @param string $uuid
-     * @return bool
      */
     public function deleteByUuid(string $uuid): bool
     {
@@ -192,7 +181,7 @@ class TempUploadService
             ->notAttached()
             ->first();
 
-        if (!$pendingFile) {
+        if (! $pendingFile) {
             return false;
         }
 
@@ -235,8 +224,6 @@ class TempUploadService
 
     /**
      * Get allowed MIME types as validation string.
-     *
-     * @return string
      */
     public static function getAllowedMimesString(): string
     {

@@ -3,18 +3,18 @@
 namespace App\Http\Controllers\Messaging;
 
 use App\Http\Controllers\Controller;
-
 use App\Http\Requests\Messaging\SendNotificationRequest;
-use App\Support\Http\ApiResponse;
-use App\Services\Messaging\NotificationService;
 use App\Models\Notification;
 use App\Models\Organization;
 use App\Models\User;
+use App\Services\Messaging\NotificationService;
+use App\Support\Http\ApiResponse;
 use Illuminate\Http\Request;
 
 class NotificationController extends Controller
 {
     use ApiResponse;
+
     protected $notificationService;
 
     public function __construct(NotificationService $notificationService)
@@ -29,16 +29,15 @@ class NotificationController extends Controller
             : Organization::where('id', $data['sender_id'])->select('id', 'title as name', 'email', 'logo as image', 'account_type')->first();
         $result = $this->notificationService->sendNotification($data, $sender);
 
-        if (!$result['success']) {
+        if (! $result['success']) {
             return $this->errorResponse([
-                "ar" => "فشل إرسال الإشعار. السبب: " . $result['message'],
-                "en" => "Notification sending failed. Reason: " . $result['message']
+                'ar' => 'فشل إرسال الإشعار. السبب: '.$result['message'],
+                'en' => 'Notification sending failed. Reason: '.$result['message'],
             ], 500);
         }
 
         return $this->successResponse($result['notification'], 200);
     }
-
 
     public function sendMultipleNotification(Request $request)
     {
@@ -62,10 +61,10 @@ class NotificationController extends Controller
         // استدعاء دالة الخدمة للإشعارات المتعددة
         $result = $this->notificationService->sendMultipleNotifications($data, $sender, $recipient_type);
 
-        if (!$result['success']) {
+        if (! $result['success']) {
             return $this->errorResponse([
-                "ar" => "فشل إرسال الإشعارات. السبب: " . $result['message'],
-                "en" => "Notifications sending failed. Reason: " . $result['message']
+                'ar' => 'فشل إرسال الإشعارات. السبب: '.$result['message'],
+                'en' => 'Notifications sending failed. Reason: '.$result['message'],
             ], 500);
         }
 
@@ -86,7 +85,7 @@ class NotificationController extends Controller
                     $notification->load([
                         'sender' => function ($query) {
                             $query->select('id', 'name', 'email', 'image');
-                        }
+                        },
                     ]);
                 }
 
@@ -95,7 +94,7 @@ class NotificationController extends Controller
                     $notification->load([
                         'sender' => function ($query) {
                             $query->select('id', 'title as name', 'logo as image', 'email');
-                        }
+                        },
                     ]);
                 }
 
@@ -104,7 +103,7 @@ class NotificationController extends Controller
                     $notification->load([
                         'recipient' => function ($query) {
                             $query->select('id', 'name', 'email', 'image');
-                        }
+                        },
                     ]);
                 }
 
@@ -112,7 +111,7 @@ class NotificationController extends Controller
                     $notification->load([
                         'recipient' => function ($query) {
                             $query->select('id', 'title as name', 'logo as image', 'email');
-                        }
+                        },
                     ]);
                 }
 
@@ -125,8 +124,6 @@ class NotificationController extends Controller
         }
     }
 
-
-
     public function makeAllNotificationsAsRead($id)
     {
         try {
@@ -137,21 +134,19 @@ class NotificationController extends Controller
 
             if ($updatedCount === 0) {
                 return $this->errorResponse([
-                    "ar" => "لا توجد إشعارات غير مقروءة.",
-                    "en" => "No unread notifications found."
+                    'ar' => 'لا توجد إشعارات غير مقروءة.',
+                    'en' => 'No unread notifications found.',
                 ], 404);
             }
 
             return $this->successResponse([
-                "ar" => "تم تحديث جميع الإشعارات إلى مقروءة.",
-                "en" => "All notifications have been marked as read."
+                'ar' => 'تم تحديث جميع الإشعارات إلى مقروءة.',
+                'en' => 'All notifications have been marked as read.',
             ], 200);
         } catch (\Exception $e) {
             return $this->errorResponse($e->getMessage(), 500);
         }
     }
-
-
 
     public function getLastTenNotifications($id, $type = 'user')
     {
@@ -172,7 +167,7 @@ class NotificationController extends Controller
                     $notification->load([
                         'sender' => function ($query) {
                             $query->select('id', 'name', 'email', 'image');
-                        }
+                        },
                     ]);
                 }
 
@@ -180,7 +175,7 @@ class NotificationController extends Controller
                     $notification->load([
                         'sender' => function ($query) {
                             $query->select('id', 'title as name', 'logo as image', 'email');
-                        }
+                        },
                     ]);
                 }
 
@@ -189,7 +184,7 @@ class NotificationController extends Controller
                     $notification->load([
                         'recipient' => function ($query) {
                             $query->select('id', 'name', 'email', 'image');
-                        }
+                        },
                     ]);
                 }
 
@@ -197,13 +192,12 @@ class NotificationController extends Controller
                     $notification->load([
                         'recipient' => function ($query) {
                             $query->select('id', 'title as name', 'logo as image', 'email');
-                        }
+                        },
                     ]);
                 }
 
                 return $notification;
             });
-
 
             if ($notifications->isEmpty()) {
                 return $this->noContentResponse();

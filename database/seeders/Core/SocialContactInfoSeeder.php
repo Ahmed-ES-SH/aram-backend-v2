@@ -2,8 +2,8 @@
 
 namespace Database\Seeders\Core;
 
-use Illuminate\Database\Seeder;
 use App\Models\SocialAccount;
+use Illuminate\Database\Seeder;
 
 class SocialContactInfoSeeder extends Seeder
 {

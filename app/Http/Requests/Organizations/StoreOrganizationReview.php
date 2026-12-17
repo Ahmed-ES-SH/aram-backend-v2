@@ -31,7 +31,6 @@ class StoreOrganizationReview extends FormRequest
         ];
     }
 
-
     public function messages()
     {
         return [

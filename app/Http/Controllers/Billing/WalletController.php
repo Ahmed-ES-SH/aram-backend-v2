@@ -3,20 +3,16 @@
 namespace App\Http\Controllers\Billing;
 
 use App\Http\Controllers\Controller;
-
-use App\Support\Http\ApiResponse;
 use App\Models\Organization;
 use App\Models\Transaction;
 use App\Models\User;
 use App\Models\Wallet;
-use App\Models\WithdrawRequest;
+use App\Support\Http\ApiResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
 class WalletController extends Controller
 {
-
     use ApiResponse;
 
     // ✅ Show wallet info for a given user
@@ -25,12 +21,12 @@ class WalletController extends Controller
         try {
             $request->validate([
                 'user_id' => 'required',
-                'type' => 'required|in:user,organization'
+                'type' => 'required|in:user,organization',
             ]);
 
             $wallet = Wallet::where('user_id', $request->user_id)->where('account_type', $request->type)->first();
 
-            if (!$wallet) {
+            if (! $wallet) {
                 $wallet = Wallet::create([
                     'user_id' => $request->user_id,
                     'account_type' => $request->type,
@@ -47,18 +43,16 @@ class WalletController extends Controller
         }
     }
 
-
-
     // ✅ Deposit (simulated) to available balance for given user
     public function deposit(Request $request)
     {
         $request->validate([
             'user_id' => 'required',
             'type' => 'required|in:user,organization',
-            'amount' => 'required|numeric|min:1'
+            'amount' => 'required|numeric|min:1',
         ]);
 
-        $user = $request->type == 'user' ?  User::findOrFail($request->user_id) : Organization::findOrFail($request->user_id);
+        $user = $request->type == 'user' ? User::findOrFail($request->user_id) : Organization::findOrFail($request->user_id);
         $wallet = $user->wallet ?? $user->wallet()->create([
             'available_balance' => 0,
             'pending_balance' => 0,
@@ -68,21 +62,19 @@ class WalletController extends Controller
             $wallet->increment('available_balance', $request->amount);
 
             Transaction::create([
-                'user_id'    => $user->id,
-                'account_type'    => $user->account_type,
-                'type'       => 'deposit',
-                'direction'  => 'in',
-                'amount'     => $request->amount,
-                'status'     => 'completed',
-                'note'       => 'Simulated deposit',
-                'meta'       => ['method' => 'manual'],
+                'user_id' => $user->id,
+                'account_type' => $user->account_type,
+                'type' => 'deposit',
+                'direction' => 'in',
+                'amount' => $request->amount,
+                'status' => 'completed',
+                'note' => 'Simulated deposit',
+                'meta' => ['method' => 'manual'],
             ]);
         });
 
         return response()->json(['message' => 'Deposit successful']);
     }
-
-
 
     // ✅ Add pending balance to a user
     public function addPending(Request $request)
@@ -90,10 +82,10 @@ class WalletController extends Controller
         $request->validate([
             'user_id' => 'required|integer',
             'type' => 'required|in:user,organization',
-            'amount' => 'required|numeric|min:1'
+            'amount' => 'required|numeric|min:1',
         ]);
 
-        $user = $request->type == 'user' ?  User::findOrFail($request->user_id) : Organization::findOrFail($request->user_id);
+        $user = $request->type == 'user' ? User::findOrFail($request->user_id) : Organization::findOrFail($request->user_id);
 
         DB::transaction(function () use ($user, $request) {
             $wallet = $user->wallet ?? $user->wallet()->create([
@@ -104,19 +96,18 @@ class WalletController extends Controller
             $wallet->increment('pending_balance', $request->amount);
 
             Transaction::create([
-                'user_id'    => $user->id,
-                'account_type'    => $user->account_type,
-                'type'       => 'sale',
-                'direction'  => 'in',
-                'amount'     => $request->amount,
-                'status'     => 'pending',
-                'note'       => 'Service sale - pending earnings',
+                'user_id' => $user->id,
+                'account_type' => $user->account_type,
+                'type' => 'sale',
+                'direction' => 'in',
+                'amount' => $request->amount,
+                'status' => 'pending',
+                'note' => 'Service sale - pending earnings',
             ]);
         });
 
         return response()->json(['message' => 'Pending balance added']);
     }
-
 
     // ✅ Release pending balance into available
     public function releasePending(Request $request)
@@ -124,15 +115,15 @@ class WalletController extends Controller
         $request->validate([
             'user_id' => 'required|integer',
             'type' => 'required|in:user,organization',
-            'amount' => 'required|numeric|min:1'
+            'amount' => 'required|numeric|min:1',
         ]);
 
-        $user = $request->type == 'user' ?  User::findOrFail($request->user_id) : Organization::findOrFail($request->user_id);
+        $user = $request->type == 'user' ? User::findOrFail($request->user_id) : Organization::findOrFail($request->user_id);
 
         DB::transaction(function () use ($user, $request) {
             $wallet = $user->wallet;
 
-            if (!$wallet || $wallet->pending_balance < $request->amount) {
+            if (! $wallet || $wallet->pending_balance < $request->amount) {
                 throw new \Exception('Not enough pending balance.');
             }
 
@@ -140,13 +131,13 @@ class WalletController extends Controller
             $wallet->increment('available_balance', $request->amount);
 
             Transaction::create([
-                'user_id'    => $user->id,
-                'account_type'    => $user->account_type,
-                'type'       => 'transfer',
-                'direction'  => 'in',
-                'amount'     => $request->amount,
-                'status'     => 'completed',
-                'note'       => 'Released from pending to available',
+                'user_id' => $user->id,
+                'account_type' => $user->account_type,
+                'type' => 'transfer',
+                'direction' => 'in',
+                'amount' => $request->amount,
+                'status' => 'completed',
+                'note' => 'Released from pending to available',
             ]);
         });
 

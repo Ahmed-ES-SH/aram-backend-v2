@@ -17,7 +17,7 @@ class ServiceOrderResource extends JsonResource
             'is_deal' => $this->is_deal,
             'created_at' => $this->created_at?->toISOString(),
 
-            'invoice' => $this->whenLoaded('invoice', fn() => [
+            'invoice' => $this->whenLoaded('invoice', fn () => [
                 'number' => $this->invoice->invoice_number,
                 'total' => (float) $this->invoice->total_invoice,
                 'currency' => $this->invoice->currency,
@@ -25,7 +25,7 @@ class ServiceOrderResource extends JsonResource
                 'payment_method' => $this->invoice->payment_method,
             ]),
 
-            'service' => $this->whenLoaded('service', fn() => [
+            'service' => $this->whenLoaded('service', fn () => [
                 'id' => $this->service->id,
                 'slug' => $this->service->slug,
                 'price' => (float) $this->service->price,
@@ -41,7 +41,7 @@ class ServiceOrderResource extends JsonResource
                 ? $this->whenLoaded('user')
                 : $this->whenLoaded('organization'),
 
-            'trackings' => $this->whenLoaded('tracking', fn() => $this->tracking->map(fn($track) => [
+            'trackings' => $this->whenLoaded('tracking', fn () => $this->tracking->map(fn ($track) => [
                 'id' => $track->id,
                 'status' => $track->status,
                 'phase' => $track->current_phase,
@@ -58,7 +58,7 @@ class ServiceOrderResource extends JsonResource
     private function extractFormData(): array
     {
         return collect($this->metadata['items']['metadata'] ?? [])
-            ->map(fn($item) => is_array($item) ? [
+            ->map(fn ($item) => is_array($item) ? [
                 'key' => $item['key'] ?? null,
                 'label' => $item['label'] ?? null,
                 'value' => $item['value'] ?? null,
@@ -69,10 +69,9 @@ class ServiceOrderResource extends JsonResource
             ->all();
     }
 
-
     private function isJson($value): bool
     {
-        if (!is_string($value)) {
+        if (! is_string($value)) {
             return false;
         }
 

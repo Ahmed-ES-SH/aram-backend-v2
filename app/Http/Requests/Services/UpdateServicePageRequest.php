@@ -3,7 +3,6 @@
 namespace App\Http\Requests\Services;
 
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rule;
 
 class UpdateServicePageRequest extends FormRequest
 {
@@ -104,13 +103,10 @@ class UpdateServicePageRequest extends FormRequest
             // CTA Section
             'cta_section' => 'nullable|array',
 
-
             // Service Form
             'form' => 'nullable|array',
         ];
     }
-
-
 
     protected function prepareForValidation()
     {
@@ -127,21 +123,17 @@ class UpdateServicePageRequest extends FormRequest
             ]);
         }
 
-
         if ($this->has('solution_section') && is_string($this->solution_section)) {
             $this->merge([
                 'solution_section' => json_decode($this->solution_section, true),
             ]);
         }
 
-
         if ($this->has('gallery_images') && is_string($this->gallery_images)) {
             $this->merge([
                 'gallery_images' => json_decode($this->gallery_images, true),
             ]);
         }
-
-
 
         if ($this->has('gallery_images_files') && is_string($this->gallery_images_files)) {
             $this->merge([

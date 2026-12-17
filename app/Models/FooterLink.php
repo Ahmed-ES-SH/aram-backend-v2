@@ -13,7 +13,6 @@ class FooterLink extends Model
         'link_url',
     ];
 
-
     public function link()
     {
         $this->belongsTo(FooterList::class);

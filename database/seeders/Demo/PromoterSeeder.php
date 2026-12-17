@@ -2,12 +2,11 @@
 
 namespace Database\Seeders\Demo;
 
-use Illuminate\Database\Seeder;
 use App\Models\Promoter;
 use App\Models\User;
-use App\Models\Organization;
-use Illuminate\Support\Str;
+use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 class PromoterSeeder extends Seeder
 {
@@ -17,10 +16,7 @@ class PromoterSeeder extends Seeder
     public function run(): void
     {
 
-
-
         $this->command->info('🚀 Starting Promoter Seeder...');
-
 
         DB::statement('SET FOREIGN_KEY_CHECKS = 0;');
         Promoter::truncate();
@@ -34,7 +30,7 @@ class PromoterSeeder extends Seeder
             $promoter = Promoter::firstOrCreate(
                 [
                     'promoter_type' => 'user',
-                    'promoter_id' => $user->id
+                    'promoter_id' => $user->id,
                 ],
                 [
                     'discount_percentage' => $discountPercentages[array_rand($discountPercentages)],

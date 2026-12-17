@@ -8,9 +8,8 @@ class OrganizationBenefit extends Model
 {
     protected $fillable = [
         'title',
-        'organization_id'
+        'organization_id',
     ];
-
 
     public function organization()
     {

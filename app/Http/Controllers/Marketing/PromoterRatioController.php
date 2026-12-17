@@ -3,27 +3,25 @@
 namespace App\Http\Controllers\Marketing;
 
 use App\Http\Controllers\Controller;
-
-use App\Support\Http\ApiResponse;
 use App\Models\PromoterRatio;
-use Illuminate\Http\Request;
+use App\Support\Http\ApiResponse;
 use Exception;
+use Illuminate\Http\Request;
 
 class PromoterRatioController extends Controller
 {
     use ApiResponse;
 
-
     public function getRatiosRatio()
     {
         try {
             $ratios = PromoterRatio::findOrFail(1);
+
             return $this->successResponse($ratios, 200);
         } catch (Exception $e) {
             return $this->errorResponse($e->getMessage(), 500);
         }
     }
-
 
     public function updateRatiosRatio(Request $request)
     {
@@ -37,6 +35,7 @@ class PromoterRatioController extends Controller
 
             $ratios = PromoterRatio::findOrFail(1);
             $ratios->update($request->only('signup_ratio', 'purchase_ratio', 'visit_ratio', 'service_ratio'));
+
             return $this->successResponse($ratios, 200);
         } catch (Exception $e) {
             return $this->errorResponse($e->getMessage(), 500);

@@ -3,17 +3,16 @@
 namespace App\Http\Controllers\Marketing;
 
 use App\Http\Controllers\Controller;
-
 use App\Http\Requests\Marketing\StorePromoterActivity;
-use Exception;
-use App\Support\Http\ApiResponse;
-use App\Models\PromotionActivity;
-use Illuminate\Http\Request;
-use App\Models\Promoter;
-use App\Models\User;
 use App\Models\Organization;
+use App\Models\Promoter;
 use App\Models\PromoterRatio;
+use App\Models\PromotionActivity;
+use App\Models\User;
+use App\Support\Http\ApiResponse;
 use Carbon\Carbon;
+use Exception;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 
 class PromotionActivityController extends Controller
@@ -34,7 +33,7 @@ class PromotionActivityController extends Controller
                 ->where('promoter_type', $user->account_type)
                 ->first();
 
-            if (!$promoter) {
+            if (! $promoter) {
                 return $this->errorResponse('Promoter profile not found.', 404);
             }
 
@@ -49,15 +48,13 @@ class PromotionActivityController extends Controller
         }
     }
 
-
-
     public function getActivitiesByType(Request $request)
     {
         try {
             $request->validate([
                 'promoter_id' => 'required|exists:promoters,promoter_id',
                 'promoter_type' => 'required|in:user,organization',
-                'activity_type' => 'required|in:signup,purchase,visit'
+                'activity_type' => 'required|in:signup,purchase,visit',
             ]);
 
             // Get activities without relationships first
@@ -77,6 +74,7 @@ class PromotionActivityController extends Controller
                     $activity->setRelation('member', $activity->orgMember);
                     $activity->setRelation('orgMember', null); // Optional: hide original
                 }
+
                 return $activity;
             });
 
@@ -89,8 +87,6 @@ class PromotionActivityController extends Controller
             return $this->errorResponse($e->getMessage(), 500);
         }
     }
-
-
 
     public function getTopPromotersData()
     {
@@ -116,13 +112,11 @@ class PromotionActivityController extends Controller
 
         $finalData = [
             'data' => $promotersData,
-            'total' => Promoter::count()
+            'total' => Promoter::count(),
         ];
 
         return $this->successResponse($finalData, 200);
     }
-
-
 
     public function getPromoterData(Request $request)
     {
@@ -141,7 +135,7 @@ class PromotionActivityController extends Controller
                 ->where('promoter_type', $request->account_type)
                 ->first();
 
-            if (!$promoter) {
+            if (! $promoter) {
                 return $this->errorResponse('Promoter profile not found.', 404);
             }
 
@@ -184,13 +178,12 @@ class PromotionActivityController extends Controller
         }
     }
 
-
     public function getTopReferredBuyers(Request $request)
     {
         try {
             $request->validate([
-                'promoter_id'   => 'required|integer',
-                'promoter_type' => 'required|in:user,organization'
+                'promoter_id' => 'required|integer',
+                'promoter_type' => 'required|in:user,organization',
             ]);
 
             // ==============================
@@ -211,8 +204,7 @@ class PromotionActivityController extends Controller
             // Step 2: Group by member_id + member_type
             // ==============================
             $grouped = $purchases->groupBy(
-                fn($item) =>
-                $item->member_type . '_' . $item->member_id
+                fn ($item) => $item->member_type.'_'.$item->member_id
             );
 
             // ==============================
@@ -236,12 +228,12 @@ class PromotionActivityController extends Controller
                 }
 
                 return [
-                    'member_id'   => $memberId,
+                    'member_id' => $memberId,
                     'member_type' => $memberType,
-                    'member'      => $memberData,
-                    'purchases'   => $items->count(),
+                    'member' => $memberData,
+                    'purchases' => $items->count(),
                     'total_spent' => $items->sum('commission_amount'), // أو orderAmount لو موجود
-                    'last_purchase_at' => $items->max('activity_at')
+                    'last_purchase_at' => $items->max('activity_at'),
                 ];
             });
 
@@ -259,7 +251,6 @@ class PromotionActivityController extends Controller
         }
     }
 
-
     public function store(StorePromoterActivity $request)
     {
         try {
@@ -268,21 +259,16 @@ class PromotionActivityController extends Controller
 
             $promoter = Promoter::where('referral_code', $request->ref_code)->first();
 
-            if (!$promoter) {
+            if (! $promoter) {
                 return $this->errorResponse('Promoter not found', 404);
             }
-
-
 
             $ipExists = PromotionActivity::where('ip_address', $request->getClientIp())->where('promoter_id', $promoter->promoter_id)->where('promoter_type', $promoter->promoter_type)->first();
             $ratios = PromoterRatio::find(1);
 
-
-
             if ($promoter->status == 'disabled') {
                 return $this->errorResponse('Promoter is disabled', 403);
             }
-
 
             $twodaysAgo = Carbon::now()->subDays(2);
 
@@ -296,7 +282,7 @@ class PromotionActivityController extends Controller
                 'device_type' => $request->device_type ?? 'غير محدد',
                 'ref_code' => $request->ref_code,
                 'activity_type' => $request->activity_type,
-                'browser' => $request->browser
+                'browser' => $request->browser,
             ];
 
             $data['promoter_id'] = $promoter->promoter_id;
@@ -311,9 +297,10 @@ class PromotionActivityController extends Controller
 
             return $this->successResponse($activity, 201);
         } catch (Exception $e) {
-            Log::error("Promoter Activity Error", [
+            Log::error('Promoter Activity Error', [
                 'error' => $e->getMessage(),
             ]);
+
             return $this->errorResponse($e->getMessage(), 500);
         }
     }

@@ -36,9 +36,12 @@ class ServicePageResource extends JsonResource
 
     private function formatHero(string $locale): ?array
     {
-        if (!$this->heroSection) return null;
+        if (! $this->heroSection) {
+            return null;
+        }
 
         $h = $this->heroSection;
+
         return [
             'badge' => $h->{"badge_{$locale}"} ?? $h->badge_en,
             'title' => $h->{"title_{$locale}"} ?? $h->title_en,
@@ -54,7 +57,7 @@ class ServicePageResource extends JsonResource
     private function formatGallery(string $locale): array
     {
         return [
-            'images' => $this->galleryImages->map(fn($img) => [
+            'images' => $this->galleryImages->map(fn ($img) => [
                 'id' => (string) $img->id,
                 'src' => $img->path,
                 'alt' => $img->{"alt_{$locale}"} ?? $img->alt_en,
@@ -64,13 +67,16 @@ class ServicePageResource extends JsonResource
 
     private function formatProblemSection(string $locale): ?array
     {
-        if (!$this->problemSection) return null;
+        if (! $this->problemSection) {
+            return null;
+        }
 
         $ps = $this->problemSection;
+
         return [
             'title' => $ps->{"title_{$locale}"} ?? $ps->title_en,
             'subtitle' => $ps->{"subtitle_{$locale}"} ?? $ps->subtitle_en,
-            'items' => $ps->items->map(fn($item) => [
+            'items' => $ps->items->map(fn ($item) => [
                 'icon' => $item->icon,
                 'title' => $item->{"title_{$locale}"} ?? $item->title_en,
                 'description' => $item->{"description_{$locale}"} ?? $item->description_en,
@@ -80,28 +86,31 @@ class ServicePageResource extends JsonResource
 
     private function formatSolutionSection(string $locale): ?array
     {
-        if (!$this->solutionSection) return null;
+        if (! $this->solutionSection) {
+            return null;
+        }
 
         $ss = $this->solutionSection;
+
         return [
             'title' => $ss->{"title_{$locale}"} ?? $ss->title_en,
             'subtitle' => $ss->{"subtitle_{$locale}"} ?? $ss->subtitle_en,
             'cta' => $ss->{"cta_text_{$locale}"} ?? $ss->cta_text_en,
-            'features' => $ss->features->map(fn($f) => [
+            'features' => $ss->features->map(fn ($f) => [
                 'id' => $f->feature_key,
                 'icon' => $f->icon,
                 'color' => $f->color,
                 'order' => $f->order,
                 'title' => $f->{"title_{$locale}"} ?? $f->title_en,
                 'description' => $f->{"description_{$locale}"} ?? $f->description_en,
-                'image' => $f->preview_image ?  $f->preview_image : null,
+                'image' => $f->preview_image ? $f->preview_image : null,
             ])->sortBy('order')->toArray(),
         ];
     }
 
     private function formatStats(string $locale): array
     {
-        return $this->stats->map(fn($s) => [
+        return $this->stats->map(fn ($s) => [
             'number' => $s->number,
             'label' => $s->{"label_{$locale}"} ?? $s->label_en,
         ])->toArray();
@@ -113,7 +122,7 @@ class ServicePageResource extends JsonResource
 
         return [
             'title' => $cta?->{"testimonial_title_{$locale}"} ?? $cta?->testimonial_title_en,
-            'items' => $this->testimonials->map(fn($t) => [
+            'items' => $this->testimonials->map(fn ($t) => [
                 'name' => $t->{"name_{$locale}"} ?? $t->name_en,
                 'text' => $t->{"text_{$locale}"} ?? $t->text_en,
                 'rating' => $t->rating,
@@ -124,9 +133,12 @@ class ServicePageResource extends JsonResource
 
     private function formatCta(string $locale): ?array
     {
-        if (!$this->ctaSection) return null;
+        if (! $this->ctaSection) {
+            return null;
+        }
 
         $c = $this->ctaSection;
+
         return [
             'ctaTitle' => $c->{"cta_title_{$locale}"} ?? $c->cta_title_en,
             'ctaSubtitle' => $c->{"cta_subtitle_{$locale}"} ?? $c->cta_subtitle_en,
@@ -137,20 +149,22 @@ class ServicePageResource extends JsonResource
 
     private function formatForm(string $locale): ?array
     {
-        if (!$this->form) return null;
+        if (! $this->form) {
+            return null;
+        }
 
         $f = $this->form;
 
         return [
             'id' => $f->id,
             'title' => $f->{"name_{$locale}"} ?? $f->name_en,
-            'fields' => $f->fields->map(fn($field) => [
-                'id' => $field->field_key . '_' . $field->id, // Construct ID to match frontend generic style if needed, or just use key
+            'fields' => $f->fields->map(fn ($field) => [
+                'id' => $field->field_key.'_'.$field->id, // Construct ID to match frontend generic style if needed, or just use key
                 'name' => $field->field_key,
                 'type' => $this->mapFieldType($field->field_type),
                 'label' => $field->{"label_{$locale}"} ?? $field->label_en,
                 'placeholder' => $field->{"placeholder_{$locale}"} ?? $field->placeholder_en,
-                'required' => (bool)$field->is_required,
+                'required' => (bool) $field->is_required,
                 'width' => $field->options['width'] ?? 'full',
                 'rows' => $field->options['rows'] ?? null,
                 'options' => $field->getLocalizedOptions($locale)['choices'] ?? [],

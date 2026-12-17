@@ -14,9 +14,9 @@ class StoreConversationRequest extends FormRequest
     public function rules()
     {
         return [
-            'participant_one_id'   => 'required|integer',
+            'participant_one_id' => 'required|integer',
             'participant_one_type' => 'required|string|in:user,organization',
-            'participant_two_id'   => 'required|integer',
+            'participant_two_id' => 'required|integer',
             'participant_two_type' => 'required|string|in:user,organization',
         ];
     }

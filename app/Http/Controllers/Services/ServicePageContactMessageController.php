@@ -3,20 +3,19 @@
 namespace App\Http\Controllers\Services;
 
 use App\Http\Controllers\Controller;
-
 use App\Http\Requests\Services\StoreServiceContactMessageRequest;
-use App\Services\Messaging\NotificationService;
-use App\Support\Http\ApiResponse;
 use App\Models\ServicePage;
 use App\Models\ServicePageContactMessage;
 use App\Models\User;
-use Illuminate\Http\Request;
+use App\Services\Messaging\NotificationService;
+use App\Support\Http\ApiResponse;
 use Exception;
+use Illuminate\Http\Request;
 
 class ServicePageContactMessageController extends Controller
 {
-
     use ApiResponse;
+
     protected $notificationService;
 
     public function __construct(NotificationService $notificationService)
@@ -33,13 +32,12 @@ class ServicePageContactMessageController extends Controller
 
             $adminsIds = User::where('role', 'admin')->pluck('id')->toArray();
             $sender = User::where('id', '1')->where('role', 'admin')->first();
-            $service  = ServicePage::where('id', $data['service_page_id'])->select('slug')->first();
-
+            $service = ServicePage::where('id', $data['service_page_id'])->select('slug')->first();
 
             $notificationData = [
                 'user_ids' => $adminsIds,
                 'sender_type' => 'user',
-                'content' => "لديك رسالة جديدة من صفحة الخدمة " . $service->slug,
+                'content' => 'لديك رسالة جديدة من صفحة الخدمة '.$service->slug,
             ];
 
             $this->notificationService->sendMultipleNotifications($notificationData, $sender);
@@ -49,8 +47,6 @@ class ServicePageContactMessageController extends Controller
             return $this->errorResponse($e->getMessage(), $e->getCode());
         }
     }
-
-
 
     public function update(ServicePageContactMessage $messaage, Request $request)
     {
@@ -62,7 +58,7 @@ class ServicePageContactMessageController extends Controller
             $status = $request->status;
 
             $messaage->update([
-                'status' => $status
+                'status' => $status,
             ]);
 
             return $this->successResponse($messaage, 200);
@@ -71,12 +67,11 @@ class ServicePageContactMessageController extends Controller
         }
     }
 
-
-
     public function destroy(ServicePageContactMessage $messaage)
     {
         try {
             $messaage->delete();
+
             return $this->successResponse($messaage, 200);
         } catch (Exception $e) {
             return $this->errorResponse($e->getMessage(), $e->getCode());

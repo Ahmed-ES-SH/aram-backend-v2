@@ -2,12 +2,12 @@
 
 namespace App\Services\Billing;
 
-use App\Support\Http\ApiResponse;
 use App\Models\Invoice;
 use App\Models\OwnedCard;
 use App\Models\PromoterRatio;
 use App\Models\PromotionActivity;
 use App\Models\ProvisionalData;
+use App\Support\Http\ApiResponse;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -35,11 +35,10 @@ class ProcessCardsPaymentService
             $ratios = PromoterRatio::find(1);
 
             if ($invoice->status == 'paid') {
-                return $this->errorResponse("This Invoice is already Finshied .");
+                return $this->errorResponse('This Invoice is already Finshied .');
             }
 
             $cards = $metadata['items'] ?? [];
-
 
             DB::beginTransaction();
 
@@ -83,7 +82,6 @@ class ProcessCardsPaymentService
                 }
             }
 
-
             $invoice->update(['status' => 'paid', 'payment_date' => now()]);
 
             if ($activity) {
@@ -117,7 +115,7 @@ class ProcessCardsPaymentService
             ], 200);
         } catch (\Throwable $e) {
             DB::rollBack();
-            Log::error("ERROR in processCardsPayment", [
+            Log::error('ERROR in processCardsPayment', [
                 'error' => $e->getMessage(),
                 'trace' => $e->getTraceAsString(),
             ]);

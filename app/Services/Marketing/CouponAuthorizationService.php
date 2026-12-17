@@ -18,9 +18,8 @@ class CouponAuthorizationService
      * 2. Organization assignment in coupon_organizations (if user is org).
      * 3. Distributed assignment (Org -> User) in coupon_users.
      *
-     * @param User $user
-     * @param Coupon $coupon
      * @return int|null Returns the organization_id that distributed this coupon if applicable, or null if direct/org itself.
+     *
      * @throws Exception
      */
     public function authorize(User $user, Coupon $coupon): ?int
@@ -52,7 +51,7 @@ class CouponAuthorizationService
             ->where('user_id', $user->id)
             ->first();
 
-        if (!$assignment) {
+        if (! $assignment) {
             throw new Exception('غير مصرح لك باستخدام هذا الكوبون', Response::HTTP_FORBIDDEN);
         }
 
@@ -69,7 +68,7 @@ class CouponAuthorizationService
                 ->where('organization_id', $user->id)
                 ->exists();
 
-            if (!$exists) {
+            if (! $exists) {
                 throw new Exception('هذه المنظمة غير مصرح لها باستخدام هذا الكوبون', Response::HTTP_FORBIDDEN);
             }
 
@@ -85,7 +84,7 @@ class CouponAuthorizationService
             ->where('user_id', $user->id)
             ->first();
 
-        if (!$assignment || !$assignment->organization_id) {
+        if (! $assignment || ! $assignment->organization_id) {
             throw new Exception('غير مصرح لك باستخدام هذا الكوبون', Response::HTTP_FORBIDDEN);
         }
 

@@ -2,9 +2,6 @@
 
 namespace App\Services\Billing;
 
-use App\Services\Messaging\NotificationService;
-
-use App\Support\Http\ApiResponse;
 use App\Models\Invoice;
 use App\Models\PromoterRatio;
 use App\Models\PromotionActivity;
@@ -13,19 +10,21 @@ use App\Models\ServiceOrder;
 use App\Models\ServicePage;
 use App\Models\Transaction;
 use App\Models\User;
+use App\Services\Messaging\NotificationService;
+use App\Support\Http\ApiResponse;
 use Illuminate\Support\Facades\DB;
 use Throwable;
 
 class ProcessServiceDealPayment
 {
     use ApiResponse;
+
     protected $notificationService;
 
     public function __construct(NotificationService $notificationService)
     {
         $this->notificationService = $notificationService;
     }
-
 
     public function processServiceDealPayment($data)
     {
@@ -38,11 +37,9 @@ class ProcessServiceDealPayment
                 $provisionalData = ProvisionalData::where('uniqueId', $data['provisionalData_id'])
                     ->firstOrFail();
 
-
                 $decodedMetadata = json_decode($provisionalData['metadata'], true);
                 $service_id = $decodedMetadata['items']['id'];
                 $activityId = $decodedMetadata['activity_id'] ?? null;
-
 
                 $service = ServicePage::where('id', $service_id)->firstOrFail();
                 $order = ServiceOrder::where('id', $provisionalData->service_order_id)->firstOrFail();
@@ -53,7 +50,6 @@ class ProcessServiceDealPayment
                 $activity = $activityId
                     ? PromotionActivity::where('id', $activityId)->firstOrFail()
                     : null;
-
 
                 $ratios = PromoterRatio::find(1);
                 $order->update([
@@ -74,14 +70,13 @@ class ProcessServiceDealPayment
                     'payment_date' => now(),
                 ]);
 
-
                 Transaction::create([
-                    "user_id" => $user->id,
-                    "account_type" => $user->account_type,
-                    "type" => "purchase",
-                    "direction" => "out",
-                    "amount" => $order->price_after_deal,
-                    "status" => "completed",
+                    'user_id' => $user->id,
+                    'account_type' => $user->account_type,
+                    'type' => 'purchase',
+                    'direction' => 'out',
+                    'amount' => $order->price_after_deal,
+                    'status' => 'completed',
                 ]);
 
                 if ($activity) {
@@ -98,7 +93,6 @@ class ProcessServiceDealPayment
                     ]);
                 }
 
-
                 $provisionalData->delete();
 
                 // Prepare notification data for afterCommit
@@ -110,15 +104,13 @@ class ProcessServiceDealPayment
                 $notificationData = [
                     'user_ids' => $allAdminIds,
                     'sender_type' => 'user',
-                    'content' => "تم اتمام عملية الدفع الخاصة بالطلب ذو الرقم " . $invoice->invoice_number . "والذى يتعلق بالخدمه" . $service->slug,
+                    'content' => 'تم اتمام عملية الدفع الخاصة بالطلب ذو الرقم '.$invoice->invoice_number.'والذى يتعلق بالخدمه'.$service->slug,
                 ];
-
 
                 $this->notificationService->sendMultipleNotifications($notificationData, $sender);
             });
 
-
-            return $this->successResponse("Service Deal Payment Processed Successfully.");
+            return $this->successResponse('Service Deal Payment Processed Successfully.');
         } catch (Throwable $th) {
             return $this->errorResponse($th->getMessage(), 500);
         }

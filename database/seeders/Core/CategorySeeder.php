@@ -46,11 +46,10 @@ class CategorySeeder extends Seeder
             ['title_ar' => 'التحليل السياسي', 'title_en' => 'Political Analysis', 'icon_name' => 'FaBalanceScale'],
         ];
 
-
         foreach ($categories as $cat) {
             $imageuser = $imagesarray[array_rand($imagesarray)];
-            $imageurl = $urlimage . '/' . $path . '/' . $imageuser;
-            $bgColor = '#' . strtoupper(dechex(rand(0x000000, 0xFFFFFF)));
+            $imageurl = $urlimage.'/'.$path.'/'.$imageuser;
+            $bgColor = '#'.strtoupper(dechex(rand(0x000000, 0xFFFFFF)));
 
             DB::table('categories')->insert([
                 'title_ar' => $cat['title_ar'],

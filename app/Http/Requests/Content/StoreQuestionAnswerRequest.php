@@ -4,8 +4,6 @@ namespace App\Http\Requests\Content;
 
 use App\Http\Requests\BaseFormRequest;
 
-use Illuminate\Foundation\Http\FormRequest;
-
 class StoreQuestionAnswerRequest extends BaseFormRequest
 {
     /**
@@ -24,10 +22,10 @@ class StoreQuestionAnswerRequest extends BaseFormRequest
     public function rules(): array
     {
         return [
-            'question' => "required|string",
-            'answer' => "required|string",
-            'user_id' => "nullable|exists:users,id",
-            'is_visible' => "nullable|boolean", // تحديد النوع كـ boolean
+            'question' => 'required|string',
+            'answer' => 'required|string',
+            'user_id' => 'nullable|exists:users,id',
+            'is_visible' => 'nullable|boolean', // تحديد النوع كـ boolean
         ];
     }
 }

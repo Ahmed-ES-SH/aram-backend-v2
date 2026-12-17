@@ -2,9 +2,9 @@
 
 namespace Database\Seeders\Demo;
 
-use Illuminate\Database\Seeder;
-use App\Models\PromotionActivity;
 use App\Models\Promoter;
+use App\Models\PromotionActivity;
+use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -23,6 +23,7 @@ class PromotionActivitySeeder extends Seeder
 
         if ($promoters->isEmpty()) {
             $this->command->warn('⚠️ No promoters found. Please seed promoters first.');
+
             return;
         }
 
@@ -96,24 +97,24 @@ class PromotionActivitySeeder extends Seeder
                             'user_id' => fake()->numberBetween(1, 50),
                             'user_type' => fake()->randomElement(['user', 'organization']),
                             'ip' => $common['ip_address'],
-                            'visited_url' => 'https://platform.test/course/' . fake()->numberBetween(1, 100),
+                            'visited_url' => 'https://platform.test/course/'.fake()->numberBetween(1, 100),
                             'referrer_url' => fake()->randomElement([
                                 'https://facebook.com',
                                 'https://twitter.com',
                                 'https://instagram.com',
                                 'https://whatsapp.com',
                                 'https://tiktok.com',
-                                null
+                                null,
                             ]),
                             'user_agent' => fake()->userAgent(),
                             'visit_duration_seconds' => fake()->numberBetween(5, 600),
                         ]),
                         'commission_amount' => null,
                     ]);
-                } else if ($activityType === 'purchase') {
+                } elseif ($activityType === 'purchase') {
                     // purchase activity
                     $chosenProducts = fake()->randomElements($products, fake()->numberBetween(1, 2));
-                    $total = collect($chosenProducts)->sum(fn($p) => (float) $p['price']);
+                    $total = collect($chosenProducts)->sum(fn ($p) => (float) $p['price']);
                     $commissionRate = fake()->randomElement([0.05, 0.08, 0.10, 0.15]); // 5% to 15% commission
                     $commissionAmount = round($total * $commissionRate, 2);
 
@@ -162,7 +163,7 @@ class PromotionActivitySeeder extends Seeder
         }
 
         // Insert any remaining activities
-        if (!empty($activities)) {
+        if (! empty($activities)) {
             PromotionActivity::insert($activities);
         }
 

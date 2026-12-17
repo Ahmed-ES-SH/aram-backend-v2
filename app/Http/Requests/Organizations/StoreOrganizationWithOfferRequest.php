@@ -58,7 +58,6 @@ class StoreOrganizationWithOfferRequest extends FormRequest
         ];
     }
 
-
     protected function prepareForValidation()
     {
 
@@ -74,13 +73,11 @@ class StoreOrganizationWithOfferRequest extends FormRequest
             ]);
         }
 
-
         if ($this->has('categories') && is_string($this->categories)) {
             $this->merge([
                 'categories' => json_decode($this->categories, true),
             ]);
         }
-
 
         if ($this->has('keywords') && is_string($this->keywords)) {
             $this->merge([
@@ -88,8 +85,6 @@ class StoreOrganizationWithOfferRequest extends FormRequest
             ]);
         }
     }
-
-
 
     public function messages(): array
     {

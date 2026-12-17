@@ -14,7 +14,7 @@ return [
 
     'paths' => [
         'api/*',          // Allow only API routes
-        'sanctum/csrf-cookie'
+        'sanctum/csrf-cookie',
     ],
 
     'allowed_methods' => ['*'],
@@ -22,7 +22,7 @@ return [
     'allowed_origins' => [
         'https://aram-gulf.com',
         'https://www.aram-gulf.com',
-      	'http://localhost:3000'
+        'http://localhost:3000',
     ],
 
     'allowed_origins_patterns' => [],

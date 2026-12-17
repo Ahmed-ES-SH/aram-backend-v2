@@ -10,9 +10,7 @@ use Laravel\Sanctum\HasApiTokens;
 
 class Organization extends Model
 {
-
-    use HasApiTokens, Notifiable, HasFactory;
-
+    use HasApiTokens, HasFactory, Notifiable;
 
     protected $fillable = [
         'email',
@@ -43,20 +41,17 @@ class Organization extends Model
         'number_of_reservations',
         'account_type',
         'cooperation_file',
-        'active'
+        'active',
     ];
-
 
     protected $hidden = [
         'password',
         'remember_token',
     ];
 
-
     protected $casts = [
         'location' => 'array', // Laravel will always return it as array
     ];
-
 
     public function subCategories()
     {
@@ -68,7 +63,6 @@ class Organization extends Model
         );
     }
 
-
     public function categories()
     {
         return $this->belongsToMany(
@@ -79,21 +73,16 @@ class Organization extends Model
         );
     }
 
-
-
-
     public function offers()
     {
         return $this->hasMany(Offer::class);
     }
-
 
     public function keywords()
     {
         return $this->belongsToMany(Keyword::class, 'organization_keywords', 'organization_id', 'keyword_id')
             ->withTimestamps();
     }
-
 
     public function benefits()
     {
@@ -105,11 +94,10 @@ class Organization extends Model
         return $this->morphMany(Message::class, 'sender');
     }
 
-    public function  notifications()
+    public function notifications()
     {
         return $this->hasMany(Notification::class, 'recipient_id')->where('recipient_type', 'organization');
     }
-
 
     public function receivedMessages()
     {
@@ -117,13 +105,11 @@ class Organization extends Model
             ->where('receiver_type', 'organization');
     }
 
-
     public function sentMessages()
     {
         return $this->hasMany(Message::class, 'sender_id')
             ->where('sender_type', 'organization');
     }
-
 
     public function conversationsAsFirst()
     {
@@ -145,10 +131,6 @@ class Organization extends Model
         return $this->hasOne(Wallet::class, 'user_id');
     }
 
-
-
-
-
     // Many-to-Many with Coupons
     public function coupons()
     {
@@ -158,7 +140,7 @@ class Organization extends Model
 
     public function scopeSearchNormalized($query, $term)
     {
-        if (!$term) {
+        if (! $term) {
             return $query;
         }
 
@@ -184,11 +166,13 @@ class Organization extends Model
             try {
                 // Lock table and get latest order safely
                 $maxOrder = self::lockForUpdate()->max('order') ?? 0;
+
                 return $maxOrder + 1;
             } catch (\Illuminate\Database\QueryException $e) {
                 if (str_contains($e->getMessage(), 'Duplicate entry')) {
                     $retry++;
                     usleep(100000); // wait 100ms and retry
+
                     continue;
                 }
                 throw $e;

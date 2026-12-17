@@ -15,10 +15,6 @@ class ServicePageContactMessage extends Model
         'status',
     ];
 
-
-
-
-
     public function servicePage()
     {
         return $this->belongsTo(ServicePage::class);

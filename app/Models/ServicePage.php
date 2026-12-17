@@ -5,8 +5,8 @@ namespace App\Models;
 use App\Support\Helpers\TextNormalizer;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Facades\Cache;
 
 class ServicePage extends Model
@@ -22,7 +22,7 @@ class ServicePage extends Model
         'category_id',
         'orders_count',
         'whatsapp_number',
-        'order'
+        'order',
     ];
 
     protected $casts = [
@@ -46,7 +46,6 @@ class ServicePage extends Model
 
     // ========== SERVICE PAGE SECTIONS ==========
 
-
     public function category(): BelongsTo
     {
         return $this->belongsTo(ServiceCategory::class);
@@ -67,13 +66,10 @@ class ServicePage extends Model
         return $this->hasOne(ServicePageSolutionSection::class);
     }
 
-
-
     public function galleryImages(): HasMany
     {
         return $this->hasMany(ServicePageGalleryImage::class)->orderBy('order');
     }
-
 
     public function firstImage()
     {
@@ -123,13 +119,10 @@ class ServicePage extends Model
         return $this->hasMany(ServiceTracking::class, 'service_id');
     }
 
-
     public function trackingFiles(): HasMany
     {
         return $this->hasMany(ServiceTrackingFile::class);
     }
-
-
 
     /**
      * Get all service contact messages for this service page.
@@ -181,16 +174,14 @@ class ServicePage extends Model
         return $this->trackings()->count();
     }
 
-
     public function ScopeSort($query)
     {
         return $query->orderBy('order');
     }
 
-
     public function scopeSearchNormalized($query, $term)
     {
-        if (!$term) {
+        if (! $term) {
             return $query;
         }
 

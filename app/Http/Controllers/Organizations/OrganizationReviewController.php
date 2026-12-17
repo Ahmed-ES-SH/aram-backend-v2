@@ -3,11 +3,9 @@
 namespace App\Http\Controllers\Organizations;
 
 use App\Http\Controllers\Controller;
-
 use App\Http\Requests\Organizations\StoreOrganizationReview;
-use App\Support\Http\ApiResponse;
 use App\Models\OrganizationReview;
-use Illuminate\Http\Request;
+use App\Support\Http\ApiResponse;
 
 class OrganizationReviewController extends Controller
 {
@@ -26,9 +24,8 @@ class OrganizationReviewController extends Controller
                 })
                 ->paginate(10);
 
-
             if ($reviewsforOrg->isEmpty()) {
-                return response()->json(['message' => "No reviews Founded For THis Organization"], 404);
+                return response()->json(['message' => 'No reviews Founded For THis Organization'], 404);
             }
 
             return response()->json([
@@ -38,13 +35,12 @@ class OrganizationReviewController extends Controller
                     'last_page' => $reviewsforOrg->lastPage(),
                     'total' => $reviewsforOrg->total(),
                     'per_page' => $reviewsforOrg->perPage(),
-                ]
+                ],
             ], 200);
         } catch (\Exception $e) {
             return $this->errorResponse($e->getMessage(), 500);
         }
     }
-
 
     public function ReviewsNumbers($id)
     {
@@ -69,7 +65,7 @@ class OrganizationReviewController extends Controller
 
                 $starsSummary[$i] = [
                     'count' => $count,
-                    'percentage' => $percentage
+                    'percentage' => $percentage,
                 ];
 
                 // إضافة قيمة التقييم إلى المجموع
@@ -84,31 +80,27 @@ class OrganizationReviewController extends Controller
                 'organization_id' => $id,
                 'total_reviews' => $totalReviews,
                 'average_rating' => $averageRating,
-                'reviews_count_by_stars' => $starsSummary
+                'reviews_count_by_stars' => $starsSummary,
             ]);
         } catch (\Exception $e) {
-            return $this->errorResponse("Failed Error", ['message' => $e->getMessage()], 500);
+            return $this->errorResponse('Failed Error', ['message' => $e->getMessage()], 500);
         }
     }
-
-
-
-
 
     public function store(StoreOrganizationReview $request)
     {
         try {
             $data = $request->validated();
-            $review = new OrganizationReview();
+            $review = new OrganizationReview;
             $review->fill($data);
             $review->save();
             $reviewWithUser = $review->load('user');
+
             return $this->successResponse($reviewWithUser, 201);
         } catch (\Exception $e) {
             return $this->errorResponse($e->getMessage(), 500);
         }
     }
-
 
     /**
      * Remove the specified resource from storage.

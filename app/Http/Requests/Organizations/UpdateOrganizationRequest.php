@@ -24,37 +24,36 @@ class UpdateOrganizationRequest extends FormRequest
         $orgId = $this->route('id'); // لو بتستخدم route model binding
 
         return [
-            'email'                 => 'sometimes|required|email|max:255|unique:organizations,email,' . $orgId,
-            'password'              => 'sometimes|nullable',
-            'title'                 => 'sometimes|required|string|max:255',
-            'description'           => 'sometimes|required|string',
-            'features'              => 'nullable|string',
-            'accaptable_message'    => 'nullable|string',
-            'unaccaptable_message'  => 'nullable|string',
-            'location'              => 'nullable|json',
-            'phone_number'          => 'sometimes|required|string|max:20',
-            'confirmation_price'    => 'nullable|numeric',
-            'confirmation_status'   => 'nullable|boolean',
-            'open_at'               => 'nullable|string',
-            'close_at'              => 'nullable|string',
-            'url'                   => 'nullable|url',
-            'image'                 => 'nullable|file',
-            'logo'                  => 'nullable|file',
-            'verification_code'     => 'nullable|string',
-            'email_verified'        => 'boolean',
+            'email' => 'sometimes|required|email|max:255|unique:organizations,email,'.$orgId,
+            'password' => 'sometimes|nullable',
+            'title' => 'sometimes|required|string|max:255',
+            'description' => 'sometimes|required|string',
+            'features' => 'nullable|string',
+            'accaptable_message' => 'nullable|string',
+            'unaccaptable_message' => 'nullable|string',
+            'location' => 'nullable|json',
+            'phone_number' => 'sometimes|required|string|max:20',
+            'confirmation_price' => 'nullable|numeric',
+            'confirmation_status' => 'nullable|boolean',
+            'open_at' => 'nullable|string',
+            'close_at' => 'nullable|string',
+            'url' => 'nullable|url',
+            'image' => 'nullable|file',
+            'logo' => 'nullable|file',
+            'verification_code' => 'nullable|string',
+            'email_verified' => 'boolean',
             'email_verification_token' => 'nullable|string',
-            'active'                => 'boolean',
-            'status'                => 'in:published,not_published,under_review',
-            'rating'               => 'numeric|min:0|max:5',
+            'active' => 'boolean',
+            'status' => 'in:published,not_published,under_review',
+            'rating' => 'numeric|min:0|max:5',
             'number_of_reservations' => 'integer|min:0',
-            'order'                 => 'integer|min:1|unique:organizations,order,' . $orgId,
-            'is_signed'             => 'boolean',
-            'booking_status'        => 'boolean',
-            'cooperation_file'      => 'nullable|string',
-            'account_type'          => 'string|in:organization',
+            'order' => 'integer|min:1|unique:organizations,order,'.$orgId,
+            'is_signed' => 'boolean',
+            'booking_status' => 'boolean',
+            'cooperation_file' => 'nullable|string',
+            'account_type' => 'string|in:organization',
         ];
     }
-
 
     protected function prepareForValidation()
     {
@@ -71,13 +70,11 @@ class UpdateOrganizationRequest extends FormRequest
             ]);
         }
 
-
         if ($this->has('categories') && is_string($this->categories)) {
             $this->merge([
                 'categories' => json_decode($this->categories, true),
             ]);
         }
-
 
         if ($this->has('keywords') && is_string($this->keywords)) {
             $this->merge([

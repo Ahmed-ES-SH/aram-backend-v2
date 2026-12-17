@@ -12,8 +12,6 @@ return new class extends Migration
     public function up(): void
     {
 
-
-
         Schema::create('invoices', function (Blueprint $table) {
             $table->id();
             $table->uuid('invoice_number')->unique();
@@ -22,7 +20,7 @@ return new class extends Migration
             $table->decimal('discount', 10, 2)->nullable();
             $table->decimal('tax_amount', 10, 2)->nullable();
             $table->string('ref_code')->nullable();
-            $table->enum('invoice_type', ["cards", "book", "service", 'deal_service']);
+            $table->enum('invoice_type', ['cards', 'book', 'service', 'deal_service']);
             $table->unsignedBigInteger('owner_id');
             $table->enum('owner_type', ['user', 'organization']);
             $table->enum('status', ['pending', 'canceled', 'paid'])->default('pending');

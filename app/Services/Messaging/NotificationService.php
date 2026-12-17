@@ -2,8 +2,8 @@
 
 namespace App\Services\Messaging;
 
-use Pusher\Pusher;
 use App\Models\Notification;
+use Pusher\Pusher;
 
 class NotificationService
 {
@@ -33,7 +33,7 @@ class NotificationService
 
             // إرسال الإشعار عبر Pusher
             $this->pusher->trigger(
-                'notifications.' . $data['recipient_type'] . '.' . $data['recipient_id'],
+                'notifications.'.$data['recipient_type'].'.'.$data['recipient_id'],
                 'NotificationSent',
                 [
                     'content' => $data['content'],
@@ -43,18 +43,15 @@ class NotificationService
                     'sender_type' => $data['sender_type'],
                     'sender' => $sender,
                     'created_at' => now(),
-                    'is_read' => 0
+                    'is_read' => 0,
                 ]
             );
-
-
 
             return ['success' => true, 'notification' => $notification];
         } catch (\Exception $e) {
             return ['success' => false, 'message' => $e->getMessage()];
         }
     }
-
 
     public function sendMultipleNotifications(array $data, $sender, $type = 'user')
     {
@@ -83,7 +80,7 @@ class NotificationService
 
                 // 2️⃣ إطلاق الإشعار عبر Pusher بنفس القناة
                 $this->pusher->trigger(
-                    'notifications.' . $type . '.' . $userId,
+                    'notifications.'.$type.'.'.$userId,
                     'NotificationSent',
                     [
                         'content' => $notification->content,
@@ -93,7 +90,7 @@ class NotificationService
                         'sender_type' => $notification->sender_type,
                         'sender' => $sender, // نفس sendNotification
                         'created_at' => $notification->created_at,
-                        'is_read' => 0
+                        'is_read' => 0,
                     ]
                 );
             }
@@ -101,12 +98,12 @@ class NotificationService
             return [
                 'success' => true,
                 'message' => 'Notifications sent successfully.',
-                'notifications' => $createdNotifications
+                'notifications' => $createdNotifications,
             ];
         } catch (\Exception $e) {
             return [
                 'success' => false,
-                'message' => $e->getMessage()
+                'message' => $e->getMessage(),
             ];
         }
     }

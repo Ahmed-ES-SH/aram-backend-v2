@@ -3,34 +3,33 @@
 namespace App\Http\Controllers\Services;
 
 use App\Http\Controllers\Controller;
-
 use App\Http\Requests\Billing\CreateServiceOrderInvoiceRequest;
 use App\Http\Requests\Services\StoreServiceOrderRequest;
 use App\Http\Resources\Services\ServiceOrderResource;
-use App\Services\Messaging\NotificationService;
-use App\Support\Http\ApiResponse;
-use App\Services\Services\StoreServiceOrderService;
 use App\Models\Organization;
 use App\Models\ServiceOrder;
 use App\Models\User;
-use Illuminate\Http\Request;
-use Illuminate\Database\Eloquent\Relations\MorphTo;
+use App\Services\Messaging\NotificationService;
+use App\Services\Services\StoreServiceOrderService;
+use App\Support\Http\ApiResponse;
 use Exception;
+use Illuminate\Database\Eloquent\Relations\MorphTo;
+use Illuminate\Http\Request;
 use Throwable;
 
 class ServiceOrderController extends Controller
 {
     use ApiResponse;
-    protected $notificationService;
-    protected $storeServiceOrderService;
 
+    protected $notificationService;
+
+    protected $storeServiceOrderService;
 
     public function __construct(NotificationService $notificationService, StoreServiceOrderService $storeServiceOrderService)
     {
         $this->notificationService = $notificationService;
         $this->storeServiceOrderService = $storeServiceOrderService;
     }
-
 
     public function index(Request $request)
     {
@@ -62,7 +61,6 @@ class ServiceOrderController extends Controller
                 ->withCount('tracking')
                 ->paginate($request->get('per_page', 15));
 
-
             if ($orders->total() === 0) {
                 return $this->noContentResponse();
             }
@@ -77,8 +75,6 @@ class ServiceOrderController extends Controller
         }
     }
 
-
-
     public function getDealOrders(Request $request)
     {
         try {
@@ -88,7 +84,7 @@ class ServiceOrderController extends Controller
             $orders = $query->with([
                 'service',
                 'service.firstImage',
-                'invoice'
+                'invoice',
             ])
                 ->withCount('tracking')
                 ->filter($filters)
@@ -117,8 +113,6 @@ class ServiceOrderController extends Controller
             'user_types' => ['user', 'organization'],
         ], 200);
     }
-
-
 
     public function adminShow(ServiceOrder $serviceOrder)
     {
@@ -165,31 +159,29 @@ class ServiceOrderController extends Controller
         }
     }
 
-
-
     public function StoreServiceOrder(StoreServiceOrderRequest $request)
     {
         try {
             $order = $this->storeServiceOrderService->store($request);
 
-            if (!$order) {
+            if (! $order) {
                 return $this->errorResponse('Order creation failed', 422);
             }
 
             $order->load('tracking', 'tracking.files', 'service:id,slug');
+
             return $this->successResponse($order, 201);
         } catch (Throwable  $e) {
             return $this->errorResponse($e->getMessage(), 500);
         }
     }
 
-
     public function createServiceOrderInvoice(CreateServiceOrderInvoiceRequest $request)
     {
         try {
             $invoice = $this->storeServiceOrderService->createInvoice($request);
 
-            if (!$invoice) {
+            if (! $invoice) {
                 return $this->errorResponse('Invoice creation failed', 422);
             }
 
@@ -198,7 +190,6 @@ class ServiceOrderController extends Controller
             return $this->errorResponse($e->getMessage(), 500);
         }
     }
-
 
     public function checkExpiredSubscriptions()
     {
@@ -222,7 +213,7 @@ class ServiceOrderController extends Controller
                 ->with([
                     'service',
                     'service.galleryImages',
-                    'invoice'
+                    'invoice',
                 ])
                 ->withCount('tracking')
                 ->orderBy('created_at', 'desc')
@@ -242,7 +233,6 @@ class ServiceOrderController extends Controller
             return $this->errorResponse($e->getMessage(), 500);
         }
     }
-
 
     public function updateStatus(ServiceOrder $serviceOrder, Request $request)
     {
@@ -265,7 +255,6 @@ class ServiceOrderController extends Controller
         }
     }
 
-
     public function showOrder(ServiceOrder $serviceOrder, Request $request)
     {
         $serviceOrder->load([
@@ -275,7 +264,6 @@ class ServiceOrderController extends Controller
             'tracking',
             'tracking.files',
         ]);
-
 
         $this->normalizeOrder($serviceOrder);
 
@@ -311,7 +299,7 @@ class ServiceOrderController extends Controller
 
     private function isJson($value): bool
     {
-        if (!is_string($value)) {
+        if (! is_string($value)) {
             return false;
         }
 

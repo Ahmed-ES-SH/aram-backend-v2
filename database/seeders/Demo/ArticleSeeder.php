@@ -29,7 +29,7 @@ class ArticleSeeder extends Seeder
             'https://images.unsplash.com/photo-1551601651-095059c5abb2?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=1000&q=80',
             'https://images.unsplash.com/photo-1584467735871-8db9ac8d0e52?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=1000&q=80',
             'https://images.unsplash.com/photo-1551076805-e1869033e561?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=1000&q=80',
-            'https://images.unsplash.com/photo-1585435557343-3b092031d5ad?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=1000&q=80'
+            'https://images.unsplash.com/photo-1585435557343-3b092031d5ad?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=1000&q=80',
         ];
 
         $idsarray = DB::table('article_categories')->pluck('id')->toArray();
@@ -103,7 +103,7 @@ class ArticleSeeder extends Seeder
             $selectedTags = array_rand($tags, $numberOfTags);
 
             // إذا كان tag واحد فقط، حوّله إلى array
-            if (!is_array($selectedTags)) {
+            if (! is_array($selectedTags)) {
                 $selectedTags = [$selectedTags];
             }
 

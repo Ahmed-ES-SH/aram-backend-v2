@@ -3,10 +3,9 @@
 namespace App\Http\Controllers\Marketing;
 
 use App\Http\Controllers\Controller;
-
-use App\Support\Http\ApiResponse;
 use App\Models\Promoter;
 use App\Models\PromotionActivity;
+use App\Support\Http\ApiResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -48,6 +47,7 @@ class PromoterTrackingController extends Controller
             return $this->successResponse(['message' => 'Visit tracked'], 200);
         } catch (\Exception $e) {
             DB::rollBack();
+
             return $this->errorResponse($e->getMessage(), 500);
         }
     }

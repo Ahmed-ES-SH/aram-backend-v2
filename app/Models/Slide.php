@@ -15,6 +15,5 @@ class Slide extends Model
         'status',
     ];
 
-
-    protected  $casts = ['title' => 'array', 'description' => 'array'];
+    protected $casts = ['title' => 'array', 'description' => 'array'];
 }

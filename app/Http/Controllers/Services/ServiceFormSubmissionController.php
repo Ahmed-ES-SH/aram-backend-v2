@@ -3,13 +3,11 @@
 namespace App\Http\Controllers\Services;
 
 use App\Http\Controllers\Controller;
-
-use App\Support\Http\ApiResponse;
 use App\Models\Organization;
 use App\Models\ServiceForm;
-use App\Models\ServiceFormField;
 use App\Models\ServiceFormSubmission;
 use App\Models\ServiceFormSubmissionValue;
+use App\Support\Http\ApiResponse;
 use Exception;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -29,6 +27,7 @@ class ServiceFormSubmissionController extends Controller
     private function getLocale(Request $request): string
     {
         $locale = $request->header('Accept-Language', 'en');
+
         return in_array($locale, ['ar', 'en']) ? $locale : 'en';
     }
 
@@ -40,7 +39,7 @@ class ServiceFormSubmissionController extends Controller
     public function submit(Request $request, ServiceForm $serviceForm): JsonResponse
     {
         try {
-            if (!$serviceForm->is_active) {
+            if (! $serviceForm->is_active) {
                 return $this->errorResponse('This form is not available', 400);
             }
 
@@ -86,7 +85,7 @@ class ServiceFormSubmissionController extends Controller
                     if (in_array($field->field_type, ['file_upload', 'image_upload'])) {
                         if ($request->hasFile("fields.{$field->field_key}")) {
                             $file = $request->file("fields.{$field->field_key}");
-                            $path = $file->store('form_submissions/' . $submission->id, 'public');
+                            $path = $file->store('form_submissions/'.$submission->id, 'public');
                             $value = $path;
                         }
                     }
@@ -249,7 +248,7 @@ class ServiceFormSubmissionController extends Controller
     {
         try {
             $request->validate([
-                'status' => 'required|in:' . implode(',', ServiceFormSubmission::getStatuses()),
+                'status' => 'required|in:'.implode(',', ServiceFormSubmission::getStatuses()),
             ]);
 
             $submission->updateStatus($request->status);

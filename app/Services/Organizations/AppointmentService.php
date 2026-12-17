@@ -2,12 +2,10 @@
 
 namespace App\Services\Organizations;
 
-use App\Services\Messaging\NotificationService;
-
 use App\Models\Appointment;
 use App\Models\Organization;
 use App\Models\User;
-use App\Http\Requests\Messaging\SendNotificationRequest;
+use App\Services\Messaging\NotificationService;
 use Carbon\Carbon;
 use Exception;
 use Illuminate\Support\Facades\DB;
@@ -36,7 +34,7 @@ class AppointmentService
                 'start_time' => 'required|date_format:Y-m-d H:i',
                 'end_time' => 'nullable|date_format:Y-m-d H:i:s|after:start_time',
                 'user_notes' => 'nullable|string',
-                'is_paid' => 'required'
+                'is_paid' => 'required',
             ]);
 
             if ($validator->fails()) {
@@ -70,7 +68,6 @@ class AppointmentService
                 ];
             }
 
-
             // ✅ 4. Begin Transaction
             return DB::transaction(function () use ($validated, $organization, $start, $end) {
 
@@ -92,11 +89,10 @@ class AppointmentService
                     'sender_id' => $validated['user_id'],
                     'recipient_type' => 'organization',
                     'recipient_id' => $organization->id,
-                    'content' => "قام المستخدم بإرسال طلب حجز بتاريخ {$start->format('Y-m-d H:i')}"
+                    'content' => "قام المستخدم بإرسال طلب حجز بتاريخ {$start->format('Y-m-d H:i')}",
                 ];
 
                 $this->notificationService->sendNotification($notificationData, User::find($validated['user_id']));
-
 
                 // 4.3 Send email (inside try to avoid rollback on mail error)
                 try {
@@ -108,7 +104,7 @@ class AppointmentService
                             ->subject('New Appointment Request');
                     });
                 } catch (Exception $e) {
-                    Log::error('Email sending failed: ' . $e->getMessage());
+                    Log::error('Email sending failed: '.$e->getMessage());
                 }
 
                 return [
@@ -117,7 +113,7 @@ class AppointmentService
                 ];
             });
         } catch (Exception $e) {
-            Log::error('Appointment creation failed: ' . $e->getMessage());
+            Log::error('Appointment creation failed: '.$e->getMessage());
 
             return [
                 'success' => false,

@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Messaging;
 
 use App\Http\Controllers\Controller;
-
 use App\Http\Requests\Messaging\BlockUserRequest;
 use App\Http\Requests\Messaging\GetConversationRequest;
 use App\Http\Requests\Messaging\SetActiveConversationRequest;
@@ -42,6 +41,7 @@ class ConversationController extends Controller
         try {
             $result = $this->conversationService->store($request->validated());
             $message = $result['created'] ? 'Conversation created successfully.' : 'Conversation already exists.';
+
             return $this->successResponse($result['conversation'], 201, $message);
         } catch (\Exception $e) {
             return $this->errorResponse($e->getMessage(), $e->getCode() ?: 500);
@@ -64,6 +64,7 @@ class ConversationController extends Controller
                 $request->participant_id,
                 $request->participant_type
             );
+
             return $this->successResponse($data, 200);
         } catch (\Exception $e) {
             return $this->errorResponse($e->getMessage(), $e->getCode() ?: 500);
@@ -85,9 +86,9 @@ class ConversationController extends Controller
             $participantTypeShort = $request->input('participant_type');
 
             // Fallback to authenticated user if participant details are not provided
-            if (!$participantId || !$participantTypeShort) {
+            if (! $participantId || ! $participantTypeShort) {
                 $user = $request->user();
-                if (!$user) {
+                if (! $user) {
                     return $this->errorResponse('Participant not provided and user not authenticated', 422);
                 }
                 $participantId = $participantId ?? $user->id;
@@ -125,7 +126,7 @@ class ConversationController extends Controller
                 'id' => $user->id,
                 'type' => $user->account_type,
             ],
-            'conversation_id' => $request->conversation_id
+            'conversation_id' => $request->conversation_id,
         ]);
     }
 
@@ -146,7 +147,7 @@ class ConversationController extends Controller
             'participant' => [
                 'id' => $user->id,
                 'type' => $user->account_type,
-            ]
+            ],
         ]);
     }
 
@@ -161,7 +162,7 @@ class ConversationController extends Controller
     {
         try {
             $userId = Auth::id();
-            if (!$userId) {
+            if (! $userId) {
                 return $this->errorResponse('User not authenticated', 401);
             }
 
@@ -184,7 +185,7 @@ class ConversationController extends Controller
     {
         try {
             $userId = Auth::id();
-            if (!$userId) {
+            if (! $userId) {
                 return $this->errorResponse('User not authenticated', 401);
             }
 

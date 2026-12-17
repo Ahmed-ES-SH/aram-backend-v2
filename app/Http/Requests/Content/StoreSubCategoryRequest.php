@@ -27,7 +27,7 @@ class StoreSubCategoryRequest extends FormRequest
             'bg_color' => ['required', 'regex:/^#(?:[0-9a-fA-F]{3}){1,2}$/'],
             'icon_name' => 'required|string|max:255',
             'image' => 'required|file|image|max:5048',
-            'parent_id' => 'required|exists:categories,id'
+            'parent_id' => 'required|exists:categories,id',
         ];
     }
 }

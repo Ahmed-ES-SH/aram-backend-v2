@@ -3,25 +3,24 @@
 namespace App\Http\Controllers\Content;
 
 use App\Http\Controllers\Controller;
-
-use App\Support\Helpers\TextNormalizer;
 use App\Http\Requests\Content\StoreCategoryRequest;
 use App\Http\Requests\Content\UpdateCategoryRequest;
-use App\Services\Media\ImageService;
-use App\Support\Http\ApiResponse;
 use App\Models\Category;
+use App\Services\Media\ImageService;
+use App\Support\Helpers\TextNormalizer;
+use App\Support\Http\ApiResponse;
 use Illuminate\Http\Request;
 
 class CategoryController extends Controller
 {
     use ApiResponse;
+
     protected $imageservice;
 
     public function __construct(ImageService $imageService)
     {
         $this->imageservice = $imageService;
     }
-
 
     /**
      * Display a listing of the resource.
@@ -33,12 +32,12 @@ class CategoryController extends Controller
             if ($Categories->total() === 0) {
                 return $this->noContentResponse();
             }
+
             return $this->paginationResponse($Categories, 200);
         } catch (\Exception $e) {
             return $this->errorResponse($e->getMessage(), 500);
         }
     }
-
 
     public function activeCategories(Request $request)
     {
@@ -54,37 +53,37 @@ class CategoryController extends Controller
             if ($Categories->total() === 0) {
                 return $this->noContentResponse();
             }
+
             return $this->paginationResponse($Categories, 200);
         } catch (\Exception $e) {
             return $this->errorResponse($e->getMessage(), 500);
         }
     }
 
-
     public function activeCategoriesWithSubCategories()
     {
         try {
-            $Categories = Category::select('id', 'title_ar', 'title_en', 'image',  'icon_name')->withCount(['sub_categories', 'organizations'])
+            $Categories = Category::select('id', 'title_ar', 'title_en', 'image', 'icon_name')->withCount(['sub_categories', 'organizations'])
                 ->with('sub_categories')
                 ->orderBy('created_at', 'desc')
                 ->get();
 
-            if (!$Categories) {
+            if (! $Categories) {
                 return $this->noContentResponse();
             }
+
             return $this->successResponse($Categories, 200);
         } catch (\Exception $e) {
             return $this->errorResponse($e->getMessage(), 500);
         }
     }
 
-
     public function search(Request $request)
     {
         try {
             $query = $request->input('query');
 
-            if (!$query) {
+            if (! $query) {
                 return $this->errorResponse([
                     'message' => 'يرجى إدخال كلمة البحث.',
                 ], 422);
@@ -109,8 +108,6 @@ class CategoryController extends Controller
         }
     }
 
-
-
     public function publicCategories()
     {
         try {
@@ -122,12 +119,12 @@ class CategoryController extends Controller
             if ($Categories->isEmpty()) {
                 return $this->noContentResponse();
             }
+
             return $this->paginationResponse($Categories, 200);
         } catch (\Exception $e) {
             return $this->errorResponse($e->getMessage(), 500);
         }
     }
-
 
     public function AllPublicCategories(Request $request)
     {
@@ -136,20 +133,18 @@ class CategoryController extends Controller
                 'public' => 'nullable|boolean',
             ]);
 
-            $state = $request->boolean("public") ?? false;
+            $state = $request->boolean('public') ?? false;
 
             $Categories = Category::withCount(['sub_categories', 'organizations'])->orderBy('created_at', 'desc')->get();
             if ($Categories->isEmpty()) {
                 return $this->noContentResponse();
             }
+
             return $this->successResponse($Categories, 200);
         } catch (\Exception $e) {
             return $this->errorResponse($e->getMessage(), 500);
         }
     }
-
-
-
 
     /**
      * Store a newly created resource in storage.
@@ -158,11 +153,12 @@ class CategoryController extends Controller
     {
         try {
             $data = $request->validated();
-            $category = new Category();
+            $category = new Category;
             $category->fill($data);
             if ($request->has('image')) {
                 $this->imageservice->ImageUploaderwithvariable($request, $category, 'images/categories', 'image');
             }
+
             return $this->successResponse($category, 201);
         } catch (\Exception $e) {
             return $this->errorResponse($e->getMessage(), 500);
@@ -177,13 +173,12 @@ class CategoryController extends Controller
 
         try {
             $category = Category::with('organizations:id,title,logo as image')->withCount(['sub_categories'])->findOrFail($id);
+
             return $this->successResponse($category, 200);
         } catch (\Exception $e) {
             return $this->errorResponse($e->getMessage(), 500);
         }
     }
-
-
 
     /**
      * Update the specified resource in storage.
@@ -206,8 +201,6 @@ class CategoryController extends Controller
         }
     }
 
-
-
     public function updateState($id, Request $request)
     {
         try {
@@ -218,7 +211,7 @@ class CategoryController extends Controller
 
             // Update using correct array syntax
             $category->update([
-                'is_active' => $is_active
+                'is_active' => $is_active,
             ]);
 
             $category->fresh();
@@ -250,8 +243,6 @@ class CategoryController extends Controller
             return $this->errorResponse($e->getMessage(), 500);
         }
     }
-
-
 
     // public function multiDestroy(Request $request)
     // {

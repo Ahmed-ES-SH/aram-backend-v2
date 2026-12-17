@@ -32,7 +32,7 @@ class ServiceFormSubmissionValue extends Model
      */
     public function getDisplayValue()
     {
-        if (!$this->field) {
+        if (! $this->field) {
             return $this->value;
         }
 
@@ -40,11 +40,12 @@ class ServiceFormSubmissionValue extends Model
             case 'checkbox':
             case 'multi_select':
                 $decoded = json_decode($this->value, true);
+
                 return is_array($decoded) ? $decoded : $this->value;
 
             case 'file_upload':
             case 'image_upload':
-                return $this->value ? asset('storage/' . $this->value) : null;
+                return $this->value ? asset('storage/'.$this->value) : null;
 
             case 'dropdown':
             case 'radio':

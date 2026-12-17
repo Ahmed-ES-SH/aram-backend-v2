@@ -27,7 +27,7 @@ class UpdateSubCategoryRequest extends FormRequest
             'image' => 'sometimes|file|image|max:5048',
             'bg_color' => 'sometimes|regex:/^#(?:[0-9a-fA-F]{3}){1,2}$/',
             'icon_name' => 'sometimes|string|max:255',
-            'parent_id' => 'sometimes|exists:categories,id'
+            'parent_id' => 'sometimes|exists:categories,id',
         ];
     }
 }

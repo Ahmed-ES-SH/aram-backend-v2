@@ -22,7 +22,6 @@ class Offer extends Model
         'category_id',
     ];
 
-
     public function category()
     {
         return $this->belongsTo(Category::class);
@@ -32,7 +31,6 @@ class Offer extends Model
     {
         return $this->belongsToMany(Category::class, 'category_offer');
     }
-
 
     public function organization()
     {

@@ -15,7 +15,7 @@ class BlockUserRequest extends FormRequest
     {
         return [
             'conversation_id' => 'required|exists:conversations,id',
-            'blocked_user'    => 'required|exists:users,id',
+            'blocked_user' => 'required|exists:users,id',
         ];
     }
 }

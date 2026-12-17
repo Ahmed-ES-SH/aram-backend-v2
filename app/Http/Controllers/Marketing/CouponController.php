@@ -3,19 +3,15 @@
 namespace App\Http\Controllers\Marketing;
 
 use App\Http\Controllers\Controller;
-
 use App\Http\Requests\Marketing\StoreCouponRequest;
 use App\Http\Requests\Marketing\UpdateCouponRequest;
+use App\Models\Coupon;
 use App\Services\Marketing\CouponAuthorizationService;
 use App\Services\Marketing\CouponFetchService;
 use App\Services\Marketing\CouponService;
 use App\Services\Marketing\CouponUsageService;
 use App\Services\Marketing\CouponValidationService;
 use App\Support\Http\ApiResponse;
-use App\Models\Coupon;
-use App\Models\CouponOrganization;
-use App\Models\CouponUsage;
-use App\Models\CouponUser;
 use Exception;
 use Illuminate\Http\Request;
 
@@ -24,9 +20,13 @@ class CouponController extends Controller
     use ApiResponse;
 
     protected $couponFetchService;
+
     protected $couponService;
+
     protected $couponValidationService;
+
     protected $couponAuthorizationService;
+
     protected $couponUsageService;
 
     public function __construct(
@@ -71,7 +71,7 @@ class CouponController extends Controller
         try {
             $coupon = Coupon::where('code', $request->code)->first();
 
-            if (!$coupon) {
+            if (! $coupon) {
                 return $this->errorResponse('كود الكوبون غير صحيح', 404);
             }
 
@@ -102,6 +102,7 @@ class CouponController extends Controller
             if ($code < 100 || $code > 599) {
                 $code = 400;
             }
+
             return $this->errorResponse($e->getMessage(), $code);
         }
     }

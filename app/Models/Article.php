@@ -7,15 +7,15 @@ use Illuminate\Database\Eloquent\Model;
 class Article extends Model
 {
     protected $fillable = [
-        "title_en",
-        "title_ar",
-        "content_en",
-        "content_ar",
-        "image",
-        "status",
-        "views",
-        "category_id",
-        "author_id",
+        'title_en',
+        'title_ar',
+        'content_en',
+        'content_ar',
+        'image',
+        'status',
+        'views',
+        'category_id',
+        'author_id',
     ];
 
     public function category()

@@ -4,8 +4,6 @@ namespace App\Http\Requests\Messaging;
 
 use App\Http\Requests\BaseFormRequest;
 
-use Illuminate\Foundation\Http\FormRequest;
-
 class StoreMessageRequest extends BaseFormRequest
 {
     /**

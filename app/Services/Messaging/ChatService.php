@@ -2,16 +2,17 @@
 
 namespace App\Services\Messaging;
 
-use App\Services\Media\ImageService;
 use App\Models\Conversation;
 use App\Models\Message;
+use App\Services\Media\ImageService;
 use Illuminate\Support\Arr;
-use Pusher\Pusher;
 use Illuminate\Support\Facades\Cache;
+use Pusher\Pusher;
 
 class ChatService
 {
     protected $pusher;
+
     protected $imageService;
 
     public function __construct(ImageService $imageService)
@@ -51,7 +52,7 @@ class ChatService
 
             // ✅ إرسال الرسالة عبر Pusher
             $this->pusher->trigger(
-                'conversation.' . $message->conversation_id,
+                'conversation.'.$message->conversation_id,
                 'MessageSent',
                 [
                     'id' => $message->id,
@@ -79,7 +80,7 @@ class ChatService
 
                 // ✅ إرسال إشعار للمستقبل لتحديث العداد
                 $this->pusher->trigger(
-                    'user.' . $receiverId,
+                    'user.'.$receiverId,
                     'UnreadMessageUpdated',
                     [
                         'conversation_id' => $message->conversation_id,
@@ -93,7 +94,7 @@ class ChatService
                             'is_read' => false,
                             'attachment' => $message->attachment ?? null,
                             'created_at' => $message->created_at->toDateTimeString(),
-                        ]
+                        ],
                     ]
                 );
             }

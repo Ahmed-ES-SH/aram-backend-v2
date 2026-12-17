@@ -4,8 +4,6 @@ namespace App\Http\Requests\Content;
 
 use App\Http\Requests\BaseFormRequest;
 
-use Illuminate\Foundation\Http\FormRequest;
-
 class UpdateCategoryRequest extends BaseFormRequest
 {
     /**

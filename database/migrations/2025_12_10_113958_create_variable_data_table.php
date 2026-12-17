@@ -14,7 +14,7 @@ return new class extends Migration
         Schema::create('variable_data', function (Blueprint $table) {
             $table->id();
             for ($i = 1; $i <= 30; $i++) {
-                $table->text('column_' . $i)->nullable();
+                $table->text('column_'.$i)->nullable();
             }
             $table->timestamps();
         });

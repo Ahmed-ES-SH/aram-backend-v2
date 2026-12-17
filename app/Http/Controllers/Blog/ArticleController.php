@@ -3,24 +3,22 @@
 namespace App\Http\Controllers\Blog;
 
 use App\Http\Controllers\Controller;
-
-use App\Support\Helpers\TextNormalizer;
 use App\Http\Requests\Blog\StoreArticleRequest;
 use App\Http\Requests\Blog\UpdateArticleRequest;
-use App\Services\Media\ImageService;
-use App\Support\Http\ApiResponse;
 use App\Models\Article;
 use App\Models\ArticleTag;
+use App\Services\Media\ImageService;
+use App\Support\Helpers\TextNormalizer;
+use App\Support\Http\ApiResponse;
 use Exception;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 
 class ArticleController extends Controller
 {
-
     use ApiResponse;
-    protected $imageservice;
 
+    protected $imageservice;
 
     public function __construct(ImageService $imageService)
     {
@@ -71,17 +69,16 @@ class ArticleController extends Controller
         }
     }
 
-
     public function getArticlesBySearch(Request $request)
     {
         try {
             // التحقق من صحة الإدخال
             $validated = $request->validate([
-                'search_content' => 'required|string|min:2'
+                'search_content' => 'required|string|min:2',
             ]);
 
             // استخدام القيمة الصحيحة
-            $contentSearch = '%' . $validated['search_content'] . '%';
+            $contentSearch = '%'.$validated['search_content'].'%';
 
             // البحث فقط في المقالات المنشورة
             $articles = Article::where('title_en', 'like', $contentSearch)
@@ -107,7 +104,6 @@ class ArticleController extends Controller
         }
     }
 
-
     public function topTenArticlesByViews()
     {
         try {
@@ -128,8 +124,6 @@ class ArticleController extends Controller
         }
     }
 
-
-
     public function getLastThree()
     {
         try {
@@ -149,7 +143,6 @@ class ArticleController extends Controller
         }
     }
 
-
     public function getArticlesByStatus($status, Request $request)
     {
         try {
@@ -160,13 +153,11 @@ class ArticleController extends Controller
             // ✅ Normalize the input query
             $normalizedQuery = $query ? TextNormalizer::normalizeArabic($query) : null;
 
-
             // ✅ SQL normalization expressions for columns
             $normalizedTitle_en = $this->normalizeColumn('title_en');
             $normalizedTitle_ar = $this->normalizeColumn('title_ar');
             $normalizedDescription_en = $this->normalizeColumn('content_en');
             $normalizedDescription_ar = $this->normalizeColumn('content_ar');
-
 
             $builder->when($query, function ($q) use ($normalizedQuery, $normalizedTitle_en, $normalizedTitle_ar, $normalizedDescription_en, $normalizedDescription_ar) {
                 $q->where(function ($subQ) use ($normalizedQuery, $normalizedTitle_en, $normalizedTitle_ar, $normalizedDescription_en, $normalizedDescription_ar) {
@@ -181,13 +172,11 @@ class ArticleController extends Controller
                 $q->where('category_id', $request->category);
             });
 
-
             $articles = $builder
                 ->with(['author:id,name,image', 'category', 'tags:id,tag'])
                 ->withCount('tags')
                 ->orderByDesc('created_at')
                 ->paginate(12);
-
 
             if ($articles->isEmpty()) {
                 return $this->noContentResponse();
@@ -199,19 +188,18 @@ class ArticleController extends Controller
         }
     }
 
-
     public function getArticlesByTag(Request $request)
     {
         try {
             $request->validate([
                 'tag_id' => 'required|exists:tags,id',
-                'category' => 'nullable|exists:article_categories,id'
+                'category' => 'nullable|exists:article_categories,id',
             ]);
 
             $categoryId = $request->category;
 
             $articleTags = ArticleTag::where('tag_id', $request->tag_id)
-                ->whereHas('article', function ($q) use ($categoryId) {
+                ->whereHas('article', function ($q) {
                     $q->where('status', 'published');
                 })
                 ->with(['article' => function ($query) use ($categoryId) {
@@ -235,17 +223,16 @@ class ArticleController extends Controller
                     'articles' => $articles,
                     'pagination' => [
                         'current_page' => $articleTags->currentPage(),
-                        'last_page'   => $articleTags->lastPage(),
+                        'last_page' => $articleTags->lastPage(),
                         'total' => $articleTags->total(),
-                    ]
+                    ],
                 ],
-                'message' => 'Articles retrieved successfully'
+                'message' => 'Articles retrieved successfully',
             ], 200);
         } catch (Exception $e) {
             return $this->errorResponse($e->getMessage(), 500);
         }
     }
-
 
     private function normalizeColumn($column)
     {
@@ -254,28 +241,27 @@ class ArticleController extends Controller
     )";
     }
 
-
     public function getRandomArticles()
     {
         try {
             $articles = Article::where('status', 'published')->with(['category', 'tags', 'author'])->withCount('tags')->limit(8)->get();
+
             return $this->successResponse($articles, 200);
         } catch (Exception $e) {
             return $this->errorResponse($e->getMessage(), 500);
         }
     }
 
-
     public function getPublishedArticlesBySearch(Request $request)
     {
         try {
             // التحقق من صحة الإدخال
             $validated = $request->validate([
-                'search_content' => 'required|string|min:2'
+                'search_content' => 'required|string|min:2',
             ]);
 
             // استخدام القيمة الصحيحة
-            $contentSearch = '%' . $validated['search_content'] . '%';
+            $contentSearch = '%'.$validated['search_content'].'%';
 
             // البحث فقط في المقالات المنشورة
             $articles = Article::where('status', 'published')
@@ -289,7 +275,7 @@ class ArticleController extends Controller
                 ->with([
                     'author:id,name,image',
                     'category:id,title_en,title_ar',
-                    'interactions:id,article_id,totalReactions'
+                    'interactions:id,article_id,totalReactions',
                 ])
                 ->withCount('comments')
                 ->paginate(20);
@@ -304,11 +290,6 @@ class ArticleController extends Controller
         }
     }
 
-
-
-
-
-
     /**
      * Store a newly created resource in storage.
      */
@@ -316,12 +297,13 @@ class ArticleController extends Controller
     {
         try {
             $data = $request->validated();
-            $article = new Article();
+            $article = new Article;
             $article = Article::create(Arr::except($data, ['image']));
             if ($request->has('image')) {
                 $this->imageservice->ImageUploaderwithvariable($request, $article, 'images/articles', 'image');
             }
             $article->refresh();
+
             return $this->successResponse($article, 201);
         } catch (Exception $e) {
             return $this->errorResponse($e->getMessage(), 500);
@@ -336,13 +318,12 @@ class ArticleController extends Controller
 
         try {
             $article = Article::with(['category', 'tags', 'author', 'interactions'])->findOrFail($id);
+
             return $this->successResponse($article, 200);
         } catch (Exception $e) {
             return $this->errorResponse($e->getMessage(), 500);
         }
     }
-
-
 
     /**
      * Update the specified resource in storage.
@@ -357,6 +338,7 @@ class ArticleController extends Controller
                 $this->imageservice->ImageUploaderwithvariable($request, $article, 'images/articles', 'image');
             }
             $article->refresh();
+
             return $this->successResponse($article, 200);
         } catch (Exception $e) {
             return $this->errorResponse($e->getMessage(), 500);
@@ -374,6 +356,7 @@ class ArticleController extends Controller
                 $this->imageservice->deleteOldImage($article, 'images/articles');
             }
             $article->delete();
+
             return $this->successResponse(['message' => 'تم حذف المقال بنجاح', 'title' => $article->title_en], 200);
         } catch (Exception $e) {
             return $this->errorResponse($e->getMessage(), 500);

@@ -2,10 +2,6 @@
 
 namespace App\Services\Billing;
 
-use App\Services\Messaging\NotificationService;
-
-use App\DTOs\PaymentDTO;
-use App\Support\Http\ApiResponse;
 use App\Models\Invoice;
 use App\Models\PendingServiceOrderFile;
 use App\Models\PromoterRatio;
@@ -17,13 +13,15 @@ use App\Models\ServiceTracking;
 use App\Models\ServiceTrackingFile;
 use App\Models\Transaction;
 use App\Models\User;
-use Illuminate\Support\Facades\DB;
+use App\Services\Messaging\NotificationService;
+use App\Support\Http\ApiResponse;
 use Exception;
-use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\DB;
 
 class ProcessServicePayment
 {
     use ApiResponse;
+
     protected $notificationService;
 
     public function __construct(NotificationService $notificationService)
@@ -47,7 +45,7 @@ class ProcessServicePayment
 
                 // 2. If already paid → exit
                 if ($invoice->status === 'paid') {
-                    throw new Exception("This Invoice is already finished.");
+                    throw new Exception('This Invoice is already finished.');
                 }
 
                 // 3. Validate provisional data
@@ -111,8 +109,7 @@ class ProcessServicePayment
                     'subscription_end_time' => $service->type === 'one_time' ? null : now()->addDays(30),
                 ]);
 
-
-                //8. orders count 
+                // 8. orders count
 
                 $service->update([
                     'orders_count' => $service->orders_count + 1,
@@ -121,12 +118,12 @@ class ProcessServicePayment
                 // 10. Create transaction
 
                 Transaction::create([
-                    "user_id" => $user->id,
-                    "account_type" => $user->account_type,
-                    "type" => "purchase",
-                    "direction" => "out",
-                    "amount" => $service->price,
-                    "status" => "completed",
+                    'user_id' => $user->id,
+                    'account_type' => $user->account_type,
+                    'type' => 'purchase',
+                    'direction' => 'out',
+                    'amount' => $service->price,
+                    'status' => 'completed',
                 ]);
 
                 // 11. Update activity
@@ -156,17 +153,13 @@ class ProcessServicePayment
                 $notificationData = [
                     'user_ids' => $allAdminIds,
                     'sender_type' => 'user',
-                    'content' => "تم ارسال طلب خدمة جديدة حيث تم طلب الخدمه : " . $service->slug,
+                    'content' => 'تم ارسال طلب خدمة جديدة حيث تم طلب الخدمه : '.$service->slug,
                 ];
-
 
                 $this->notificationService->sendMultipleNotifications($notificationData, $sender);
             });
 
-
-
-
-            return $this->successResponse("Service Payment Processed Successfully.");
+            return $this->successResponse('Service Payment Processed Successfully.');
         } catch (Exception $e) {
             return $this->errorResponse($e->getMessage(), 500);
         }

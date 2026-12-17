@@ -17,7 +17,6 @@ class SubCategorySeeder extends Seeder
 
         $categoriesIds = DB::table('categories')->pluck('id')->toArray();
 
-
         $urlimage = env('BACK_END_URL');
         $path = 'images/subcategories';
         $fullpath = public_path($path);
@@ -49,11 +48,10 @@ class SubCategorySeeder extends Seeder
             ['title_ar' => 'التحليل السياسي', 'title_en' => 'Political Analysis', 'icon_name' => 'FaBalanceScale'],
         ];
 
-
         foreach ($categories as $cat) {
             $imageuser = $imagesarray[array_rand($imagesarray)];
-            $imageurl = $urlimage . '/' . $path . '/' . $imageuser;
-            $bgColor = '#' . strtoupper(dechex(rand(0x000000, 0xFFFFFF)));
+            $imageurl = $urlimage.'/'.$path.'/'.$imageuser;
+            $bgColor = '#'.strtoupper(dechex(rand(0x000000, 0xFFFFFF)));
 
             DB::table('sub_categories')->insert([
                 'title_ar' => $cat['title_ar'],

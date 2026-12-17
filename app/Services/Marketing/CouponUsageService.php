@@ -19,11 +19,9 @@ class CouponUsageService
      * Apply the coupon benefit and record usage.
      * This method handles the Transaction.
      *
-     * @param User $user
-     * @param Coupon $coupon
-     * @param int|null $distributingOrgId
-     * @param array $data Additional data needed for usage (e.g. card_id)
+     * @param  array  $data  Additional data needed for usage (e.g. card_id)
      * @return array Result data
+     *
      * @throws Exception
      */
     public function apply(User $user, Coupon $coupon, ?int $distributingOrgId = null, array $data = []): array
@@ -74,8 +72,8 @@ class CouponUsageService
     private function applyFreeCardBenefit(User $user, Coupon $coupon, array $data): void
     {
         $cardId = $data['card_id'] ?? null;
-        if (!$cardId) {
-            throw new Exception("بيانات البطاقة مطلوبة", 400);
+        if (! $cardId) {
+            throw new Exception('بيانات البطاقة مطلوبة', 400);
         }
 
         $card = Card::findOrFail($cardId);

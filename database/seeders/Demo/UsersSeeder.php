@@ -2,9 +2,9 @@
 
 namespace Database\Seeders\Demo;
 
+use Faker\Factory as Faker;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
-use Faker\Factory as Faker;
 use Illuminate\Support\Facades\Hash;
 
 class UsersSeeder extends Seeder
@@ -25,7 +25,7 @@ class UsersSeeder extends Seeder
         foreach (range(1, 50) as $index) {
 
             // صورة عشوائية من Unsplash (يتم تغييرها لكل مستخدم)
-            $imageUrl = 'https://source.unsplash.com/random/300x300?face&v=' . uniqid();
+            $imageUrl = 'https://source.unsplash.com/random/300x300?face&v='.uniqid();
 
             DB::table('users')->insert([
                 'name' => $faker->name,

@@ -20,7 +20,7 @@ class CheckAdmin
         if ($user) {
             if ($user->role != 'admin' && $user->role != 'super_admin') {
                 return response()->json([
-                    'message' => 'Access denied. Admins only.'
+                    'message' => 'Access denied. Admins only.',
                 ], 403);
             }
         } else {

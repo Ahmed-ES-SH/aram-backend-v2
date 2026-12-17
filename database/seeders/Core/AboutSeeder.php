@@ -3,7 +3,6 @@
 namespace Database\Seeders\Core;
 
 use App\Models\About;
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 
 class AboutSeeder extends Seeder
@@ -42,7 +41,7 @@ class AboutSeeder extends Seeder
                 // ===============================
                 // إضافة صور لكل قسم من Unsplash
                 // ===============================
-                'first_section_image'  => 'https://images.unsplash.com/photo-1506765515384-028b60a970df?auto=format&w=1200',
+                'first_section_image' => 'https://images.unsplash.com/photo-1506765515384-028b60a970df?auto=format&w=1200',
                 'second_section_image' => 'https://images.unsplash.com/photo-1522199755839-a2bacb67c546?auto=format&w=1200',
                 'thired_section_image' => 'https://images.unsplash.com/photo-1498050108023-c5249f4df085?auto=format&w=1200',
                 'fourth_section_image' => 'https://images.unsplash.com/photo-1551650975-87deedd944c3?auto=format&w=1200',

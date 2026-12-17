@@ -3,21 +3,17 @@
 namespace App\Http\Controllers\Content;
 
 use App\Http\Controllers\Controller;
-
 use App\Http\Requests\Content\StoreSlideRequest;
 use App\Http\Requests\Content\UpdateSlideRequest;
+use App\Models\Slide;
 use App\Services\Media\ImageService;
 use App\Support\Http\ApiResponse;
-use App\Models\Slide;
 use Exception;
-use Illuminate\Http\Request;
-
-use function PHPUnit\Framework\isEmpty;
 
 class SlideController extends Controller
 {
-
     use ApiResponse;
+
     protected $imageservice;
 
     public function __construct(ImageService $imageService)
@@ -52,8 +48,6 @@ class SlideController extends Controller
         }
     }
 
-
-
     public function activeSlides()
     {
         try {
@@ -78,7 +72,6 @@ class SlideController extends Controller
         }
     }
 
-
     /**
      * Store a newly created resource in storage.
      */
@@ -91,6 +84,7 @@ class SlideController extends Controller
             if ($request->hasFile('image')) {
                 $this->imageservice->ImageUploaderwithvariable($request, $slide, 'images/slides', 'image');
             }
+
             return $this->successResponse($slide, 201);
         } catch (Exception $e) {
             return $this->errorResponse($e->getMessage(), 500);
@@ -119,9 +113,6 @@ class SlideController extends Controller
             return $this->errorResponse($e->getMessage(), 500);
         }
     }
-
-
-
 
     /**
      * Update the specified resource in storage.
@@ -153,7 +144,6 @@ class SlideController extends Controller
             return $this->errorResponse($e->getMessage(), 500);
         }
     }
-
 
     /**
      * Remove the specified resource from storage.

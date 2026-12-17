@@ -3,21 +3,20 @@
 namespace App\Http\Controllers\Messaging;
 
 use App\Http\Controllers\Controller;
-
 use App\Http\Requests\Messaging\StoreMessageRequest;
-use App\Services\Messaging\ChatService;
-use App\Services\Media\ImageService;
-use App\Support\Http\ApiResponse;
 use App\Models\Conversation;
 use App\Models\Message;
+use App\Services\Media\ImageService;
+use App\Services\Messaging\ChatService;
+use App\Support\Http\ApiResponse;
 use Illuminate\Http\Request;
 
 class MessageController extends Controller
 {
-
-
     use ApiResponse;
+
     protected $chatService;
+
     protected $imageservice;
 
     public function __construct(ChatService $chatService, ImageService $imageService)
@@ -40,19 +39,18 @@ class MessageController extends Controller
 
             $response = $this->chatService->sendMessage($data);
 
-            if (!$response['success']) {
+            if (! $response['success']) {
                 return response()->json(['error' => $response['error']], 500);
             }
 
             return response()->json([
                 'message' => 'Message sent successfully',
-                'data' => $response['message']
+                'data' => $response['message'],
             ], 201);
         } catch (\Exception $e) {
             return $this->errorResponse($e->getMessage(), 500);
         }
     }
-
 
     /**
      * Remove the specified resource from storage.
@@ -62,7 +60,7 @@ class MessageController extends Controller
         try {
 
             $request->validate([
-                'message_id' => 'required|numeric|exists:messages,id'
+                'message_id' => 'required|numeric|exists:messages,id',
             ]);
 
             $messageId = $request->message_id;
@@ -99,8 +97,8 @@ class MessageController extends Controller
                 })
                 ->first();
 
-            if (!$conversation) {
-                return $this->errorResponse("You are not a participant in this conversation.", 403);
+            if (! $conversation) {
+                return $this->errorResponse('You are not a participant in this conversation.', 403);
             }
 
             // الطرف الآخر في المحادثة
@@ -113,9 +111,9 @@ class MessageController extends Controller
                 ->where('sender_id', $otherParticipantId) // المرسل هو الطرف الآخر
                 ->where('is_read', false);
 
-            if (!$messages->exists()) {
+            if (! $messages->exists()) {
                 return response()->json([
-                    'message' => "No unread messages found."
+                    'message' => 'No unread messages found.',
                 ], 200);
             }
 
@@ -124,7 +122,7 @@ class MessageController extends Controller
 
             return response()->json([
                 'message' => 'All unread messages marked as read.',
-                'updated_count' => $updatedCount
+                'updated_count' => $updatedCount,
             ], 200);
         } catch (\Exception $e) {
             return $this->errorResponse($e->getMessage(), 500);

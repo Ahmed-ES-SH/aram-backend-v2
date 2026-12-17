@@ -2,16 +2,15 @@
 
 namespace App\Services\Billing;
 
-use App\Services\Marketing\PromotionService;
-
 use App\DTOs\PaymentDTO;
-use App\Support\Http\ApiResponse;
 use App\Models\PendingServiceOrderFile;
 use App\Models\ServiceOrder;
+use App\Services\Marketing\PromotionService;
+use App\Support\Http\ApiResponse;
+use Exception;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
-use Exception;
 
 class PaymentService
 {
@@ -88,27 +87,27 @@ class PaymentService
 
     /**
      * Store pending files for a service order.
-     * 
-     * @param array<UploadedFile> $files
+     *
+     * @param  array<UploadedFile>  $files
      */
     private function storePendingFiles(array $files, int $orderId): void
     {
         $storagePath = public_path(self::UPLOAD_PATH);
 
-        if (!file_exists($storagePath)) {
+        if (! file_exists($storagePath)) {
             mkdir($storagePath, 0777, true);
         }
 
         foreach ($files as $file) {
             $filename = $this->generateUniqueFilename($file);
-            $fullPath = $storagePath . '/' . $filename;
+            $fullPath = $storagePath.'/'.$filename;
 
             $file->move($storagePath, $filename);
 
             PendingServiceOrderFile::create([
                 'service_order_id' => $orderId,
                 'disk' => 'public',
-                'file_path' => env('BACK_END_URL') . '/' . self::UPLOAD_PATH . '/' . $filename,
+                'file_path' => env('BACK_END_URL').'/'.self::UPLOAD_PATH.'/'.$filename,
                 'original_name' => $file->getClientOriginalName(),
                 'mime_type' => mime_content_type($fullPath),
                 'size' => filesize($fullPath),
@@ -126,7 +125,7 @@ class PaymentService
         $originalName = pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME);
         $extension = $file->getClientOriginalExtension();
 
-        return $originalName . '_' . uniqid() . '.' . $extension;
+        return $originalName.'_'.uniqid().'.'.$extension;
     }
 
     /**

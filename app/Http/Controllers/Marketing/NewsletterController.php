@@ -3,18 +3,17 @@
 namespace App\Http\Controllers\Marketing;
 
 use App\Http\Controllers\Controller;
-
-use App\Services\Media\ImageService;
-use App\Support\Http\ApiResponse;
 use App\Mail\NewsletterMail;
 use App\Models\Newsletter;
+use App\Services\Media\ImageService;
+use App\Support\Http\ApiResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Mail;
 
 class NewsletterController extends Controller
 {
-
     use ApiResponse;
+
     protected $imageservice;
 
     public function __construct(ImageService $imageservice)
@@ -25,6 +24,7 @@ class NewsletterController extends Controller
     public function index()
     {
         $newsletters = Newsletter::latest()->get();
+
         return $this->successResponse($newsletters, 200);
     }
 
@@ -44,7 +44,6 @@ class NewsletterController extends Controller
             'section_3_image' => 'nullable|file|max:5096',
         ]);
 
-
         $newsletter = Newsletter::create($validated);
 
         $imageFields = ['section_1_image', 'section_2_image', 'section_3_image'];
@@ -60,6 +59,7 @@ class NewsletterController extends Controller
     public function show($id)
     {
         $newsletter = Newsletter::findOrFail($id);
+
         return $this->successResponse($newsletter, 200);
     }
 
@@ -114,7 +114,6 @@ class NewsletterController extends Controller
         if (is_string($emails)) {
             $emails = json_decode($emails, true);
         }
-
 
         foreach ($emails as $email) {
             Mail::to($email)->send(new NewsletterMail($newsletter));

@@ -2,9 +2,9 @@
 
 namespace App\Services\Marketing;
 
+use App\Models\Coupon;
 use App\Support\Helpers\TextNormalizer;
 use App\Support\Http\ApiResponse;
-use App\Models\Coupon;
 use Illuminate\Http\Request;
 
 class CouponFetchService
@@ -18,13 +18,13 @@ class CouponFetchService
     {
         // ✅ Validate request inputs
         $request->validate([
-            'query'        => 'nullable|string',
-            'type'         => 'nullable|in:user,organization,general',
+            'query' => 'nullable|string',
+            'type' => 'nullable|in:user,organization,general',
             'benefit_type' => 'nullable|in:percentage,fixed,free_card',
-            'status'       => 'nullable|in:active,inactive,expired',
-            'category_id'  => 'nullable|string', // IDs separated by comma
-            'dateFrom'     => 'nullable|date',
-            'dateTo'       => 'nullable|date',
+            'status' => 'nullable|in:active,inactive,expired',
+            'category_id' => 'nullable|string', // IDs separated by comma
+            'dateFrom' => 'nullable|date',
+            'dateTo' => 'nullable|date',
         ]);
 
         // ✅ Base query
@@ -86,7 +86,7 @@ class CouponFetchService
         // ✅ Filter by start_date / end_date
         $couponsQuery->when($request->filled('dateFrom') || $request->filled('dateTo'), function ($q) use ($request) {
             $dateFrom = $request->get('dateFrom');
-            $dateTo   = $request->get('dateTo');
+            $dateTo = $request->get('dateTo');
 
             if ($dateFrom && $dateTo) {
                 $q->where(function ($subQ) use ($dateFrom, $dateTo) {
@@ -164,7 +164,7 @@ class CouponFetchService
     public function getAccountCoupons(Request $request)
     {
         $request->validate([
-            'id'   => 'required|integer',
+            'id' => 'required|integer',
             'type' => 'required|in:user,organization',
         ]);
 
@@ -174,7 +174,7 @@ class CouponFetchService
             $coupons = Coupon::withCount([
                 'usages as usage_count' => function ($query) use ($request) {
                     $query->where('user_id', $request->id);
-                }
+                },
             ])
                 ->where('status', 'active')
                 ->whereHas('users', function ($q) use ($request) {
@@ -187,7 +187,7 @@ class CouponFetchService
             $coupons = Coupon::withCount([
                 'usages as usage_count' => function ($query) use ($request) {
                     $query->where('organization_id', $request->id);
-                }
+                },
             ])
                 ->where('status', 'active')
                 ->whereHas('organizations', function ($q) use ($request) {

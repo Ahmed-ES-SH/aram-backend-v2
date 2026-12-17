@@ -3,11 +3,10 @@
 namespace App\Http\Controllers\Content;
 
 use App\Http\Controllers\Controller;
-
-use App\Services\Media\ImageService;
-use App\Support\Http\ApiResponse;
 use App\Models\HomePage;
 use App\Models\WebsiteVideo;
+use App\Services\Media\ImageService;
+use App\Support\Http\ApiResponse;
 use Exception;
 use Illuminate\Http\Request;
 
@@ -22,18 +21,17 @@ class HomePageController extends Controller
         $this->imageservice = $imageService;
     }
 
-
     public function activeHeroSection()
     {
         try {
             $section = HomePage::findOrFail(1);
             $is_active = $section->column_30;
+
             return $this->successResponse($is_active, 200);
         } catch (Exception $e) {
             return $this->errorResponse($e->getMessage(), 500);
         }
     }
-
 
     public function getSection($id, Request $request)
     {
@@ -49,8 +47,8 @@ class HomePageController extends Controller
 
             if ($request->boolean('main_page')) {
 
-                $Mainvideo = WebsiteVideo::where("video_id", 'main_page')->first();
-                $demovideo = WebsiteVideo::where("video_id", 'demo_video')->first();
+                $Mainvideo = WebsiteVideo::where('video_id', 'main_page')->first();
+                $demovideo = WebsiteVideo::where('video_id', 'demo_video')->first();
 
                 $data = [
                     'id' => $section->id,
@@ -59,7 +57,7 @@ class HomePageController extends Controller
                 ];
 
                 for ($i = 1; $i <= $limit; $i++) {
-                    $column = 'column_' . $i;
+                    $column = 'column_'.$i;
                     $value = $section->$column;
 
                     $data[$column] = $this->isJson($value)
@@ -78,7 +76,7 @@ class HomePageController extends Controller
 
             // Add dynamic columns
             for ($i = 1; $i <= $limit; $i++) {
-                $column = 'column_' . $i;
+                $column = 'column_'.$i;
                 $value = $section->$column;
 
                 if ($this->isJson($value)) {
@@ -94,7 +92,6 @@ class HomePageController extends Controller
         }
     }
 
-
     public function updateSection(Request $request, $id)
     {
         try {
@@ -108,7 +105,7 @@ class HomePageController extends Controller
             $limit = $request->query('limit_number', 0);
 
             for ($i = 1; $i <= $limit; $i++) {
-                $rules['column_' . $i] = ['required']; // أي محتوى غير فاضي
+                $rules['column_'.$i] = ['required']; // أي محتوى غير فاضي
             }
 
             $request->validate($rules);
@@ -132,7 +129,6 @@ class HomePageController extends Controller
                 );
             }
 
-
             // معالجة الصورة إذا تم رفعها
             if ($request->hasFile('video')) {
                 $this->imageservice->ImageUploaderwithvariable(
@@ -153,14 +149,13 @@ class HomePageController extends Controller
         }
     }
 
-
-
     private function isJson($string): bool
     {
-        if (!is_string($string)) {
+        if (! is_string($string)) {
             return false;
         }
         json_decode($string);
-        return (json_last_error() === JSON_ERROR_NONE);
+
+        return json_last_error() === JSON_ERROR_NONE;
     }
 }

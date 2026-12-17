@@ -2,8 +2,8 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
 
 class ArticleComment extends Model
 {
@@ -15,7 +15,7 @@ class ArticleComment extends Model
         'article_id',
         'parent_id',
         'likes_count',
-        'status'
+        'status',
     ];
 
     // التعليق الأصلي (الأب)
@@ -29,7 +29,6 @@ class ArticleComment extends Model
     {
         return $this->hasMany(ArticleComment::class, 'parent_id');
     }
-
 
     public function article()
     {

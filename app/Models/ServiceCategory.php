@@ -15,7 +15,6 @@ class ServiceCategory extends Model
         'image',
     ];
 
-
     public function services()
     {
         return $this->hasMany(ServicePage::class);

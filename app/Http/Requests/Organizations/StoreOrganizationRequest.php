@@ -22,39 +22,38 @@ class StoreOrganizationRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'email'                 => 'required|email|max:255|unique:organizations,email',
-            'password'              => 'required|min:8',
-            'title'                 => 'required|string|max:255',
-            'description'           => 'required|string',
-            'features'              => 'nullable|string',
-            'accaptable_message'    => 'nullable|string',
-            'unaccaptable_message'  => 'nullable|string',
-            'location'              => 'nullable|json',
-            'phone_number'          => 'nullable|string|max:20',
-            'confirmation_price'    => 'nullable|numeric',
-            'confirmation_status'   => 'required|boolean',
-            'open_at'               => 'required|string',
-            'close_at'              => 'required|string',
-            'url'                   => 'nullable|url',
-            'image'                 => 'required|file',
-            'logo'                  => 'required|file',
-            'verification_code'     => 'nullable|string',
-            'email_verified'        => 'boolean',
+            'email' => 'required|email|max:255|unique:organizations,email',
+            'password' => 'required|min:8',
+            'title' => 'required|string|max:255',
+            'description' => 'required|string',
+            'features' => 'nullable|string',
+            'accaptable_message' => 'nullable|string',
+            'unaccaptable_message' => 'nullable|string',
+            'location' => 'nullable|json',
+            'phone_number' => 'nullable|string|max:20',
+            'confirmation_price' => 'nullable|numeric',
+            'confirmation_status' => 'required|boolean',
+            'open_at' => 'required|string',
+            'close_at' => 'required|string',
+            'url' => 'nullable|url',
+            'image' => 'required|file',
+            'logo' => 'required|file',
+            'verification_code' => 'nullable|string',
+            'email_verified' => 'boolean',
             'email_verification_token' => 'nullable|string',
-            'active'                => 'nullable|boolean',
-            'status'                => 'in:published,not_published,under_review',
-            'rating'               => 'numeric|min:0|max:5',
+            'active' => 'nullable|boolean',
+            'status' => 'in:published,not_published,under_review',
+            'rating' => 'numeric|min:0|max:5',
             'number_of_reservations' => 'integer|min:0',
-            'is_signed'             => 'boolean',
-            'order'                 => 'integer|min:1',
-            'booking_status'        => 'required|boolean',
-            'cooperation_file'      => 'nullable|string',
-            'account_type'          => 'string|in:organization',
+            'is_signed' => 'boolean',
+            'order' => 'integer|min:1',
+            'booking_status' => 'required|boolean',
+            'cooperation_file' => 'nullable|string',
+            'account_type' => 'string|in:organization',
             'categories' => 'nullable|array',
             'sub_categories' => 'nullable|array',
         ];
     }
-
 
     protected function prepareForValidation()
     {
@@ -71,13 +70,11 @@ class StoreOrganizationRequest extends FormRequest
             ]);
         }
 
-
         if ($this->has('categories') && is_string($this->categories)) {
             $this->merge([
                 'categories' => json_decode($this->categories, true),
             ]);
         }
-
 
         if ($this->has('keywords') && is_string($this->keywords)) {
             $this->merge([
@@ -85,7 +82,6 @@ class StoreOrganizationRequest extends FormRequest
             ]);
         }
     }
-
 
     public function messages(): array
     {

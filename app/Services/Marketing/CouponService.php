@@ -2,12 +2,12 @@
 
 namespace App\Services\Marketing;
 
-use App\Services\Media\ImageService;
-use App\Support\Http\ApiResponse;
 use App\Models\Coupon;
 use App\Models\CouponCategory;
 use App\Models\CouponOrganization;
 use App\Models\CouponUser;
+use App\Services\Media\ImageService;
+use App\Support\Http\ApiResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -132,7 +132,7 @@ class CouponService
 
         return response()->json([
             'success' => true,
-            'message' => 'Coupon deleted successfully.'
+            'message' => 'Coupon deleted successfully.',
         ], 200);
     }
 
@@ -145,7 +145,7 @@ class CouponService
             'users' => 'nullable|json',
             'organizations' => 'nullable|json',
             'coupon_id' => 'required|exists:coupons,id',
-            'usage_limit' => 'nullable|integer|min:1'
+            'usage_limit' => 'nullable|integer|min:1',
         ]);
 
         $couponId = $validated['coupon_id'];
@@ -161,38 +161,38 @@ class CouponService
         }
 
         DB::transaction(function () use ($users, $organizations, $couponId, $limit) {
-            if (!empty($users)) {
+            if (! empty($users)) {
                 $userData = collect($users)
-                    ->filter(fn($u) => isset($u['id']))
-                    ->map(fn($u) => [
+                    ->filter(fn ($u) => isset($u['id']))
+                    ->map(fn ($u) => [
                         'user_id' => $u['id'],
                         'coupon_id' => $couponId,
                         'current_usage' => 0, // ✅ Sign current_usage
-                        'usage_limit' => $limit // ✅ Sign usage_limit
+                        'usage_limit' => $limit, // ✅ Sign usage_limit
                     ])
                     ->values()
                     ->toArray();
 
-                if (!empty($userData)) {
+                if (! empty($userData)) {
                     // upsert(values, uniqueBy, updateColumns)
                     // If we want to ensure current_usage is reset to 0, we can include it in update columns or leave update null (all columns)
                     CouponUser::upsert($userData, ['user_id', 'coupon_id'], ['usage_limit', 'current_usage']);
                 }
             }
 
-            if (!empty($organizations)) {
+            if (! empty($organizations)) {
                 $orgData = collect($organizations)
-                    ->filter(fn($o) => isset($o['id']))
-                    ->map(fn($o) => [
+                    ->filter(fn ($o) => isset($o['id']))
+                    ->map(fn ($o) => [
                         'organization_id' => $o['id'],
                         'coupon_id' => $couponId,
                         'current_usage' => 0, // ✅ Sign current_usage
-                        'usage_limit' => $limit // ✅ Sign usage_limit
+                        'usage_limit' => $limit, // ✅ Sign usage_limit
                     ])
                     ->values()
                     ->toArray();
 
-                if (!empty($orgData)) {
+                if (! empty($orgData)) {
                     CouponOrganization::upsert($orgData, ['organization_id', 'coupon_id'], ['usage_limit', 'current_usage']);
                 }
             }
@@ -215,7 +215,7 @@ class CouponService
         $request->validate([
             'coupon_id' => 'required|exists:coupons,id',
             'user_id' => 'required|exists:users,id',
-            'usage_limit' => 'nullable|integer|min:1'
+            'usage_limit' => 'nullable|integer|min:1',
         ]);
 
         $couponId = $request->coupon_id;
@@ -229,7 +229,7 @@ class CouponService
             ->where('organization_id', $orgId)
             ->exists();
 
-        if (!$hasCoupon) {
+        if (! $hasCoupon) {
             return $this->errorResponse('You do not have this coupon to distribute.', 403);
         }
 

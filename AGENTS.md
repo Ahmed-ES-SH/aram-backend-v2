@@ -1,0 +1,76 @@
+# AGENTS.md: aram-backend-v2
+
+Read this file at the start of every session. It holds what an agent needs to work in this repo. The detailed coding rules are in [docs/CODING_RULES.md](docs/CODING_RULES.md).
+
+## What this project is
+
+- A REST API backend built with Laravel 12 (`laravel/framework` ^12, PHP ^8.2, developed on PHP 8.3). There is no frontend in this repo. The frontend is a separate app at `FRONTEND_URL`.
+- Database: MySQL. The schema uses fulltext indexes, so SQLite does not work, not even for tests.
+- Auth: Laravel Sanctum API tokens, plus Google sign-in through Socialite.
+- Search: Laravel Scout. The driver comes from `SCOUT_DRIVER` (the config default is `algolia`; the Meilisearch client is installed).
+- Realtime: Pusher (`pusher/pusher-php-server`).
+- Backups: `spatie/laravel-backup`, written to the `google` disk.
+- Payments: currently Thawani (Oman), in `app/Http/Services/ThawaniService.php` and `PaymentService.php`. It is being replaced by Stripe (see "Refactor status").
+- Route middleware aliases (in `bootstrap/app.php`): `checkAdmin` for admin routes and `check.api.key` for API-key routes. All routes are in `routes/api.php` (about 400 route lines) for now.
+
+## Working rules for agents
+
+1. **Follow [docs/CODING_RULES.md](docs/CODING_RULES.md).** It covers structure, naming, validation, services, database, API responses, Stripe, security, jobs, tests and Git.
+2. **Run the guard skills** in `.claude/skills/` before you present or commit work: `clean-code-guard` for production code, `test-guard` for tests, `docs-guard` for docs.
+3. **English everywhere:** code, comments, docs, commit messages, PR text. The project owner also wants chat in English.
+4. **Git:** never push to `main`. One branch and one PR per goal, named `{type}/{short-description}`. Conventional Commits. File moves (`git mv`) go in their own commit with no logic changes. End commit messages with the attribution trailer your tool requires.
+5. **Refactor, don't rewrite:** keep observable behavior the same unless the task says to change it. A bug fix found during a refactor is flagged and done as its own change.
+6. **Ask the owner first** before anything that touches production data (migrations already run in production, the `migrations` table, deleting records), adding a Composer package, or changing payment behavior beyond the task.
+7. **Never commit** `.env` files, `.sql` dumps, backups or uploaded media. `public/images`, `public/videos` and `public/uploads` are ignored, and each folder keeps a `.gitkeep`.
+
+## Local setup
+
+```bash
+composer install
+cp .env.example .env
+php artisan key:generate
+# Set DB_* in .env to a MySQL database, then:
+php artisan migrate --seed
+php artisan storage:link
+```
+
+`composer run dev` starts `php artisan serve`, a queue listener and Vite together. The queue default is `database` (`QUEUE_CONNECTION`).
+
+`.env.example` does not list every key the code reads yet. Keys read in code but missing from it include `BACK_END_URL`, `FRONTEND_URL`, `THAWANI_*`, `MEILISEARCH_*`, `PUSHER_*`, `GOOGLE_*`, `SMS_API_KEY`, `ISMARTSMS_*` and `BACKUP_ARCHIVE_PASSWORD`. Ask the owner for values. Never invent them.
+
+## Tests and checks
+
+```bash
+vendor/bin/pint --test
+php artisan migrate:fresh --env=testing
+vendor/bin/pest
+php artisan route:list
+```
+
+- Tests use Pest (`tests/Feature`, `tests/Unit`).
+- `phpunit.xml` does not set a database, so tests use whatever `DB_*` the environment gives them. **Create `.env.testing` pointing at a separate MySQL database before running tests**, or `RefreshDatabase` wipes your dev database. `.env.testing` is not in `.gitignore` yet, so do not commit it.
+
+## Refactor status
+
+The approved plan has 5 phases, one PR each:
+
+1. **Repo cleanup:** done (PR #1). Dumps, backups and media untracked; translations in `lang/`; seed data in `database/data/`; coding rules added.
+2. **Database:** fix migration file names so they sort correctly, merge the `ServicePageSeeder_1..8` seeders, split seeders into `database/seeders/Core` and `database/seeders/Demo`.
+3. **Services and support:** move `app/Http/Services` to `app/Services/{Domain}`, and `app/Helpers` plus `app/Http/Traits` to `app/Support`.
+4. **HTTP layer:** move Controllers, Requests and Resources into domain folders and split `routes/api.php` into `routes/api/{domain}.php`.
+5. **Naming and duplicates:** fix typo'd class names and remove duplicate code.
+
+After that comes the switch from Thawani to Stripe, as described in the coding rules.
+
+Domains: Auth, Users, Organizations, Cards, Billing, Marketing, Services, Blog, Messaging, Content, Admin. `app/Models` stays flat, because model class names are stored in polymorphic columns such as `personal_access_tokens.tokenable_type`.
+
+## Known issues
+
+Check each against the code before relying on it. Remove an item here in the PR that fixes it.
+
+- `php artisan migrate:fresh` fails on an empty database. Some migration names are not zero-padded (`2025_5_*`, `2025_8_*`, `2025_9_*`) and one has a 9-digit time part (`2026_10_27_444440407_create_referrals_table.php`), so tables are created before the tables they reference. This also blocks the Pest suite. Fixed in Phase 2.
+- Payments (to fix with the Stripe work): the callback fulfills orders from client-sent parameters without checking with the gateway; the webhook route sits behind `auth:sanctum`, so the gateway cannot reach it; prices and totals come from the request; outgoing HTTP calls set `verify => false`; `ProcessPaymentJob` has no `deal_service` case.
+- `env()` is called outside `config/` in 17 files under `app/` and `database/seeders/`.
+- `vendor/bin/pint --test` fails on most files. Format only the files you touch.
+- Duplicates: Breeze auth controllers and `routes/auth.php` exist beside the custom `AuthController`; `NewsletterEmail` and `NewsletterMail` overlap.
+- Seeders point at images in `public/images`, which are no longer in git, so a fresh clone shows broken images.

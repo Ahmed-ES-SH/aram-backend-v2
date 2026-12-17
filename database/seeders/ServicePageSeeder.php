@@ -2,54 +2,96 @@
 
 namespace Database\Seeders;
 
-use Illuminate\Database\Seeder;
 use App\Models\ServicePage;
-use App\Models\ServicePageHeroSection;
-use App\Models\ServicePageProblemSection;
-use App\Models\ServicePageProblemItem;
-use App\Models\ServicePageSolutionSection;
-use App\Models\ServicePageSolutionFeature;
+use App\Models\ServicePageCtaSection;
 use App\Models\ServicePageGalleryImage;
+use App\Models\ServicePageHeroSection;
+use App\Models\ServicePageProblemItem;
+use App\Models\ServicePageProblemSection;
+use App\Models\ServicePageSolutionFeature;
+use App\Models\ServicePageSolutionSection;
 use App\Models\ServicePageStat;
 use App\Models\ServicePageTestimonial;
-use App\Models\ServicePageCtaSection;
-use App\Models\ServiceTracking;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\Schema;
 
+/**
+ * Seeds the public service pages from the files in database/data/service_pages.
+ * Each file holds one page; the order of the file names is the order of the pages.
+ */
 class ServicePageSeeder extends Seeder
 {
-
     public function run(): void
     {
+        Schema::disableForeignKeyConstraints();
 
+        foreach ([
+            ServicePage::class,
+            ServicePageHeroSection::class,
+            ServicePageProblemSection::class,
+            ServicePageProblemItem::class,
+            ServicePageSolutionSection::class,
+            ServicePageSolutionFeature::class,
+            ServicePageGalleryImage::class,
+            ServicePageStat::class,
+            ServicePageTestimonial::class,
+            ServicePageCtaSection::class,
+        ] as $model) {
+            $model::truncate();
+        }
 
-        DB::statement('SET FOREIGN_KEY_CHECKS = 0;');
-        ServicePage::truncate();
-        ServicePageHeroSection::truncate();
-        ServicePageProblemSection::truncate();
-        ServicePageProblemItem::truncate();
-        ServicePageSolutionSection::truncate();
-        ServicePageSolutionFeature::truncate();
-        ServicePageGalleryImage::truncate();
-        ServicePageStat::truncate();
-        ServicePageTestimonial::truncate();
-        ServicePageCtaSection::truncate();
-        ServiceTracking::truncate();
+        foreach (self::pages() as $data) {
+            $this->seedPage($data);
+        }
 
+        Schema::enableForeignKeyConstraints();
+    }
 
+    /**
+     * @return list<array<string, mixed>>
+     */
+    public static function pages(): array
+    {
+        $files = glob(database_path('data/service_pages/*.php'));
+        sort($files);
 
-        $this->call([
-            ServicePageSeeder_1::class,
-            ServicePageSeeder_2::class,
-            ServicePageSeeder_3::class,
-            ServicePageSeeder_4::class,
-            ServicePageSeeder_5::class,
-            ServicePageSeeder_6::class,
-            ServicePageSeeder_7::class,
-            ServicePageSeeder_8::class,
-        ]);
+        return array_map(fn (string $file) => require $file, $files);
+    }
 
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private function seedPage(array $data): void
+    {
+        $page = ServicePage::create($data['page']);
+        $pageKey = ['service_page_id' => $page->id];
 
-        DB::statement('SET FOREIGN_KEY_CHECKS = 1;');
+        ServicePageHeroSection::create($pageKey + $data['hero']);
+
+        $problemItems = $data['problem']['items'];
+        unset($data['problem']['items']);
+        $problem = ServicePageProblemSection::create($pageKey + $data['problem']);
+        foreach ($problemItems as $item) {
+            ServicePageProblemItem::create(['problem_section_id' => $problem->id] + $item);
+        }
+
+        $features = $data['solution']['features'];
+        unset($data['solution']['features']);
+        $solution = ServicePageSolutionSection::create($pageKey + $data['solution']);
+        foreach ($features as $feature) {
+            ServicePageSolutionFeature::create(['solution_section_id' => $solution->id] + $feature);
+        }
+
+        foreach ($data['gallery'] as $image) {
+            ServicePageGalleryImage::create($pageKey + $image);
+        }
+        foreach ($data['stats'] as $stat) {
+            ServicePageStat::create($pageKey + $stat);
+        }
+        foreach ($data['testimonials'] as $testimonial) {
+            ServicePageTestimonial::create($pageKey + $testimonial);
+        }
+
+        ServicePageCtaSection::create($pageKey + $data['cta']);
     }
 }

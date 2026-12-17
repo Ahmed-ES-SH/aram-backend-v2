@@ -48,6 +48,7 @@ class DatabaseSeeder extends Seeder
             TransactionSeeder::class,
             ReferralSeeder::class,
             ServicePageSeeder::class,
+            ServiceTrackingDemoSeeder::class,
             VariableDataSeeder::class,
         ]);
     }

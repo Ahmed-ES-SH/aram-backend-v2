@@ -22,7 +22,7 @@ Route::controller(OrganizationController::class)->group(function () {
     Route::get('/organizations-count', 'organizationsCount');
     Route::get('/organizations/{id}', 'show');
     Route::get('/organization-time-work/{id}', 'getOrgTimeWork');
-    Route::post('/register-org', 'StoreOgranizationWithOffer');
+    Route::post('/register-org', 'storeOrganizationWithOffer');
     Route::post('/validate-org-email', 'validateEmail');
     Route::get('/organizations-locations', 'getLocations');
     Route::get('/all-org-without-times', 'getAllOrgsWithoutTimes');

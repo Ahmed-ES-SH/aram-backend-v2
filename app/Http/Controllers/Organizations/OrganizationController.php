@@ -9,7 +9,7 @@ use App\Services\Organizations\DeleteOrganizationService;
 use App\Services\Organizations\FetchOrganizationsData;
 use App\Services\Organizations\UpdateOrganizationService;
 use App\Http\Requests\Organizations\StoreOrganizationRequest;
-use App\Http\Requests\Organizations\StoreOrganiztionWithOfferRequest;
+use App\Http\Requests\Organizations\StoreOrganizationWithOfferRequest;
 use App\Http\Requests\Organizations\UpdateOrganizationRequest;
 use App\Support\Http\ApiResponse;
 use Illuminate\Http\Request;
@@ -129,10 +129,10 @@ class OrganizationController extends Controller
     // ===============================
     // Case 11: Store organization with offer
     // ===============================
-    public function StoreOgranizationWithOffer(StoreOrganiztionWithOfferRequest $request)
+    public function storeOrganizationWithOffer(StoreOrganizationWithOfferRequest $request)
     {
         try {
-            $createData = $this->createOrganizationService->StoreOgranizationWithOffer($request);
+            $createData = $this->createOrganizationService->storeOrganizationWithOffer($request);
             return $this->successResponse([
                 "organization" => $createData['organization'],
                 "offer" => $createData['offer']

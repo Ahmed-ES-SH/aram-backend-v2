@@ -34,10 +34,10 @@ class CreateOrganizationService
     /////////////////////////////////////////////////////////////////////////////////////////////////
     ///////////////////////////  Store Organization with offer ///////////////////////////////////
     /////////////////////////////////////////////////////////////////////////////////////////////////
-    public function StoreOgranizationWithOffer($request)
+    public function storeOrganizationWithOffer($request)
     {
         try {
-            Log::info('🚀 Starting StoreOgranizationWithOffer');
+            Log::info('🚀 Starting storeOrganizationWithOffer');
 
             $refCode = $request->ref_code;
             $organizationData = $request->validated();
@@ -198,7 +198,7 @@ class CreateOrganizationService
                 ];
             });
         } catch (Exception $e) {
-            Log::error('❌ StoreOgranizationWithOffer failed', [
+            Log::error('❌ storeOrganizationWithOffer failed', [
                 'error' => $e->getMessage(),
                 'trace' => $e->getTraceAsString()
             ]);

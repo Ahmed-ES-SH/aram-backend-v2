@@ -1,0 +1,267 @@
+<?php
+
+// Content for the "nfc-cards" service page. Built by ServicePageSeeder.
+// The "demo" part is sample data, seeded only by ServiceTrackingDemoSeeder.
+
+return [
+    'page' => [
+        'slug' => 'nfc-cards',
+        'price' => 29.99,
+        'price_before_discount' => 49.99,
+        'type' => 'subscription',
+        'payment_type' => 'direct',
+        'status' => 'active',
+        'whatsapp_number' => '+966500000001',
+        'order' => 1,
+        'category_id' => 1,
+        'is_active' => true,
+    ],
+    'hero' => [
+        'badge_ar' => 'الحل الجديد من التسويق الذكي',
+        'badge_en' => 'New Smart Marketing Solution',
+        'title_ar' => 'لمسة واحدة..',
+        'title_en' => 'One Touch..',
+        'subtitle_ar' => 'عالم من الفرص',
+        'subtitle_en' => 'A World of Opportunities',
+        'description_ar' => 'استبدل البطاقات الورقية ببطاقات NFC الذكية وشارك معلوماتك بلمسة واحدة',
+        'description_en' => 'Replace paper cards with smart NFC cards and share your information with one touch',
+        'hero_image' => '/services/service-man.png',
+    ],
+    'problem' => [
+        'title_ar' => 'المشكلة التي نحلها',
+        'title_en' => 'The Problem We Solve',
+        'subtitle_ar' => 'البطاقات الورقية التقليدية لها العديد من العيوب',
+        'subtitle_en' => 'Traditional paper cards have many drawbacks',
+        'items' => [
+            [
+                'icon' => 'star',
+                'title_ar' => 'صعوبة التحديث',
+                'title_en' => 'Difficult to Update',
+                'description_ar' => 'عند تغيير أي معلومة، عليك طباعة بطاقات جديدة',
+                'description_en' => 'When any information changes, you have to print new cards',
+            ],
+            [
+                'icon' => 'book',
+                'title_ar' => 'غير صديقة للبيئة',
+                'title_en' => 'Not Eco-Friendly',
+                'description_ar' => 'ملايين البطاقات الورقية تُلقى سنوياً',
+                'description_en' => 'Millions of paper cards are thrown away annually',
+                'order' => 1,
+            ],
+            [
+                'icon' => 'dollar',
+                'title_ar' => 'تكلفة متكررة',
+                'title_en' => 'Recurring Cost',
+                'description_ar' => 'تكاليف الطباعة المتكررة تتراكم مع الوقت',
+                'description_en' => 'Recurring printing costs accumulate over time',
+                'order' => 2,
+            ],
+        ],
+    ],
+    'solution' => [
+        'title_ar' => 'الحل الذكي',
+        'title_en' => 'The Smart Solution',
+        'subtitle_ar' => 'بطاقات NFC الذكية توفر لك كل ما تحتاجه',
+        'subtitle_en' => 'Smart NFC cards provide everything you need',
+        'cta_text_ar' => 'اطلب الآن',
+        'cta_text_en' => 'Order Now',
+        'features' => [
+            [
+                'feature_key' => 'business-card',
+                'icon' => 'FaIdCard',
+                'color' => 'bg-blue-500',
+                'title_ar' => 'بطاقة أعمال رقمية',
+                'title_en' => 'Digital Business Card',
+                'description_ar' => 'شارك جميع معلومات الاتصال بلمسة واحدة',
+                'description_en' => 'Share all contact information with one touch',
+                'preview_image' => '/services/main-image.png',
+                'order' => 0,
+            ],
+            [
+                'feature_key' => 'smart-menu',
+                'icon' => 'FaUtensils',
+                'color' => 'bg-yellow-500',
+                'title_ar' => 'قائمة ذكية للمطاعم',
+                'title_en' => 'Smart Menu for Restaurants',
+                'description_ar' => 'قوائم طعام رقمية تفاعلية',
+                'description_en' => 'Interactive digital food menus',
+                'preview_image' => '/services/service-1.png',
+            ],
+            [
+                'feature_key' => 'google-review',
+                'icon' => 'FaGoogle',
+                'color' => 'bg-green-500',
+                'title_ar' => 'تقييمات جوجل',
+                'title_en' => 'Google Reviews',
+                'description_ar' => 'احصل على تقييمات فورية من عملائك',
+                'description_en' => 'Get instant reviews from your customers',
+                'preview_image' => '/services/service-2.png',
+                'order' => 2,
+            ],
+            [
+                'feature_key' => 'social-media',
+                'icon' => 'FaShareAlt',
+                'color' => 'bg-purple-500',
+                'title_ar' => 'روابط وسائل التواصل',
+                'title_en' => 'Social Media Links',
+                'description_ar' => 'اربط جميع حساباتك الاجتماعية',
+                'description_en' => 'Link all your social accounts',
+                'preview_image' => '/services/service-3.png',
+                'order' => 3,
+            ],
+        ],
+    ],
+    'gallery' => [
+        [
+            'path' => '/services/service-1.png',
+            'alt_ar' => 'بطاقة NFC احترافية',
+            'alt_en' => 'Professional NFC Card',
+        ],
+        [
+            'path' => '/services/service-2.png',
+            'alt_ar' => 'استخدام البطاقة',
+            'alt_en' => 'Using the Card',
+            'order' => 1,
+        ],
+        [
+            'path' => '/services/service-3.png',
+            'alt_ar' => 'تصاميم متنوعة',
+            'alt_en' => 'Various Designs',
+            'order' => 2,
+        ],
+    ],
+    'stats' => [
+        [
+            'number' => '24/7',
+            'label_ar' => 'دعم متواصل',
+            'label_en' => 'Continuous Support',
+        ],
+        [
+            'number' => '100k+',
+            'label_ar' => 'عميل راضٍ',
+            'label_en' => 'Satisfied Customers',
+            'order' => 1,
+        ],
+        [
+            'number' => '100%',
+            'label_ar' => 'ضمان الجودة',
+            'label_en' => 'Quality Guarantee',
+            'order' => 2,
+        ],
+    ],
+    'testimonials' => [
+        [
+            'name_ar' => 'أحمد محمد',
+            'name_en' => 'Ahmed Mohammed',
+            'text_ar' => 'خدمة ممتازة! البطاقة غيرت طريقة تواصلي مع العملاء بشكل كامل',
+            'text_en' => 'Excellent service! The card completely changed how I connect with clients',
+            'avatar' => 'avatars/user1.jpg',
+        ],
+        [
+            'name_ar' => 'سارة العلي',
+            'name_en' => 'Sara Al-Ali',
+            'text_ar' => 'تصميم أنيق وسهولة في الاستخدام. أنصح الجميع بتجربتها',
+            'text_en' => 'Elegant design and easy to use. I recommend everyone to try it',
+            'avatar' => 'avatars/user2.jpg',
+            'order' => 1,
+        ],
+    ],
+    'cta' => [
+        'testimonial_title_ar' => 'ماذا يقول عملاؤنا',
+        'testimonial_title_en' => 'What Our Clients Say',
+        'cta_title_ar' => 'ابدأ رحلتك الرقمية اليوم',
+        'cta_title_en' => 'Start Your Digital Journey Today',
+        'cta_subtitle_ar' => 'انضم إلى آلاف العملاء الذين وثقوا بنا',
+        'cta_subtitle_en' => 'Join thousands of customers who trusted us',
+        'cta_button1_ar' => 'اطلب الآن',
+        'cta_button1_en' => 'Order Now',
+        'cta_button2_ar' => 'تواصل معنا',
+        'cta_button2_en' => 'Contact Us',
+    ],
+    'demo' => [
+        'trackings' => [
+            [
+                'owner' => 'user',
+                'status' => 'pending',
+                'current_phase' => 'initiation',
+                'metadata' => [
+                    'notes' => 'Customer requested custom design',
+                    'priority' => 'normal',
+                ],
+                'files' => [
+                    [
+                        'url' => 'https://via.placeholder.com/300.png/09f/fff',
+                        'name' => 'requirements.png',
+                    ],
+                ],
+            ],
+            [
+                'owner' => 'user',
+                'status' => 'in_progress',
+                'current_phase' => 'execution',
+                'start_time' => now()->subDays(3),
+                'metadata' => [
+                    'notes' => 'Design approved, production started',
+                    'priority' => 'high',
+                ],
+                'files' => [
+                    [
+                        'url' => 'https://via.placeholder.com/600x400.png/007bff/ffffff',
+                        'name' => 'design_draft_v1.png',
+                    ],
+                    [
+                        'url' => 'https://via.placeholder.com/600x400.png/28a745/ffffff',
+                        'name' => 'contract.png',
+                    ],
+                ],
+            ],
+            [
+                'owner' => 'user',
+                'status' => 'completed',
+                'current_phase' => 'delivery',
+                'start_time' => now()->subDays(10),
+                'end_time' => now()->subDays(2),
+                'metadata' => [
+                    'notes' => 'Successfully delivered',
+                    'delivery_method' => 'express',
+                ],
+            ],
+            [
+                'owner' => 'organization',
+                'status' => 'in_progress',
+                'current_phase' => 'planning',
+                'start_time' => now()->subDays(1),
+                'metadata' => [
+                    'notes' => 'Bulk order - 50 cards',
+                    'priority' => 'high',
+                    'quantity' => 50,
+                ],
+            ],
+            [
+                'owner' => 'organization',
+                'status' => 'pending',
+                'current_phase' => 'initiation',
+                'metadata' => [
+                    'notes' => 'Corporate branding requested',
+                    'priority' => 'normal',
+                    'quantity' => 100,
+                ],
+            ],
+        ],
+        'contact_messages' => [
+            [
+                'name' => 'John Doe',
+                'email' => 'contact1@example.com',
+                'phone' => '+966500000001',
+                'message' => 'I am interested in this service.',
+                'status' => 'completed',
+            ],
+            [
+                'name' => 'Jane Smith',
+                'email' => 'contact2@example.com',
+                'phone' => '+966500000002',
+                'message' => 'Please contact me for more details.',
+            ],
+        ],
+    ],
+];

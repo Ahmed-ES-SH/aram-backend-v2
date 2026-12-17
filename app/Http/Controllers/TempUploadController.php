@@ -3,8 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\UploadTempFileRequest;
-use App\Http\Services\TempUploadService;
-use App\Http\Traits\ApiResponse;
+use App\Services\Services\TempUploadService;
+use App\Support\Http\ApiResponse;
 use Illuminate\Http\JsonResponse;
 
 class TempUploadController extends Controller

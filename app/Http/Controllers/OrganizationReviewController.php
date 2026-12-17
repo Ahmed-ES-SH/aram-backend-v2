@@ -3,7 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\StoreOrganizationReview;
-use App\Http\Traits\ApiResponse;
+use App\Support\Http\ApiResponse;
 use App\Models\OrganizationReview;
 use Illuminate\Http\Request;
 

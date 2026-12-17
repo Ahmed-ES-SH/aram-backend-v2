@@ -2,14 +2,14 @@
 
 namespace App\Http\Controllers;
 
-use App\Http\Services\OrganizationServices\CreateOrganizationService;
-use App\Http\Services\OrganizationServices\DeleteOrganizationService;
-use App\Http\Services\OrganizationServices\FetchOrganizationsData;
-use App\Http\Services\OrganizationServices\UpdateOrganizationService;
+use App\Services\Organizations\CreateOrganizationService;
+use App\Services\Organizations\DeleteOrganizationService;
+use App\Services\Organizations\FetchOrganizationsData;
+use App\Services\Organizations\UpdateOrganizationService;
 use App\Http\Requests\StoreOrganizationRequest;
 use App\Http\Requests\StoreOrganiztionWithOfferRequest;
 use App\Http\Requests\UpdateOrganizationRequest;
-use App\Http\Traits\ApiResponse;
+use App\Support\Http\ApiResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use App\Models\Organization;

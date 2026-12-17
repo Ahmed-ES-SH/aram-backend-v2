@@ -3,9 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\StoreMessageRequest;
-use App\Http\Services\ChatService;
-use App\Http\Services\ImageService;
-use App\Http\Traits\ApiResponse;
+use App\Services\Messaging\ChatService;
+use App\Services\Media\ImageService;
+use App\Support\Http\ApiResponse;
 use App\Models\Conversation;
 use App\Models\Message;
 use Illuminate\Http\Request;

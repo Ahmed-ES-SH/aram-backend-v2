@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use App\Http\Traits\ApiResponse;
+use App\Support\Http\ApiResponse;
 use App\Mail\SendOTPCode;
 use App\Models\Notification;
 use App\Models\Organization;

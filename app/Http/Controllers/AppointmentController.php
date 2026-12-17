@@ -2,10 +2,10 @@
 
 namespace App\Http\Controllers;
 
-use App\Http\Services\AppointmentResponseService;
-use App\Http\Services\AppointmentService;
-use App\Http\Services\CancelAppointmentService;
-use App\Http\Traits\ApiResponse;
+use App\Services\Organizations\AppointmentResponseService;
+use App\Services\Organizations\AppointmentService;
+use App\Services\Organizations\CancelAppointmentService;
+use App\Support\Http\ApiResponse;
 use App\Models\Appointment;
 use App\Models\Organization;
 use App\Models\User;

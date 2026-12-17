@@ -3,8 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Http\Resources\MainSectionResource;
-use App\Http\Services\ImageService;
-use App\Http\Traits\ApiResponse;
+use App\Services\Media\ImageService;
+use App\Support\Http\ApiResponse;
 use App\Models\VariableData;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\File;

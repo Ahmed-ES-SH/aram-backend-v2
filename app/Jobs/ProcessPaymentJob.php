@@ -2,9 +2,9 @@
 
 namespace App\Jobs;
 
-use App\Http\Services\ProcessBookPaymentService;
-use App\Http\Services\ProcessCardsPaymentService;
-use App\Http\Services\ProcessServicePayment;
+use App\Services\Billing\ProcessBookPaymentService;
+use App\Services\Billing\ProcessCardsPaymentService;
+use App\Services\Billing\ProcessServicePayment;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;

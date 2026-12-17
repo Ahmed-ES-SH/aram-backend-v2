@@ -2,7 +2,7 @@
 
 namespace App\Models;
 
-use App\Helpers\TextNormalizer;
+use App\Support\Helpers\TextNormalizer;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Notifications\Notifiable;

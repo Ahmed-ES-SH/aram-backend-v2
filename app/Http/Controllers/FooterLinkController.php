@@ -3,7 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\StoreFooterListLinkRequest;
-use App\Http\Traits\ApiResponse;
+use App\Support\Http\ApiResponse;
 use App\Models\FooterLink;
 use App\Models\FooterList;
 use Illuminate\Http\Request;

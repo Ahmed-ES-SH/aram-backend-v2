@@ -2,11 +2,11 @@
 
 namespace App\Http\Controllers;
 
-use App\Helpers\TextNormalizer;
+use App\Support\Helpers\TextNormalizer;
 use App\Http\Requests\StoreCategoryRequest;
 use App\Http\Requests\UpdateCategoryRequest;
-use App\Http\Services\ImageService;
-use App\Http\Traits\ApiResponse;
+use App\Services\Media\ImageService;
+use App\Support\Http\ApiResponse;
 use App\Models\ArticleCategory;
 use App\Models\Category;
 use Exception;

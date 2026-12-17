@@ -3,8 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\StoreFamilyMemberRequest;
-use App\Http\Services\NotificationService;
-use App\Http\Traits\ApiResponse;
+use App\Services\Messaging\NotificationService;
+use App\Support\Http\ApiResponse;
 use App\Models\FamilyMember;
 use App\Models\User;
 use Exception;

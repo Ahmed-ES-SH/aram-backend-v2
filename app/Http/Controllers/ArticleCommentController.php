@@ -3,7 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\StoreArticleComment;
-use App\Http\Traits\ApiResponse;
+use App\Support\Http\ApiResponse;
 use App\Models\ArticleComment;
 use Exception;
 use Illuminate\Http\Request;

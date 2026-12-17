@@ -2,11 +2,11 @@
 
 namespace App\Http\Controllers;
 
-use App\Helpers\TextNormalizer;
+use App\Support\Helpers\TextNormalizer;
 use App\Http\Requests\StoreArticleRequest;
 use App\Http\Requests\UpdateArticleRequest;
-use App\Http\Services\ImageService;
-use App\Http\Traits\ApiResponse;
+use App\Services\Media\ImageService;
+use App\Support\Http\ApiResponse;
 use App\Models\Article;
 use App\Models\ArticleTag;
 use Exception;

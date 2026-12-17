@@ -3,8 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\SendNotificationRequest;
-use App\Http\Traits\ApiResponse;
-use App\Http\Services\NotificationService;
+use App\Support\Http\ApiResponse;
+use App\Services\Messaging\NotificationService;
 use App\Models\Notification;
 use App\Models\Organization;
 use App\Models\User;

@@ -4,12 +4,12 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\StoreCouponRequest;
 use App\Http\Requests\UpdateCouponRequest;
-use App\Http\Services\CouponAuthorizationService;
-use App\Http\Services\CouponFetchService;
-use App\Http\Services\CouponService;
-use App\Http\Services\CouponUsageService;
-use App\Http\Services\CouponValidationService;
-use App\Http\Traits\ApiResponse;
+use App\Services\Marketing\CouponAuthorizationService;
+use App\Services\Marketing\CouponFetchService;
+use App\Services\Marketing\CouponService;
+use App\Services\Marketing\CouponUsageService;
+use App\Services\Marketing\CouponValidationService;
+use App\Support\Http\ApiResponse;
 use App\Models\Coupon;
 use App\Models\CouponOrganization;
 use App\Models\CouponUsage;

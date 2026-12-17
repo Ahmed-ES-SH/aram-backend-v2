@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers;
 
-use App\Helpers\TextNormalizer;
-use App\Http\Traits\ApiResponse;
+use App\Support\Helpers\TextNormalizer;
+use App\Support\Http\ApiResponse;
 use App\Models\Keyword;
 use Illuminate\Http\Request;
 

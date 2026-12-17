@@ -2,7 +2,7 @@
 
 namespace App\Http\Requests;
 
-use App\Http\Services\TempUploadService;
+use App\Services\Services\TempUploadService;
 use Illuminate\Foundation\Http\FormRequest;
 
 class UploadTempFileRequest extends FormRequest

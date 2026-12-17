@@ -4,7 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\StorePromoterActivity;
 use Exception;
-use App\Http\Traits\ApiResponse;
+use App\Support\Http\ApiResponse;
 use App\Models\PromotionActivity;
 use Illuminate\Http\Request;
 use App\Models\Promoter;

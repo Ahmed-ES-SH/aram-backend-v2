@@ -133,7 +133,13 @@ Route::prefix('billing')->name('billing.')->group(function () {
 
 **Changing a URL:** the frontend is a separate app, so a URL change must never break it in the same release.
 
-1. Register the new route and point the old URL at the same controller method as a deprecated alias.
+1. Register the new route and point the old URL at the same controller method as a deprecated alias, with the `deprecated` middleware naming the new URL. The alias keeps the old URL's other middleware (auth, throttle). The middleware adds the `Deprecation: true` and `Link: <new URL>; rel="successor-version"` headers, and the API docs mark the old URL deprecated and point to the new one.
+
+   ```php
+   Route::post('/send-otp', [AuthController::class, 'sendOTP'])
+       ->middleware(['throttle:one-time-codes', 'deprecated:/api/auth/password/reset-code']);
+   ```
+
 2. List every changed URL in the PR as a table: method, old URL, new URL.
 3. Deprecated aliases are removed in the last cleanup phase, once the frontend uses the new URLs.
 

@@ -447,7 +447,7 @@ class ServiceTrackingController extends Controller
      */
     public function getByOrder(int $orderId): JsonResponse
     {
-        $tracking = ServiceTracking::where('order_id', $orderId)
+        $tracking = ServiceTracking::where('service_order_id', $orderId)
             ->with(['service', 'invoice'])
             ->first();
 

@@ -25,12 +25,7 @@ class Conversation extends Model
      */
     public function hasParticipant(mixed $account): bool
     {
-        $type = AccountAccess::type($account);
-        if ($type === null) {
-            return false;
-        }
-
-        $types = [$type, $account::class];
+        $types = [AccountAccess::type($account), $account::class];
 
         return $this->isParticipant('one', $account->id, $types)
             || $this->isParticipant('two', $account->id, $types);

@@ -459,10 +459,7 @@ class ServiceTrackingController extends Controller
         }
 
         if (! $this->belongsToCaller($tracking)) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Unauthorized access to this tracking',
-            ], 403);
+            return $this->trackingForbidden();
         }
 
         return response()->json([
@@ -488,10 +485,7 @@ class ServiceTrackingController extends Controller
         }
 
         if (! $this->belongsToCaller($tracking)) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Unauthorized access to this tracking',
-            ], 403);
+            return $this->trackingForbidden();
         }
 
         return response()->json([
@@ -587,5 +581,13 @@ class ServiceTrackingController extends Controller
     private function belongsToCaller(ServiceTracking $tracking): bool
     {
         return AccountAccess::owns(Auth::user(), (string) $tracking->user_type, $tracking->user_id);
+    }
+
+    private function trackingForbidden(): JsonResponse
+    {
+        return response()->json([
+            'success' => false,
+            'message' => 'Unauthorized access to this tracking',
+        ], 403);
     }
 }

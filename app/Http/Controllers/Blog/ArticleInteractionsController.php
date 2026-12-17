@@ -7,6 +7,7 @@ use App\Models\ArticleInteractions;
 use App\Models\UserArticleInteraction;
 use App\Support\Auth\AccountAccess;
 use App\Support\Http\ApiResponse;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
 
@@ -16,9 +17,10 @@ class ArticleInteractionsController extends Controller
 
     public function checkUserInteraction(Request $request)
     {
-        if ($denied = $this->actAsCaller($request)) {
-            return $denied;
+        if (! $this->callerIsUser($request)) {
+            return $this->onlyUserAccounts();
         }
+        $request->merge(['user_id' => $request->user()->id]);
 
         try {
             // Validate request
@@ -49,9 +51,10 @@ class ArticleInteractionsController extends Controller
 
     public function addInterAction(Request $request)
     {
-        if ($denied = $this->actAsCaller($request)) {
-            return $denied;
+        if (! $this->callerIsUser($request)) {
+            return $this->onlyUserAccounts();
         }
+        $request->merge(['user_id' => $request->user()->id]);
 
         try {
             // Validate request
@@ -128,9 +131,10 @@ class ArticleInteractionsController extends Controller
 
     public function updateInteraction(Request $request)
     {
-        if ($denied = $this->actAsCaller($request)) {
-            return $denied;
+        if (! $this->callerIsUser($request)) {
+            return $this->onlyUserAccounts();
         }
+        $request->merge(['user_id' => $request->user()->id]);
 
         try {
             // التحقق من صحة البيانات
@@ -197,9 +201,10 @@ class ArticleInteractionsController extends Controller
 
     public function removeInteraction(Request $request)
     {
-        if ($denied = $this->actAsCaller($request)) {
-            return $denied;
+        if (! $this->callerIsUser($request)) {
+            return $this->onlyUserAccounts();
         }
+        $request->merge(['user_id' => $request->user()->id]);
 
         try {
             // التحقق من صحة البيانات
@@ -247,18 +252,13 @@ class ArticleInteractionsController extends Controller
         }
     }
 
-    /**
-     * Interactions belong to user accounts, and the caller acts only as themselves.
-     */
-    private function actAsCaller(Request $request)
+    private function callerIsUser(Request $request): bool
     {
-        $account = $request->user();
-        if (AccountAccess::type($account) !== 'user') {
-            return $this->errorResponse('Only user accounts can react to articles.', 403);
-        }
+        return AccountAccess::type($request->user()) === 'user';
+    }
 
-        $request->merge(['user_id' => $account->id]);
-
-        return null;
+    private function onlyUserAccounts(): JsonResponse
+    {
+        return $this->errorResponse('Only user accounts can react to articles.', 403);
     }
 }

@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Services\Messaging\NotificationService;
 use App\Support\Auth\AccountAccess;
 use App\Support\Http\ApiResponse;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class NotificationController extends Controller
@@ -234,7 +235,7 @@ class NotificationController extends Controller
             : Organization::where('id', $id)->select('id', 'title as name', 'email', 'logo as image', 'account_type')->first();
     }
 
-    private function forbidden()
+    private function forbidden(): JsonResponse
     {
         return $this->errorResponse([
             'ar' => 'لا تملك صلاحية الوصول إلى هذه الإشعارات.',

@@ -18,7 +18,17 @@ it('serves public docs that mark sanctum routes as needing the bearer token', fu
 
     expect($spec['components']['securitySchemes']['http']['scheme'])->toBe('bearer')
         ->and($spec['security'])->toBe([['http' => []]])
-        ->and($spec['paths']['/login']['post']['security'])->toBe([])
-        ->and($spec['paths']['/current-user']['get'])->not->toHaveKey('security')
-        ->and($spec['paths']['/login']['post']['tags'])->toBe(['Auth / Auth']);
+        ->and($spec['paths']['/auth/login']['post']['security'])->toBe([])
+        ->and($spec['paths']['/auth/me']['get'])->not->toHaveKey('security')
+        ->and($spec['paths']['/auth/login']['post']['tags'])->toBe(['Auth / Auth']);
+});
+
+it('marks an old URL as deprecated and points to its replacement', function () {
+    config(['scramble.public' => true]);
+
+    $spec = $this->get('/docs/api.json')->assertOk()->json();
+
+    expect($spec['paths']['/current-user']['get']['deprecated'])->toBeTrue()
+        ->and($spec['paths']['/current-user']['get']['description'])->toContain('/api/auth/me')
+        ->and($spec['paths']['/auth/me']['get'])->not->toHaveKey('deprecated');
 });

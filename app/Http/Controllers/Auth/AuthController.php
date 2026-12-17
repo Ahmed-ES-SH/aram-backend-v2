@@ -3,34 +3,52 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
-use App\Mail\SendOTPCode;
-use App\Models\Notification;
+use App\Http\Requests\Auth\AccountLoginRequest;
+use App\Http\Requests\Auth\ResetPasswordWithCodeRequest;
+use App\Http\Requests\Auth\SendPasswordResetCodeRequest;
+use App\Http\Requests\Auth\VerifyPasswordResetCodeRequest;
 use App\Models\Organization;
-use App\Models\PromotionActivity;
 use App\Models\User;
-use App\Support\Http\ApiResponse;
-use Carbon\Carbon;
-use Exception;
+use App\Services\Auth\AccountLoginService;
+use App\Services\Auth\PasswordResetCodeService;
+use App\Services\Auth\PasswordResetCodeStatus;
+use App\Services\Marketing\PromoterStatsService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Mail;
-use Illuminate\Support\Facades\Validator;
 use Laravel\Socialite\Facades\Socialite;
 
 class AuthController extends Controller
 {
-    private const OTP_LIFETIME_MINUTES = 5;
+    public function __construct(
+        private readonly AccountLoginService $logins,
+        private readonly PasswordResetCodeService $resetCodes,
+    ) {}
 
-    use ApiResponse;
-
-    public function redirectToGoogle()
+    /**
+     * Start Google sign-in.
+     *
+     * Redirects the browser to Google. Google then calls the callback endpoint.
+     *
+     * @unauthenticated
+     */
+    public function redirectToGoogle(): RedirectResponse
     {
         return Socialite::driver('google')->stateless()->redirect();
     }
 
-    public function handleGoogleCallback(Request $request)
+    /**
+     * Finish Google sign-in.
+     *
+     * Creates the user on first sign-in, then redirects to `{FRONTEND_URL}/auth/callback`
+     * with `token` on success or `error=google_login_failed` on failure.
+     *
+     * @unauthenticated
+     */
+    public function handleGoogleCallback(): RedirectResponse
     {
+        // Every failure (denied consent, expired state, a database error) sends the visitor back
+        // to the frontend with one error code instead of an error page from the API.
         try {
             $googleUser = Socialite::driver('google')->stateless()->user();
 
@@ -48,336 +66,155 @@ class AuthController extends Controller
                 $user->update(['image' => $googleUser->getAvatar()]);
             }
 
-            $token = $user->createToken('auth_token')->plainTextToken;
-
-            return redirect()->to(
-                config('app.frontend_url').'/auth/callback?'.http_build_query([
-                    'token' => $token,
-                ])
-            );
-        } catch (\Throwable $e) {
-
-            return redirect()->to(
-                config('app.frontend_url').'/auth/callback?'.http_build_query([
-                    'error' => 'google_login_failed',
-                ])
-            );
+            return $this->redirectToFrontendCallback(['token' => $user->createToken('auth_token')->plainTextToken]);
+        } catch (\Throwable) {
+            return $this->redirectToFrontendCallback(['error' => 'google_login_failed']);
         }
     }
 
-    public function login(Request $request)
+    /**
+     * Sign in.
+     *
+     * Accepts an email or phone number for either a user or an organization and returns a
+     * Sanctum token with the account and its unread counts. `type` says which account signed in.
+     *
+     * @unauthenticated
+     */
+    public function login(AccountLoginRequest $request): JsonResponse
     {
-        try {
-            // Basic validation
-            $validation = Validator::make($request->all(), [
-                'login' => 'required|string',
-                'password' => 'required|string',
-            ]);
+        $login = $request->validated('login');
 
-            if ($validation->fails()) {
-                return response()->json([
-                    'errors' => $validation->errors(),
-                ], 422);
-            }
-
-            $loginInput = $request->input('login');
-            $password = $request->input('password');
-
-            $account = null; // can be User or Organization
-            $type = null;    // 'user' or 'organization'
-
-            // If email: try user first, then organization
-            if (filter_var($loginInput, FILTER_VALIDATE_EMAIL)) {
-                $account = User::where('email', $loginInput)->first();
-                if ($account) {
-                    $type = 'user';
-                } else {
-                    $account = Organization::where('email', $loginInput)->first();
-                    if ($account) {
-                        $type = 'organization';
-                    }
-                }
-            }
-            // If phone format: try user first, then organization
-            elseif (preg_match('/^\+?[0-9]{8,15}$/', $loginInput)) {
-                $account = User::where('phone', $loginInput)->first();
-                if ($account) {
-                    $type = 'user';
-                } else {
-                    $account = Organization::where('phone_number', $loginInput)->first();
-                    if ($account) {
-                        $type = 'organization';
-                    }
-                }
-            } else {
-                return response()->json([
-                    'message' => 'Invalid login format',
-                ], 422);
-            }
-
-            // Not found
-            if (! $account) {
-                return response()->json(['message' => 'Invalid credentials'], 401);
-            }
-
-            // Check password
-            if (! Hash::check($password, $account->password)) {
-                return response()->json(['message' => 'Invalid credentials'], 401);
-            }
-
-            // Ensure model supports token creation (HasApiTokens)
-            if (! method_exists($account, 'createToken')) {
-                return response()->json([
-                    'message' => 'API tokens not enabled on the model. Add Laravel\Sanctum\HasApiTokens trait to the model.',
-                ], 500);
-            }
-
-            // Create token
-            $tokenResult = $account->createToken('auth_token');
-            $plainToken = $tokenResult->plainTextToken;
-            $account->is_signed = 1;
-
-            // Then count unread messages
-            $unreadMessagesCount = $account->receivedMessages()
-                ->where('is_read', false)
-                ->count();
-
-            // Then count unread notifications
-            $unreadNoftificationsCount = $account->notifications()
-                ->where('is_read', false)
-                ->count();
-
-            $account->save();
-
-            // Hide sensitive fields
-            if (method_exists($account, 'makeHidden')) {
-                $account->makeHidden(['password', 'remember_token']);
-            }
-
-            $notifications = Notification::where('recipient_id', $account->id)
-                ->where('recipient_type', $type)
-                ->where('is_read', false)
-                ->with('sender')
-                ->get();
-
-            return response()->json([
-                'message' => ucfirst($type).' login successful',
-                'account' => $account,
-                'unread_count' => $unreadMessagesCount,
-                'unread_notifications_count' => $unreadNoftificationsCount,
-                'notifications' => $notifications,
-                'token' => $plainToken,
-                'type' => $type,
-                'data' => true,
-            ], 200);
-        } catch (Exception $e) {
-            return response()->json(['message' => $e->getMessage()], 500);
-        }
-    }
-
-    private function generateOTP($length = 5)
-    {
-        $otp = '';
-        for ($i = 0; $i < $length; $i++) {
-            $otp .= random_int(0, 9);
+        if (! $this->logins->isValidLogin($login)) {
+            return response()->json(['message' => __('account_auth.invalid_login_format')], 422);
         }
 
-        return $otp;
-    }
+        $account = $this->logins->attempt($login, $request->validated('password'));
 
-    public function sendOTP(Request $request)
-    {
-        try {
-            $request->validate([
-                'email' => 'required|email|exists:users,email',
-            ]);
-
-            $email = $request->email;
-            $otp = $this->generateOTP();
-
-            // حفظ أو تحديث OTP في جدول password_reset_tokens
-            DB::table('password_reset_tokens')->updateOrInsert(
-                ['email' => $email],
-                [
-                    'token' => $otp,
-                    'created_at' => Carbon::now(),
-                ]
-            );
-
-            // إرسال البريد
-            Mail::to($email)->send(new SendOTPCode($otp));
-
-            return response()->json([
-                'message' => 'تم إرسال كود التحقق إلى بريدك الإلكتروني.',
-            ]);
-        } catch (Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
-        }
-    }
-
-    public function verifyOTP(Request $request)
-    {
-        $request->validate([
-            'email' => 'required|email|exists:users,email',
-            'otp' => 'required|string|size:5',
-        ]);
-
-        $record = $this->findOtpRecord($request->email, $request->otp);
-
-        if (! $record) {
-            return response()->json(['message' => 'الكود غير صحيح.'], 422);
+        if ($account === null) {
+            return response()->json(['message' => __('account_auth.invalid_credentials')], 401);
         }
 
-        if ($this->otpExpired($record)) {
-            return response()->json(['message' => 'انتهت صلاحية الكود.'], 422);
-        }
-
-        return response()->json(['message' => 'تم التحقق بنجاح.']);
-    }
-
-    public function resetPassword(Request $request)
-    {
-        // 1 - Validate inputs
-        $validator = Validator::make($request->all(), [
-            'email' => 'required|email|exists:users,email',
-            'otp' => 'required|string',
-            'password' => 'required|string|min:8',
-        ]);
-
-        if ($validator->fails()) {
-            return response()->json([
-                'status' => false,
-                'errors' => $validator->errors(),
-            ], 422);
-        }
-
-        // 2 - Check OTP from password_reset_tokens
-        $resetRecord = $this->findOtpRecord($request->email, $request->otp);
-
-        if (! $resetRecord || $this->otpExpired($resetRecord)) {
-            return response()->json([
-                'status' => false,
-                'message' => 'Invalid or expired OTP',
-            ], 400);
-        }
-
-        // 3 - Update user password
-        $user = User::where('email', $request->email)->first();
-        $user->password = Hash::make($request->password);
-        $user->save();
-
-        // 4 - Delete OTP after use
-        DB::table('password_reset_tokens')
-            ->where('email', $request->email)
-            ->delete();
+        $token = $this->logins->issueToken($account);
+        $type = AccountLoginService::accountType($account);
+        $account->makeHidden(['password', 'remember_token']);
 
         return response()->json([
-            'status' => true,
-            'message' => 'Password has been reset successfully',
+            'message' => __('account_auth.login_successful', ['type' => ucfirst($type)]),
+            'account' => $account,
+            ...$this->logins->unreadCounts($account),
+            'notifications' => $this->logins->unreadNotifications($account),
+            'token' => $token,
+            'type' => $type,
+            'data' => true,
         ]);
     }
 
-    public function logout(Request $request)
+    /**
+     * Send a password reset code.
+     *
+     * Mails a 5-digit code to a registered user. A new request replaces the previous code.
+     *
+     * @unauthenticated
+     */
+    public function sendOTP(SendPasswordResetCodeRequest $request): JsonResponse
     {
-        try {
-            $user = $request->user();
-            if (! $user) {
-                return response()->json(['message' => 'User not authenticated'], 401);
-            }
+        $this->resetCodes->send($request->validated('email'));
 
-            $user->currentAccessToken()->delete();
-            $user->is_signed = 0;
-            $user->save();
+        return response()->json(['message' => __('account_auth.reset_code_sent')]);
+    }
 
-            return response()->json(['message' => 'Logged out successfully'], 200);
-        } catch (Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
+    /**
+     * Check a password reset code.
+     *
+     * Lets the frontend confirm the code before asking for the new password. The code stays valid.
+     *
+     * @unauthenticated
+     */
+    public function verifyOTP(VerifyPasswordResetCodeRequest $request): JsonResponse
+    {
+        $status = $this->resetCodes->status($request->validated('email'), $request->validated('otp'));
+
+        return match ($status) {
+            PasswordResetCodeStatus::Invalid => response()->json(['message' => __('account_auth.reset_code_invalid')], 422),
+            PasswordResetCodeStatus::Expired => response()->json(['message' => __('account_auth.reset_code_expired')], 422),
+            PasswordResetCodeStatus::Valid => response()->json(['message' => __('account_auth.reset_code_verified')]),
+        };
+    }
+
+    /**
+     * Reset the password with a code.
+     *
+     * Sets the new password and uses up the code. Answers 400 when the code is wrong or expired.
+     *
+     * @unauthenticated
+     */
+    public function resetPassword(ResetPasswordWithCodeRequest $request): JsonResponse
+    {
+        $reset = $this->resetCodes->resetPassword(
+            $request->validated('email'),
+            $request->validated('otp'),
+            $request->validated('password'),
+        );
+
+        if (! $reset) {
+            return response()->json(['status' => false, 'message' => __('account_auth.reset_code_rejected')], 400);
         }
+
+        return response()->json(['status' => true, 'message' => __('account_auth.password_reset')]);
     }
 
-    public function getCurrentUser(Request $request)
+    /**
+     * Sign out.
+     *
+     * Revokes the token used for this request only; other devices stay signed in.
+     */
+    public function logout(Request $request): JsonResponse
     {
-        try {
-            $user = $request->user();
+        $account = $request->user();
 
-            if (! $user) {
-                return response()->json(['message' => 'User not authenticated'], 401);
-            }
+        $account->currentAccessToken()->delete();
+        $account->is_signed = 0;
+        $account->save();
 
-            // Count unread messages
-            $unreadMessagesCount = $user->receivedMessages()
-                ->where('is_read', false)
-                ->count();
+        return response()->json(['message' => __('account_auth.logged_out')]);
+    }
 
-            // Count unread notifications
-            $unreadNotificationsCount = $user->notifications()
-                ->where('is_read', false)
-                ->count();
+    /**
+     * Get the signed-in account.
+     *
+     * Returns the user or organization behind the token with its unread counts. Organizations
+     * include their categories, sub-categories, keywords and benefits. For an active promoter
+     * the stored promotion totals are recounted first.
+     */
+    public function getCurrentUser(Request $request, PromoterStatsService $promoterStats): JsonResponse
+    {
+        $account = $request->user();
+        $type = AccountLoginService::accountType($account);
 
-            // Detect user type dynamically
-            $type = $user instanceof Organization ? 'organization' : 'user';
-
-            if ($type === 'organization') {
-                $user->load(['subCategories', 'categories', 'keywords', 'benefits']);
-            }
-
-            // -------------------------
-            // ✅ Handle promoter stats
-            // -------------------------
-            $promoter = $user->promoter;
-
-            if ($promoter && $promoter->status === 'active') {
-
-                $signups = PromotionActivity::where('promoter_id', $promoter->promoter_id)
-                    ->where('promoter_type', $type)
-                    ->where('activity_type', 'signup')
-                    ->count();
-
-                $purchases = PromotionActivity::where('promoter_id', $promoter->promoter_id)
-                    ->where('promoter_type', $type)
-                    ->where('activity_type', 'purchase')
-                    ->count();
-
-                $earnings = PromotionActivity::where('promoter_id', $promoter->promoter_id)
-                    ->where('promoter_type', $type)
-                    ->whereNotNull('commission_amount')
-                    ->sum('commission_amount');
-
-                // Update promoter stats only if values changed
-                $promoter->update([
-                    'total_signups' => $signups,
-                    'total_purchases' => $purchases,
-                    'total_earnings' => $earnings,
-                ]);
-            }
-
-            // Determine if current user is a promoter
-            $isPromoter = $promoter && $promoter->status === 'active';
-
-            return response()->json([
-                'data' => $user,
-                'unread_count' => $unreadMessagesCount,
-                'unread_notifications_count' => $unreadNotificationsCount,
-                'type' => $type,
-                'is_promoter' => $isPromoter,
-            ], 200);
-        } catch (Exception $e) {
-            return response()->json([
-                'message' => $e->getMessage(),
-            ], 401);
+        if ($account instanceof Organization) {
+            $account->load(['subCategories', 'categories', 'keywords', 'benefits']);
         }
+
+        $promoter = $account->promoter;
+        $isPromoter = $promoter !== null && $promoter->status === 'active';
+
+        if ($isPromoter) {
+            $promoterStats->refresh($promoter, $type);
+        }
+
+        return response()->json([
+            'data' => $account,
+            ...$this->logins->unreadCounts($account),
+            'type' => $type,
+            'is_promoter' => $isPromoter,
+        ]);
     }
 
-    private function findOtpRecord(string $email, string $otp): ?object
+    /**
+     * @param  array<string, string>  $query
+     */
+    private function redirectToFrontendCallback(array $query): RedirectResponse
     {
-        return DB::table('password_reset_tokens')
-            ->where('email', $email)
-            ->where('token', $otp)
-            ->first();
-    }
-
-    private function otpExpired(object $record): bool
-    {
-        return Carbon::parse($record->created_at)->addMinutes(self::OTP_LIFETIME_MINUTES)->isPast();
+        return redirect()->to(config('app.frontend_url').'/auth/callback?'.http_build_query($query));
     }
 }

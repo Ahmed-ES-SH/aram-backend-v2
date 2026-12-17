@@ -2,7 +2,9 @@
 
 namespace App\Providers;
 
+use App\Http\Middleware\DeprecatedRoute;
 use Dedoc\Scramble\Scramble;
+use Dedoc\Scramble\Support\Generator\Operation;
 use Dedoc\Scramble\Support\RouteInfo;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
@@ -21,6 +23,32 @@ class ApiDocsServiceProvider extends ServiceProvider
         Gate::define('viewApiDocs', fn ($user = null): bool => (bool) config('scramble.public'));
 
         Scramble::resolveTagsUsing(fn (RouteInfo $routeInfo): array => [self::tagFor($routeInfo->className())]);
+
+        Scramble::configure()->withOperationTransformers(function (Operation $operation, RouteInfo $routeInfo): void {
+            $successor = self::successorOf($routeInfo->route->gatherMiddleware());
+
+            if ($successor !== null) {
+                $operation->deprecated = true;
+                $operation->description = trim("Deprecated: use `{$successor}` instead.\n\n{$operation->description}");
+            }
+        });
+    }
+
+    /**
+     * The replacement URL of a route kept as a deprecated alias, read from its
+     * `deprecated:{url}` middleware, or null for a current route.
+     *
+     * @param  array<int, mixed>  $middleware
+     */
+    public static function successorOf(array $middleware): ?string
+    {
+        foreach ($middleware as $entry) {
+            if (is_string($entry) && str_starts_with($entry, DeprecatedRoute::ALIAS.':')) {
+                return substr($entry, strlen(DeprecatedRoute::ALIAS) + 1);
+            }
+        }
+
+        return null;
     }
 
     /**

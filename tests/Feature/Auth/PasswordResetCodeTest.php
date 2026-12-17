@@ -51,3 +51,11 @@ it('stops repeated guesses after five tries a minute', function (string $uri, ar
     'code check' => ['/api/verify-otp', ['email' => 'nobody@example.com', 'otp' => '00000']],
     'login' => ['/api/login', ['login' => 'nobody@example.com']],
 ]);
+
+// Regression: the send-code endpoint caught its own ValidationException and
+// answered 500 with the validation message instead of 422.
+it('answers 422 when asked to send a code for an unknown email', function () {
+    $this->postJson('/api/send-otp', ['email' => 'nobody@example.com'])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('email');
+});

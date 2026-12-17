@@ -22,6 +22,7 @@ app/Http/Controllers/{Domain}/
 app/Http/Requests/{Domain}/
 app/Http/Resources/{Domain}/
 app/Services/{Domain}/
+app/Services/Media/       (ImageService: uploads shared by every domain)
 app/DTOs/{Domain}/
 app/Enums/
 app/Jobs/{Domain}/

@@ -16,8 +16,6 @@ use App\Http\Controllers\Content\VariableDataController;
 use App\Http\Controllers\Content\WebsiteVideoController;
 use Illuminate\Support\Facades\Route;
 
-// start public Routes ----------
-
 //  Footer Link Routes ----------------
 
 Route::controller(FooterLinkController::class)->group(function () {
@@ -68,7 +66,6 @@ Route::get('/keywords', [KeywordController::class, 'index']);
 
 Route::controller(CategoryController::class)->group(function () {
     Route::get('/categories-by-state', 'activeCategories');
-    // Route::delete('/multi-cats-delete', 'multiDestroy');
     Route::get('/categories-with-subcategories', 'activeCategoriesWithSubCategories');
 });
 
@@ -203,7 +200,6 @@ Route::middleware(['auth:sanctum', 'checkAdmin'])->group(function () {
 
     Route::post('/update-details', [AboutController::class, 'update']);
     Route::post('/update-uploadcooperation-file', [AboutController::class, 'uploadcooperation_pdf']);
-    // Route::post('/details', [AboutController::class, 'index']);
 
     //  keywords Routes ---
 

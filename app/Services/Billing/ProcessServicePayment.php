@@ -32,7 +32,8 @@ class ProcessServicePayment
     public function processServicePayment($data)
     {
         try {
-            $user = $data->user();
+            // Runs from the payment webhook, so the payer comes from the invoice, not a request.
+            $user = Invoice::where('invoice_number', $data['invoice_number'])->firstOrFail()->payer();
             $notificationData = null;
             $sender = null;
 

@@ -1,7 +1,8 @@
 <?php
 
+use App\Http\Controllers\Billing\CheckoutController;
 use App\Http\Controllers\Billing\CurrencyController;
-use App\Http\Controllers\Billing\PaymentController;
+use App\Http\Controllers\Billing\StripeWebhookController;
 use App\Http\Controllers\Billing\TransactionController;
 use App\Http\Controllers\Billing\WalletController;
 use App\Http\Controllers\Billing\WithdrawRequestController;
@@ -11,12 +12,14 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/currencies', [CurrencyController::class, 'index']);
 
+// Stripe calls this without a token; the signature check in the controller is the guard.
+Route::post('/stripe/webhook', StripeWebhookController::class);
+
 Route::middleware(['auth:sanctum'])->group(function () {
     // Payment Routes ----
 
-    Route::post('/payment/create-session', [PaymentController::class, 'createSession']);
-    Route::post('/payment/webhook', [PaymentController::class, 'webhook']);
-    Route::post('/payment/callback', [PaymentController::class, 'callback']);
+    Route::post('/payment/create-session', [CheckoutController::class, 'store']);
+    Route::get('/payment/invoices/{invoiceNumber}/status', [CheckoutController::class, 'status']);
 
     // WithdrawRequest Routes --
 

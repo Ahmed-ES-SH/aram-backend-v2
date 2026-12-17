@@ -3,8 +3,8 @@
 namespace App\Services\Media;
 
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\File;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\File;
 use Intervention\Image\Facades\Image;
 
 class ImageService
@@ -12,14 +12,9 @@ class ImageService
     /**
      * رفع وتحديث صورة المستخدم
      *
-     * @param  Request $request
      * @param  $user
-     * @param  string $storagePath
      * @return void
      */
-
-
-
     public function ImageUploaderwithvariable(Request $request, $model, string $storagePath = 'images/users', $variable = 'image')
     {
         if ($request->hasFile($variable)) {
@@ -28,11 +23,11 @@ class ImageService
             // Generate unique filename
             $originalName = pathinfo($imageFile->getClientOriginalName(), PATHINFO_FILENAME);
             $extension = $imageFile->getClientOriginalExtension();
-            $filename = $originalName . '_' . uniqid() . '.' . $extension;
+            $filename = $originalName.'_'.uniqid().'.'.$extension;
 
             // Move the file to public path
             $imageFile->move(public_path($storagePath), $filename);
-            $fullImagePath = url('/') . '/' . $storagePath . '/' . $filename;
+            $fullImagePath = url('/').'/'.$storagePath.'/'.$filename;
 
             // Handle based on type: model or relation
             if ($model instanceof \Illuminate\Database\Eloquent\Relations\HasMany) {
@@ -46,7 +41,7 @@ class ImageService
                 $old_image = $model->{$columnName};
                 if ($old_image) {
                     $old_image_name = basename(parse_url($old_image, PHP_URL_PATH));
-                    $file_path = public_path($storagePath . '/' . $old_image_name);
+                    $file_path = public_path($storagePath.'/'.$old_image_name);
                     if (File::exists($file_path)) {
                         File::delete($file_path);
                     }
@@ -60,9 +55,6 @@ class ImageService
             return 'file not found';
         }
     }
-
-
-
 
     // public function ImageUploaderwithvariableWithLogo(Request $request, $model, string $storagePath = 'images/users', $variable = 'image')
     // {
@@ -79,8 +71,6 @@ class ImageService
 
     //         // Process image with Intervention/Image
     //         $img = Image::make($imageFile);
-
-
 
     //         // Save the processed image
     //         $img->save($fullPath);
@@ -116,9 +106,6 @@ class ImageService
     //     }
     // }
 
-
-
-
     public function deleteOldImage($model, $storagePath)
     {
         if ($model) {
@@ -127,7 +114,7 @@ class ImageService
 
             if ($old_icon) {
                 $oldIconName = basename(parse_url($old_icon, PHP_URL_PATH));
-                $filePath = public_path($storagePath . '/' . $oldIconName);
+                $filePath = public_path($storagePath.'/'.$oldIconName);
                 if (File::exists($filePath)) {
                     File::delete($filePath);
                 }
@@ -136,7 +123,7 @@ class ImageService
                 // استخراج اسم الصورة من الرابط
                 $oldImageName = basename(parse_url($old_image, PHP_URL_PATH));
                 // تحديد المسار الفعلي للصورة في الخادم
-                $filePath = public_path($storagePath . '/' . $oldImageName);
+                $filePath = public_path($storagePath.'/'.$oldImageName);
 
                 // التحقق إذا كانت الصورة موجودة ثم حذفها
                 if (File::exists($filePath)) {
@@ -146,15 +133,13 @@ class ImageService
         }
     }
 
-
-
     public function uploadChatAttachment(UploadedFile $file, $model, string $storagePath = 'attachments/messages', string $variable = 'attachment'): ?string
     {
         // حذف المرفق القديم إن وجد
         $old_file = $model->{$variable};
         if ($old_file) {
             $old_file_name = basename(parse_url($old_file, PHP_URL_PATH));
-            $file_path = public_path($storagePath . '/' . $old_file_name);
+            $file_path = public_path($storagePath.'/'.$old_file_name);
             if (File::exists($file_path)) {
                 File::delete($file_path);
             }
@@ -163,19 +148,17 @@ class ImageService
         // اسم جديد للملف
         $originalName = pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME);
         $extension = $file->getClientOriginalExtension();
-        $filename = $originalName . '_' . uniqid() . '.' . $extension;
+        $filename = $originalName.'_'.uniqid().'.'.$extension;
 
         // حفظ الملف
         $file->move(public_path($storagePath), $filename);
 
         // حفظ الرابط في قاعدة البيانات
-        $model->{$variable} = url('/') . '/' . $storagePath . '/' . $filename;
+        $model->{$variable} = url('/').'/'.$storagePath.'/'.$filename;
         $model->save();
 
         return $model->{$variable};
     }
-
-
 
     public function deleteChatAttachment($model, string $variable = 'attachment'): bool
     {
@@ -184,7 +167,7 @@ class ImageService
             // استخراج اسم الملف من الرابط المخزن
             // -------------------------
             $fileName = basename(parse_url($model->{$variable}, PHP_URL_PATH));
-            $filePath = public_path('attachments/messages/' . $fileName); // تحديث المسار حسب الحاجة
+            $filePath = public_path('attachments/messages/'.$fileName); // تحديث المسار حسب الحاجة
 
             // -------------------------
             // حذف الملف من التخزين

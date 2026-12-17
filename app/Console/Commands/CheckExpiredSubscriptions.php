@@ -2,8 +2,8 @@
 
 namespace App\Console\Commands;
 
-use Illuminate\Console\Command;
 use App\Services\Organizations\SubscriptionService;
+use Illuminate\Console\Command;
 
 class CheckExpiredSubscriptions extends Command
 {
@@ -40,7 +40,8 @@ class CheckExpiredSubscriptions extends Command
             $this->subscriptionService->checkAndExpireSubscriptions();
             $this->info('Expired subscriptions checked successfully.');
         } catch (\Exception $e) {
-            $this->error('An error occurred: ' . $e->getMessage());
+            $this->error('An error occurred: '.$e->getMessage());
+
             return Command::FAILURE;
         }
 

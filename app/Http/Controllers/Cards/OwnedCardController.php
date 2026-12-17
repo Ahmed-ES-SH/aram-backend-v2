@@ -3,11 +3,10 @@
 namespace App\Http\Controllers\Cards;
 
 use App\Http\Controllers\Controller;
-
-use App\Support\Http\ApiResponse;
 use App\Models\Organization;
 use App\Models\OwnedCard;
 use App\Models\User;
+use App\Support\Http\ApiResponse;
 use Exception;
 use Illuminate\Http\Request;
 
@@ -43,7 +42,7 @@ class OwnedCardController extends Controller
 
             $data = [
                 'cards' => $cards->items(),
-                'owner' => $owner
+                'owner' => $owner,
             ];
 
             // ✅ Include owner in the response payload

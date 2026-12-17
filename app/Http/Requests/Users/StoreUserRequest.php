@@ -4,8 +4,6 @@ namespace App\Http\Requests\Users;
 
 use App\Http\Requests\BaseFormRequest;
 
-use Illuminate\Foundation\Http\FormRequest;
-
 class StoreUserRequest extends BaseFormRequest
 {
     /**

@@ -2,9 +2,9 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Builder;
 
 class ServiceFormField extends Model
 {
@@ -99,7 +99,7 @@ class ServiceFormField extends Model
      */
     public function getLocalizedOptions(string $locale = 'en'): ?array
     {
-        if (!$this->options || !isset($this->options['choices'])) {
+        if (! $this->options || ! isset($this->options['choices'])) {
             return null;
         }
 
@@ -138,10 +138,10 @@ class ServiceFormField extends Model
             case 'number':
                 $rules[] = 'numeric';
                 if (isset($config['min_value'])) {
-                    $rules[] = 'min:' . $config['min_value'];
+                    $rules[] = 'min:'.$config['min_value'];
                 }
                 if (isset($config['max_value'])) {
-                    $rules[] = 'max:' . $config['max_value'];
+                    $rules[] = 'max:'.$config['max_value'];
                 }
                 break;
             case 'url':
@@ -150,10 +150,10 @@ class ServiceFormField extends Model
             case 'date':
                 $rules[] = 'date';
                 if (isset($config['min_date'])) {
-                    $rules[] = 'after_or_equal:' . $config['min_date'];
+                    $rules[] = 'after_or_equal:'.$config['min_date'];
                 }
                 if (isset($config['max_date'])) {
-                    $rules[] = 'before_or_equal:' . $config['max_date'];
+                    $rules[] = 'before_or_equal:'.$config['max_date'];
                 }
                 break;
             case 'time':
@@ -165,27 +165,27 @@ class ServiceFormField extends Model
             case 'phone':
                 $rules[] = 'string';
                 if (isset($config['pattern'])) {
-                    $rules[] = 'regex:/' . $config['pattern'] . '/';
+                    $rules[] = 'regex:/'.$config['pattern'].'/';
                 }
                 break;
             case 'short_text':
             case 'long_text':
                 $rules[] = 'string';
                 if (isset($config['min_length'])) {
-                    $rules[] = 'min:' . $config['min_length'];
+                    $rules[] = 'min:'.$config['min_length'];
                 }
                 if (isset($config['max_length'])) {
-                    $rules[] = 'max:' . $config['max_length'];
+                    $rules[] = 'max:'.$config['max_length'];
                 }
                 if (isset($config['pattern'])) {
-                    $rules[] = 'regex:/' . $config['pattern'] . '/';
+                    $rules[] = 'regex:/'.$config['pattern'].'/';
                 }
                 break;
             case 'dropdown':
             case 'radio':
                 $validValues = array_column($this->options['choices'] ?? [], 'value');
-                if (!empty($validValues)) {
-                    $rules[] = 'in:' . implode(',', $validValues);
+                if (! empty($validValues)) {
+                    $rules[] = 'in:'.implode(',', $validValues);
                 }
                 break;
             case 'multi_select':
@@ -196,10 +196,10 @@ class ServiceFormField extends Model
             case 'image_upload':
                 $rules[] = 'file';
                 if (isset($config['file_size_kb'])) {
-                    $rules[] = 'max:' . $config['file_size_kb'];
+                    $rules[] = 'max:'.$config['file_size_kb'];
                 }
                 if (isset($config['mime_types'])) {
-                    $rules[] = 'mimes:' . implode(',', array_map(function ($mime) {
+                    $rules[] = 'mimes:'.implode(',', array_map(function ($mime) {
                         return explode('/', $mime)[1] ?? $mime;
                     }, $config['mime_types']));
                 }
@@ -217,7 +217,7 @@ class ServiceFormField extends Model
      */
     public function isVisible(array $submissionData): bool
     {
-        if (!$this->visibility_logic) {
+        if (! $this->visibility_logic) {
             return true;
         }
 
@@ -225,7 +225,7 @@ class ServiceFormField extends Model
         $condition = $this->visibility_logic['condition'] ?? 'equals';
         $value = $this->visibility_logic['value'] ?? null;
 
-        if (!$dependsOn) {
+        if (! $dependsOn) {
             return true;
         }
 
@@ -239,7 +239,7 @@ class ServiceFormField extends Model
             case 'contains':
                 return is_array($fieldValue) && in_array($value, $fieldValue);
             case 'not_empty':
-                return !empty($fieldValue);
+                return ! empty($fieldValue);
             case 'empty':
                 return empty($fieldValue);
             default:

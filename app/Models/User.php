@@ -40,7 +40,7 @@ class User extends Authenticatable
         'social_type',
         'is_signed',
         'email_verified_at',
-        'email_verification_token'
+        'email_verification_token',
     ];
 
     /**
@@ -63,7 +63,7 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
-            'location' => 'array'
+            'location' => 'array',
         ];
     }
 
@@ -87,7 +87,7 @@ class User extends Authenticatable
         return $this->morphMany(Conversation::class, 'participantTwo');
     }
 
-    public function  notifications()
+    public function notifications()
     {
         return $this->hasMany(Notification::class, 'recipient_id')->where('recipient_type', 'user');
     }
@@ -117,27 +117,23 @@ class User extends Authenticatable
         return $this->hasMany(Appointment::class);
     }
 
-
     public function wallet()
     {
         return $this->hasOne(Wallet::class, 'user_id');
     }
 
-
-
-
     public function getIdNumberAttribute($value)
     {
-        if (!$value) {
+        if (! $value) {
             return null;
         }
 
-        return substr($value, 0, 3) . '-xxx-xxx-xx';
+        return substr($value, 0, 3).'-xxx-xxx-xx';
     }
 
     public function scopeSearchNormalized($query, $term)
     {
-        if (!$term) {
+        if (! $term) {
             return $query;
         }
 
@@ -155,7 +151,6 @@ class User extends Authenticatable
                 ->orWhereRaw("$normalizedCountry LIKE ?", ["%$normalizedQuery%"]);
         });
     }
-
 
     public function scopeFilterNonPromoters($query)
     {

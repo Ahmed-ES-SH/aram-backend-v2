@@ -6,16 +6,15 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Services\StoreServicePageRequest;
 use App\Http\Requests\Services\UpdateServicePageRequest;
 use App\Http\Resources\Services\ServicePageResource;
+use App\Models\ServiceForm;
+use App\Models\ServicePage;
+use App\Models\WebsiteVideo;
 use App\Services\Services\ServicePageService;
 use App\Support\Http\ApiResponse;
-use App\Models\ServicePage;
-use App\Models\ServiceForm;
-use App\Models\WebsiteVideo;
+use Exception;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
-use Exception;
 
 class ServicePageController extends Controller
 {
@@ -73,7 +72,7 @@ class ServicePageController extends Controller
             $query->Sort($query);
 
             $servicePages = $query->get()
-                ->map(fn($page) => $this->formatCardData($page, $locale));
+                ->map(fn ($page) => $this->formatCardData($page, $locale));
 
             return $this->successResponse($servicePages);
         } catch (Exception $e) {
@@ -91,7 +90,7 @@ class ServicePageController extends Controller
             ->with($this->servicePageService->getEagerLoadRelations())
             ->first();
 
-        if (!$servicePage) {
+        if (! $servicePage) {
             return $this->notFoundResponse('Service page not found');
         }
 
@@ -176,7 +175,7 @@ class ServicePageController extends Controller
             $servicePages = $query->paginate($perPage);
 
             $formattedData = $servicePages->getCollection()->map(
-                fn($page) => $this->formatAdminListData($page, $locale)
+                fn ($page) => $this->formatAdminListData($page, $locale)
             );
 
             $servicePages->setCollection($formattedData);
@@ -218,7 +217,6 @@ class ServicePageController extends Controller
     {
         try {
 
-
             if (ServicePage::where('order', $request->order)->exists()) {
                 return $this->errorResponse('هذا الترتيب موجود بالفعل', 400);
             }
@@ -240,8 +238,8 @@ class ServicePageController extends Controller
 
             if (
                 ServicePage::where('order', $request->order)
-                ->where('id', '!=', $id)
-                ->exists()
+                    ->where('id', '!=', $id)
+                    ->exists()
             ) {
                 return $this->errorResponse('هذا الترتيب موجود بالفعل', 400);
             }
@@ -280,6 +278,7 @@ class ServicePageController extends Controller
     private function getLocale(Request $request): string
     {
         $locale = $request->header('Accept-Language', 'en');
+
         return in_array($locale, ['ar', 'en']) ? $locale : 'en';
     }
 
@@ -305,7 +304,7 @@ class ServicePageController extends Controller
             'title' => $hero?->{"title_{$locale}"} ?? $hero?->title_en,
             'subtitle' => $hero?->{"subtitle_{$locale}"} ?? $hero?->subtitle_en,
             'badge' => $hero?->{"badge_{$locale}"} ?? $hero?->badge_en,
-            'image' => $gallery[0]['path'] ??  $gallery[0]['path'] ?? null,
+            'image' => $gallery[0]['path'] ?? $gallery[0]['path'] ?? null,
         ];
     }
 
@@ -322,7 +321,7 @@ class ServicePageController extends Controller
             'slug' => $page->slug,
             'is_active' => $page->is_active,
             'title' => $hero?->{"title_{$locale}"} ?? $hero?->title_en,
-            'image' => $gallery[0]['path'] ??  $gallery[0]['path'] ?? null,
+            'image' => $gallery[0]['path'] ?? $gallery[0]['path'] ?? null,
             'price' => $page->price,
             'price_before_discount' => $page->price_before_discount,
             'type' => $page->type,
@@ -335,12 +334,10 @@ class ServicePageController extends Controller
         ];
     }
 
-
-
     private function formatTitle(?string $title): string
     {
         return $title && trim($title) !== ''
             ? Str::slug($title)
-            : 'no-title-' . uniqid();
+            : 'no-title-'.uniqid();
     }
 }

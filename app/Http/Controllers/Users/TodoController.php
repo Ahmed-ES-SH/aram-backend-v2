@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Users;
 
 use App\Http\Controllers\Controller;
-
 use App\Models\Todo;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
@@ -67,7 +66,7 @@ class TodoController extends Controller
     {
         $todo = Todo::where('user_id', $request->user()->id)->find($id);
 
-        if (!$todo) {
+        if (! $todo) {
             return response()->json([
                 'status' => false,
                 'message' => 'Todo not found',
@@ -87,7 +86,7 @@ class TodoController extends Controller
     {
         $todo = Todo::where('user_id', $request->user()->id)->find($id);
 
-        if (!$todo) {
+        if (! $todo) {
             return response()->json([
                 'status' => false,
                 'message' => 'Todo not found',
@@ -124,7 +123,7 @@ class TodoController extends Controller
     {
         $todo = Todo::where('user_id', $request->user()->id)->find($id);
 
-        if (!$todo) {
+        if (! $todo) {
             return response()->json([
                 'status' => false,
                 'message' => 'Todo not found',

@@ -22,9 +22,8 @@ class ServiceOrder extends Model
         'subscription_end_time',
     ];
 
-
     protected $casts = [
-        'metadata' => 'array'
+        'metadata' => 'array',
     ];
 
     public function user()
@@ -36,7 +35,6 @@ class ServiceOrder extends Model
     {
         return $this->belongsTo(Organization::class, 'user_id');
     }
-
 
     public function owner()
     {
@@ -69,6 +67,7 @@ class ServiceOrder extends Model
     {
         return $this->belongsTo(Invoice::class, 'invoice_id');
     }
+
     public function scopeFilter($query, array $filters)
     {
         $query->when($filters['status'] ?? null, function ($q, $status) {

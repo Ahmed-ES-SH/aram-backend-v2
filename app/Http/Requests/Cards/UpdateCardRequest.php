@@ -34,7 +34,6 @@ class UpdateCardRequest extends FormRequest
         ];
     }
 
-
     protected function prepareForValidation()
     {
 
@@ -43,7 +42,6 @@ class UpdateCardRequest extends FormRequest
                 'benefits' => json_decode($this->benefits, true),
             ]);
         }
-
 
         if ($this->has('keywords') && is_string($this->keywords)) {
             $this->merge([

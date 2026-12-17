@@ -4,8 +4,6 @@ namespace App\Http\Requests\Billing;
 
 use App\Http\Requests\BaseFormRequest;
 
-use Illuminate\Foundation\Http\FormRequest;
-
 class StoreCurrencyRequest extends BaseFormRequest
 {
     /**
@@ -24,11 +22,11 @@ class StoreCurrencyRequest extends BaseFormRequest
     public function rules(): array
     {
         return [
-            'name'          => 'required|string|max:255',
-            'code'          => 'required|string|max:10|unique:currencies,code',
-            'symbol'        => 'required|string|max:10',
+            'name' => 'required|string|max:255',
+            'code' => 'required|string|max:10|unique:currencies,code',
+            'symbol' => 'required|string|max:10',
             'exchange_rate' => 'required|numeric|min:0',
-            'is_default'    => 'nullable|boolean',
+            'is_default' => 'nullable|boolean',
         ];
     }
 }

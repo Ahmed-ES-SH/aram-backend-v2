@@ -5,7 +5,6 @@ namespace App\Services\Marketing;
 use App\Models\Coupon;
 use App\Models\CouponOrganization;
 use App\Models\CouponUsage;
-use Carbon\Carbon;
 use Exception;
 use Illuminate\Http\Response;
 
@@ -15,8 +14,8 @@ class CouponValidationService
      * Validate the coupon status, dates, and strict usage limits.
      * Use this AFTER the user has been authorized.
      *
-     * @param Coupon $coupon
-     * @param int|null $distributingOrgId The organization ID if this coupon was distributed by one.
+     * @param  int|null  $distributingOrgId  The organization ID if this coupon was distributed by one.
+     *
      * @throws Exception
      */
     public function validate(Coupon $coupon, ?int $distributingOrgId = null): void

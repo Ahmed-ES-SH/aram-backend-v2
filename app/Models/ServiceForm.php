@@ -2,10 +2,10 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Database\Eloquent\Builder;
 
 class ServiceForm extends Model
 {
@@ -33,7 +33,7 @@ class ServiceForm extends Model
 
     public function fields(): HasMany
     {
-        return $this->hasMany(ServiceFormField::class , 'service_form_id');
+        return $this->hasMany(ServiceFormField::class, 'service_form_id');
     }
 
     public function submissions(): HasMany
@@ -68,7 +68,7 @@ class ServiceForm extends Model
             'name' => $this->$nameField ?? $this->name_en,
             'description' => $this->$descField ?? $this->description_en,
             'version' => $this->version,
-            'fields' => $this->fields->map(fn($field) => $field->getFieldSchema($locale)),
+            'fields' => $this->fields->map(fn ($field) => $field->getFieldSchema($locale)),
         ];
     }
 
@@ -105,6 +105,7 @@ class ServiceForm extends Model
     public function getLocalizedName(string $locale = 'en'): string
     {
         $field = "name_{$locale}";
+
         return $this->$field ?? $this->name_en;
     }
 
@@ -114,6 +115,7 @@ class ServiceForm extends Model
     public function getLocalizedDescription(string $locale = 'en'): ?string
     {
         $field = "description_{$locale}";
+
         return $this->$field ?? $this->description_en;
     }
 }

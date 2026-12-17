@@ -14,9 +14,9 @@ class GetConversationRequest extends FormRequest
     public function rules()
     {
         return [
-            'participant_id'   => 'required|integer',
+            'participant_id' => 'required|integer',
             'participant_type' => 'required|string|in:user,organization',
-            'conversation_id'  => 'required|integer|exists:conversations,id',
+            'conversation_id' => 'required|integer|exists:conversations,id',
         ];
     }
 }

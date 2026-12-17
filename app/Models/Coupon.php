@@ -18,7 +18,7 @@ class Coupon extends Model
         'end_date',
         'category_id',
         'usage_limit',
-        'status'
+        'status',
     ];
 
     // Many-to-Many with Users
@@ -35,7 +35,6 @@ class Coupon extends Model
             ->withTimestamps();
     }
 
-
     public function category()
     {
         return $this->belongsTo(Category::class);
@@ -45,7 +44,6 @@ class Coupon extends Model
     {
         return $this->hasMany(CouponUsage::class);
     }
-
 
     public function subCategories()
     {

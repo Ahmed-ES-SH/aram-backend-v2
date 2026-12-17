@@ -3,20 +3,19 @@
 namespace App\Http\Controllers\Cards;
 
 use App\Http\Controllers\Controller;
-
-use App\Support\Helpers\TextNormalizer;
 use App\Http\Requests\Content\StoreCategoryRequest;
 use App\Http\Requests\Content\UpdateCategoryRequest;
-use App\Services\Media\ImageService;
-use App\Support\Http\ApiResponse;
 use App\Models\CardCategory;
+use App\Services\Media\ImageService;
+use App\Support\Helpers\TextNormalizer;
+use App\Support\Http\ApiResponse;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 
 class CardCategoryController extends Controller
 {
-
     use ApiResponse;
+
     protected $imageservice;
 
     public function __construct(ImageService $imageService)
@@ -34,12 +33,12 @@ class CardCategoryController extends Controller
             if ($Categories->total() === 0) {
                 return $this->noContentResponse();
             }
+
             return $this->paginationResponse($Categories, 200);
         } catch (\Exception $e) {
             return $this->errorResponse($e->getMessage(), 500);
         }
     }
-
 
     public function activeCategories(Request $request)
     {
@@ -55,22 +54,19 @@ class CardCategoryController extends Controller
             if ($Categories->total() === 0) {
                 return $this->noContentResponse();
             }
+
             return $this->paginationResponse($Categories, 200);
         } catch (\Exception $e) {
             return $this->errorResponse($e->getMessage(), 500);
         }
     }
 
-
-
-
-
     public function search(Request $request)
     {
         try {
             $query = $request->input('query');
 
-            if (!$query) {
+            if (! $query) {
                 return $this->errorResponse([
                     'message' => 'يرجى إدخال كلمة البحث.',
                 ], 422);
@@ -94,7 +90,6 @@ class CardCategoryController extends Controller
         }
     }
 
-
     public function publicCategories()
     {
         try {
@@ -102,13 +97,12 @@ class CardCategoryController extends Controller
             if ($Categories->isEmpty()) {
                 return $this->noContentResponse();
             }
+
             return $this->successResponse($Categories, 200);
         } catch (\Exception $e) {
             return $this->errorResponse($e->getMessage(), 500);
         }
     }
-
-
 
     public function AllCategories()
     {
@@ -117,13 +111,13 @@ class CardCategoryController extends Controller
             if ($Categories->isEmpty()) {
                 return $this->noContentResponse();
             }
+
             return $this->successResponse($Categories, 200);
         } catch (\Exception $e) {
             return $this->errorResponse($e->getMessage(), 500);
         }
     }
 
-    
     public function AllPublicCategories()
     {
         try {
@@ -131,6 +125,7 @@ class CardCategoryController extends Controller
             if ($Categories->isEmpty()) {
                 return $this->noContentResponse();
             }
+
             return $this->successResponse($Categories, 200);
         } catch (\Exception $e) {
             return $this->errorResponse($e->getMessage(), 500);
@@ -144,11 +139,12 @@ class CardCategoryController extends Controller
     {
         try {
             $data = $request->validated();
-            $category = new CardCategory();
+            $category = new CardCategory;
             $category->fill($data);
             if ($request->has('image')) {
                 $this->imageservice->ImageUploaderwithvariable($request, $category, 'images/cardcategories', 'image');
             }
+
             return $this->successResponse($category, 201);
         } catch (\Exception $e) {
             return $this->errorResponse($e->getMessage(), 500);
@@ -163,6 +159,7 @@ class CardCategoryController extends Controller
 
         try {
             $category = CardCategory::with('cards')->findOrFail($id);
+
             return $this->successResponse($category, 200);
         } catch (\Exception $e) {
             return $this->errorResponse($e->getMessage(), 500);
@@ -190,8 +187,6 @@ class CardCategoryController extends Controller
         }
     }
 
-
-
     public function updateState($id, Request $request)
     {
         try {
@@ -202,7 +197,7 @@ class CardCategoryController extends Controller
 
             // Update using correct array syntax
             $category->update([
-                'is_active' => $is_active
+                'is_active' => $is_active,
             ]);
 
             $category->fresh();
@@ -218,8 +213,6 @@ class CardCategoryController extends Controller
     /**
      * Remove the specified resource from storage.
      */
-
-
     public function destroy($id)
     {
         try {

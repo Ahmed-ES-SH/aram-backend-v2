@@ -5,7 +5,6 @@ namespace Database\Seeders\Demo;
 use App\Models\Keyword;
 use App\Models\Organization;
 use App\Models\OrganizationBenefit;
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -63,8 +62,8 @@ class OrganizationSeeder extends Seeder
                     'address' => 'Cairo, Egypt',
                     'coordinates' => [
                         'lat' => 30.0444,
-                        'lng' => 31.2357
-                    ]
+                        'lng' => 31.2357,
+                    ],
                 ],
                 'accaptable_message' => 'Your booking request has been accepted.',
                 'unaccaptable_message' => 'Sorry, your booking request was rejected.',
@@ -80,15 +79,15 @@ class OrganizationSeeder extends Seeder
                 'Number_of_reservations' => 120,
                 'active' => true,
                 'title' => 'Cairo Medical Center',
-                'description' => 'A trusted medical center located in downtown Cairo.'
+                'description' => 'A trusted medical center located in downtown Cairo.',
             ],
             [
                 'location' => [
                     'address' => 'Giza, Egypt',
                     'coordinates' => [
                         'lat' => 29.9737,
-                        'lng' => 31.2819
-                    ]
+                        'lng' => 31.2819,
+                    ],
                 ],
                 'accaptable_message' => 'Your booking is approved.',
                 'unaccaptable_message' => 'We cannot accept your booking at this time.',
@@ -104,15 +103,15 @@ class OrganizationSeeder extends Seeder
                 'Number_of_reservations' => 85,
                 'active' => true,
                 'title' => 'Giza Health Center',
-                'description' => 'Providing high-quality health services in Giza.'
+                'description' => 'Providing high-quality health services in Giza.',
             ],
             [
                 'location' => [
                     'address' => 'Alexandria, Egypt',
                     'coordinates' => [
                         'lat' => 31.2001,
-                        'lng' => 29.9187
-                    ]
+                        'lng' => 29.9187,
+                    ],
                 ],
                 'accaptable_message' => 'We are glad to confirm your booking.',
                 'unaccaptable_message' => 'Unfortunately, we cannot confirm your booking.',
@@ -128,15 +127,15 @@ class OrganizationSeeder extends Seeder
                 'Number_of_reservations' => 200,
                 'active' => true,
                 'title' => 'Alexandria Care Center',
-                'description' => 'A modern care center serving Alexandria residents.'
+                'description' => 'A modern care center serving Alexandria residents.',
             ],
             [
                 'location' => [
                     'address' => 'Hurghada, Egypt',
                     'coordinates' => [
                         'lat' => 27.2579,
-                        'lng' => 33.8116
-                    ]
+                        'lng' => 33.8116,
+                    ],
                 ],
                 'accaptable_message' => 'Your appointment is confirmed.',
                 'unaccaptable_message' => 'Your appointment cannot be confirmed.',
@@ -152,15 +151,15 @@ class OrganizationSeeder extends Seeder
                 'Number_of_reservations' => 40,
                 'active' => false,
                 'title' => 'Hurghada Wellness Center',
-                'description' => 'A wellness center in Hurghada offering relaxation and therapy services.'
+                'description' => 'A wellness center in Hurghada offering relaxation and therapy services.',
             ],
             [
                 'location' => [
                     'address' => 'Luxor, Egypt',
                     'coordinates' => [
                         'lat' => 25.6872,
-                        'lng' => 32.6396
-                    ]
+                        'lng' => 32.6396,
+                    ],
                 ],
                 'accaptable_message' => 'Booking confirmed successfully.',
                 'unaccaptable_message' => 'Booking request denied.',
@@ -176,7 +175,7 @@ class OrganizationSeeder extends Seeder
                 'Number_of_reservations' => 65,
                 'active' => true,
                 'title' => 'Luxor Health Clinic',
-                'description' => 'Affordable healthcare services in Luxor.'
+                'description' => 'Affordable healthcare services in Luxor.',
             ],
         ];
 
@@ -200,27 +199,27 @@ class OrganizationSeeder extends Seeder
 
             $organizations[] = [
                 'location' => json_encode([
-                    'address' => $city . ', Egypt',
+                    'address' => $city.', Egypt',
                     'coordinates' => [
                         'lat' => $baseLat + (rand(-100, 100) / 1000),
-                        'lng' => $baseLng + (rand(-100, 100) / 1000)
-                    ]
+                        'lng' => $baseLng + (rand(-100, 100) / 1000),
+                    ],
                 ]),
                 'accaptable_message' => $base['accaptable_message'],
                 'unaccaptable_message' => $base['unaccaptable_message'],
                 'confirmation_price' => $base['confirmation_price'] + rand(-20, 20),
                 'confirmation_status' => $base['confirmation_status'],
-                'phone_number' => '+201' . rand(100000000, 999999999),
+                'phone_number' => '+201'.rand(100000000, 999999999),
                 'open_at' => $base['open_at'],
                 'close_at' => $base['close_at'],
-                'url' => 'https://example.com/' . Str::slug($city) . '-center-' . ($i + 1),
+                'url' => 'https://example.com/'.Str::slug($city).'-center-'.($i + 1),
                 'rateing' => round($base['rateing'] + (rand(-10, 10) / 10), 1),
                 'status' => $base['status'],
                 'booking_status' => $base['booking_status'],
                 'Number_of_reservations' => $base['Number_of_reservations'] + rand(-30, 50),
                 'active' => $base['active'],
-                'title' => $city . ' ' . $adjective . ' ' . $type,
-                'description' => 'A ' . strtolower($adjective) . ' ' . strtolower($type) . ' located in ' . $city . ' providing excellent services.'
+                'title' => $city.' '.$adjective.' '.$type,
+                'description' => 'A '.strtolower($adjective).' '.strtolower($type).' located in '.$city.' providing excellent services.',
             ];
         }
 
@@ -229,7 +228,7 @@ class OrganizationSeeder extends Seeder
             'Affordable and transparent pricing for all services',
             'Flexible booking system with real-time availability',
             'Trusted by thousands of satisfied patients',
-            'Continuous support and follow-up after appointments'
+            'Continuous support and follow-up after appointments',
         ];
 
         $locations = [
@@ -262,7 +261,7 @@ class OrganizationSeeder extends Seeder
 
             $maxOrder = Organization::max('order') ?? 0;
 
-            $email = Str::slug($organizationData['title'], '_') . '_' . uniqid() . '@example.com';
+            $email = Str::slug($organizationData['title'], '_').'_'.uniqid().'@example.com';
 
             $randomLocation = $locations[array_rand($locations)];
 
@@ -274,7 +273,7 @@ class OrganizationSeeder extends Seeder
             // إضافة معرّف فريد إلى العنوان لمنع التكرار مع تحسين التنسيق
             $uniqueSuffix = $index + 1;
             $areaCode = $areaCodes[array_rand($areaCodes)];
-            $uniqueTitle = $organizationData['title'] . ' - ' . $areaCode . ' - ' . $uniqueSuffix;
+            $uniqueTitle = $organizationData['title'].' - '.$areaCode.' - '.$uniqueSuffix;
 
             $organization = Organization::create([
                 'title' => $uniqueTitle,

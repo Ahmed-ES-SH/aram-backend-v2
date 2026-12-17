@@ -3,7 +3,6 @@
 namespace Database\Seeders\Demo;
 
 use App\Models\OrganizationTermsCondition;
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 
 class OrganizatioTermsConditionSeeder extends Seeder

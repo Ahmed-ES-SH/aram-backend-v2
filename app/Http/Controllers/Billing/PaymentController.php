@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\Billing;
 
 use App\Http\Controllers\Controller;
-
+use App\Jobs\ProcessPaymentJob;
 use App\Models\Invoice;
 use App\Services\Billing\PaymentService;
 use App\Services\Billing\ProcessBookPaymentService;
@@ -11,19 +11,20 @@ use App\Services\Billing\ProcessCardsPaymentService;
 use App\Services\Billing\ProcessServiceDealPayment;
 use App\Services\Billing\ProcessServicePayment;
 use App\Support\Http\ApiResponse;
+use Exception;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
-use App\Jobs\ProcessPaymentJob;
-use Exception;
 
 class PaymentController extends Controller
 {
-
     use ApiResponse;
 
     protected $paymentService;
+
     protected $proccessCardsPaymentService;
+
     protected $proccessBookPaymentService;
+
     protected $processServicePayment;
 
     protected $processServiceDealPayment;
@@ -46,6 +47,7 @@ class PaymentController extends Controller
     {
         try {
             $response = $this->paymentService->createSession($request);
+
             return response()->json($response);
         } catch (\Throwable $e) {
             return response()->json([
@@ -54,8 +56,6 @@ class PaymentController extends Controller
             ], 500);
         }
     }
-
-
 
     public function callback(Request $request)
     {
@@ -84,19 +84,19 @@ class PaymentController extends Controller
         }
     }
 
-
     public function webhook(Request $request)
     {
         // 1. Verify Signature
-        if (!$this->verifyThawaniSignature($request)) {
+        if (! $this->verifyThawaniSignature($request)) {
             Log::error('Invalid Thawani Signature');
+
             return response()->json(['status' => 'error', 'message' => 'Invalid Signature'], 401);
         }
 
         $payload = $request->all();
 
         // 2. Verify Payment Status
-        if (!isset($payload['data']['payment_status']) || $payload['data']['payment_status'] !== 'paid') {
+        if (! isset($payload['data']['payment_status']) || $payload['data']['payment_status'] !== 'paid') {
             return response()->json(['status' => 'ignored']);
         }
 
@@ -128,6 +128,7 @@ class PaymentController extends Controller
             }
         } catch (\Throwable $e) {
             Log::error('Failed to dispatch payment job', ['error' => $e->getMessage()]);
+
             return response()->json(['status' => 'error'], 500);
         }
 
@@ -140,12 +141,12 @@ class PaymentController extends Controller
         $timestamp = $request->header('thawani-timestamp');
         $secret = env('THAWANI_WEBHOOK_SECRET_KEY');
 
-        if (!$signature || !$timestamp || !$secret) {
+        if (! $signature || ! $timestamp || ! $secret) {
             return false;
         }
 
         $payload = $request->getContent();
-        $stringToSign = $payload . '-' . $timestamp;
+        $stringToSign = $payload.'-'.$timestamp;
 
         // 1️⃣ تحقق من hex
         $computedHex = hash_hmac('sha256', $stringToSign, $secret);

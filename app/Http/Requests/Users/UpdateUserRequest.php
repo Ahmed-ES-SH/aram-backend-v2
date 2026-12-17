@@ -4,8 +4,6 @@ namespace App\Http\Requests\Users;
 
 use App\Http\Requests\BaseFormRequest;
 
-use Illuminate\Foundation\Http\FormRequest;
-
 class UpdateUserRequest extends BaseFormRequest
 {
     /**
@@ -37,7 +35,7 @@ class UpdateUserRequest extends BaseFormRequest
             'failed_attempts' => 'sometimes',
             'last_login_at' => 'sometimes',
             'is_signed' => 'sometimes',
-            'location' => 'nullable|string'
+            'location' => 'nullable|string',
         ];
     }
 }

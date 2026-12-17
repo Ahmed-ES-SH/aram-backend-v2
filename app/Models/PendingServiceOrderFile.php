@@ -87,7 +87,7 @@ class PendingServiceOrderFile extends Model
      */
     public function isAttached(): bool
     {
-        return !is_null($this->attached_at);
+        return ! is_null($this->attached_at);
     }
 
     /**

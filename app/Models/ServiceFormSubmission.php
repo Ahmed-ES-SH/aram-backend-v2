@@ -2,10 +2,10 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Database\Eloquent\Builder;
 
 class ServiceFormSubmission extends Model
 {
@@ -21,14 +21,18 @@ class ServiceFormSubmission extends Model
      * Submission statuses
      */
     const STATUS_PENDING = 'pending';
+
     const STATUS_REVIEWED = 'reviewed';
+
     const STATUS_APPROVED = 'approved';
+
     const STATUS_REJECTED = 'rejected';
 
     /**
      * User types
      */
     const USER_TYPE_USER = 'user';
+
     const USER_TYPE_ORGANIZATION = 'organization';
 
     public static function getStatuses(): array
@@ -148,7 +152,7 @@ class ServiceFormSubmission extends Model
      */
     public function updateStatus(string $status): bool
     {
-        if (!in_array($status, self::getStatuses())) {
+        if (! in_array($status, self::getStatuses())) {
             return false;
         }
 

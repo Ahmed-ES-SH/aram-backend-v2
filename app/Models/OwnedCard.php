@@ -19,7 +19,6 @@ class OwnedCard extends Model
         'card_id',
     ];
 
-
     public function card()
     {
         return $this->belongsTo(Card::class, 'card_id');

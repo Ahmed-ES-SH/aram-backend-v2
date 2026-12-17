@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 class FooterList extends Model
 {
     protected $fillable = [
-        'title'
+        'title',
     ];
 
     public function links()

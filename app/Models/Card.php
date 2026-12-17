@@ -19,19 +19,16 @@ class Card extends Model
         'category_id',
     ];
 
-
     public function category()
     {
         return $this->belongsTo(CardCategory::class);
     }
-
 
     public function keywords()
     {
         return $this->belongsToMany(Keyword::class, 'card_keywords', 'card_id', 'keyword_id')
             ->withTimestamps();
     }
-
 
     public function benefits()
     {

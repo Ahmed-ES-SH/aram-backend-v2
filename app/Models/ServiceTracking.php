@@ -2,9 +2,9 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Builder;
 
 class ServiceTracking extends Model
 {
@@ -21,7 +21,7 @@ class ServiceTracking extends Model
         'invoice_id',
         'start_time',
         'end_time',
-        'current_phase'
+        'current_phase',
     ];
 
     /**
@@ -33,31 +33,39 @@ class ServiceTracking extends Model
         'metadata' => 'array',
     ];
 
-
-
     /**
      * Status constants
      */
     const STATUS_PENDING = 'pending';
+
     const STATUS_IN_PROGRESS = 'in_progress';
+
     const STATUS_COMPLETED = 'completed';
+
     const STATUS_CANCELLED = 'cancelled';
 
     /**
      * Phase constants
      */
     const PHASE_INITIATION = 'initiation';
+
     const PHASE_PLANNING = 'planning';
+
     const PHASE_EXECUTION = 'execution';
+
     const PHASE_MONITORING = 'monitoring';
+
     const PHASE_REVIEW = 'review';
+
     const PHASE_DELIVERY = 'delivery';
+
     const PHASE_SUPPORT = 'support';
 
     /**
      * User type constants
      */
     const USER_TYPE_USER = 'user';
+
     const USER_TYPE_ORGANIZATION = 'organization';
 
     /**
@@ -133,7 +141,6 @@ class ServiceTracking extends Model
     {
         return $this->belongsTo(Organization::class, 'user_id');
     }
-
 
     public function files()
     {
@@ -347,6 +354,7 @@ class ServiceTracking extends Model
     public function addMetadata(array $data): bool
     {
         $currentMetadata = $this->metadata ?? [];
+
         return $this->update([
             'metadata' => array_merge($currentMetadata, $data),
         ]);
@@ -357,7 +365,7 @@ class ServiceTracking extends Model
      */
     public function getDurationInMinutes(): ?int
     {
-        if (!$this->start_time || !$this->end_time) {
+        if (! $this->start_time || ! $this->end_time) {
             return null;
         }
 
@@ -386,7 +394,7 @@ class ServiceTracking extends Model
     {
         $nextPhase = $this->getNextPhase();
 
-        if (!$nextPhase) {
+        if (! $nextPhase) {
             return false;
         }
 

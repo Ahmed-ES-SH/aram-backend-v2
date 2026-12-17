@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class SubCategory extends Model
 {
-    protected $fillable =  [
+    protected $fillable = [
         'title_en',
         'title_ar',
         'bg_color',
@@ -16,12 +16,10 @@ class SubCategory extends Model
         'parent_id',
     ];
 
-
     public function parent()
     {
         return $this->belongsTo(Category::class, 'parent_id', 'id');
     }
-
 
     public function organizations()
     {

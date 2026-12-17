@@ -4,7 +4,7 @@ namespace App\Http\Requests\Organizations;
 
 use Illuminate\Foundation\Http\FormRequest;
 
-class StoreOrganiztionWithOfferRequest extends FormRequest
+class StoreOrganizationWithOfferRequest extends FormRequest
 {
     /**
      * Determine if the user is authorized to make this request.
@@ -58,7 +58,6 @@ class StoreOrganiztionWithOfferRequest extends FormRequest
         ];
     }
 
-
     protected function prepareForValidation()
     {
 
@@ -74,13 +73,11 @@ class StoreOrganiztionWithOfferRequest extends FormRequest
             ]);
         }
 
-
         if ($this->has('categories') && is_string($this->categories)) {
             $this->merge([
                 'categories' => json_decode($this->categories, true),
             ]);
         }
-
 
         if ($this->has('keywords') && is_string($this->keywords)) {
             $this->merge([
@@ -88,8 +85,6 @@ class StoreOrganiztionWithOfferRequest extends FormRequest
             ]);
         }
     }
-
-
 
     public function messages(): array
     {

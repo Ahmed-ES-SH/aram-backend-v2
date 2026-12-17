@@ -3,7 +3,6 @@
 namespace Database\Seeders\Core;
 
 use App\Models\TermsCondition;
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 
 class TermsConditionSeeder extends Seeder

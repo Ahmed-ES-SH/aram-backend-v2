@@ -14,9 +14,6 @@ class Conversation extends Model
         'participant_two_type',
     ];
 
-
-
-
     protected $casts = [
         'deleted_by' => 'array',
     ];
@@ -36,20 +33,16 @@ class Conversation extends Model
         return $this->hasMany(Message::class);
     }
 
-
-
     public function lastMessage()
     {
         return $this->hasOne(Message::class)->latestOfMany(); // Laravel 8+
     }
-
 
     public function unreadMessages()
     {
         return $this->hasMany(Message::class, 'conversation_id')
             ->where('is_read', false);
     }
-
 
     // ✅ تصحيح علاقة الحظر
     public function block()

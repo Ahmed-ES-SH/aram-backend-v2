@@ -77,7 +77,7 @@ Route::middleware(['auth:sanctum', 'checkAdmin'])->group(function () {
     Route::get('/service-orders/{serviceOrder}', [ServiceOrderController::class, 'adminShow']);
     Route::post('/service-orders/{serviceOrder}/update-status', [ServiceOrderController::class, 'updateStatus']);
 
-    //  Serivce Pages Routes ------------------
+    //  Service Pages Routes ------------------
     Route::controller(ServicePageController::class)->group(function () {
         Route::get('/dashboard/service-pages', 'adminIndex');
         Route::get('/dashboard/service-pages/{id}', 'adminShow');

@@ -4,13 +4,13 @@ namespace App\Services\Billing;
 
 use App\DTOs\PaymentDTO;
 use App\Models\ProvisionalData;
-use Illuminate\Support\Facades\Log;
 
 class ProvisionalService
 {
     public function create(PaymentDTO $dto, ?string $invoiceNumber = null, ?string $serviceOrderId = null): ProvisionalData
     {
         $metadata = $this->buildMetadata($dto, $invoiceNumber, $serviceOrderId);
+
         return ProvisionalData::create([
             'uniqueId' => uniqid('provisional_data_'),
             'payment_id' => random_int(1000000000, 9999999999),

@@ -2,9 +2,8 @@
 
 namespace Database\Seeders\Demo;
 
-use Illuminate\Database\Seeder;
 use App\Models\FamilyMember;
-use App\Models\User;
+use Illuminate\Database\Seeder;
 
 class FamilyMemberSeeder extends Seeder
 {

@@ -3,12 +3,11 @@
 namespace App\Http\Controllers\Users;
 
 use App\Http\Controllers\Controller;
-
 use App\Http\Requests\Users\StoreFamilyMemberRequest;
-use App\Services\Messaging\NotificationService;
-use App\Support\Http\ApiResponse;
 use App\Models\FamilyMember;
 use App\Models\User;
+use App\Services\Messaging\NotificationService;
+use App\Support\Http\ApiResponse;
 use Exception;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -16,8 +15,8 @@ use Illuminate\Support\Facades\DB;
 
 class FamilyMemberController extends Controller
 {
-
     use ApiResponse;
+
     protected $notificationService;
 
     public function __construct(NotificationService $notificationService)
@@ -25,11 +24,8 @@ class FamilyMemberController extends Controller
         $this->notificationService = $notificationService;
     }
 
-
     /**
      * Display a list of accepted family members for the authenticated user.
-     *
-     * @return \Illuminate\Http\JsonResponse
      */
     public function index(Request $request): JsonResponse
     {
@@ -58,13 +54,11 @@ class FamilyMemberController extends Controller
         try {
             $user = $request->user();
 
-
             // Requests where the authenticated user is the recipient (family_member_id) and status is pending.
             $requests = FamilyMember::with('member:id,name,image,birth_date,phone,gender') // include the requester
                 ->where('family_member_id', $user->id)
                 ->where('status', 'pending')
                 ->get();
-
 
             if ($requests->isEmpty()) {
                 return $this->noContentResponse();
@@ -80,9 +74,6 @@ class FamilyMemberController extends Controller
      * Store a new family request (send invitation).
      *
      * Validation is handled by StoreFamilyMemberRequest.
-     *
-     * @param  \App\Http\Requests\Users\StoreFamilyMemberRequest  $request
-     * @return \Illuminate\Http\JsonResponse
      */
     public function store(StoreFamilyMemberRequest $request): JsonResponse
     {
@@ -102,7 +93,7 @@ class FamilyMemberController extends Controller
 
             // Ensure target user exists
             $target = User::find($targetId);
-            if (!$target) {
+            if (! $target) {
                 return response()->json([
                     'message' => [
                         'en' => 'The specified user was not found.',
@@ -186,14 +177,10 @@ class FamilyMemberController extends Controller
         }
     }
 
-
     /**
      * Accept a pending family request.
      *
      * $id refers to the primary key in family_members table (the request record).
-     *
-     * @param  int  $id
-     * @return \Illuminate\Http\JsonResponse
      */
     public function accept(int $id, Request $request): JsonResponse
     {
@@ -206,7 +193,7 @@ class FamilyMemberController extends Controller
                 ->where('status', 'pending')
                 ->first();
 
-            if (!$requestRecord) {
+            if (! $requestRecord) {
                 return response()->json([
                     'message' => 'Pending family request not found or you are not authorized to accept it.',
                 ], 404);
@@ -254,20 +241,16 @@ class FamilyMemberController extends Controller
                 $this->notificationService->sendNotification($notificationData, $sender);
             });
 
-            return $this->successResponse([], 200, "Family request accepted successfully.");
+            return $this->successResponse([], 200, 'Family request accepted successfully.');
         } catch (Exception $e) {
             return $this->errorResponse($e->getMessage(), 500);
         }
     }
 
-
     /**
      * Reject a pending family request.
      *
      * $id refers to the primary key in family_members table (the request record).
-     *
-     * @param  int  $id
-     * @return \Illuminate\Http\JsonResponse
      */
     public function reject(int $id, Request $request): JsonResponse
     {
@@ -310,21 +293,17 @@ class FamilyMemberController extends Controller
                 $this->notificationService->sendNotification($notificationData, $sender);
             });
 
-            return $this->successResponse([], 200, "تم رفض الدعوة بنجاح.");
+            return $this->successResponse([], 200, 'تم رفض الدعوة بنجاح.');
         } catch (Exception $e) {
             return $this->errorResponse($e->getMessage(), 500);
         }
     }
-
 
     /**
      * Remove a family relation or cancel a pending request.
      *
      * $id refers to the primary key in family_members table.
      * Either party (owner or recipient) can delete the relation/request.
-     *
-     * @param  int  $id
-     * @return \Illuminate\Http\JsonResponse
      */
     public function destroy(int $id, Request $request): JsonResponse
     {
@@ -358,7 +337,7 @@ class FamilyMemberController extends Controller
 
             $record->delete();
 
-            return $this->successResponse([[], 200, "Family relation/request deleted successfully."]);
+            return $this->successResponse([[], 200, 'Family relation/request deleted successfully.']);
         } catch (Exception $e) {
             return $this->errorResponse($e->getMessage(), 500);
         }

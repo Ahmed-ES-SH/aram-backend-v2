@@ -30,10 +30,8 @@ class StoreServicePageRequest extends FormRequest
             // Hero Section
             'hero_section' => 'nullable|array',
 
-
             // Problem Section
             'problem_section' => 'nullable|array',
-
 
             // Solution Section
             'solution_section' => 'nullable|array',
@@ -54,7 +52,6 @@ class StoreServicePageRequest extends FormRequest
             'solution_section.features.*.order' => 'integer',
             'solution_section.features.*.preview_image' => 'nullable',
 
-
             // Gallery
             'gallery_images' => 'nullable|array',
             'gallery.images' => 'array|max:20',
@@ -73,7 +70,6 @@ class StoreServicePageRequest extends FormRequest
             // Testimonials
             'testimonials' => 'array|max:20',
 
-
             // CTA Section
             'cta_section' => 'nullable|array',
 
@@ -82,8 +78,6 @@ class StoreServicePageRequest extends FormRequest
 
         ];
     }
-
-
 
     protected function prepareForValidation()
     {
@@ -100,13 +94,11 @@ class StoreServicePageRequest extends FormRequest
             ]);
         }
 
-
         if ($this->has('solution_section') && is_string($this->solution_section)) {
             $this->merge([
                 'solution_section' => json_decode($this->solution_section, true),
             ]);
         }
-
 
         if ($this->has('gallery_images') && is_string($this->gallery_images)) {
             $this->merge([

@@ -15,7 +15,6 @@ class CardCategory extends Model
         'image',
     ];
 
-
     public function cards()
     {
         return $this->hasMany(Card::class, 'category_id');

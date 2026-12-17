@@ -2,11 +2,11 @@
 
 namespace Database\Seeders\Demo;
 
-use Illuminate\Database\Seeder;
+use App\Models\Organization;
 use App\Models\OrganizationReview;
 use App\Models\User;
-use App\Models\Organization; // لو عندك موديل المنظمات
-use Faker\Factory as Faker;
+use Faker\Factory as Faker; // لو عندك موديل المنظمات
+use Illuminate\Database\Seeder;
 
 class OrganizationReviewSeeder extends Seeder
 {

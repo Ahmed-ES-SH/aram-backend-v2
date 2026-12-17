@@ -3,7 +3,6 @@
 namespace Database\Seeders\Demo;
 
 use App\Models\ArticleInteractions;
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
@@ -22,6 +21,7 @@ class ArticleInteractionSeeder extends Seeder
 
         if ($articles->isEmpty()) {
             $this->command->info('No articles found in the database. Seeder aborted.');
+
             return;
         }
 

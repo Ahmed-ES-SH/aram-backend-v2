@@ -2,10 +2,9 @@
 
 namespace Database\Seeders\Demo;
 
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
-use Illuminate\Database\Seeder;
 use App\Models\Todo;
 use App\Models\User;
+use Illuminate\Database\Seeder;
 
 class TodoSeeder extends Seeder
 {
@@ -17,7 +16,7 @@ class TodoSeeder extends Seeder
         // Get the first user or create one if none exists
         $user = User::first();
 
-        if (!$user) {
+        if (! $user) {
             $user = User::factory()->create([
                 'name' => 'Test User',
                 'email' => 'test@example.com',

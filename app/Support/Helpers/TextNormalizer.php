@@ -24,8 +24,6 @@ class TextNormalizer
         return $text;
     }
 
-
-
     /**
      * Generate normalized SQL expression for a given column
      */

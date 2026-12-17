@@ -3,18 +3,16 @@
 namespace App\Http\Controllers\Cards;
 
 use App\Http\Controllers\Controller;
-
-use App\Support\Helpers\TextNormalizer;
 use App\Http\Requests\Cards\StoreCardRequest;
 use App\Http\Requests\Cards\UpdateCardRequest;
-use App\Services\Media\ImageService;
-use App\Support\Http\ApiResponse;
 use App\Models\Card;
+use App\Services\Media\ImageService;
+use App\Support\Helpers\TextNormalizer;
+use App\Support\Http\ApiResponse;
 use Illuminate\Http\Request;
 
 class CardController extends Controller
 {
-
     use ApiResponse;
 
     protected $imageservice;
@@ -27,7 +25,6 @@ class CardController extends Controller
     /**
      * Display a listing of the resource.
      */
-
     public function index(Request $request)
     {
         try {
@@ -97,13 +94,10 @@ class CardController extends Controller
         }
     }
 
-
-
-
     public function publicCards(Request $request)
     {
         try {
-            $query      = $request->input('query');
+            $query = $request->input('query');
             $categoryId = $request->input('category_id');
 
             // Base query: active cards only
@@ -112,15 +106,15 @@ class CardController extends Controller
                 ->with(['keywords:id,title']); // ✅ Return only keyword ID & name
 
             // ✅ Filter by category if provided
-            if (!empty($categoryId)) {
+            if (! empty($categoryId)) {
                 $cardsQuery->where('category_id', $categoryId);
             }
 
             // ✅ If search query provided
-            if (!empty($query)) {
+            if (! empty($query)) {
                 $normalizedQuery = TextNormalizer::normalizeArabic($query);
 
-                $normalizedTitle       = TextNormalizer::sqlNormalizeColumn('title');
+                $normalizedTitle = TextNormalizer::sqlNormalizeColumn('title');
                 $normalizedDescription = TextNormalizer::sqlNormalizeColumn('description');
 
                 $cardsQuery->where(function ($q) use ($normalizedQuery, $normalizedTitle, $normalizedDescription) {
@@ -140,6 +134,7 @@ class CardController extends Controller
             // ✅ Append keyword count to each card
             $cards->getCollection()->transform(function ($card) {
                 $card->keywords_count = $card->keywords->count();
+
                 return $card;
             });
 
@@ -149,17 +144,13 @@ class CardController extends Controller
         }
     }
 
-
-
     public function EightCards(Request $request)
     {
         try {
 
-
             // Base query: active cards only
             $cardsQuery = Card::where('active', 1)
                 ->with(['keywords:id,title', 'benefits']); // keep relations
-
 
             // ✅ Limit to 8 cards max
             $cards = $cardsQuery
@@ -174,10 +165,6 @@ class CardController extends Controller
         }
     }
 
-
-
-
-
     /**
      * Store a newly created resource in storage.
      */
@@ -187,7 +174,7 @@ class CardController extends Controller
             $data = $request->validated();
 
             // ✅ Create new card
-            $card = new Card();
+            $card = new Card;
             $card->fill($data);
 
             // ✅ Handle image upload if exists
@@ -215,7 +202,7 @@ class CardController extends Controller
                 // Remove nulls
                 $keywordIds = array_filter($keywordIds);
 
-                if (!empty($keywordIds)) {
+                if (! empty($keywordIds)) {
                     $card->keywords()->attach($keywordIds);
                 }
             }
@@ -225,7 +212,6 @@ class CardController extends Controller
             return $this->errorResponse($e->getMessage(), 500);
         }
     }
-
 
     /**
      * Display the specified resource.
@@ -243,9 +229,6 @@ class CardController extends Controller
             return $this->errorResponse($e->getMessage(), 500);
         }
     }
-
-
-
 
     /**
      * Update the specified resource in storage.
@@ -296,14 +279,12 @@ class CardController extends Controller
         }
     }
 
-
     /**
      * Remove the specified resource from storage.
      */
     public function destroy($id)
     {
         try {
-
 
             $card = Card::findOrFail($id);
 

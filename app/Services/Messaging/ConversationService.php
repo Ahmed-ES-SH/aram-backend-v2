@@ -25,10 +25,10 @@ class ConversationService
         $p2Type = $this->typeMap[$data['participant_two_type']];
 
         // check existence of participants
-        if (!$p1Type::find($data['participant_one_id'])) {
+        if (! $p1Type::find($data['participant_one_id'])) {
             throw new \Exception('Participant one not found.', 404);
         }
-        if (!$p2Type::find($data['participant_two_id'])) {
+        if (! $p2Type::find($data['participant_two_id'])) {
             throw new \Exception('Participant two not found.', 404);
         }
 
@@ -51,9 +51,9 @@ class ConversationService
 
         // create new conversation
         $conversation = Conversation::create([
-            'participant_one_id'   => $data['participant_one_id'],
+            'participant_one_id' => $data['participant_one_id'],
             'participant_one_type' => $p1Type,
-            'participant_two_id'   => $data['participant_two_id'],
+            'participant_two_id' => $data['participant_two_id'],
             'participant_two_type' => $p2Type,
         ]);
 
@@ -68,12 +68,12 @@ class ConversationService
     public function getConversation($conversationId, $participantId, $participantType)
     {
         $modelType = $this->typeMap[$participantType] ?? null;
-        if (!$modelType) {
-            throw new \Exception("Invalid participant type", 422);
+        if (! $modelType) {
+            throw new \Exception('Invalid participant type', 422);
         }
 
-        if (!$modelType::find($participantId)) {
-            throw new \Exception("Participant not found.", 404);
+        if (! $modelType::find($participantId)) {
+            throw new \Exception('Participant not found.', 404);
         }
 
         $conversation = Conversation::with(['participantOne', 'participantTwo', 'messages'])
@@ -89,8 +89,8 @@ class ConversationService
             })
             ->first();
 
-        if (!$conversation) {
-            throw new \Exception("Conversation not found or access denied.", 404);
+        if (! $conversation) {
+            throw new \Exception('Conversation not found or access denied.', 404);
         }
 
         // Determine other participant
@@ -116,7 +116,7 @@ class ConversationService
     public function getUserConversations($participantId, $participantTypeShort)
     {
         $participantModelClass = $this->typeMap[$participantTypeShort] ?? null;
-        if (!$participantModelClass) {
+        if (! $participantModelClass) {
             throw new \Exception('Invalid participant_type', 422);
         }
 
@@ -138,7 +138,7 @@ class ConversationService
                 'participant_one_type',
                 'participant_two_id',
                 'participant_two_type',
-                'updated_at'
+                'updated_at',
             ]);
 
         // Eager load other participants efficiently
@@ -167,11 +167,11 @@ class ConversationService
         $otherUserIds = array_unique($otherUserIds);
         $otherOrgIds = array_unique($otherOrgIds);
 
-        $usersById = !empty($otherUserIds)
+        $usersById = ! empty($otherUserIds)
             ? User::whereIn('id', $otherUserIds)->get(['id', 'name', 'image', 'account_type'])->keyBy('id')
             : collect();
 
-        $orgsById = !empty($otherOrgIds)
+        $orgsById = ! empty($otherOrgIds)
             ? Organization::whereIn('id', $otherOrgIds)->get(['id', 'title as name', 'logo as image', 'account_type'])->keyBy('id')
             : collect();
 
@@ -205,7 +205,7 @@ class ConversationService
                     $participantData['image'] = $other->image;
                 } else {
                     $participantData['name'] = $other->title;
-                    $participantData['image']  = $other->logo;
+                    $participantData['image'] = $other->logo;
                 }
             }
 
@@ -262,7 +262,7 @@ class ConversationService
                     ->orWhere('participant_two_id', $userId);
             })->first();
 
-        if (!$conversation) {
+        if (! $conversation) {
             throw new \Exception('Conversation not found or unauthorized', 403);
         }
 
@@ -289,7 +289,7 @@ class ConversationService
             ->where('blocked_user', $blockedUserId)
             ->first();
 
-        if (!$block) {
+        if (! $block) {
             throw new \Exception('No block record found', 404);
         }
 
@@ -298,23 +298,26 @@ class ConversationService
 
     protected function formatParticipant($participant)
     {
-        if (!$participant) return null;
+        if (! $participant) {
+            return null;
+        }
 
         if ($participant instanceof User) {
             return [
-                'id'    => $participant->id,
-                'name'  => $participant->name,
+                'id' => $participant->id,
+                'name' => $participant->name,
                 'image' => $participant->image,
                 'is_signed' => $participant->is_signed,
             ];
         } elseif ($participant instanceof Organization) {
             return [
-                'id'    => $participant->id,
+                'id' => $participant->id,
                 'title' => $participant->title,
-                'logo'  => $participant->logo,
-                'is_signed'  => $participant->is_signed,
+                'logo' => $participant->logo,
+                'is_signed' => $participant->is_signed,
             ];
         }
+
         return null;
     }
 }

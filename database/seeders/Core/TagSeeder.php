@@ -2,9 +2,8 @@
 
 namespace Database\Seeders\Core;
 
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
-use Illuminate\Database\Seeder;
 use App\Models\Tag;
+use Illuminate\Database\Seeder;
 
 class TagSeeder extends Seeder
 {
@@ -33,12 +32,12 @@ class TagSeeder extends Seeder
             'GraphQL',
             'Git',
             'Docker',
-            'AWS'
+            'AWS',
         ];
 
         foreach ($tags as $tagName) {
             Tag::create([
-                'tag' => $tagName
+                'tag' => $tagName,
             ]);
         }
     }

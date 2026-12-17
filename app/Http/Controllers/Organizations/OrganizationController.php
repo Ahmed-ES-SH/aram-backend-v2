@@ -3,27 +3,29 @@
 namespace App\Http\Controllers\Organizations;
 
 use App\Http\Controllers\Controller;
-
+use App\Http\Requests\Organizations\StoreOrganizationRequest;
+use App\Http\Requests\Organizations\StoreOrganizationWithOfferRequest;
+use App\Http\Requests\Organizations\UpdateOrganizationRequest;
+use App\Models\Organization;
 use App\Services\Organizations\CreateOrganizationService;
 use App\Services\Organizations\DeleteOrganizationService;
 use App\Services\Organizations\FetchOrganizationsData;
 use App\Services\Organizations\UpdateOrganizationService;
-use App\Http\Requests\Organizations\StoreOrganizationRequest;
-use App\Http\Requests\Organizations\StoreOrganiztionWithOfferRequest;
-use App\Http\Requests\Organizations\UpdateOrganizationRequest;
 use App\Support\Http\ApiResponse;
+use Exception;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
-use App\Models\Organization;
-use Exception;
 
 class OrganizationController extends Controller
 {
     use ApiResponse;
 
     protected $createOrganizationService;
+
     protected $updateOrganizationService;
+
     protected $fetchOrganizationService;
+
     protected $deleteOrganizationService;
 
     public function __construct(
@@ -44,6 +46,7 @@ class OrganizationController extends Controller
     public function organizationsCount()
     {
         $count = Organization::count();
+
         return $this->successResponse($count, 200);
     }
 
@@ -53,6 +56,7 @@ class OrganizationController extends Controller
     public function getOrganizationsIds()
     {
         $users = Organization::pluck('id');
+
         return $this->successResponse($users, 200);
     }
 
@@ -88,7 +92,6 @@ class OrganizationController extends Controller
         return $this->fetchOrganizationService->activeOrganizations($request);
     }
 
-
     // ===============================
     // Case 7: Get published organizations with selected fields
     // ===============================
@@ -120,6 +123,7 @@ class OrganizationController extends Controller
     {
         try {
             $organization = $this->createOrganizationService->store($request);
+
             return $this->successResponse($organization, 201);
         } catch (Exception $e) {
             return $this->errorResponse($e->getMessage(), 500);
@@ -129,13 +133,14 @@ class OrganizationController extends Controller
     // ===============================
     // Case 11: Store organization with offer
     // ===============================
-    public function StoreOgranizationWithOffer(StoreOrganiztionWithOfferRequest $request)
+    public function storeOrganizationWithOffer(StoreOrganizationWithOfferRequest $request)
     {
         try {
-            $createData = $this->createOrganizationService->StoreOgranizationWithOffer($request);
+            $createData = $this->createOrganizationService->storeOrganizationWithOffer($request);
+
             return $this->successResponse([
-                "organization" => $createData['organization'],
-                "offer" => $createData['offer']
+                'organization' => $createData['organization'],
+                'offer' => $createData['offer'],
             ], 201);
         } catch (Exception $e) {
             return $this->errorResponse($e->getMessage(), 500);
@@ -148,7 +153,7 @@ class OrganizationController extends Controller
     public function validateEmail(Request $request)
     {
         $request->validate([
-            'email' => 'required|email|unique:organizations,email|unique:users,email'
+            'email' => 'required|email|unique:organizations,email|unique:users,email',
         ]);
 
         return $this->successResponse([], 200);
@@ -161,7 +166,6 @@ class OrganizationController extends Controller
     {
         return $this->fetchOrganizationService->getOrgTimeWork($id);
     }
-
 
     // ===============================
     // Case 14: Show single organization details
@@ -189,6 +193,7 @@ class OrganizationController extends Controller
     public function update(UpdateOrganizationRequest $request, $id)
     {
         $organization = $this->updateOrganizationService->updateOrganization($request, $id);
+
         return $this->successResponse($organization, 200);
     }
 
@@ -199,7 +204,6 @@ class OrganizationController extends Controller
     {
         return $this->deleteOrganizationService->destroy($id);
     }
-
 
     // public function multiDestroy(Request $request)
     // {
@@ -224,10 +228,10 @@ class OrganizationController extends Controller
     //     ], 200);
     // }
 
-
     public function getAllOrgsWithoutTimes()
     {
         $orgs = Organization::where('open_at', null)->where('close_at', null)->pluck('id')->toArray();
+
         return $this->successResponse($orgs, 200);
     }
 
@@ -237,7 +241,7 @@ class OrganizationController extends Controller
     public function checkOrgPassword(Request $request, $id)
     {
         $request->validate([
-            'password' => 'required|string'
+            'password' => 'required|string',
         ]);
 
         try {
@@ -246,7 +250,7 @@ class OrganizationController extends Controller
             if (Hash::check($request->password, $org->password)) {
                 return $this->successResponse(['Message' => 'Password is Correct'], 'Done', 200);
             } else {
-                return $this->errorResponse("Incorrect Password", 401);
+                return $this->errorResponse('Incorrect Password', 401);
             }
         } catch (Exception $e) {
             return $this->errorResponse($e->getMessage(), 500);
@@ -268,8 +272,6 @@ class OrganizationController extends Controller
     {
         return $this->fetchOrganizationService->OrganizationsForSelectionTable();
     }
-
-
 
     public function categoriesForOrg(Organization $organization)
     {

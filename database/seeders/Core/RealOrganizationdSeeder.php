@@ -2,10 +2,10 @@
 
 namespace Database\Seeders\Core;
 
+use App\Models\Category;
+use App\Models\Organization;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
-use App\Models\Organization;
-use App\Models\Category;
 
 class RealOrganizationdSeeder extends Seeder
 {
@@ -18,8 +18,9 @@ class RealOrganizationdSeeder extends Seeder
     {
         $file_path = database_path('data/aram_centers_data.php');
 
-        if (!file_exists($file_path)) {
+        if (! file_exists($file_path)) {
             $this->command->error("File not found: {$file_path}");
+
             return;
         }
 
@@ -38,18 +39,20 @@ class RealOrganizationdSeeder extends Seeder
             // Check for duplicate title (in DB or processed list)
             if (in_array($title, $processedTitles) || Organization::where('title', $title)->exists()) {
                 $this->command->info("Skipping duplicate title: $title");
+
                 continue;
             }
 
             // Prepare Email
             // Logic: If real email provided, use it. If duplicates, skip logic below handles it.
             // If empty, generate fake unique.
-            $email = !empty($item['email']) ? trim($item['email']) : fake()->unique()->safeEmail();
+            $email = ! empty($item['email']) ? trim($item['email']) : fake()->unique()->safeEmail();
 
             // Check for duplicate email (in DB or processed list)
             if (in_array($email, $processedEmails) || Organization::where('email', $email)->exists()) {
-                if (!empty($item['email'])) {
+                if (! empty($item['email'])) {
                     $this->command->info("Skipping duplicate email for title $title: $email");
+
                     continue;
                 } else {
                     // It was a generated email that somehow collided or existed. Regenerate unique.
@@ -61,8 +64,8 @@ class RealOrganizationdSeeder extends Seeder
             $processedTitles[] = $title;
             $processedEmails[] = $email;
 
-            $phone = !empty($item['phone']) ? $item['phone'] : null;
-            $locationStr = !empty($item['location']) ? trim($item['location'], " \t\n\r\0\x0B.") : '';
+            $phone = ! empty($item['phone']) ? $item['phone'] : null;
+            $locationStr = ! empty($item['location']) ? trim($item['location'], " \t\n\r\0\x0B.") : '';
 
             // Get Coordinates
             $coords = $this->getCoordinates($locationStr);
@@ -70,7 +73,7 @@ class RealOrganizationdSeeder extends Seeder
             // Structure location as requested
             $locationVal = [
                 'address' => $locationStr ?: 'Muscat, Oman', // Default if empty
-                'coordinates' => $coords
+                'coordinates' => $coords,
             ];
 
             $catRaw = $item['category'] ?? '';
@@ -79,7 +82,7 @@ class RealOrganizationdSeeder extends Seeder
                 'title' => $title,
                 'email' => $email,
                 'image' => 'https://backend-v2.aram-gulf.com/real.jpg',
-                'password' => Hash::make("aram"),
+                'password' => Hash::make('aram'),
                 'phone_number' => $phone,
                 'location' => $locationVal,
                 'description' => $catRaw,
@@ -92,9 +95,9 @@ class RealOrganizationdSeeder extends Seeder
             ]);
 
             // Link Category
-            if (!empty($catRaw)) {
+            if (! empty($catRaw)) {
                 $catName = trim($catRaw, " \t\n\r\0\x0B.");
-                if (!empty($catName)) {
+                if (! empty($catName)) {
                     $category = Category::where('title_ar', $catName)->first();
                     if ($category) {
                         $org->categories()->sync([$category->id]);

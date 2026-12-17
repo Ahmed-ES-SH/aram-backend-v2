@@ -31,7 +31,7 @@ return new class extends Migration
                 'rejected',     // تم الرفض
                 'cancelled_by_user',  // المستخدم ألغى الحجز
                 'cancelled_by_org',    // المركز ألغى الحجز
-                'done'    //   تم انتهاء الحجز
+                'done',    //   تم انتهاء الحجز
             ])->default('pending');
 
             // ملاحظات أو رسائل من المستخدم أو المركز

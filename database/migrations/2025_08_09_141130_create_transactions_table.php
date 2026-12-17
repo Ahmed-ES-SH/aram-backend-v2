@@ -23,7 +23,7 @@ return new class extends Migration
                 'commission',
                 'refund',
                 'transfer',
-                'book'
+                'book',
             ]);
             $table->decimal('amount', 10, 2); // always positive
             $table->enum('direction', ['in', 'out']); // in = رصيد دخل، out = خرج

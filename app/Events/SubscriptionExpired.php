@@ -14,8 +14,6 @@ class SubscriptionExpired
 
     /**
      * Create a new event instance.
-     *
-     * @param int $serviceOrderId
      */
     public function __construct(int $serviceOrderId)
     {

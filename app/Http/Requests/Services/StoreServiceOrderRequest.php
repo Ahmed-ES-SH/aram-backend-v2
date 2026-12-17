@@ -31,8 +31,6 @@ class StoreServiceOrderRequest extends FormRequest
         ];
     }
 
-
-
     public function prepareForValidation()
     {
         if ($this->has('metadata')) {

@@ -15,9 +15,6 @@ class Notification extends Model
         'recipient_id',
     ];
 
-
-
-
     public function sender()
     {
         return $this->morphTo();

@@ -67,12 +67,12 @@ class StoreServiceTrackingRequest extends FormRequest
     protected function prepareForValidation(): void
     {
         // Set default status if not provided
-        if (!$this->has('status')) {
+        if (! $this->has('status')) {
             $this->merge(['status' => 'pending']);
         }
 
         // Set default phase if not provided
-        if (!$this->has('current_phase')) {
+        if (! $this->has('current_phase')) {
             $this->merge(['current_phase' => 'initiation']);
         }
 

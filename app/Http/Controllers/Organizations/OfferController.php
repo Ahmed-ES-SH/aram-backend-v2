@@ -3,18 +3,16 @@
 namespace App\Http\Controllers\Organizations;
 
 use App\Http\Controllers\Controller;
-
-use App\Support\Helpers\TextNormalizer;
 use App\Http\Requests\Organizations\StoreOfferRequest;
 use App\Http\Requests\Organizations\UpdateOfferRequest;
-use App\Services\Media\ImageService;
-use App\Support\Http\ApiResponse;
 use App\Models\Offer;
+use App\Services\Media\ImageService;
+use App\Support\Helpers\TextNormalizer;
+use App\Support\Http\ApiResponse;
 use Illuminate\Http\Request;
 
 class OfferController extends Controller
 {
-
     use ApiResponse;
 
     protected $imageservice;
@@ -23,7 +21,6 @@ class OfferController extends Controller
     {
         $this->imageservice = $imageService;
     }
-
 
     /**
      * Display a listing of the resource.
@@ -55,11 +52,11 @@ class OfferController extends Controller
                     $q->filterByCategories($request->category_id);
                 })
                 ->when($request->filled('discount_type'), function ($q) use ($request) {
-                    $q->where('discount_type',   $request->discount_type);
+                    $q->where('discount_type', $request->discount_type);
                 })
                 ->when($request->filled('start_date') || $request->filled('end_date'), function ($q) use ($request) {
                     $dateFrom = $request->get('start_date');
-                    $dateTo   = $request->get('end_date');
+                    $dateTo = $request->get('end_date');
 
                     // لو الاتنين موجودين
                     if ($dateFrom && $dateTo) {
@@ -84,7 +81,6 @@ class OfferController extends Controller
                     }
                 });
 
-
             // ✅ Apply pagination
             $perPage = $request->get('per_page', 12); // default = 10
             $offers = $builder->paginate($perPage);
@@ -94,7 +90,6 @@ class OfferController extends Controller
             return $this->errorResponse($e->getMessage(), 500);
         }
     }
-
 
     public function activeOffers(Request $request)
     {
@@ -138,9 +133,7 @@ class OfferController extends Controller
                     $builder->orderBy('end_date', 'asc');
                     break;
 
-
-
-                // Alternative discount sorting logic for mixed discount types
+                    // Alternative discount sorting logic for mixed discount types
                 case 'discount':
                     // For mixed discount types, we need to handle them differently
                     $builder->orderByRaw("
@@ -165,7 +158,6 @@ class OfferController extends Controller
             return $this->errorResponse($e->getMessage(), 500);
         }
     }
-
 
     public function activeOffersByOrganization(Request $request, $id)
     {
@@ -192,7 +184,7 @@ class OfferController extends Controller
                 return $this->noContentResponse();
             }
 
-            if ($request->has('limit') && !$request->has('page')) {
+            if ($request->has('limit') && ! $request->has('page')) {
                 return $this->successResponse($offers->items(), 200);
             }
 
@@ -203,15 +195,12 @@ class OfferController extends Controller
         }
     }
 
-
-
     public function accountOffers(Request $request)
     {
         try {
             $request->validate([
-                'id'   => 'required|exists:organizations,id',
+                'id' => 'required|exists:organizations,id',
             ]);
-
 
             $offers = Offer::with(['category', 'categories', 'organization:id,title,description,image,rating'])
                 ->where('organization_id', $request->id)
@@ -227,7 +216,6 @@ class OfferController extends Controller
             return $this->errorResponse($e->getMessage(), 500);
         }
     }
-
 
     /**
      * Store a newly created resource in storage.
@@ -264,7 +252,7 @@ class OfferController extends Controller
             $offer = Offer::with([
                 'category',
                 'categories:id',
-                'organization:id,title,description,image,rating'
+                'organization:id,title,description,image,rating',
             ])->findOrFail($id);
 
             $offer->setRelation(
@@ -277,8 +265,6 @@ class OfferController extends Controller
             return $this->errorResponse($e->getMessage(), 500);
         }
     }
-
-
 
     /**
      * Update the specified resource in storage.
@@ -305,7 +291,6 @@ class OfferController extends Controller
             return $this->errorResponse($e->getMessage(), 500);
         }
     }
-
 
     public function updateStatus(Request $request, $id)
     {
@@ -340,11 +325,12 @@ class OfferController extends Controller
         try {
             $offer = Offer::findOrFail($id);
 
-            if (!empty($offer->image)) {
+            if (! empty($offer->image)) {
                 $this->imageservice->deleteOldImage($offer, 'images/offers');
             }
 
             $offer->delete();
+
             return $this->successResponse([], 200);
         } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
             return $this->errorResponse('Offer not found', 404);

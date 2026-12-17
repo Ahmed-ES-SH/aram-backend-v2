@@ -14,7 +14,7 @@ return new class extends Migration
         Schema::create('home_pages', function (Blueprint $table) {
             $table->id();
             for ($i = 1; $i <= 29; $i++) {
-                $table->text('column_' . $i)->nullable();
+                $table->text('column_'.$i)->nullable();
             }
             $table->enum('column_30', ['swiper', 'video'])->default('swiper');
             $table->text('image')->nullable();

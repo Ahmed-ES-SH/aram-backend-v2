@@ -2,22 +2,21 @@
 
 namespace App\Services\Organizations;
 
+use App\Models\Organization;
 use App\Services\Media\ImageService;
 use App\Support\Http\ApiResponse;
-use App\Models\Organization;
-use Exception;
 use Illuminate\Support\Facades\Hash;
 
 class UpdateOrganizationService
 {
     use ApiResponse;
+
     protected $imageservice;
 
     public function __construct(ImageService $imageservice)
     {
         $this->imageservice = $imageservice;
     }
-
 
     public function updateOrganization($request, $id)
     {
@@ -35,8 +34,6 @@ class UpdateOrganizationService
         }
 
         $org->update($data);
-
-
 
         // تحديث الصورة إذا تم رفع صورة جديدة
         if ($request->hasFile('image')) {
@@ -91,7 +88,6 @@ class UpdateOrganizationService
 
             $org->keywords()->sync($keywordIds);
         }
-
 
         $org->load(['subCategories', 'keywords', 'categories',  'benefits']);
 

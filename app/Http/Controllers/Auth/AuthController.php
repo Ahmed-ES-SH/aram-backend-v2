@@ -3,32 +3,29 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
-
-use App\Support\Http\ApiResponse;
 use App\Mail\SendOTPCode;
 use App\Models\Notification;
 use App\Models\Organization;
 use App\Models\PromotionActivity;
 use App\Models\User;
+use App\Support\Http\ApiResponse;
+use Carbon\Carbon;
+use Exception;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Validator;
 use Laravel\Socialite\Facades\Socialite;
-use Illuminate\Support\Facades\Mail;
-use Carbon\Carbon;
-use Exception;
 
 class AuthController extends Controller
 {
-
     use ApiResponse;
 
     public function redirectToGoogle()
     {
         return Socialite::driver('google')->stateless()->redirect();
     }
-
 
     public function handleGoogleCallback(Request $request)
     {
@@ -45,29 +42,26 @@ class AuthController extends Controller
                 ]
             );
 
-            if (!$user->image && $googleUser->getAvatar()) {
+            if (! $user->image && $googleUser->getAvatar()) {
                 $user->update(['image' => $googleUser->getAvatar()]);
             }
 
             $token = $user->createToken('auth_token')->plainTextToken;
 
             return redirect()->to(
-                config('app.frontend_url') . '/auth/callback?' . http_build_query([
+                config('app.frontend_url').'/auth/callback?'.http_build_query([
                     'token' => $token,
                 ])
             );
         } catch (\Throwable $e) {
 
             return redirect()->to(
-                config('app.frontend_url') . '/auth/callback?' . http_build_query([
+                config('app.frontend_url').'/auth/callback?'.http_build_query([
                     'error' => 'google_login_failed',
                 ])
             );
         }
     }
-
-
-
 
     public function login(Request $request)
     {
@@ -75,12 +69,12 @@ class AuthController extends Controller
             // Basic validation
             $validation = Validator::make($request->all(), [
                 'login' => 'required|string',
-                'password' => 'required|string'
+                'password' => 'required|string',
             ]);
 
             if ($validation->fails()) {
                 return response()->json([
-                    'errors' => $validation->errors()
+                    'errors' => $validation->errors(),
                 ], 422);
             }
 
@@ -97,7 +91,9 @@ class AuthController extends Controller
                     $type = 'user';
                 } else {
                     $account = Organization::where('email', $loginInput)->first();
-                    if ($account) $type = 'organization';
+                    if ($account) {
+                        $type = 'organization';
+                    }
                 }
             }
             // If phone format: try user first, then organization
@@ -107,28 +103,30 @@ class AuthController extends Controller
                     $type = 'user';
                 } else {
                     $account = Organization::where('phone_number', $loginInput)->first();
-                    if ($account) $type = 'organization';
+                    if ($account) {
+                        $type = 'organization';
+                    }
                 }
             } else {
                 return response()->json([
-                    'message' => 'Invalid login format'
+                    'message' => 'Invalid login format',
                 ], 422);
             }
 
             // Not found
-            if (!$account) {
+            if (! $account) {
                 return response()->json(['message' => 'Invalid credentials'], 401);
             }
 
             // Check password
-            if (!Hash::check($password, $account->password)) {
+            if (! Hash::check($password, $account->password)) {
                 return response()->json(['message' => 'Invalid credentials'], 401);
             }
 
             // Ensure model supports token creation (HasApiTokens)
-            if (!method_exists($account, 'createToken')) {
+            if (! method_exists($account, 'createToken')) {
                 return response()->json([
-                    'message' => 'API tokens not enabled on the model. Add Laravel\Sanctum\HasApiTokens trait to the model.'
+                    'message' => 'API tokens not enabled on the model. Add Laravel\Sanctum\HasApiTokens trait to the model.',
                 ], 500);
             }
 
@@ -136,7 +134,6 @@ class AuthController extends Controller
             $tokenResult = $account->createToken('auth_token');
             $plainToken = $tokenResult->plainTextToken;
             $account->is_signed = 1;
-
 
             // Then count unread messages
             $unreadMessagesCount = $account->receivedMessages()
@@ -148,14 +145,12 @@ class AuthController extends Controller
                 ->where('is_read', false)
                 ->count();
 
-
             $account->save();
 
             // Hide sensitive fields
             if (method_exists($account, 'makeHidden')) {
                 $account->makeHidden(['password', 'remember_token']);
             }
-
 
             $notifications = Notification::where('recipient_id', $account->id)
                 ->where('recipient_type', $type)
@@ -164,20 +159,19 @@ class AuthController extends Controller
                 ->get();
 
             return response()->json([
-                'message' => ucfirst($type) . ' login successful',
+                'message' => ucfirst($type).' login successful',
                 'account' => $account,
                 'unread_count' => $unreadMessagesCount,
                 'unread_notifications_count' => $unreadNoftificationsCount,
                 'notifications' => $notifications,
                 'token' => $plainToken,
                 'type' => $type,
-                'data' => true
+                'data' => true,
             ], 200);
         } catch (Exception $e) {
             return response()->json(['message' => $e->getMessage()], 500);
         }
     }
-
 
     private function generateOTP($length = 5)
     {
@@ -185,6 +179,7 @@ class AuthController extends Controller
         for ($i = 0; $i < $length; $i++) {
             $otp .= mt_rand(0, 9);
         }
+
         return $otp;
     }
 
@@ -203,7 +198,7 @@ class AuthController extends Controller
                 ['email' => $email],
                 [
                     'token' => $otp,
-                    'created_at' => Carbon::now()
+                    'created_at' => Carbon::now(),
                 ]
             );
 
@@ -211,19 +206,18 @@ class AuthController extends Controller
             Mail::to($email)->send(new SendOTPCode($otp));
 
             return response()->json([
-                'message' => 'تم إرسال كود التحقق إلى بريدك الإلكتروني.'
+                'message' => 'تم إرسال كود التحقق إلى بريدك الإلكتروني.',
             ]);
         } catch (Exception $e) {
             return $this->errorResponse($e->getMessage(), 500);
         }
     }
 
-
     public function verifyOTP(Request $request)
     {
         $request->validate([
             'email' => 'required|email|exists:users,email',
-            'otp' => 'required|string|size:5'
+            'otp' => 'required|string|size:5',
         ]);
 
         $record = DB::table('password_reset_tokens')
@@ -231,7 +225,7 @@ class AuthController extends Controller
             ->where('token', $request->otp)
             ->first();
 
-        if (!$record) {
+        if (! $record) {
             return response()->json(['message' => 'الكود غير صحيح.'], 422);
         }
 
@@ -242,7 +236,6 @@ class AuthController extends Controller
 
         return response()->json(['message' => 'تم التحقق بنجاح.']);
     }
-
 
     public function resetPassword(Request $request)
     {
@@ -256,7 +249,7 @@ class AuthController extends Controller
         if ($validator->fails()) {
             return response()->json([
                 'status' => false,
-                'errors' => $validator->errors()
+                'errors' => $validator->errors(),
             ], 422);
         }
 
@@ -266,10 +259,10 @@ class AuthController extends Controller
             ->where('token', $request->otp)
             ->first();
 
-        if (!$resetRecord) {
+        if (! $resetRecord) {
             return response()->json([
                 'status' => false,
-                'message' => 'Invalid or expired OTP'
+                'message' => 'Invalid or expired OTP',
             ], 400);
         }
 
@@ -285,38 +278,34 @@ class AuthController extends Controller
 
         return response()->json([
             'status' => true,
-            'message' => 'Password has been reset successfully'
+            'message' => 'Password has been reset successfully',
         ]);
     }
-
-
-
 
     public function logout(Request $request)
     {
         try {
             $user = $request->user();
-            if (!$user) {
+            if (! $user) {
                 return response()->json(['message' => 'User not authenticated'], 401);
             }
 
             $user->currentAccessToken()->delete();
             $user->is_signed = 0;
             $user->save();
+
             return response()->json(['message' => 'Logged out successfully'], 200);
         } catch (Exception $e) {
             return $this->errorResponse($e->getMessage(), 500);
         }
     }
 
-
-
     public function getCurrentUser(Request $request)
     {
         try {
             $user = $request->user();
 
-            if (!$user) {
+            if (! $user) {
                 return response()->json(['message' => 'User not authenticated'], 401);
             }
 
@@ -341,8 +330,6 @@ class AuthController extends Controller
             // ✅ Handle promoter stats
             // -------------------------
             $promoter = $user->promoter;
-
-
 
             if ($promoter && $promoter->status === 'active') {
 

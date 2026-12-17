@@ -14,7 +14,6 @@ class QuestionAnswerSeeder extends Seeder
      * @return void
      */
     public function run()
-
     {
 
         QuestionAnswer::truncate();

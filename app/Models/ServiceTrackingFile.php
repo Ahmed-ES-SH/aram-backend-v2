@@ -18,8 +18,6 @@ class ServiceTrackingFile extends Model
         'uploaded_by_type',
     ];
 
-
-
     public function tracking()
     {
         return $this->belongsTo(ServiceTracking::class);

@@ -26,6 +26,7 @@ class ProvisionalData extends Model
 
         // Fallback to metadata for backwards compatibility
         $metadata = json_decode($this->attributes['metadata'] ?? '{}', true);
+
         return $metadata['service_order_id'] ?? null;
     }
 }

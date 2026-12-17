@@ -3,7 +3,6 @@
 namespace Database\Seeders\Demo;
 
 use App\Models\Message;
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 
 class ConversationMessageSeeder extends Seeder
@@ -17,7 +16,7 @@ class ConversationMessageSeeder extends Seeder
             Message::insert([
                 'conversation_id' => 1,
                 'sender_id' => 1,
-                'sender_type' => "user",
+                'sender_type' => 'user',
                 'message' => 'Hello',
                 'message_type' => 'text',
                 'receiver_type' => 'organization',

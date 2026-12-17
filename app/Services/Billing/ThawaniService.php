@@ -3,8 +3,8 @@
 namespace App\Services\Billing;
 
 use App\DTOs\PaymentDTO;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Http\Client\Response;
+use Illuminate\Support\Facades\Http;
 
 class ThawaniService
 {
@@ -26,12 +26,12 @@ class ThawaniService
             ->withHeaders([
                 'thawani-api-key' => env('THAWANI_SECRET_KEY'),
                 'Content-Type' => 'application/json',
-            ])->post(env('THAWANI_PUBLISHABLE_TEST_URL') . '/checkout/session', [
+            ])->post(env('THAWANI_PUBLISHABLE_TEST_URL').'/checkout/session', [
                 'client_reference_id' => uniqid('order_'),
                 'mode' => 'payment',
                 'products' => $products,
-                'success_url' => env('FRONTEND_URL') . "/successpayment?total_invoice=$total&provisionalData_id=$provisionalId&payment_type=$dto->dataType&invoice_number=$invoiceNumber",
-                'cancel_url' => env('FRONTEND_URL') . "/paymentfailed?total_invoice=$total",
+                'success_url' => env('FRONTEND_URL')."/successpayment?total_invoice=$total&provisionalData_id=$provisionalId&payment_type=$dto->dataType&invoice_number=$invoiceNumber",
+                'cancel_url' => env('FRONTEND_URL')."/paymentfailed?total_invoice=$total",
                 'metadata' => $metadata,
             ]);
     }
@@ -40,7 +40,7 @@ class ThawaniService
     {
         if ($dto->dataType === 'book' && $currentDetails) {
             return [[
-                'name' => mb_substr($currentDetails['orgTitle'] ?? 'Book', 0, 34, 'UTF-8') . '...',
+                'name' => mb_substr($currentDetails['orgTitle'] ?? 'Book', 0, 34, 'UTF-8').'...',
                 'is_paid' => $currentDetails['is_paid'] ?? false,
                 'quantity' => 1,
                 'unit_amount' => (int) round(($currentDetails['price'] ?? 0) * 1000),
@@ -49,16 +49,15 @@ class ThawaniService
 
         if ($dto->dataType === 'service' && $currentDetails) {
             return [[
-                'name' => mb_substr($currentDetails['slug'] ?? 'Service', 0, 34, 'UTF-8') . '...',
+                'name' => mb_substr($currentDetails['slug'] ?? 'Service', 0, 34, 'UTF-8').'...',
                 'quantity' => 1,
                 'unit_amount' => (int) round(($currentDetails['price'] ?? 0) * 1000),
             ]];
         }
 
-
         if ($dto->dataType === 'deal_service' && $currentDetails) {
             return [[
-                'name' => mb_substr($currentDetails['slug'] ?? 'Service', 0, 34, 'UTF-8') . '...',
+                'name' => mb_substr($currentDetails['slug'] ?? 'Service', 0, 34, 'UTF-8').'...',
                 'quantity' => 1,
                 'unit_amount' => (int) round(($currentDetails['price_after_deal'] ?? 0) * 1000),
             ]];
@@ -68,7 +67,7 @@ class ThawaniService
             return [];
         }
 
-        return collect($currentDetails)->map(fn($card) => [
+        return collect($currentDetails)->map(fn ($card) => [
             'name' => $card['title'] ?? 'Item',
             'quantity' => $card['quantity'] ?? 1,
             'unit_amount' => intval(floatval($card['price'] ?? 0) * 1000),
@@ -86,8 +85,7 @@ class ThawaniService
         }
 
         return collect($currentDetails)->reduce(
-            fn($carry, $card) =>
-            $carry + (($card['quantity'] ?? 1) * floatval($card['price'] ?? 0)),
+            fn ($carry, $card) => $carry + (($card['quantity'] ?? 1) * floatval($card['price'] ?? 0)),
             0.0
         );
     }

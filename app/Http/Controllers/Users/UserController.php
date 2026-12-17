@@ -3,12 +3,8 @@
 namespace App\Http\Controllers\Users;
 
 use App\Http\Controllers\Controller;
-
-
 use App\Http\Requests\Users\StoreUserRequest;
 use App\Http\Requests\Users\UpdateUserRequest;
-use App\Services\Media\ImageService;
-use App\Support\Http\ApiResponse;
 use App\Mail\VerifyEmail;
 use App\Models\Organization;
 use App\Models\Promoter;
@@ -16,10 +12,12 @@ use App\Models\PromoterRatio;
 use App\Models\PromotionActivity;
 use App\Models\Referral;
 use App\Models\User;
+use App\Services\Media\ImageService;
+use App\Support\Http\ApiResponse;
+use Exception;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
-use Exception;
 
 class UserController extends Controller
 {
@@ -32,13 +30,11 @@ class UserController extends Controller
         $this->imageservice = $imageService;
     }
 
-
-
     public function index() // admin Route
     {
         try {
             $users = User::orderBy('created_at', 'desc')
-                ->select('id', 'name', 'image', 'email',  'phone', 'role', 'status',  'gender', 'created_at')
+                ->select('id', 'name', 'image', 'email', 'phone', 'role', 'status', 'gender', 'created_at')
                 ->paginate(30);
 
             if ($users->isEmpty()) {
@@ -73,14 +69,12 @@ class UserController extends Controller
         return $this->paginationResponse($users, 200);
     }
 
-
-
     public function usersWithSelectedData(Request $request)
     {
         try {
             $validatedData = $request->validate([
                 'query' => 'nullable|string|max:255',
-                'for_promoters' => 'nullable|boolean'
+                'for_promoters' => 'nullable|boolean',
             ]);
 
             $query = $validatedData['query'] ?? null;
@@ -107,10 +101,6 @@ class UserController extends Controller
             return $this->errorResponse($e->getMessage(), 500);
         }
     }
-
-
-
-
 
     public function store(StoreUserRequest $request)
     {
@@ -139,7 +129,6 @@ class UserController extends Controller
                 $this->processReferral($user, $request->ref_code, $request->ip(), $request->device_type);
             }
 
-
             if ($user->location) {
                 if ($this->isJson($user->location)) {
                     $user->location = json_decode($user->location, true);
@@ -151,9 +140,6 @@ class UserController extends Controller
             return $this->errorResponse($e->getMessage(), 500);
         }
     }
-
-
-
 
     public function show($id)
     {
@@ -171,7 +157,6 @@ class UserController extends Controller
             return $this->errorResponse($e->getMessage(), 500);
         }
     }
-
 
     public function update(UpdateUserRequest $request, $id)
     {
@@ -192,7 +177,6 @@ class UserController extends Controller
                 $this->imageservice->ImageUploaderwithvariable($request, $user, 'images/users', 'image');
             }
 
-
             if ($user->location) {
                 if ($this->isJson($user->location)) {
                     $user->location = json_decode($user->location, true);
@@ -205,16 +189,13 @@ class UserController extends Controller
         }
     }
 
-
-
-
     public function destroy($id) // admin route
     {
         try {
             $user = User::findOrFail($id);
 
             // حذف الصورة إذا وُجدت
-            if (!empty($user->image)) {
+            if (! empty($user->image)) {
                 $this->imageservice->deleteOldImage($user, 'images/users');
             }
 
@@ -226,13 +207,11 @@ class UserController extends Controller
         }
     }
 
-
-
     public function searchForUsers(Request $request) // admin Route
     {
         try {
             $validatedData = $request->validate([
-                'query' => 'required|string|max:255'
+                'query' => 'required|string|max:255',
             ]);
             $query = $validatedData['query'];
 
@@ -242,16 +221,11 @@ class UserController extends Controller
                 return $this->noContentResponse();
             }
 
-
-
-
             return $this->paginationResponse($users, 200);
         } catch (Exception $e) {
             return $this->errorResponse($e->getMessage(), 500);
         }
     }
-
-
 
     public function getUsersIds() // admin Route
     {
@@ -270,7 +244,6 @@ class UserController extends Controller
         }
     }
 
-
     public function getPublicUsersIds()
     {
         try {
@@ -287,23 +260,21 @@ class UserController extends Controller
         }
     }
 
-
     public function getUsersCount()
     {
         try {
             $usersCount = User::count();
+
             return $this->successResponse($usersCount, 200);
         } catch (Exception $e) {
             return $this->errorResponse($e->getMessage(), 500);
         }
     }
 
-
-
     public function checkPassword(Request $request, $id)
     {
         $request->validate([
-            'password' => 'required|string'
+            'password' => 'required|string',
         ]);
 
         try {
@@ -312,13 +283,12 @@ class UserController extends Controller
             if (Hash::check($request->password, $user->password)) {
                 return $this->successResponse(['Message' => 'Password is Correct'], 'Done', 200);
             } else {
-                return $this->errorResponse("Password does not match", 401);
+                return $this->errorResponse('Password does not match', 401);
             }
         } catch (Exception $e) {
             return $this->errorResponse($e->getMessage(), 500);
         }
     }
-
 
     public function sendVerifyEmail(Request $request)
     {
@@ -329,11 +299,11 @@ class UserController extends Controller
 
             $isUser = User::where('email', $request->email)->exists();
 
-            $user = $isUser ?  User::where('email', $request->email)->first()
+            $user = $isUser ? User::where('email', $request->email)->first()
                 : Organization::where('email', $request->email)->first();
 
-            if (!$user) {
-                return $this->notFoundResponse("User Not Found With This Email");
+            if (! $user) {
+                return $this->notFoundResponse('User Not Found With This Email');
             }
 
             if ($user->email_verified_at) {
@@ -349,20 +319,19 @@ class UserController extends Controller
                     return $this->errorResponse($e->getMessage(), 500);
                 }
 
-                return response()->json(['message' => "Email Send Successfully"], 200);
+                return response()->json(['message' => 'Email Send Successfully'], 200);
             }
         } catch (Exception $e) {
             return $this->errorResponse($e->getMessage(), 500);
         }
     }
 
-
     public function verifyEmail($id, Request $request)
     {
         try {
-            $account = $request->account_type == 'user' ?  User::find($id) : Organization::find($id);
+            $account = $request->account_type == 'user' ? User::find($id) : Organization::find($id);
 
-            if (!$account) {
+            if (! $account) {
                 return response()->json(['message' => 'الحساب غير موجود.'], 404);
             }
 
@@ -374,12 +343,11 @@ class UserController extends Controller
                 return response()->json(['message' => 'رمز التحقق غير صالح.'], 400);
             }
 
-
             $PromoterMember = PromotionActivity::where('member_id', $id)->where('member_type', $request->account_type)->first();
 
             if ($PromoterMember) {
                 $PromoterMember->update([
-                    'is_active' => '1'
+                    'is_active' => '1',
                 ]);
             }
 
@@ -389,7 +357,7 @@ class UserController extends Controller
             $account->save();
 
             // إعادة التوجيه إلى الموقع بعد التفعيل
-            return redirect(env("FRONTEND_URL") . "/login");
+            return redirect(env('FRONTEND_URL').'/login');
         } catch (Exception $e) {
             return $this->errorResponse($e->getMessage(), 500);
         }
@@ -427,12 +395,9 @@ class UserController extends Controller
         }
     }
 
-
-
-
     private function isJson($value): bool
     {
-        if (!is_string($value)) {
+        if (! is_string($value)) {
             return false;
         }
 

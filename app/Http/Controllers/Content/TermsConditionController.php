@@ -3,9 +3,8 @@
 namespace App\Http\Controllers\Content;
 
 use App\Http\Controllers\Controller;
-
-use App\Support\Http\ApiResponse;
 use App\Models\TermsCondition;
+use App\Support\Http\ApiResponse;
 use Illuminate\Http\Request;
 
 class TermsConditionController extends Controller
@@ -16,12 +15,12 @@ class TermsConditionController extends Controller
     {
         try {
             $points = TermsCondition::all();
+
             return $this->successResponse($points, 200);
         } catch (\Exception $e) {
-            return $this->errorResponse("Faild Error", ['message' => $e->getMessage()], 500);
+            return $this->errorResponse('Faild Error', ['message' => $e->getMessage()], 500);
         }
     }
-
 
     // إضافة نقطة جديدة
     public function store(Request $request)

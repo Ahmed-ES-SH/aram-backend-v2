@@ -7,14 +7,13 @@ use Illuminate\Database\Eloquent\Model;
 class OrganizationReview extends Model
 {
     protected $fillable = [
-        "stars",
-        "head_line",
-        "content",
-        "like_counts",
-        "user_id",
-        "organization_id",
+        'stars',
+        'head_line',
+        'content',
+        'like_counts',
+        'user_id',
+        'organization_id',
     ];
-
 
     public function user()
     {

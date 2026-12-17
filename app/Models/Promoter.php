@@ -20,7 +20,6 @@ class Promoter extends Model
         'status',
     ];
 
-
     /**
      * Get the parent promotable model (user or center).
      */
@@ -29,10 +28,9 @@ class Promoter extends Model
         return $this->belongsTo(User::class, 'promoter_id');
     }
 
-
     public function scopeSearchInPromoterData($query, $term)
     {
-        if (!$term) {
+        if (! $term) {
             return $query;
         }
 
@@ -53,7 +51,6 @@ class Promoter extends Model
         });
     }
 
-
     /**
      * Generate a new unique referral code.
      */
@@ -65,6 +62,7 @@ class Promoter extends Model
 
         return $code;
     }
+
     public function referrals()
     {
         return $this->hasMany(Referral::class);

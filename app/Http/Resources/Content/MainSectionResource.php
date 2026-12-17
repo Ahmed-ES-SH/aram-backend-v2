@@ -16,14 +16,18 @@ class MainSectionResource extends JsonResource
         ];
 
         $config = $sectionsSetup[$this->id] ?? null;
-        if (!$config) return [];
+        if (! $config) {
+            return [];
+        }
 
         $data = [];
 
         for ($i = 1; $i <= $config['limit']; $i++) {
             $column = "column_{$i}";
 
-            if (!isset($this->$column)) continue;
+            if (! isset($this->$column)) {
+                continue;
+            }
 
             $value = $this->$column;
 
@@ -36,8 +40,8 @@ class MainSectionResource extends JsonResource
 
         return [
             $config['key'] => [
-                'data' => $data
-            ]
+                'data' => $data,
+            ],
         ];
     }
 }

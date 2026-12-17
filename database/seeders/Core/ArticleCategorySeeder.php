@@ -2,18 +2,17 @@
 
 namespace Database\Seeders\Core;
 
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
+use Database\Seeders\Concerns\PicksSeedImage;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
 class ArticleCategorySeeder extends Seeder
 {
-
+    use PicksSeedImage;
 
     /**
      * Run the database seeds.
      */
-
     public function run(): void
     {
         DB::statement('SET FOREIGN_KEY_CHECKS = 0;');
@@ -121,12 +120,12 @@ class ArticleCategorySeeder extends Seeder
                 'title_ar' => 'التحليل السياسي',
                 'title_en' => 'Political Analysis',
                 'icon_name' => 'FaLandmark',
-            ]
+            ],
         ];
         foreach ($categories as $cat) {
-            $imageuser = $imagesarray[array_rand($imagesarray)];
+            $imageuser = $this->randomImageName($imagesarray);
             // $imageurl = $urlimage . '/' . 'public/'  . $path . '/' . $imageuser;
-            $imageurl = $urlimage . '/'  . $path . '/' . $imageuser;
+            $imageurl = $urlimage.'/'.$path.'/'.$imageuser;
             DB::table('article_categories')->insert([
                 'title_ar' => $cat['title_ar'], // توليد عنوان عشوائي
                 'title_en' => $cat['title_en'], // توليد عنوان عشوائي

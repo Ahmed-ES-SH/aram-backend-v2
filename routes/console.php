@@ -13,7 +13,6 @@ use Illuminate\Support\Facades\Schedule;
 
 Schedule::command('subscriptions:check-expired')->hourly();
 
-
 Schedule::command('app:expire-cards-command')
     ->hourly()
     ->withoutOverlapping()

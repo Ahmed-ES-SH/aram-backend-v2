@@ -2,13 +2,13 @@
 
 namespace App\Providers;
 
-use Illuminate\Auth\Notifications\ResetPassword;
-use Illuminate\Support\Facades\Event;
 use App\Events\SubscriptionExpired;
 use App\Listeners\SendSubscriptionExpiredNotification;
-use Illuminate\Support\ServiceProvider;
+use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\ServiceProvider;
 use League\Flysystem\Filesystem;
 use Masbug\Flysystem\GoogleDriveAdapter;
 
@@ -37,7 +37,6 @@ class AppServiceProvider extends ServiceProvider
     //     ]);
     // }
 
-
     public function boot()
     {
         Relation::morphMap([
@@ -46,7 +45,7 @@ class AppServiceProvider extends ServiceProvider
         ]);
 
         Storage::extend('google', function ($app, $config) {
-            $client = new \Google_Client();
+            $client = new \Google_Client;
             $client->setAuthConfig($config['service_account_json']);
             $client->setHttpClient(new \GuzzleHttp\Client(['verify' => false]));
             $service = new \Google_Service_Drive($client);

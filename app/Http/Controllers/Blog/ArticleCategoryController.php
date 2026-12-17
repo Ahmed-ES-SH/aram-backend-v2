@@ -3,28 +3,25 @@
 namespace App\Http\Controllers\Blog;
 
 use App\Http\Controllers\Controller;
-
-use App\Support\Helpers\TextNormalizer;
 use App\Http\Requests\Content\StoreCategoryRequest;
 use App\Http\Requests\Content\UpdateCategoryRequest;
-use App\Services\Media\ImageService;
-use App\Support\Http\ApiResponse;
 use App\Models\ArticleCategory;
-use App\Models\Category;
+use App\Services\Media\ImageService;
+use App\Support\Helpers\TextNormalizer;
+use App\Support\Http\ApiResponse;
 use Exception;
 use Illuminate\Http\Request;
 
 class ArticleCategoryController extends Controller
 {
-
     use ApiResponse;
+
     protected $imageservice;
 
     public function __construct(ImageService $imageService)
     {
         $this->imageservice = $imageService;
     }
-
 
     /**
      * Display a listing of the resource.
@@ -36,12 +33,12 @@ class ArticleCategoryController extends Controller
             if ($Categories->total() === 0) {
                 return $this->noContentResponse();
             }
+
             return $this->paginationResponse($Categories, 200);
         } catch (Exception $e) {
             return $this->errorResponse($e->getMessage(), 500);
         }
     }
-
 
     public function allCategories()
     {
@@ -58,9 +55,6 @@ class ArticleCategoryController extends Controller
         }
     }
 
-
-
-
     public function publicCategories()
     {
         try {
@@ -75,7 +69,6 @@ class ArticleCategoryController extends Controller
             return $this->errorResponse($e->getMessage(), 500);
         }
     }
-
 
     public function allpublicCategories()
     {
@@ -97,7 +90,7 @@ class ArticleCategoryController extends Controller
         try {
             $query = $request->input('query');
 
-            if (!$query) {
+            if (! $query) {
                 return $this->errorResponse([
                     'message' => 'يرجى إدخال كلمة البحث.',
                 ], 422);
@@ -120,8 +113,6 @@ class ArticleCategoryController extends Controller
         }
     }
 
-
-
     /**
      * Store a newly created resource in storage.
      */
@@ -133,6 +124,7 @@ class ArticleCategoryController extends Controller
             if ($request->has('image')) {
                 $this->imageservice->ImageUploaderwithvariable($request, $category, 'images/articleCategories', 'image');
             }
+
             return $this->successResponse($category, 201);
         } catch (Exception $e) {
             return $this->errorResponse($e->getMessage(), 500);
@@ -147,13 +139,12 @@ class ArticleCategoryController extends Controller
 
         try {
             $category = ArticleCategory::findOrFail($id);
+
             return $this->successResponse($category, 200);
         } catch (Exception $e) {
             return $this->errorResponse($e->getMessage(), 500);
         }
     }
-
-
 
     /**
      * Update the specified resource in storage.
@@ -167,6 +158,7 @@ class ArticleCategoryController extends Controller
             if ($request->has('image')) {
                 $this->imageservice->ImageUploaderwithvariable($request, $category, 'images/articleCategories');
             }
+
             return $this->successResponse($category->fresh(), 200);
         } catch (Exception $e) {
             return $this->errorResponse($e->getMessage(), 500);

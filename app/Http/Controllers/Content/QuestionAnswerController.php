@@ -3,15 +3,12 @@
 namespace App\Http\Controllers\Content;
 
 use App\Http\Controllers\Controller;
-
 use App\Http\Requests\Content\StoreQuestionAnswerRequest;
-use App\Support\Http\ApiResponse;
 use App\Models\QuestionAnswer;
-
+use App\Support\Http\ApiResponse;
 
 class QuestionAnswerController extends Controller
 {
-
     use ApiResponse;
 
     /**
@@ -21,14 +18,14 @@ class QuestionAnswerController extends Controller
     {
         try {
             $Q_As = QuestionAnswer::orderBy('created_at', 'desc')->paginate(12);
-            return  $this->paginationResponse($Q_As, 200);
+
+            return $this->paginationResponse($Q_As, 200);
         } catch (\Exception $e) {
             return response()->json([
-                'message' => $e->getMessage() // تصحيح اسم المفتاح
+                'message' => $e->getMessage(), // تصحيح اسم المفتاح
             ], 500); // إضافة كود الحالة 500
         }
     }
-
 
     public function approvedQuestions()
     {
@@ -37,16 +34,13 @@ class QuestionAnswerController extends Controller
                 ->orderBy('created_at', 'desc')
                 ->paginate(12);
 
-            return  $this->paginationResponse($approvedQuestions, 200);
+            return $this->paginationResponse($approvedQuestions, 200);
         } catch (\Exception $e) {
             return response()->json([
-                'message' => $e->getMessage()
+                'message' => $e->getMessage(),
             ], 500);
         }
     }
-
-
-
 
     /**
      * Store a newly created resource in storage.
@@ -56,12 +50,12 @@ class QuestionAnswerController extends Controller
         try {
             $data = $request->validated();
             $Q_A = QuestionAnswer::create($data);
-            return  $this->successResponse($Q_A, 201);
+
+            return $this->successResponse($Q_A, 201);
         } catch (\Exception $e) {
             return $this->errorResponse($e->getMessage(), 500);
         }
     }
-
 
     /**
      * Display the specified resource.
@@ -70,14 +64,12 @@ class QuestionAnswerController extends Controller
     {
         try {
             $Q_A = QuestionAnswer::findOrFail($id);
+
             return $this->successResponse($Q_A, 200);
         } catch (\Exception $e) {
             return $this->errorResponse($e->getMessage(), 500);
         }
     }
-
-
-
 
     /**
      * Update the specified resource in storage.
@@ -88,14 +80,14 @@ class QuestionAnswerController extends Controller
             $data = $request->validated();
             $Q_A = QuestionAnswer::findOrFail($id);
             $Q_A->update($data);
+
             return $this->successResponse($Q_A, 200);
         } catch (\Exception $e) {
             return response()->json([
-                'message' => $e->getMessage()
+                'message' => $e->getMessage(),
             ], 500); // إضافة كود الحالة 500 للأخطاء العامة
         }
     }
-
 
     /**
      * Remove the specified resource from storage.
@@ -106,6 +98,7 @@ class QuestionAnswerController extends Controller
             // البحث عن السجل باستخدام المعرف
             $Q_A = QuestionAnswer::findOrFail($id);
             $Q_A->delete(); // حذف السجل
+
             return $this->successResponse([], 200, 'Question and answer deleted successfully');
         } catch (\Exception $e) {
             return $this->errorResponse($e->getMessage(), 500);

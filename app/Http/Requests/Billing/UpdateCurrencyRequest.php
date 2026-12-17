@@ -4,8 +4,6 @@ namespace App\Http\Requests\Billing;
 
 use App\Http\Requests\BaseFormRequest;
 
-use Illuminate\Foundation\Http\FormRequest;
-
 class UpdateCurrencyRequest extends BaseFormRequest
 {
     /**
@@ -24,16 +22,13 @@ class UpdateCurrencyRequest extends BaseFormRequest
     public function rules(): array
     {
         return [
-            'name'          => 'sometimes|required|string|max:255',
-            'code'          => 'sometimes|required|string|max:10',
-            'symbol'        => 'sometimes|required|string|max:10',
+            'name' => 'sometimes|required|string|max:255',
+            'code' => 'sometimes|required|string|max:10',
+            'symbol' => 'sometimes|required|string|max:10',
             'exchange_rate' => 'sometimes|required|numeric|min:0',
-            'is_default'    => 'nullable|boolean',
+            'is_default' => 'nullable|boolean',
         ];
     }
-
-
-
 
     /**
      * Get the error messages for the defined validation rules.

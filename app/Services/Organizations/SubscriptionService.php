@@ -2,8 +2,8 @@
 
 namespace App\Services\Organizations;
 
-use App\Models\ServiceOrder;
 use App\Events\SubscriptionExpired;
+use App\Models\ServiceOrder;
 use Illuminate\Support\Facades\Log;
 
 class SubscriptionService
@@ -32,16 +32,16 @@ class SubscriptionService
                     // Individual update is better for firing model events if strictly necessary,
                     // but the plan asked for Bulk Update for performance effectively.
                     // Let's do a bulk update on the IDs we found in this chunk for atomic DB safety,
-                    // OR just update the instances. 
+                    // OR just update the instances.
                     // To follow the plan "Primary Operation: Perform a bulk update":
 
                     $expiredIds[] = $order->id;
                 }
 
-                if (!empty($expiredIds)) {
+                if (! empty($expiredIds)) {
                     // Perform Bulk Update on this chunk
                     ServiceOrder::whereIn('id', $expiredIds)->update([
-                        'subscription_status' => 'expired'
+                        'subscription_status' => 'expired',
                     ]);
 
                     // Dispatch Events
@@ -49,7 +49,7 @@ class SubscriptionService
                         event(new SubscriptionExpired($id));
                     }
 
-                    Log::info('Expired ' . count($expiredIds) . ' subscriptions.');
+                    Log::info('Expired '.count($expiredIds).' subscriptions.');
                 }
             });
     }

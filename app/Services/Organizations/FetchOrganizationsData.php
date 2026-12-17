@@ -3,10 +3,10 @@
 namespace App\Services\Organizations;
 
 use App\Http\Resources\Organizations\SelectedOrganizationDataResource;
-use App\Support\Http\ApiResponse;
 use App\Models\Organization;
-use Illuminate\Support\Facades\Cache;
+use App\Support\Http\ApiResponse;
 use Exception;
+use Illuminate\Support\Facades\Cache;
 
 class FetchOrganizationsData
 {
@@ -29,7 +29,6 @@ class FetchOrganizationsData
             if ($orgs->isEmpty()) {
                 return $this->successResponse([], 'No organizations found.', 200);
             }
-
 
             return $this->paginationResponse($orgs, 200);
         } catch (Exception $e) {
@@ -78,7 +77,6 @@ class FetchOrganizationsData
             return $this->errorResponse($e->getMessage(), 500);
         }
     }
-
 
     // ===============================
     // Case 1: Get all organizations
@@ -185,7 +183,7 @@ class FetchOrganizationsData
 
             // ✅ Get published + active organizations with relationships
             $orgs = Organization::where('status', 'published')
-                ->select('id', 'image', 'logo', 'order', 'number_of_reservations', 'rating',  'open_at', 'close_at', 'title', 'description', 'confirmation_price', 'confirmation_status', 'booking_status')
+                ->select('id', 'image', 'logo', 'order', 'number_of_reservations', 'rating', 'open_at', 'close_at', 'title', 'description', 'confirmation_price', 'confirmation_status', 'booking_status')
                 ->where('active', 1)
                 ->with(['categories', 'keywords'])
                 ->withCount(['subCategories', 'benefits'])
@@ -196,6 +194,7 @@ class FetchOrganizationsData
             // ✅ Add main category (first category)
             $orgs->transform(function ($org) {
                 $org->category = $org->categories->first();
+
                 return $org;
             });
 
@@ -212,7 +211,7 @@ class FetchOrganizationsData
     {
         try {
             $validatedData = $request->validate([
-                'query' => 'nullable|string|max:255'
+                'query' => 'nullable|string|max:255',
             ]);
 
             $query = $validatedData['query'] ?? null;
@@ -221,7 +220,6 @@ class FetchOrganizationsData
                 ->orderBy('order', 'asc')
                 ->with('categories:id')
                 ->select('id', 'logo', 'description', 'title', 'email');
-
 
             if ($query) {
                 $orgsQuery->searchNormalized($query);
@@ -234,15 +232,14 @@ class FetchOrganizationsData
                 return $this->noContentResponse();
             }
 
-
             // إرسال البطاقات مع تفاصيل التصفح
             return response()->json([
                 'data' => SelectedOrganizationDataResource::collection($orgs),
                 'pagination' => [
                     'current_page' => $orgs->currentPage(),
-                    'last_page'    => $orgs->lastPage(),
-                    'per_page'     => $orgs->perPage(),
-                    'total'        => $orgs->total(),
+                    'last_page' => $orgs->lastPage(),
+                    'per_page' => $orgs->perPage(),
+                    'total' => $orgs->total(),
                 ],
             ], 200);
         } catch (Exception $e) {
@@ -250,7 +247,6 @@ class FetchOrganizationsData
             return $this->errorResponse($e->getMessage(), 500);
         }
     }
-
 
     // ===============================
     // Case 4: Get top 10 published organizations
@@ -273,6 +269,7 @@ class FetchOrganizationsData
             // ✅ Attach main category (first one from categories)
             $orgs->transform(function ($org) {
                 $org->category = $org->categories->first();
+
                 return $org;
             });
 
@@ -281,7 +278,6 @@ class FetchOrganizationsData
             return $this->errorResponse($e->getMessage(), 500);
         }
     }
-
 
     // ===============================
     // Case 5: Get published organizations with filters
@@ -381,6 +377,7 @@ class FetchOrganizationsData
             // ✅ Attach main category (first from categories)
             $orgs->getCollection()->transform(function ($org) {
                 $org->category = $org->categories->first();
+
                 return $org;
             });
 
@@ -397,6 +394,7 @@ class FetchOrganizationsData
     {
         try {
             $org = Organization::select('open_at', 'close_at', 'confirmation_price', 'confirmation_status')->findOrFail($id);
+
             return $this->successResponse($org, 200);
         } catch (Exception $e) {
             return $this->errorResponse($e->getMessage(), 500);
@@ -410,7 +408,7 @@ class FetchOrganizationsData
     {
         try {
             $request->validate([
-                'category_id' => 'nullable|exists:categories,id'
+                'category_id' => 'nullable|exists:categories,id',
             ]);
 
             $categoryId = $request->category_id;
@@ -446,8 +444,6 @@ class FetchOrganizationsData
         }
     }
 
-
-
     private function decodeLocation($location)
     {
         if (is_string($location)) {
@@ -456,6 +452,7 @@ class FetchOrganizationsData
                 $location = $decoded;
             }
         }
+
         return $location;
     }
 }

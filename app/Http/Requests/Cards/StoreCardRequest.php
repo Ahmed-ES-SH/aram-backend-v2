@@ -34,7 +34,6 @@ class StoreCardRequest extends FormRequest
         ];
     }
 
-
     protected function prepareForValidation()
     {
 
@@ -44,14 +43,12 @@ class StoreCardRequest extends FormRequest
             ]);
         }
 
-
         if ($this->has('keywords') && is_string($this->keywords)) {
             $this->merge([
                 'keywords' => json_decode($this->keywords, true),
             ]);
         }
     }
-
 
     public function messages(): array
     {

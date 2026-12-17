@@ -2,9 +2,8 @@
 
 namespace Database\Seeders\Core;
 
-use Illuminate\Database\Seeder;
-use Illuminate\Support\Facades\DB;
 use App\Models\Category;
+use Illuminate\Database\Seeder;
 
 class RealOrganizationCategorySeeder extends Seeder
 {
@@ -17,8 +16,9 @@ class RealOrganizationCategorySeeder extends Seeder
     {
         $file_path = database_path('data/aram_centers_data.php');
 
-        if (!file_exists($file_path)) {
+        if (! file_exists($file_path)) {
             $this->command->error("File not found: {$file_path}");
+
             return;
         }
 
@@ -27,10 +27,10 @@ class RealOrganizationCategorySeeder extends Seeder
         $categories = [];
 
         foreach ($data as $item) {
-            if (isset($item['category']) && !empty($item['category'])) {
+            if (isset($item['category']) && ! empty($item['category'])) {
                 // Normalize: trim spaces and trailing dots
                 $catName = trim($item['category'], " \t\n\r\0\x0B.");
-                if (!empty($catName)) {
+                if (! empty($catName)) {
                     $categories[] = $catName;
                 }
             }
@@ -42,14 +42,14 @@ class RealOrganizationCategorySeeder extends Seeder
             // Check if exists to avoid duplicates if re-run
             $exists = Category::where('title_ar', $catName)->exists();
 
-            if (!$exists) {
+            if (! $exists) {
                 Category::create([
                     'title_ar' => $catName,
                     'title_en' => $catName, // Using same name for EN as per plan
                     'is_active' => 1,
                     'bg_color' => '#f3f4f6', // Default light gray
-                    'icon_name' => "Fauser",
-                    'image' => "http://127.0.0.1:8000/images/categories/Philosophy.png",
+                    'icon_name' => 'Fauser',
+                    'image' => 'http://127.0.0.1:8000/images/categories/Philosophy.png',
                 ]);
             }
         }

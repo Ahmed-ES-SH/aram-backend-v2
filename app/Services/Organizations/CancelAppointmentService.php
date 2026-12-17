@@ -2,15 +2,13 @@
 
 namespace App\Services\Organizations;
 
-use App\Services\Messaging\NotificationService;
 use App\Models\Appointment;
-use App\Models\User;
 use App\Models\Organization;
-use Illuminate\Support\Facades\DB;
+use App\Models\User;
+use App\Services\Messaging\NotificationService;
 use Exception;
-use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
-use Carbon\Carbon;
 
 class CancelAppointmentService
 {
@@ -72,8 +70,8 @@ class CancelAppointmentService
                     'organization' => $organization,
                     'user' => $user,
                     'appointment' => $appointment,
-                    'recipient_type' => 'organization'
-                ], function ($message) use ($organization, $appointment, $user) {
+                    'recipient_type' => 'organization',
+                ], function ($message) use ($organization) {
                     // إرسال إلى المستخدم والمركز معًا
                     $message->to([$organization->email])
                         ->subject('إلغاء الحجز - منصة آرام الخليج المحدودة');
@@ -96,22 +94,20 @@ class CancelAppointmentService
                     'organization' => $organization,
                     'user' => $user,
                     'appointment' => $appointment,
-                    'recipient_type' => 'user'
-                ], function ($message) use ($organization, $appointment, $user) {
+                    'recipient_type' => 'user',
+                ], function ($message) use ($user) {
                     // إرسال إلى المستخدم والمركز معًا
                     $message->to([$user->email])
                         ->subject('إلغاء الحجز - منصة آرام الخليج المحدودة');
                 });
             }
 
-
-
             DB::commit();
 
             return [
                 'success' => true,
                 'message' => 'The appointment was cancelled successfully.',
-                'appointment' => $appointment
+                'appointment' => $appointment,
             ];
         } catch (Exception $e) {
             DB::rollBack();

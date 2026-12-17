@@ -6,5 +6,5 @@ use Illuminate\Database\Eloquent\Model;
 
 class Member extends Model
 {
-    protected $fillable  = ['email'];
+    protected $fillable = ['email'];
 }

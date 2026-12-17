@@ -17,6 +17,7 @@ class ProcessPaymentJob implements ShouldQueue
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
     protected $data;
+
     protected $paymentType;
 
     /**
@@ -59,7 +60,7 @@ class ProcessPaymentJob implements ShouldQueue
             Log::error('Payment processing failed in Job', [
                 'error' => $e->getMessage(),
                 'type' => $this->paymentType,
-                'data' => $this->data
+                'data' => $this->data,
             ]);
             // Optionally release the job back to the queue to retry
             // $this->release(10);

@@ -180,7 +180,7 @@ return [
         'title_ar' => 'arabic title',
         'title_en' => 'english title',
         'content_ar' => 'arabic content',
-        'content_en' => 'english content'
+        'content_en' => 'english content',
     ],
 
 ];

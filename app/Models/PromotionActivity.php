@@ -22,12 +22,10 @@ class PromotionActivity extends Model
         'member_type',
     ];
 
-
     protected $casts = [
         'metadata' => 'array',
         'activity_at' => 'datetime',
     ];
-
 
     /**
      * Relation to promoter
@@ -42,7 +40,6 @@ class PromotionActivity extends Model
 
         return $this->belongsTo(User::class, 'member_id');
     }
-
 
     public function orgMember()
     {

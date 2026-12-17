@@ -3,18 +3,15 @@
 namespace App\Http\Controllers\Blog;
 
 use App\Http\Controllers\Controller;
-
-use App\Support\Http\ApiResponse;
 use App\Models\ArticleInteractions;
 use App\Models\UserArticleInteraction;
-use Exception;
+use App\Support\Http\ApiResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
 
 class ArticleInteractionsController extends Controller
 {
     use ApiResponse;
-
 
     public function checkUserInteraction(Request $request)
     {
@@ -32,20 +29,18 @@ class ArticleInteractionsController extends Controller
 
             if ($interaction) {
                 return $this->successResponse([
-                    'interaction_type' => $interaction->interaction_type
+                    'interaction_type' => $interaction->interaction_type,
                 ], 200);
             }
 
             return $this->successResponse([
                 'interaction_type' => null,
-                'message' => 'No interaction found for this user.'
+                'message' => 'No interaction found for this user.',
             ], 200);
         } catch (\Exception $e) {
             return $this->errorResponse($e->getMessage(), 500);
         }
     }
-
-
 
     public function addInterAction(Request $request)
     {
@@ -77,7 +72,7 @@ class ArticleInteractionsController extends Controller
             if ($existingInteraction) {
                 if ($existingInteraction->interaction_type === $interactionType) {
                     // Same reaction → return error
-                    return $this->errorResponse("User already reacted with the same type.", 400);
+                    return $this->errorResponse('User already reacted with the same type.', 400);
                 }
 
                 // Decrement old reaction
@@ -113,7 +108,7 @@ class ArticleInteractionsController extends Controller
             UserArticleInteraction::create([
                 'user_id' => $request->user_id,
                 'article_id' => $request->article_id,
-                'interaction_type' => $interactionType
+                'interaction_type' => $interactionType,
             ]);
 
             return $this->successResponse($interaction, 201);
@@ -121,8 +116,6 @@ class ArticleInteractionsController extends Controller
             return $this->errorResponse($e->getMessage(), 500);
         }
     }
-
-
 
     public function updateInteraction(Request $request)
     {
@@ -143,8 +136,8 @@ class ArticleInteractionsController extends Controller
                 ->where('article_id', $request->article_id)
                 ->first();
 
-            if (!$userInteraction) {
-                return $this->errorResponse("لقد قمت بالتفاعل مع هذا المقال مره بالفعل .", 404);
+            if (! $userInteraction) {
+                return $this->errorResponse('لقد قمت بالتفاعل مع هذا المقال مره بالفعل .', 404);
             }
 
             $oldInteractionType = $userInteraction->interaction_type;
@@ -152,14 +145,14 @@ class ArticleInteractionsController extends Controller
 
             // إذا لم يغير المستخدم نوع التفاعل، لا داعي للتحديث
             if ($oldInteractionType === $newInteractionType) {
-                return $this->errorResponse("No changes detected in the interaction type.", 400);
+                return $this->errorResponse('No changes detected in the interaction type.', 400);
             }
 
             // تحديث عدد التفاعلات في جدول `ArticleInteractions`
             $interaction = ArticleInteractions::where('article_id', $request->article_id)->first();
 
-            if (!$interaction) {
-                return $this->errorResponse("Article interaction record not found.", 404);
+            if (! $interaction) {
+                return $this->errorResponse('Article interaction record not found.', 404);
             }
 
             // تقليل العدد من التفاعل السابق
@@ -180,7 +173,7 @@ class ArticleInteractionsController extends Controller
 
             // تحديث التفاعل في سجل المستخدم
             $userInteraction->update([
-                'interaction_type' => $newInteractionType
+                'interaction_type' => $newInteractionType,
             ]);
 
             return $this->successResponse($interaction, 200);
@@ -188,8 +181,6 @@ class ArticleInteractionsController extends Controller
             return $this->errorResponse($e->getMessage(), 500);
         }
     }
-
-
 
     public function removeInteraction(Request $request)
     {
@@ -209,8 +200,8 @@ class ArticleInteractionsController extends Controller
                 ->where('article_id', $request->article_id)
                 ->first();
 
-            if (!$userInteraction) {
-                return $this->errorResponse("User has not reacted to this article.", 404);
+            if (! $userInteraction) {
+                return $this->errorResponse('User has not reacted to this article.', 404);
             }
 
             $interactionType = $userInteraction->interaction_type;
@@ -218,8 +209,8 @@ class ArticleInteractionsController extends Controller
             // البحث عن سجل التفاعلات في `ArticleInteractions`
             $interaction = ArticleInteractions::where('article_id', $request->article_id)->first();
 
-            if (!$interaction) {
-                return $this->errorResponse("Article interaction record not found.", 404);
+            if (! $interaction) {
+                return $this->errorResponse('Article interaction record not found.', 404);
             }
 
             // تقليل العدد من نوع التفاعل الحالي
@@ -233,7 +224,7 @@ class ArticleInteractionsController extends Controller
             // حذف التفاعل من جدول المستخدمين
             $userInteraction->delete();
 
-            return $this->successResponse("Interaction removed successfully.", 200);
+            return $this->successResponse('Interaction removed successfully.', 200);
         } catch (\Exception $e) {
             return $this->errorResponse($e->getMessage(), 500);
         }

@@ -2,12 +2,14 @@
 
 namespace Database\Seeders\Core;
 
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
+use Database\Seeders\Concerns\PicksSeedImage;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
 class CardCategorySeeder extends Seeder
 {
+    use PicksSeedImage;
+
     /**
      * Run the database seeds.
      */
@@ -48,9 +50,9 @@ class CardCategorySeeder extends Seeder
         ];
 
         foreach ($categories as $cat) {
-            $imageuser = $imagesarray[array_rand($imagesarray)];
-            $imageurl = $urlimage . '/' . $path . '/' . $imageuser;
-            $bgColor = '#' . strtoupper(dechex(rand(0x000000, 0xFFFFFF)));
+            $imageuser = $this->randomImageName($imagesarray);
+            $imageurl = $urlimage.'/'.$path.'/'.$imageuser;
+            $bgColor = '#'.strtoupper(dechex(rand(0x000000, 0xFFFFFF)));
 
             DB::table('card_categories')->insert([
                 'title_ar' => $cat['title_ar'],

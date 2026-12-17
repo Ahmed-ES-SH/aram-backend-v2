@@ -3,8 +3,8 @@
 namespace Database\Seeders\Demo;
 
 use App\Models\ContactMessage;
-use Illuminate\Database\Seeder;
 use Faker\Factory as Faker;
+use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
 class ContactMessagesSeeder extends Seeder

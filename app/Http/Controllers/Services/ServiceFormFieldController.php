@@ -3,12 +3,11 @@
 namespace App\Http\Controllers\Services;
 
 use App\Http\Controllers\Controller;
-
 use App\Http\Requests\Services\StoreServiceFormFieldRequest;
 use App\Http\Requests\Services\UpdateServiceFormFieldRequest;
-use App\Support\Http\ApiResponse;
 use App\Models\ServiceForm;
 use App\Models\ServiceFormField;
+use App\Support\Http\ApiResponse;
 use Exception;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -41,7 +40,7 @@ class ServiceFormFieldController extends Controller
             $data['service_form_id'] = $serviceForm->id;
 
             // Auto-set order if not provided
-            if (!isset($data['order'])) {
+            if (! isset($data['order'])) {
                 $data['order'] = $serviceForm->fields()->max('order') + 1;
             }
 

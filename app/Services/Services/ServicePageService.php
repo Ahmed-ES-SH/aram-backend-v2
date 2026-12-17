@@ -2,25 +2,24 @@
 
 namespace App\Services\Services;
 
-use App\Services\Media\ImageService;
-
-use App\Models\ServicePage;
-use App\Models\ServicePageHeroSection;
-use App\Models\ServicePageProblemSection;
-use App\Models\ServicePageProblemItem;
-use App\Models\ServicePageSolutionSection;
-use App\Models\ServicePageSolutionFeature;
-use App\Models\ServicePageGalleryImage;
-use App\Models\ServicePageStat;
-use App\Models\ServicePageTestimonial;
-use App\Models\ServicePageCtaSection;
 use App\Models\ServiceForm;
 use App\Models\ServiceFormField;
+use App\Models\ServicePage;
+use App\Models\ServicePageCtaSection;
+use App\Models\ServicePageGalleryImage;
+use App\Models\ServicePageHeroSection;
+use App\Models\ServicePageProblemItem;
+use App\Models\ServicePageProblemSection;
+use App\Models\ServicePageSolutionFeature;
+use App\Models\ServicePageSolutionSection;
+use App\Models\ServicePageStat;
+use App\Models\ServicePageTestimonial;
+use App\Services\Media\ImageService;
+use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Http\UploadedFile;
-use Illuminate\Http\Request;
 
 class ServicePageService
 {
@@ -66,12 +65,12 @@ class ServicePageService
 
                 $originalName = pathinfo($imageFile->getClientOriginalName(), PATHINFO_FILENAME);
                 $extension = $imageFile->getClientOriginalExtension();
-                $filename = $originalName . '_' . uniqid() . '.' . $extension;
+                $filename = $originalName.'_'.uniqid().'.'.$extension;
 
                 // Upload file
                 $imageFile->move(public_path($storagePath), $filename);
 
-                $fullImagePath = url('/') . '/' . $storagePath . '/' . $filename;
+                $fullImagePath = url('/').'/'.$storagePath.'/'.$filename;
 
                 // Update DB
                 $servicePage->heroSection()->update([
@@ -142,17 +141,17 @@ class ServicePageService
 
                     $originalName = pathinfo($imageFile->getClientOriginalName(), PATHINFO_FILENAME);
                     $extension = $imageFile->getClientOriginalExtension();
-                    $filename = $originalName . '_' . uniqid() . '.' . $extension;
+                    $filename = $originalName.'_'.uniqid().'.'.$extension;
 
                     // Upload file
                     $imageFile->move(public_path($storagePath), $filename);
 
-                    $fullImagePath = url('/') . '/' . $storagePath . '/' . $filename;
+                    $fullImagePath = url('/').'/'.$storagePath.'/'.$filename;
 
                     // Delete old image
                     if ($old_image) {
                         $old_image_name = basename(parse_url($old_image, PHP_URL_PATH));
-                        $file_path = public_path($storagePath . '/' . $old_image_name);
+                        $file_path = public_path($storagePath.'/'.$old_image_name);
 
                         if (File::exists($file_path)) {
                             File::delete($file_path);
@@ -251,11 +250,11 @@ class ServicePageService
     {
         return [
             'heroSection',
-            'problemSection.items' => fn($q) => $q->orderBy('order'),
-            'solutionSection.features' => fn($q) => $q->orderBy('order'),
-            'galleryImages' => fn($q) => $q->orderBy('order'),
-            'stats' => fn($q) => $q->orderBy('order'),
-            'testimonials' => fn($q) => $q->orderBy('order'),
+            'problemSection.items' => fn ($q) => $q->orderBy('order'),
+            'solutionSection.features' => fn ($q) => $q->orderBy('order'),
+            'galleryImages' => fn ($q) => $q->orderBy('order'),
+            'stats' => fn ($q) => $q->orderBy('order'),
+            'testimonials' => fn ($q) => $q->orderBy('order'),
             'ctaSection',
             'category',
             'contactMessages',
@@ -287,7 +286,7 @@ class ServicePageService
         $separateFiles = $request->file('gallery_images_files');
         if (is_array($separateFiles)) {
             foreach ($separateFiles as $index => $file) {
-                if ($file instanceof UploadedFile && !isset($files[$index])) {
+                if ($file instanceof UploadedFile && ! isset($files[$index])) {
                     $files[$index] = $file;
                 }
             }
@@ -302,7 +301,9 @@ class ServicePageService
 
     protected function createHeroSection(ServicePage $servicePage, ?array $data): void
     {
-        if (!$data) return;
+        if (! $data) {
+            return;
+        }
 
         if (isset($data['hero_image'])) {
             unset($data['hero_image']);
@@ -329,7 +330,9 @@ class ServicePageService
 
     protected function createProblemSection(ServicePage $servicePage, ?array $data): void
     {
-        if (!$data) return;
+        if (! $data) {
+            return;
+        }
 
         $items = $data['items'] ?? [];
         unset($data['items']);
@@ -376,7 +379,9 @@ class ServicePageService
 
     protected function createSolutionSection(ServicePage $servicePage, ?array $data): void
     {
-        if (!$data) return;
+        if (! $data) {
+            return;
+        }
 
         $features = $data['features'] ?? [];
         unset($data['features']);
@@ -391,7 +396,7 @@ class ServicePageService
             $imagePath = $this->storeAvatarIfUploaded($feature['preview_image'] ?? null, $storagePath);
 
             ServicePageSolutionFeature::create(array_merge($feature, [
-                'feature_key' => $feature['feature_key'] ?? "random" . $index,
+                'feature_key' => $feature['feature_key'] ?? 'random'.$index,
                 'solution_section_id' => $solutionSection->id,
                 'preview_image' => $imagePath ?? ($feature['preview_image'] ?? null),
                 'order' => $feature['order'] ?? $index,
@@ -416,7 +421,7 @@ class ServicePageService
 
                     // 1) Delete removed features
                     foreach ($existing as $id => $model) {
-                        if (!in_array($id, $incomingIds)) {
+                        if (! in_array($id, $incomingIds)) {
                             if ($model->preview_image) {
                                 $this->imageService->deleteOldImage($model, $storagePath);
                             }
@@ -426,7 +431,7 @@ class ServicePageService
 
                     // 2) Update existing or create new
                     foreach ($features as $index => $feature) {
-                        if (!empty($feature['id']) && $existing->has($feature['id'])) {
+                        if (! empty($feature['id']) && $existing->has($feature['id'])) {
                             // Update existing
                             $model = $existing->get($feature['id']);
                             $imageInput = $feature['preview_image'] ?? null;
@@ -451,7 +456,7 @@ class ServicePageService
                                 'solution_section_id' => $servicePage->solutionSection->id,
                                 'preview_image' => $imagePath ?? ($feature['preview_image'] ?? null),
                                 'order' => $feature['order'] ?? $index,
-                                'feature_key' => $feature['feature_key'] ?? "random" . $index,
+                                'feature_key' => $feature['feature_key'] ?? 'random'.$index,
                             ]));
                         }
                     }
@@ -467,8 +472,6 @@ class ServicePageService
     // GALLERY SECTION
     // =========================================================================
 
-
-
     protected function updateGallerySection(ServicePage $servicePage, array $deletedImages, $newImages, ?array $galleryFiles = null): void
     {
         if (is_string($deletedImages)) {
@@ -480,7 +483,7 @@ class ServicePageService
         }
 
         // Ensure newImages is an array
-        if (!is_array($newImages)) {
+        if (! is_array($newImages)) {
             $newImages = [];
         }
 
@@ -494,7 +497,7 @@ class ServicePageService
             // Delete old image file
             if ($old_image) {
                 $old_image_name = basename(parse_url($old_image, PHP_URL_PATH));
-                $file_path = public_path($storagePath . '/' . $old_image_name);
+                $file_path = public_path($storagePath.'/'.$old_image_name);
 
                 if (File::exists($file_path)) {
                     File::delete($file_path);
@@ -510,8 +513,9 @@ class ServicePageService
         // 2. Process new/updated images
         foreach ($newImages as $index => $image) {
             // Ensure image is an array
-            if (!is_array($image)) {
+            if (! is_array($image)) {
                 Log::warning('Skipping non-array gallery image', ['index' => $index, 'value' => $image]);
+
                 continue;
             }
 
@@ -521,7 +525,7 @@ class ServicePageService
 
             // Check for file in the image array first, then in separate galleryFiles array
             $file = $image['file'] ?? null;
-            if (!$file && $galleryFiles && isset($galleryFiles[$index])) {
+            if (! $file && $galleryFiles && isset($galleryFiles[$index])) {
                 $file = $galleryFiles[$index];
             }
 
@@ -548,7 +552,7 @@ class ServicePageService
                     $oldPath = $galleryImage->path;
                     if ($oldPath) {
                         $oldName = basename(parse_url($oldPath, PHP_URL_PATH));
-                        $oldFilePath = public_path($storagePath . '/' . $oldName);
+                        $oldFilePath = public_path($storagePath.'/'.$oldName);
                         if (File::exists($oldFilePath)) {
                             File::delete($oldFilePath);
                         }
@@ -557,10 +561,10 @@ class ServicePageService
                     // Upload new file
                     $originalName = pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME);
                     $extension = $file->getClientOriginalExtension();
-                    $filename = $originalName . '_' . uniqid() . '.' . $extension;
+                    $filename = $originalName.'_'.uniqid().'.'.$extension;
                     $file->move(public_path($storagePath), $filename);
 
-                    $updateData['path'] = url('/') . '/' . $storagePath . '/' . $filename;
+                    $updateData['path'] = url('/').'/'.$storagePath.'/'.$filename;
                 }
 
                 $galleryImage->update($updateData);
@@ -570,17 +574,17 @@ class ServicePageService
                 if ($file instanceof \Illuminate\Http\UploadedFile) {
                     $originalName = pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME);
                     $extension = $file->getClientOriginalExtension();
-                    $filename = $originalName . '_' . uniqid() . '.' . $extension;
+                    $filename = $originalName.'_'.uniqid().'.'.$extension;
 
                     $file->move(public_path($storagePath), $filename);
-                    $fullImagePath = url('/') . '/' . $storagePath . '/' . $filename;
+                    $fullImagePath = url('/').'/'.$storagePath.'/'.$filename;
 
                     $newImage = ServicePageGalleryImage::create([
                         'service_page_id' => $servicePage->id,
                         'order' => $order,
                         'path' => $fullImagePath,
-                        'alt_en' => $image['alt_en'] ?? "",
-                        'alt_ar' => $image['alt_ar'] ?? "",
+                        'alt_en' => $image['alt_en'] ?? '',
+                        'alt_ar' => $image['alt_ar'] ?? '',
                     ]);
                     Log::info('Created new gallery image', ['id' => $newImage->id, 'path' => $fullImagePath]);
                 } else {
@@ -589,7 +593,6 @@ class ServicePageService
             }
         }
     }
-
 
     // =========================================================================
     // STATS
@@ -629,11 +632,11 @@ class ServicePageService
                 PATHINFO_FILENAME
             );
             $extension = $avatar->getClientOriginalExtension();
-            $filename = $originalName . '_' . uniqid() . '.' . $extension;
+            $filename = $originalName.'_'.uniqid().'.'.$extension;
 
             $avatar->move(public_path($storagePath), $filename);
 
-            return url('/') . '/' . $storagePath . '/' . $filename;
+            return url('/').'/'.$storagePath.'/'.$filename;
         }
 
         // If it's a string (URL) or null, return as-is (caller decides whether to set)
@@ -670,7 +673,7 @@ class ServicePageService
 
             // 1) Delete testimonials that were removed in the incoming payload
             foreach ($existing as $id => $model) {
-                if (!in_array($id, $incomingIds)) {
+                if (! in_array($id, $incomingIds)) {
                     // delete stored avatar if any (safe-guard: only delete local images via your imageService)
                     if ($model->avatar) {
                         $this->imageService->deleteOldImage($model, $storagePath);
@@ -682,7 +685,7 @@ class ServicePageService
             // 2) Update existing or create new
             foreach ($testimonials as $index => $testimonial) {
                 // Update path for avatar if a file is uploaded. The helper deletes old image when replacing with file.
-                if (!empty($testimonial['id']) && $existing->has($testimonial['id'])) {
+                if (! empty($testimonial['id']) && $existing->has($testimonial['id'])) {
                     // update existing
                     $model = $existing->get($testimonial['id']);
 
@@ -720,7 +723,9 @@ class ServicePageService
 
     protected function createCtaSection(ServicePage $servicePage, ?array $data): void
     {
-        if (!$data) return;
+        if (! $data) {
+            return;
+        }
 
         ServicePageCtaSection::create(array_merge($data, [
             'service_page_id' => $servicePage->id,
@@ -772,9 +777,10 @@ class ServicePageService
             $title = json_decode($title, true) ?? [];
         }
 
-        if (!$form) {
+        if (! $form) {
             // Create if not exists
             $this->createServiceForm($servicePage, $formData);
+
             return;
         }
 
@@ -794,7 +800,7 @@ class ServicePageService
 
         foreach ($incomingFields as $index => $fieldData) {
             // Frontend sends "name" for key.
-            $key = $fieldData['name'] ?? 'field_' . $index;
+            $key = $fieldData['name'] ?? 'field_'.$index;
             $incomingKeys[] = $key;
 
             if ($existingFields->has($key)) {
@@ -809,7 +815,7 @@ class ServicePageService
 
         // Delete removed fields
         foreach ($existingFields as $key => $field) {
-            if (!in_array($key, $incomingKeys)) {
+            if (! in_array($key, $incomingKeys)) {
                 $field->delete();
             }
         }
@@ -843,13 +849,19 @@ class ServicePageService
         $backendType = $typeMap[$frontendType] ?? $frontendType;
 
         $labels = $data['label'] ?? [];
-        if (is_string($labels)) $labels = json_decode($labels, true) ?? [];
+        if (is_string($labels)) {
+            $labels = json_decode($labels, true) ?? [];
+        }
 
         $placeholders = $data['placeholder'] ?? [];
-        if (is_string($placeholders)) $placeholders = json_decode($placeholders, true) ?? [];
+        if (is_string($placeholders)) {
+            $placeholders = json_decode($placeholders, true) ?? [];
+        }
 
         $options = $data['options'] ?? [];
-        if (is_string($options)) $options = json_decode($options, true) ?? [];
+        if (is_string($options)) {
+            $options = json_decode($options, true) ?? [];
+        }
 
         // Build validation rules if needed
         $validationRules = [];
@@ -863,7 +875,7 @@ class ServicePageService
 
         return [
             'service_form_id' => $formId,
-            'field_key' => $data['name'] ?? 'field_' . uniqid(),
+            'field_key' => $data['name'] ?? 'field_'.uniqid(),
             'field_type' => $backendType,
             'label_ar' => $labels['ar'] ?? '',
             'label_en' => $labels['en'] ?? '',
@@ -877,7 +889,7 @@ class ServicePageService
                 'rows' => $data['rows'] ?? null,
                 'accept' => $data['accept'] ?? null,
             ],
-            'validation_rules' => !empty($validationRules) ? $validationRules : null,
+            'validation_rules' => ! empty($validationRules) ? $validationRules : null,
         ];
     }
 }

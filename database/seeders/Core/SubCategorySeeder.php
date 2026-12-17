@@ -2,11 +2,14 @@
 
 namespace Database\Seeders\Core;
 
+use Database\Seeders\Concerns\PicksSeedImage;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
 class SubCategorySeeder extends Seeder
 {
+    use PicksSeedImage;
+
     /**
      * Run the database seeds.
      */
@@ -16,7 +19,6 @@ class SubCategorySeeder extends Seeder
         DB::table('sub_categories')->truncate();
 
         $categoriesIds = DB::table('categories')->pluck('id')->toArray();
-
 
         $urlimage = env('BACK_END_URL');
         $path = 'images/subcategories';
@@ -49,11 +51,10 @@ class SubCategorySeeder extends Seeder
             ['title_ar' => 'التحليل السياسي', 'title_en' => 'Political Analysis', 'icon_name' => 'FaBalanceScale'],
         ];
 
-
         foreach ($categories as $cat) {
-            $imageuser = $imagesarray[array_rand($imagesarray)];
-            $imageurl = $urlimage . '/' . $path . '/' . $imageuser;
-            $bgColor = '#' . strtoupper(dechex(rand(0x000000, 0xFFFFFF)));
+            $imageuser = $this->randomImageName($imagesarray);
+            $imageurl = $urlimage.'/'.$path.'/'.$imageuser;
+            $bgColor = '#'.strtoupper(dechex(rand(0x000000, 0xFFFFFF)));
 
             DB::table('sub_categories')->insert([
                 'title_ar' => $cat['title_ar'],

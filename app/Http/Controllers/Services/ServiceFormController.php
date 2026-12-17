@@ -3,12 +3,11 @@
 namespace App\Http\Controllers\Services;
 
 use App\Http\Controllers\Controller;
-
 use App\Http\Requests\Services\StoreServiceFormRequest;
 use App\Http\Requests\Services\UpdateServiceFormRequest;
-use App\Support\Http\ApiResponse;
 use App\Models\ServiceForm;
 use App\Models\ServicePage;
+use App\Support\Http\ApiResponse;
 use Exception;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -23,6 +22,7 @@ class ServiceFormController extends Controller
     private function getLocale(Request $request): string
     {
         $locale = $request->header('Accept-Language', 'en');
+
         return in_array($locale, ['ar', 'en']) ? $locale : 'en';
     }
 
@@ -153,7 +153,7 @@ class ServiceFormController extends Controller
     public function toggleActive(ServiceForm $serviceForm): JsonResponse
     {
         try {
-            $serviceForm->update(['is_active' => !$serviceForm->is_active]);
+            $serviceForm->update(['is_active' => ! $serviceForm->is_active]);
 
             return $this->successResponse(
                 $serviceForm->fresh(),
@@ -179,7 +179,7 @@ class ServiceFormController extends Controller
                 ->where('status', 'active')
                 ->first();
 
-            if (!$servicePage) {
+            if (! $servicePage) {
                 return $this->notFoundResponse('Service not found');
             }
 
@@ -188,7 +188,7 @@ class ServiceFormController extends Controller
                 ->with('fields')
                 ->first();
 
-            if (!$form) {
+            if (! $form) {
                 return $this->successResponse([
                     'has_form' => false,
                     'form' => null,

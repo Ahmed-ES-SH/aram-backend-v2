@@ -10,7 +10,7 @@ class VariableData extends Model
     {
         $dynamic = [];
         for ($i = 1; $i <= 30; $i++) {
-            $dynamic[] = 'column_' . $i;
+            $dynamic[] = 'column_'.$i;
         }
 
         return array_merge(parent::getFillable(), $dynamic);

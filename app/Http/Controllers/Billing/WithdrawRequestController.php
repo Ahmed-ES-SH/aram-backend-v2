@@ -3,19 +3,17 @@
 namespace App\Http\Controllers\Billing;
 
 use App\Http\Controllers\Controller;
-
-use App\Support\Http\ApiResponse;
 use App\Models\Organization;
 use App\Models\Transaction;
 use App\Models\User;
 use App\Models\WithdrawRequest;
+use App\Support\Http\ApiResponse;
 use Exception;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class WithdrawRequestController extends Controller
 {
-
     use ApiResponse;
 
     public function index(Request $request)
@@ -43,18 +41,17 @@ class WithdrawRequestController extends Controller
             $request->validate([
                 'user_id' => 'required|integer',
                 'type' => 'required|in:user,organization',
-                'amount'  => 'required|numeric|min:1',
-                'bank_number'  => 'required|',
-                'method'  => 'required|string', // e.g., bank, paypal, etc.
+                'amount' => 'required|numeric|min:1',
+                'bank_number' => 'required|',
+                'method' => 'required|string', // e.g., bank, paypal, etc.
                 'details' => 'nullable',
             ]);
 
-            $user = $request->type == 'user' ?  User::findOrFail($request->user_id) : Organization::findOrFail($request->user_id);
-
+            $user = $request->type == 'user' ? User::findOrFail($request->user_id) : Organization::findOrFail($request->user_id);
 
             $wallet = $user->wallet;
 
-            if (!$wallet || $wallet->available_balance < $request->amount) {
+            if (! $wallet || $wallet->available_balance < $request->amount) {
                 return response()->json(['message' => 'Insufficient balance'], 422);
             }
 
@@ -67,32 +64,32 @@ class WithdrawRequestController extends Controller
                 $withdrawRequest = WithdrawRequest::create([
                     'user_id' => $user->id,
                     'account_type' => $user->account_type,
-                    'amount'  => $request->amount,
+                    'amount' => $request->amount,
                     'bank_number' => $request->bank_number,
-                    'status'  => 'pending',
-                    'meta'    => [
-                        'method'  => $request->method,
+                    'status' => 'pending',
+                    'meta' => [
+                        'method' => $request->method,
                         'details' => $request->details ?? [],
                     ],
                 ]);
 
                 // Then create transaction linked to the withdraw request
-                $transaction =   Transaction::create([
-                    'user_id'     => $user->id,
-                    'account_type'     => $user->account_type,
-                    'type'        => 'withdrawal',
-                    'direction'   => 'out',
-                    'amount'      => $request->amount,
-                    'status'      => 'pending',
-                    'note'        => 'Withdrawal request',
+                $transaction = Transaction::create([
+                    'user_id' => $user->id,
+                    'account_type' => $user->account_type,
+                    'type' => 'withdrawal',
+                    'direction' => 'out',
+                    'amount' => $request->amount,
+                    'status' => 'pending',
+                    'note' => 'Withdrawal request',
                     'source_type' => 'withdraw_requests',
-                    'source_id'   => $withdrawRequest->id,
-                    'created_at' => now()
+                    'source_id' => $withdrawRequest->id,
+                    'created_at' => now(),
                 ]);
 
                 $data = [
-                    'transaction' =>  $transaction,
-                    'withdrawRequest' => $withdrawRequest
+                    'transaction' => $transaction,
+                    'withdrawRequest' => $withdrawRequest,
                 ];
             });
 
@@ -102,15 +99,12 @@ class WithdrawRequestController extends Controller
         }
     }
 
-
-
     public function show($id)
     {
         $withdrawRequest = WithdrawRequest::with('user')->findOrFail($id);
 
         return response()->json($withdrawRequest);
     }
-
 
     public function approve($id)
     {
@@ -135,7 +129,6 @@ class WithdrawRequestController extends Controller
         return response()->json(['message' => 'Withdrawal request approved successfully.']);
     }
 
-
     public function reject(Request $request, $id)
     {
         $withdraw = WithdrawRequest::findOrFail($id);
@@ -147,7 +140,7 @@ class WithdrawRequestController extends Controller
         DB::transaction(function () use ($withdraw, $request) {
             $withdraw->update([
                 'status' => 'rejected',
-                'note'   => $request->note,
+                'note' => $request->note,
             ]);
 
             // Return money to wallet

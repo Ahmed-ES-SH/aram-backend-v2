@@ -3,21 +3,17 @@
 namespace App\Http\Controllers\Marketing;
 
 use App\Http\Controllers\Controller;
-
 use App\Http\Requests\Marketing\StorePromoterRequest;
-use App\Support\Http\ApiResponse;
 use App\Models\Organization;
 use App\Models\Promoter;
 use App\Models\User;
+use App\Support\Http\ApiResponse;
 use Exception;
 use Illuminate\Http\Request;
 
-
 class PromoterController extends Controller
 {
-
     use ApiResponse;
-
 
     public function index()
     {
@@ -36,12 +32,11 @@ class PromoterController extends Controller
         }
     }
 
-
     public function searchForPromoters(Request $request)
     {
         try {
             $validatedData = $request->validate([
-                'query' => 'required|string|max:255'
+                'query' => 'required|string|max:255',
             ]);
             $query = $validatedData['query'];
 
@@ -59,8 +54,6 @@ class PromoterController extends Controller
         }
     }
 
-
-
     public function addPromoter(StorePromoterRequest $request)
     {
         try {
@@ -75,7 +68,7 @@ class PromoterController extends Controller
             // Prevent duplicate
             if ($promotable->promoter) {
                 return response()->json([
-                    'message' => 'This account already has a promoter profile.'
+                    'message' => 'This account already has a promoter profile.',
                 ], 409);
             }
 
@@ -96,13 +89,12 @@ class PromoterController extends Controller
         }
     }
 
-
     public function getPromoter($id, Request $request)
     {
         try {
             $request->validate([
                 'activities' => 'nullable|boolean',
-                'type' => 'required|in:user,organization'
+                'type' => 'required|in:user,organization',
             ]);
 
             // ===============================
@@ -128,19 +120,17 @@ class PromoterController extends Controller
 
                 return $this->successResponse([
                     'promoter' => $promoter,
-                    'activities' => $activities
+                    'activities' => $activities,
                 ], 200);
             }
 
             return $this->successResponse([
-                'promoter' => $promoter
+                'promoter' => $promoter,
             ], 200);
         } catch (Exception $e) {
             return $this->errorResponse($e->getMessage(), 500);
         }
     }
-
-
 
     /**
      * Disable a promoter without deleting it.
@@ -186,17 +176,16 @@ class PromoterController extends Controller
         }
     }
 
-
     public function checkPromoterCode(Request $request)
     {
         try {
             $request->validate([
-                'ref_code' => 'required|exists:promoters,referral_code'
+                'ref_code' => 'required|exists:promoters,referral_code',
             ]);
 
             $promoter = Promoter::where('referral_code', $request->ref_code)->first();
 
-            if (!$promoter) {
+            if (! $promoter) {
                 return $this->errorResponse('Promoter not found.', 404);
             }
 

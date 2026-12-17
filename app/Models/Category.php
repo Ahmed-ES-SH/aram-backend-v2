@@ -6,7 +6,6 @@ use Illuminate\Database\Eloquent\Model;
 
 class Category extends Model
 {
-
     protected $fillable = [
         'title_en',
         'title_ar',
@@ -15,7 +14,6 @@ class Category extends Model
         'is_active',
         'image',
     ];
-
 
     public function sub_categories()
     {

@@ -3,15 +3,13 @@
 namespace App\Http\Controllers\Messaging;
 
 use App\Http\Controllers\Controller;
-
 use App\Http\Requests\Messaging\StoreContactMessageRequest;
-use App\Support\Http\ApiResponse;
 use App\Models\ContactMessage;
+use App\Support\Http\ApiResponse;
 use Illuminate\Http\Request;
 
 class ContactMessageController extends Controller
 {
-
     use ApiResponse;
 
     public function index()
@@ -21,13 +19,12 @@ class ContactMessageController extends Controller
             if ($Messages->isEmpty()) {
                 return $this->noContentResponse();
             }
+
             return $this->paginationResponse($Messages, 200);
         } catch (\Exception $e) {
             return $this->errorResponse($e->getMessage(), 500);
         }
     }
-
-
 
     /**
      * Store a newly created resource in storage.
@@ -36,9 +33,10 @@ class ContactMessageController extends Controller
     {
         try {
             $data = $request->validated();
-            $message = new ContactMessage();
+            $message = new ContactMessage;
             $message->fill($data);
             $message->save();
+
             return $this->successResponse($message, 201);
         } catch (\Exception $e) {
             return $this->errorResponse($e->getMessage(), 500);
@@ -52,13 +50,12 @@ class ContactMessageController extends Controller
     {
         try {
             $message = ContactMessage::findOrFail($id);
+
             return $this->successResponse($message, 200);
         } catch (\Exception $e) {
             return $this->errorResponse($e->getMessage(), 500);
         }
     }
-
-
 
     /**
      * Update the specified resource in storage.
@@ -70,7 +67,8 @@ class ContactMessageController extends Controller
             if ($request->has('status')) {
                 $message->status = $request->status;
                 $message->save();
-                return $this->successResponse($message,  200);
+
+                return $this->successResponse($message, 200);
             }
         } catch (\Exception $e) {
             return $this->errorResponse($e->getMessage(), 500);
@@ -85,6 +83,7 @@ class ContactMessageController extends Controller
         try {
             $message = ContactMessage::findOrFail($id);
             $message->delete();
+
             return $this->successResponse($message, 200);
         } catch (\Exception $e) {
             return $this->errorResponse($e->getMessage(), 500);

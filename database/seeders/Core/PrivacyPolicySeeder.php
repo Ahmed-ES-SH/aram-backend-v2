@@ -3,7 +3,6 @@
 namespace Database\Seeders\Core;
 
 use App\Models\PrivacyPolicy;
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 
 class PrivacyPolicySeeder extends Seeder

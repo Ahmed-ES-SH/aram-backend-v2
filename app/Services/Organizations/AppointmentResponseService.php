@@ -2,17 +2,16 @@
 
 namespace App\Services\Organizations;
 
-use App\Services\Messaging\NotificationService;
-
-use App\Support\Http\ApiResponse;
 use App\Models\Appointment;
 use App\Models\Organization;
 use App\Models\User;
+use App\Services\Messaging\NotificationService;
+use App\Support\Http\ApiResponse;
+use Exception;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Validator;
-use Exception;
 
 class AppointmentResponseService
 {
@@ -28,9 +27,7 @@ class AppointmentResponseService
     /**
      * Respond to a user appointment request by the organization.
      *
-     * @param Appointment $appointment
-     * @param array $data ['status' => 'accepted'|'rejected', 'organization_notes' => optional string]
-     * @param Organization $organization
+     * @param  array  $data  ['status' => 'accepted'|'rejected', 'organization_notes' => optional string]
      * @return array
      */
     public function respondToAppointment(Appointment $appointment, array $data, Organization $organization)
@@ -91,7 +88,7 @@ class AppointmentResponseService
                 // 4.2 Send internal notification to user
                 $user = User::find($appointment->user_id);
 
-                if (!$user) {
+                if (! $user) {
                     Log::error("User not found for appointment ID: {$appointment->id}");
                 } else {
                     Log::info("User found for appointment ID: {$appointment->id}. Email: {$user->email}");
@@ -103,8 +100,8 @@ class AppointmentResponseService
                     'recipient_type' => 'user',
                     'recipient_id' => $user->id,
                     'content' => $validated['status'] === 'confirmed'
-                        ? ($organization->accaptable_message ?? "تم قبول الحجز الخاص بك.")
-                        : ($organization->unaccaptable_message ?? "تم رفض الحجز الخاص بك."),
+                        ? ($organization->accaptable_message ?? 'تم قبول الحجز الخاص بك.')
+                        : ($organization->unaccaptable_message ?? 'تم رفض الحجز الخاص بك.'),
                 ];
 
                 $this->notificationService->sendNotification($notificationData, $organization);
@@ -127,7 +124,7 @@ class AppointmentResponseService
                         });
                         Log::info("Mail::send executed successfully for {$user->email}");
                     } catch (Exception $e) {
-                        Log::error('Email sending failed (Appointment Response): ' . $e->getMessage());
+                        Log::error('Email sending failed (Appointment Response): '.$e->getMessage());
                         Log::error($e->getTraceAsString());
                     }
                 } else {
@@ -140,7 +137,7 @@ class AppointmentResponseService
                 ];
             });
         } catch (Exception $e) {
-            Log::error('Appointment response failed: ' . $e->getMessage());
+            Log::error('Appointment response failed: '.$e->getMessage());
 
             return [
                 'success' => false,

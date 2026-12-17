@@ -3,26 +3,19 @@
 namespace App\Http\Controllers\Organizations;
 
 use App\Http\Controllers\Controller;
-
+use App\Models\Appointment;
+use App\Models\Organization;
 use App\Services\Organizations\AppointmentResponseService;
 use App\Services\Organizations\AppointmentService;
 use App\Services\Organizations\CancelAppointmentService;
 use App\Support\Http\ApiResponse;
-use App\Models\Appointment;
-use App\Models\Organization;
-use App\Models\User;
 use Carbon\Carbon;
 use Exception;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Validator;
 
 class AppointmentController extends Controller
 {
-
     use ApiResponse;
-
-
-
 
     // available times for users to show the times he can selected
     public function getAvailableTimes(Request $request, Organization $organization)
@@ -34,10 +27,10 @@ class AppointmentController extends Controller
             $openAt = $organization->open_at;
             $closeAt = $organization->close_at;
 
-            if (!$openAt || !$closeAt) {
+            if (! $openAt || ! $closeAt) {
                 return $this->errorResponse([
                     'ar' => 'لم يتم تحديد ساعات العمل لهذا المركز.',
-                    'en' => 'Working hours are not set for this organization.'
+                    'en' => 'Working hours are not set for this organization.',
                 ], 400);
             }
 
@@ -58,10 +51,10 @@ class AppointmentController extends Controller
 
                 // check if the slot overlaps with any existing appointment
                 $isBooked = $bookedAppointments->contains(function ($appointment) use ($slotStart, $slotEnd) {
-                    return !($slotEnd <= $appointment->start_time || $slotStart >= $appointment->end_time);
+                    return ! ($slotEnd <= $appointment->start_time || $slotStart >= $appointment->end_time);
                 });
 
-                if (!$isBooked) {
+                if (! $isBooked) {
                     $available[] = $slotStart->format('H:i');
                 }
 
@@ -70,7 +63,7 @@ class AppointmentController extends Controller
 
             $data = [
                 'date' => $date,
-                'available_times' => $available
+                'available_times' => $available,
             ];
 
             return $this->successResponse($data, 200);
@@ -78,7 +71,6 @@ class AppointmentController extends Controller
             return $this->errorResponse($e->getMessage(), 500);
         }
     }
-
 
     public function getAllTimes(Request $request, Organization $organization)
     {
@@ -89,15 +81,15 @@ class AppointmentController extends Controller
             $openAt = $organization->open_at;
             $closeAt = $organization->close_at;
 
-            if (!$openAt || !$closeAt) {
+            if (! $openAt || ! $closeAt) {
                 return $this->errorResponse([
                     'ar' => 'لم يتم تحديد ساعات العمل لهذا المركز.',
-                    'en' => 'Working hours are not set for this organization.'
+                    'en' => 'Working hours are not set for this organization.',
                 ], 400);
             }
 
             $start = Carbon::parse("$date $openAt");
-            $end   = Carbon::parse("$date $closeAt");
+            $end = Carbon::parse("$date $closeAt");
 
             // جلب المواعيد التي قد تتداخل مع نافذة العمل
             $bookedAppointments = Appointment::where('organization_id', $organization->id)
@@ -136,7 +128,9 @@ class AppointmentController extends Controller
                 $slotStart = $current->copy();
                 $slotEnd = $current->copy()->addMinutes($interval);
 
-                if ($slotStart >= $end) break;
+                if ($slotStart >= $end) {
+                    break;
+                }
 
                 if ($slotEnd > $end) {
                     $slotEnd = $end->copy();
@@ -157,14 +151,12 @@ class AppointmentController extends Controller
 
             return $this->successResponse([
                 'date' => $date,
-                'all_times' => $all
+                'all_times' => $all,
             ], 200);
         } catch (Exception $e) {
             return $this->errorResponse($e->getMessage(), 500);
         }
     }
-
-
 
     public function getAllAppointments(Request $request, Organization $organization)
     {
@@ -172,7 +164,7 @@ class AppointmentController extends Controller
             // التحقق من أن المركز (organization) تم تحديده
             $organizationId = $organization->id;
 
-            if (!$organizationId) {
+            if (! $organizationId) {
                 return $this->errorResponse('organization_id is required', 400);
             }
 
@@ -209,23 +201,22 @@ class AppointmentController extends Controller
         }
     }
 
-
     public function index(Request $request, string $type, int $id)
     {
         try {
             // Validate type
-            if (!in_array($type, ['user', 'organization'])) {
+            if (! in_array($type, ['user', 'organization'])) {
                 return $this->errorResponse([
                     'ar' => 'النوع غير صالح، يجب أن يكون user أو organization.',
-                    'en' => 'Invalid type, must be user or organization.'
+                    'en' => 'Invalid type, must be user or organization.',
                 ], 400);
             }
 
             // Base query
             $query = Appointment::query()
                 ->with(['user:id,name,image,email', 'organization:id,title,logo,email'])
-                ->when($type === 'user', fn($q) => $q->where('user_id', $id))
-                ->when($type === 'organization', fn($q) => $q->where('organization_id', $id));
+                ->when($type === 'user', fn ($q) => $q->where('user_id', $id))
+                ->when($type === 'organization', fn ($q) => $q->where('organization_id', $id));
 
             // Optional filters
             if ($request->has('status')) {
@@ -248,20 +239,19 @@ class AppointmentController extends Controller
         }
     }
 
-
     public function store(Request $request, Organization $organization, AppointmentService $appointmentService)
     {
         try {
             $result = $appointmentService->create($request->all(), $organization);
 
-            if (!$result['success']) {
+            if (! $result['success']) {
                 return $this->errorResponse($result['errors'], $result['code']);
             }
 
             return $this->successResponse([
                 'ar' => 'تم إرسال طلب الحجز بنجاح.',
                 'en' => 'Booking request sent successfully.',
-                'appointment' => $result['appointment']
+                'appointment' => $result['appointment'],
             ], 201);
         } catch (Exception $e) {
             return $this->errorResponse($e->getMessage(), 500);
@@ -272,7 +262,7 @@ class AppointmentController extends Controller
     {
         try {
             // التحقق من وجود المواعيد في الطلب
-            if (!$request->has('appointments')) {
+            if (! $request->has('appointments')) {
                 return $this->errorResponse('No appointments provided', 400);
             }
 
@@ -316,8 +306,8 @@ class AppointmentController extends Controller
                     'price' => null,
                     'is_paid' => 0,
                     'status' => 'cancelled_by_org',
-                    'user_notes' => "تم التعليق من قبل المركز نفسة .",
-                    'organization_notes' => "تم التعليق من قبل المركز نفسة .",
+                    'user_notes' => 'تم التعليق من قبل المركز نفسة .',
+                    'organization_notes' => 'تم التعليق من قبل المركز نفسة .',
                     'confirmed_at' => null,
                     'rejected_at' => null,
                     'cancelled_at' => null,
@@ -343,13 +333,11 @@ class AppointmentController extends Controller
         }
     }
 
-
-
     public function respond(Request $request, Organization $organization, Appointment $appointment, AppointmentResponseService $service)
     {
         $result = $service->respondToAppointment($appointment, $request->all(), $organization);
 
-        if (!$result['success']) {
+        if (! $result['success']) {
             return $this->errorResponse($result['errors'], $result['code']);
         }
 
@@ -373,8 +361,6 @@ class AppointmentController extends Controller
         return $this->errorResponse($result['message'], 403);
     }
 
-
-
     public function destroy(Request $request)
     {
         try {
@@ -395,7 +381,7 @@ class AppointmentController extends Controller
             if (! $isAuthorized) {
                 return $this->errorResponse([
                     'ar' => 'غير مصرح لك بحذف هذا الموعد.',
-                    'en' => 'You are not authorized to delete this appointment.'
+                    'en' => 'You are not authorized to delete this appointment.',
                 ], 403);
             }
 
@@ -403,7 +389,7 @@ class AppointmentController extends Controller
             if (in_array($appointment->status, ['pending', 'confirmed'])) {
                 return $this->errorResponse([
                     'ar' => 'لا يمكن حذف المواعيد النشطة، قم بإلغائها أولاً.',
-                    'en' => 'You cannot delete active appointments. Please cancel them first.'
+                    'en' => 'You cannot delete active appointments. Please cancel them first.',
                 ], 400);
             }
 
@@ -413,7 +399,7 @@ class AppointmentController extends Controller
             return $this->successResponse([
                 'ar' => 'تم حذف الموعد بنجاح.',
                 'en' => 'The appointment was deleted successfully.',
-                'appointment_id' => $appointment->id
+                'appointment_id' => $appointment->id,
             ], 200);
         } catch (Exception $e) {
 

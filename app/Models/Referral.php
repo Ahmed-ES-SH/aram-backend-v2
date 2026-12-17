@@ -19,7 +19,6 @@ class Referral extends Model
         return $this->belongsTo(Promoter::class, 'promoter_id');
     }
 
-
     public function referred_user()
     {
         return $this->belongsTo(User::class, 'referred_user_id');

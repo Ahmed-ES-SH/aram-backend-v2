@@ -64,20 +64,16 @@ class PromoterController extends Controller
                 ? User::class
                 : Organization::class;
 
-            $promotable = $modelClass::findOrFail($data['promoter_id']);
+            $modelClass::findOrFail($data['promoter_id']);
 
-            // Prevent duplicate
-            if ($promotable->promoter) {
+            // promoters.promoter_id is unique across both account types.
+            if (Promoter::where('promoter_id', $data['promoter_id'])->exists()) {
                 return response()->json([
                     'message' => 'This account already has a promoter profile.',
                 ], 409);
             }
 
-            $promoter = $promotable->promoter()->create([
-                'referral_code' => $data['referral_code'],
-                'discount_percentage' => $data['discount_percentage'],
-                'status' => $data['status'],
-            ]);
+            $promoter = Promoter::create($data);
 
             $data = [
                 'message' => 'Promoter added successfully.',

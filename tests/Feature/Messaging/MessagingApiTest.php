@@ -19,6 +19,10 @@ function messagingAdmin(): Tests\TestCase
 it('sends, lists and marks notifications as read', function () {
     $this->mock(Pusher::class)->shouldReceive('trigger');
     [$sender, $recipient] = User::factory()->count(2)->create();
+    Conversation::create([
+        'participant_one_type' => User::class, 'participant_one_id' => $sender->id,
+        'participant_two_type' => User::class, 'participant_two_id' => $recipient->id,
+    ]);
 
     actingAsAccount($sender)->postJson('/api/notifications', [
         'recipient_type' => 'user', 'recipient_id' => $recipient->id, 'content' => 'Hello',

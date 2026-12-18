@@ -25,7 +25,7 @@ class NotificationService
 
             // إرسال الإشعار عبر Pusher
             $this->pusher->trigger(
-                'notifications.'.$data['recipient_type'].'.'.$data['recipient_id'],
+                'private-notifications.'.$data['recipient_type'].'.'.$data['recipient_id'],
                 'NotificationSent',
                 [
                     'content' => $data['content'],
@@ -72,7 +72,7 @@ class NotificationService
 
                 // 2️⃣ إطلاق الإشعار عبر Pusher بنفس القناة
                 $this->pusher->trigger(
-                    'notifications.'.$type.'.'.$userId,
+                    'private-notifications.'.$type.'.'.$userId,
                     'NotificationSent',
                     [
                         'content' => $notification->content,

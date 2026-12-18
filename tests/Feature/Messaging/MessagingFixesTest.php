@@ -55,8 +55,8 @@ it('sends to the other participant and skips the unread push while they have the
     [$one, $two, $stranger] = User::factory()->count(3)->create();
     $conversation = chatBetween($one, $two);
     $pusher = $this->mock(Pusher::class);
-    $pusher->shouldReceive('trigger')->once()->withArgs(fn ($channel) => $channel === "conversation.{$conversation->id}");
-    $pusher->shouldNotReceive('trigger')->withArgs(fn ($channel) => str_starts_with($channel, 'user.'));
+    $pusher->shouldReceive('trigger')->once()->withArgs(fn ($channel) => $channel === "private-conversation.{$conversation->id}");
+    $pusher->shouldNotReceive('trigger')->withArgs(fn ($channel) => str_starts_with($channel, 'private-account.'));
 
     actingAsAccount($two)->postJson('/api/active-conversation', ['conversation_id' => $conversation->id])->assertOk();
     actingAsAccount($one)->postJson('/api/send-message', [

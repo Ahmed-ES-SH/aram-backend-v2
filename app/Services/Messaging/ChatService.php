@@ -39,7 +39,7 @@ class ChatService
 
             // ✅ إرسال الرسالة عبر Pusher
             $this->pusher->trigger(
-                'conversation.'.$message->conversation_id,
+                'private-conversation.'.$message->conversation_id,
                 'MessageSent',
                 [
                     'id' => $message->id,
@@ -69,7 +69,7 @@ class ChatService
 
                 // ✅ إرسال إشعار للمستقبل لتحديث العداد
                 $this->pusher->trigger(
-                    'user.'.$receiverId,
+                    'private-account.'.$message->receiver_type.'.'.$receiverId,
                     'UnreadMessageUpdated',
                     [
                         'conversation_id' => $message->conversation_id,

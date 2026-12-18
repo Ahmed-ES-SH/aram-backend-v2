@@ -55,4 +55,9 @@ return [
         'header' => env('ISMARTSMS_HEADER'),
     ],
 
+    // Shared key that internal services send in the x-api-key header to POST /api/internal/send-sms.
+    'internal_sms' => [
+        'key' => env('SMS_API_KEY'),
+    ],
+
 ];

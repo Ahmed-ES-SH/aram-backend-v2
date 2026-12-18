@@ -4,6 +4,7 @@ use App\Http\Controllers\Messaging\ContactMessageController;
 use App\Http\Controllers\Messaging\ConversationController;
 use App\Http\Controllers\Messaging\MessageController;
 use App\Http\Controllers\Messaging\NotificationController;
+use App\Http\Controllers\Messaging\PusherAuthController;
 use App\Http\Controllers\Messaging\SMSController;
 use App\Http\Middleware\DeprecatedRoute;
 use Illuminate\Support\Facades\Route;
@@ -16,6 +17,9 @@ Route::post('/internal/send-sms', [SMSController::class, 'send'])->middleware('c
 Route::post('/contact-messages', [ContactMessageController::class, 'store'])->name('contact-messages.store');
 
 Route::middleware('auth:sanctum')->group(function () {
+    // Pusher's client library signs private-channel subscriptions here.
+    Route::post('/pusher/auth', PusherAuthController::class)->name('pusher.auth');
+
     Route::controller(NotificationController::class)->group(function () {
         Route::post('/notifications', 'send')->name('notifications.send');
         Route::post('/notifications/read-all', 'markAllRead')->name('notifications.read-all');

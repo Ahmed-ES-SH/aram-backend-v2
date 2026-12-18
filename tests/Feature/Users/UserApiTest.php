@@ -141,3 +141,13 @@ it('keeps answering on the old URL with a Deprecation header', function (string 
     'search' => ['POST', '/api/search-for-user-by-name', '/api/dashboard/users/search'],
     'delete user' => ['DELETE', '/api/delete-user/999999', '/api/dashboard/users/{id}'],
 ]);
+
+// Regression: a matching password answered 500 because the success response passed
+// its message where the status code goes.
+it('answers 200 when the password matches', function () {
+    $user = User::factory()->create();
+
+    actingAsAccount($user)->postJson("/api/users/{$user->id}/password/check", ['password' => 'password'])
+        ->assertOk()
+        ->assertJsonPath('data.Message', 'Password is Correct');
+});

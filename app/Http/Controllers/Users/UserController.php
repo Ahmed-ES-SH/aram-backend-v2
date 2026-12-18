@@ -237,7 +237,7 @@ class UserController extends Controller
             return $this->errorResponse('Password does not match', 401);
         }
 
-        return $this->successResponse(['Message' => 'Password is Correct'], 'Done', 200);
+        return $this->successResponse(['Message' => 'Password is Correct'], 200, 'Done');
     }
 
     /**

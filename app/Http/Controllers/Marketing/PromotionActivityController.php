@@ -142,7 +142,7 @@ class PromotionActivityController extends Controller
             // ===============================
             // Fetch paginated activities
             // ===============================
-            $activities = PromotionActivity::where('promoter_id', $promoter->id)
+            $activities = PromotionActivity::where('promoter_id', $promoter->promoter_id)
                 ->where('promoter_type', $request->account_type)
                 ->orderBy('created_at', 'desc')
                 ->paginate(15, ['*'], 'page', $request->page);

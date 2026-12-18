@@ -4,88 +4,59 @@ namespace App\Http\Controllers\Messaging;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Messaging\StoreContactMessageRequest;
+use App\Http\Requests\Messaging\UpdateContactMessageRequest;
 use App\Models\ContactMessage;
 use App\Support\Http\ApiResponse;
-use Illuminate\Http\Request;
 
 class ContactMessageController extends Controller
 {
     use ApiResponse;
 
+    /**
+     * List contact-form messages, newest first, 30 a page.
+     */
     public function index()
     {
-        try {
-            $Messages = ContactMessage::orderBy('created_at', 'desc')->paginate(30);
-            if ($Messages->isEmpty()) {
-                return $this->noContentResponse();
-            }
+        $messages = ContactMessage::latest()->paginate(30);
 
-            return $this->paginationResponse($Messages, 200);
-        } catch (\Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
-        }
+        return $messages->isEmpty() ? $this->noContentResponse() : $this->paginationResponse($messages, 200);
     }
 
     /**
-     * Store a newly created resource in storage.
+     * Send a message through the site's contact form.
+     *
+     * @unauthenticated
      */
     public function store(StoreContactMessageRequest $request)
     {
-        try {
-            $data = $request->validated();
-            $message = new ContactMessage;
-            $message->fill($data);
-            $message->save();
-
-            return $this->successResponse($message, 201);
-        } catch (\Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
-        }
+        return $this->successResponse(ContactMessage::create($request->validated()), 201);
     }
 
     /**
-     * Display the specified resource.
+     * Show one contact-form message.
      */
-    public function show($id)
+    public function show(ContactMessage $contactMessage)
     {
-        try {
-            $message = ContactMessage::findOrFail($id);
-
-            return $this->successResponse($message, 200);
-        } catch (\Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
-        }
+        return $this->successResponse($contactMessage, 200);
     }
 
     /**
-     * Update the specified resource in storage.
+     * Set the review status of a contact-form message.
      */
-    public function update(Request $request, $id)
+    public function update(UpdateContactMessageRequest $request, ContactMessage $contactMessage)
     {
-        $data = $request->validate(['status' => 'required|in:pending,under_review,resolved']);
+        $contactMessage->update($request->validated());
 
-        try {
-            $message = ContactMessage::findOrFail($id);
-            $message->update($data);
-
-            return $this->successResponse($message, 200);
-        } catch (\Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
-        }
+        return $this->successResponse($contactMessage, 200);
     }
 
     /**
-     * Remove the specified resource from storage.
+     * Delete a contact-form message.
      */
-    public function destroy($id)
+    public function destroy(ContactMessage $contactMessage)
     {
-        try {
-            $message = ContactMessage::findOrFail($id);
-            $message->delete();
+        $contactMessage->delete();
 
-            return $this->successResponse($message, 200);
-        } catch (\Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
-        }
+        return $this->successResponse($contactMessage, 200);
     }
 }

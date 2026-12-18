@@ -2,10 +2,10 @@
 
 namespace App\Http\Requests\Messaging;
 
+use App\Http\Requests\BaseFormRequest;
 use App\Support\Auth\AccountAccess;
-use Illuminate\Foundation\Http\FormRequest;
 
-class GetConversationRequest extends FormRequest
+class GetConversationRequest extends BaseFormRequest
 {
     public function authorize()
     {

@@ -3,25 +3,21 @@
 namespace App\Http\Controllers\Messaging;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Messaging\SendSmsRequest;
 use App\Services\Messaging\SMSService;
 use Illuminate\Http\Client\RequestException;
-use Illuminate\Http\Request;
 
 class SMSController extends Controller
 {
-    public function send(Request $request, SMSService $smsService)
+    /**
+     * Send a text message to one or more phone numbers through the SMS gateway.
+     *
+     * return_code is the gateway's own answer.
+     */
+    public function send(SendSmsRequest $request, SMSService $sms)
     {
-        $request->validate([
-            'message' => 'required|string|max:918', // SMS max length
-            'numbers' => 'required|array',
-            'numbers.*' => 'string|regex:/^[0-9]+$/',
-            'lang' => 'nullable|in:0,64', // 0 = English, 64 = Arabic
-            'schedule' => 'nullable|date_format:m/d/Y H:i:s',
-            'referenceIds' => 'nullable|string',
-        ]);
-
         try {
-            $response = $smsService->send(
+            $response = $sms->send(
                 $request->message,
                 $request->numbers,
                 (int) ($request->lang ?? 0),
@@ -34,17 +30,7 @@ class SMSController extends Controller
                 'return_code' => $response->body(),
             ]);
         } catch (RequestException $e) {
-            return response()->json([
-                'status' => 'error',
-                'message' => 'Failed to connect to SMS gateway',
-                'error' => $e->getMessage(),
-            ], 500);
-        } catch (\Exception $e) {
-            return response()->json([
-                'status' => 'error',
-                'message' => 'Unexpected error occurred',
-                'error' => $e->getMessage(),
-            ], 500);
+            return response()->json(['status' => 'error', 'message' => 'Failed to connect to SMS gateway', 'error' => $e->getMessage()], 500);
         }
     }
 }

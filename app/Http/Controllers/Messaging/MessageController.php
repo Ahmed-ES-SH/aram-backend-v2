@@ -16,113 +16,90 @@ class MessageController extends Controller
 {
     use ApiResponse;
 
-    protected $chatService;
-
-    protected $imageservice;
-
-    public function __construct(ChatService $chatService, ImageService $imageService)
-    {
-        $this->chatService = $chatService;
-        $this->imageservice = $imageService;
-    }
+    public function __construct(private ChatService $chat, private ImageService $images) {}
 
     /**
-     * Store a newly created resource in storage.
+     * Send a message in a conversation the caller is part of.
+     *
+     * Send as multipart/form-data when it has an attachment. The message goes out live over Pusher.
      */
     public function store(StoreMessageRequest $request)
     {
-        try {
-            $data = $request->validated();
-            $account = $request->user();
+        $data = $request->validated();
+        $account = $request->user();
 
-            $receiver = Conversation::find($data['conversation_id'])?->otherParticipant($account);
-            if (! $receiver) {
-                return $this->errorResponse('You are not a participant in this conversation.', 403);
-            }
-
-            // The sender is the caller and the receiver is the other participant, whatever the request names.
-            $data['sender_id'] = $account->id;
-            $data['sender_type'] = AccountAccess::type($account);
-            $data['receiver_id'] = $receiver['id'];
-            $data['receiver_type'] = $receiver['type'];
-
-            $response = $this->chatService->sendMessage($data);
-
-            if (! $response['success']) {
-                return response()->json(['error' => $response['error']], 500);
-            }
-
-            return response()->json([
-                'message' => 'Message sent successfully',
-                'data' => $response['message'],
-            ], 201);
-        } catch (\Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
+        $receiver = Conversation::find($data['conversation_id'])?->otherParticipant($account);
+        if (! $receiver) {
+            return $this->notParticipant();
         }
+
+        $response = $this->chat->sendMessage([
+            ...$data,
+            'sender_id' => $account->id,
+            'sender_type' => AccountAccess::type($account),
+            'receiver_id' => $receiver['id'],
+            'receiver_type' => $receiver['type'],
+        ]);
+
+        if (! $response['success']) {
+            return $this->errorResponse($response['error'], 500);
+        }
+
+        return response()->json(['message' => 'Message sent successfully', 'data' => $response['message']], 201);
     }
 
     /**
-     * Remove the specified resource from storage.
+     * Delete one of the caller's own messages, with its attachment.
      */
-    public function destroy(Request $request, $messageId)
+    public function destroy(Request $request, Message $message)
     {
-        try {
-            $message = Message::find($messageId);
-            if (! $message) {
-                return $this->errorResponse('Message not found.', 404);
-            }
-
-            if (! AccountAccess::owns($request->user(), $message->sender_type, $message->sender_id)) {
-                return $this->errorResponse('You can only delete your own messages.', 403);
-            }
-
-            if (isset($message->attachment)) {
-                $this->imageservice->deleteChatAttachment($message);
-            }
-
-            $message->delete();
-
-            return response()->json(['message' => 'Message deleted successfully', 200]);
-        } catch (\Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
+        if (! AccountAccess::owns($request->user(), $message->sender_type, $message->sender_id)) {
+            return $this->errorResponse('You can only delete your own messages.', 403);
         }
+
+        if (isset($message->attachment)) {
+            $this->images->deleteChatAttachment($message);
+        }
+
+        $message->delete();
+
+        return response()->json(['message' => 'Message deleted successfully']);
     }
 
-    public function markAsRead(Request $request)
+    /**
+     * Mark the messages the other participant sent in a conversation as read.
+     */
+    public function markRead(Request $request, Conversation $conversation)
     {
-        try {
-            $request->validate([
-                'conversation_id' => 'required|numeric|exists:conversations,id',
-            ]);
-
-            $conversation = Conversation::find($request->conversation_id);
-            $other = $conversation?->otherParticipant($request->user());
-
-            if (! $other) {
-                return $this->errorResponse('You are not a participant in this conversation.', 403);
-            }
-
-            // Unread messages that the other participant sent.
-            $messages = Message::where('conversation_id', $conversation->id)
-                ->where('sender_id', $other['id'])
-                ->where('sender_type', $other['type'])
-                ->where('is_read', false);
-
-            if (! $messages->exists()) {
-                return response()->json([
-                    'message' => 'No unread messages found.',
-                ], 200);
-            }
-
-            // تحديث جميع الرسائل دفعة واحدة
-            $updatedCount = $messages->update(['is_read' => true]);
-
-            return response()->json([
-                'message' => 'All unread messages marked as read.',
-                'updated_count' => $updatedCount,
-            ], 200);
-        } catch (\Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
+        $other = $conversation->otherParticipant($request->user());
+        if (! $other) {
+            return $this->notParticipant();
         }
+
+        $updated = Message::where('conversation_id', $conversation->id)
+            ->where('sender_id', $other['id'])
+            ->where('sender_type', $other['type'])
+            ->where('is_read', false)
+            ->update(['is_read' => true]);
+
+        return response()->json([
+            'message' => $updated ? 'All unread messages marked as read.' : 'No unread messages found.',
+            'updated_count' => $updated,
+        ]);
+    }
+
+    /**
+     * Deprecated shape of markRead(): the conversation comes in the body.
+     */
+    public function markReadLegacy(Request $request)
+    {
+        $request->validate(['conversation_id' => 'required|integer|exists:conversations,id']);
+
+        return $this->markRead($request, Conversation::findOrFail($request->conversation_id));
+    }
+
+    private function notParticipant()
+    {
+        return $this->errorResponse('You are not a participant in this conversation.', 403);
     }
 }

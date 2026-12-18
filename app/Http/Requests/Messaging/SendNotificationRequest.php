@@ -2,9 +2,9 @@
 
 namespace App\Http\Requests\Messaging;
 
-use Illuminate\Foundation\Http\FormRequest;
+use App\Http\Requests\BaseFormRequest;
 
-class SendNotificationRequest extends FormRequest
+class SendNotificationRequest extends BaseFormRequest
 {
     /**
      * Determine if the user is authorized to make this request.
@@ -22,7 +22,6 @@ class SendNotificationRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'user_ids' => 'nullable',
             'content' => 'required|string',
             'recipient_id' => 'required|integer',
             'recipient_type' => 'required|in:user,organization',

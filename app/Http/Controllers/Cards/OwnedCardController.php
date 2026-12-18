@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Organization;
 use App\Models\OwnedCard;
 use App\Models\User;
+use App\Support\Auth\AccountAccess;
 use App\Support\Http\ApiResponse;
 use Exception;
 use Illuminate\Http\Request;
@@ -21,6 +22,12 @@ class OwnedCardController extends Controller
                 'owner_id' => 'required|integer',
                 'owner_type' => 'required|in:user,organization',
             ]);
+
+            // Only the owner, or an admin, may see an account's cards: each row can hold
+            // the card number and its security code.
+            if (! AccountAccess::canManage($request->user(), $request->owner_type, $request->owner_id)) {
+                return $this->errorResponse('You can only view your own cards.', 403);
+            }
 
             // ✅ Load owner info properly
             $owner = $request->owner_type === 'user'

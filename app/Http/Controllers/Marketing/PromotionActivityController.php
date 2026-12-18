@@ -90,23 +90,31 @@ class PromotionActivityController extends Controller
 
     public function getTopPromotersData()
     {
-        // جلب أفضل 5 مروجين بناءً على مجموع المبيعات من عمليات الشراء
-        $topPromoters = PromotionActivity::with('promoter')
-            ->select('promoter_id')
+        // The five promoters with the highest purchase commissions.
+        $topPromoters = PromotionActivity::query()
+            ->selectRaw('promoter_id, promoter_type, SUM(commission_amount) as sales')
             ->where('activity_type', 'purchase')
-            ->groupBy('promoter_id')
-            ->orderByRaw('SUM(commission_amount) DESC')
+            ->groupBy('promoter_id', 'promoter_type')
+            ->orderByDesc('sales')
             ->limit(5)
             ->get();
 
-        // تحويل البيانات للشكل المطلوب
-        $promotersData = $topPromoters->map(function ($activity) {
+        $promotersData = $topPromoters->map(function ($row) {
+            $account = $row->promoter_type === 'organization'
+                ? Organization::select('id', 'title as name', 'logo as image')->find($row->promoter_id)
+                : User::select('id', 'name', 'image')->find($row->promoter_id);
+
             return [
-                'id' => $activity->promoter->id,
-                'name' => $activity->promoter->name,
-                'sales' => $activity->where('activity_type', 'purchase')->sum('commission_amount'), // مجموع المبيعات
-                'avatar' => $activity->promoter->image ?? '/defaults/male-noimage.jpg',
-                'trend' => $activity->where('activity_type', 'purchase')->pluck('commission_amount')->toArray(), // بيانات الاتجاه (trend)
+                'id' => $row->promoter_id,
+                'name' => $account?->name,
+                'sales' => $row->sales,
+                'avatar' => $account?->image ?? '/defaults/male-noimage.jpg',
+                'trend' => PromotionActivity::where('promoter_id', $row->promoter_id)
+                    ->where('promoter_type', $row->promoter_type)
+                    ->where('activity_type', 'purchase')
+                    ->orderBy('activity_at')
+                    ->pluck('commission_amount')
+                    ->toArray(),
             ];
         });
 

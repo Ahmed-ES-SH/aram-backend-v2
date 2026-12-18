@@ -24,7 +24,8 @@ class StorePromoterActivity extends FormRequest
         return [
             'promoter_type' => 'nullable',
             'promoter_id' => 'nullable|exists:users,id',
-            'activity_type' => 'required|in:signup,purchase,visit',
+            // Signups and purchases are recorded by the server, never by this public endpoint.
+            'activity_type' => 'required|in:visit',
             'metadata' => 'nullable',
             'ip_address' => 'nullable',
             'country' => 'nullable',
@@ -32,8 +33,6 @@ class StorePromoterActivity extends FormRequest
             'ref_code' => 'nullable',
             'commission_amount' => 'nullable',
             'activity_at' => 'nullable',
-            'member_id' => 'nullable',
-            'member_type' => 'nullable',
             'browser' => 'nullable',
         ];
     }

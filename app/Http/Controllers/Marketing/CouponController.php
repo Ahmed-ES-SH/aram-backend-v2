@@ -11,6 +11,7 @@ use App\Services\Marketing\CouponFetchService;
 use App\Services\Marketing\CouponService;
 use App\Services\Marketing\CouponUsageService;
 use App\Services\Marketing\CouponValidationService;
+use App\Support\Auth\AccountAccess;
 use App\Support\Http\ApiResponse;
 use Exception;
 use Illuminate\Http\Request;
@@ -58,6 +59,15 @@ class CouponController extends Controller
 
     public function accountCoupons(Request $request)
     {
+        $request->validate([
+            'id' => 'required|integer',
+            'type' => 'required|in:user,organization',
+        ]);
+
+        if (! AccountAccess::canManage($request->user(), $request->type, $request->id)) {
+            return $this->errorResponse('You can only view your own coupons.', 403);
+        }
+
         return $this->couponFetchService->getAccountCoupons($request);
     }
 
@@ -125,9 +135,10 @@ class CouponController extends Controller
     /**
      * Display the specified resource.
      */
-    public function show($id)
+    public function show(Request $request, $id)
     {
-        return $this->couponFetchService->getCouponDetails($id);
+        // Only admins see which accounts were given the coupon.
+        return $this->couponFetchService->getCouponDetails($id, AccountAccess::isAdmin($request->user()));
     }
 
     /**

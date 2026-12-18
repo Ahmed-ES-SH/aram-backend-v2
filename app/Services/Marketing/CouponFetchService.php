@@ -206,11 +206,13 @@ class CouponFetchService
     /**
      * Get single coupon details.
      */
-    public function getCouponDetails($id)
+    public function getCouponDetails($id, bool $withAccounts = false)
     {
         try {
-            // Get card with relations
-            $coupon = Coupon::with(['subCategories', 'category', 'users:id,name,image,email', 'organizations:id,title,logo,email'])->findOrFail($id);
+            $relations = $withAccounts
+                ? ['subCategories', 'category', 'users:id,name,image,email', 'organizations:id,title,logo,email']
+                : ['subCategories', 'category'];
+            $coupon = Coupon::with($relations)->findOrFail($id);
 
             return $this->successResponse($coupon, 200);
         } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {

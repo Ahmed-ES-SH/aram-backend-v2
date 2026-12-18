@@ -116,6 +116,7 @@ class ArticleInteractionsController extends Controller
                 'dislike' => 'dislikes',
                 'laughter' => 'laughters'
             });
+            $interaction->increment('totalReactions');
 
             UserArticleInteraction::create([
                 'user_id' => $request->user_id,
@@ -242,6 +243,7 @@ class ArticleInteractionsController extends Controller
                 'dislike' => $interaction->decrement('dislikes'),
                 'laughter' => $interaction->decrement('laughters'),
             };
+            $interaction->decrement('totalReactions');
 
             // حذف التفاعل من جدول المستخدمين
             $userInteraction->delete();

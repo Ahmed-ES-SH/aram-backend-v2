@@ -60,17 +60,13 @@ class MessageController extends Controller
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy(Request $request)
+    public function destroy(Request $request, $messageId)
     {
         try {
-
-            $request->validate([
-                'message_id' => 'required|numeric|exists:messages,id',
-            ]);
-
-            $messageId = $request->message_id;
-
-            $message = Message::findOrFail($messageId);
+            $message = Message::find($messageId);
+            if (! $message) {
+                return $this->errorResponse('Message not found.', 404);
+            }
 
             if (! AccountAccess::owns($request->user(), $message->sender_type, $message->sender_id)) {
                 return $this->errorResponse('You can only delete your own messages.', 403);

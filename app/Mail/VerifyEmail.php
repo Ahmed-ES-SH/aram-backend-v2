@@ -17,7 +17,12 @@ class VerifyEmail extends Mailable
     public function __construct($user)
     {
         $this->user = $user;
-        $this->url = url("/api/verify-email/{$user->id}?token=".urlencode($user->email_verification_token))."&account_type={$user->account_type}";
+        // account_type tells the link whether to look up a user or an organization.
+        $this->url = route('email-verification.verify', [
+            'id' => $user->id,
+            'token' => $user->email_verification_token,
+            'account_type' => $user->account_type,
+        ]);
     }
 
     public function build()

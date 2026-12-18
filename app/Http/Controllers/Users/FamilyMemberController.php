@@ -8,338 +8,252 @@ use App\Models\FamilyMember;
 use App\Models\User;
 use App\Services\Messaging\NotificationService;
 use App\Support\Http\ApiResponse;
-use Exception;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
+/**
+ * Family links between users. A link starts as a pending request from one user to
+ * another; accepting it stores the link in both directions, so each side lists the other.
+ */
 class FamilyMemberController extends Controller
 {
     use ApiResponse;
 
-    protected $notificationService;
+    private const PROFILE_COLUMNS = 'id,name,image,birth_date,phone,gender';
 
-    public function __construct(NotificationService $notificationService)
-    {
-        $this->notificationService = $notificationService;
-    }
+    public function __construct(private readonly NotificationService $notifications) {}
 
     /**
-     * Display a list of accepted family members for the authenticated user.
+     * List my family.
+     *
+     * Every link where I am either side, whatever its status, with both users' profiles.
      */
     public function index(Request $request): JsonResponse
     {
-        try {
-            // Get accepted family relations where the authenticated user is the owner.
-            $user = $request->user();
+        $userId = $request->user()->id;
 
-            $family = FamilyMember::with('member:id,name,image,birth_date,phone,gender', 'user:id,name,image,birth_date,phone,gender')
-                ->where('user_id', $user->id)
-                ->orWhere('family_member_id', $user->id)
-                ->get();
+        $family = FamilyMember::with('member:'.self::PROFILE_COLUMNS, 'user:'.self::PROFILE_COLUMNS)
+            ->where('user_id', $userId)
+            ->orWhere('family_member_id', $userId)
+            ->get();
 
-            return $this->successResponse($family, 200);
-        } catch (Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
-        }
+        return $this->successResponse($family, 200);
     }
 
     /**
-     * Display all pending family requests directed to the authenticated user.
+     * List requests waiting for me.
      *
-     * @return \Illuminate\Http\JsonResponse
+     * Pending requests sent to me. Answers 404 with an empty body when there are none.
      */
-    public function pendingRequests(Request $request)
+    public function pendingRequests(Request $request): JsonResponse
     {
-        try {
-            $user = $request->user();
+        $requests = FamilyMember::with('member:'.self::PROFILE_COLUMNS)
+            ->where('family_member_id', $request->user()->id)
+            ->where('status', 'pending')
+            ->get();
 
-            // Requests where the authenticated user is the recipient (family_member_id) and status is pending.
-            $requests = FamilyMember::with('member:id,name,image,birth_date,phone,gender') // include the requester
-                ->where('family_member_id', $user->id)
-                ->where('status', 'pending')
-                ->get();
-
-            if ($requests->isEmpty()) {
-                return $this->noContentResponse();
-            }
-
-            return $this->successResponse($requests, 200);
-        } catch (Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
+        if ($requests->isEmpty()) {
+            return $this->noContentResponse();
         }
+
+        return $this->successResponse($requests, 200);
     }
 
     /**
-     * Store a new family request (send invitation).
+     * Send a family request.
      *
-     * Validation is handled by StoreFamilyMemberRequest.
+     * Refused with 422 when the user is me, or when a pending or accepted link already
+     * exists in either direction. The other user gets a notification.
      */
     public function store(StoreFamilyMemberRequest $request): JsonResponse
     {
-        try {
-            $user = $request->user();
-            $targetId = (int) $request->input('family_member_id');
+        $user = $request->user();
+        $targetId = (int) $request->input('family_member_id');
 
-            // Prevent adding self explicitly (extra safeguard)
-            if ($targetId === $user->id) {
-                return response()->json([
-                    'message' => [
-                        'en' => 'You cannot add yourself as a family member.',
-                        'ar' => 'لا يمكنك إضافة نفسك كأحد أفراد العائلة.',
-                    ],
-                ], 422);
-            }
-
-            // Ensure target user exists
-            $target = User::find($targetId);
-            if (! $target) {
-                return response()->json([
-                    'message' => [
-                        'en' => 'The specified user was not found.',
-                        'ar' => 'المستخدم المحدد غير موجود.',
-                    ],
-                ], 404);
-            }
-
-            // Prevent duplicate requests or existing accepted relation (in either direction)
-            $existing = FamilyMember::where(function ($q) use ($user, $targetId) {
-                $q->where('user_id', $user->id)
-                    ->where('family_member_id', $targetId);
-            })
-                ->orWhere(function ($q) use ($user, $targetId) {
-                    $q->where('user_id', $targetId)
-                        ->where('family_member_id', $user->id);
-                })
-                ->whereIn('status', ['pending', 'accepted'])
-                ->first();
-
-            if ($existing) {
-                $msg = $existing->status === 'accepted'
-                    ? [
-                        'en' => 'A family relation already exists between you and this user.',
-                        'ar' => 'علاقة عائلية موجودة بالفعل بينك وبين هذا المستخدم.',
-                    ]
-                    : [
-                        'en' => 'A family request is already pending between you and this user.',
-                        'ar' => 'يوجد بالفعل طلب عائلي قيد الانتظار بينك وبين هذا المستخدم.',
-                    ];
-
-                return response()->json([
-                    'message' => $msg,
-                ], 422);
-            }
-
-            // ✅ Wrap all actions in a database transaction
-            $family = DB::transaction(function () use ($user, $targetId, $request) {
-                // Create pending family request
-                $family = FamilyMember::create([
-                    'user_id' => $user->id,
-                    'family_member_id' => $targetId,
-                    'relationship' => $request->input('relationship'),
-                    'status' => 'pending',
-                ]);
-
-                // Prepare and send notification
-                $sender = User::find($user->id);
-
-                $notificationData = [
-                    'content' => sprintf(
-                        '%s لقد أرسل لك طلب تسجيل عائلي للانضمام إلى "%s".',
-                        $sender->name,
-                        $request->input('relationship') ?? 'عضو في السجل العائلي'
-                    ),
-                    'recipient_id' => $targetId,
-                    'recipient_type' => 'user',
-                    'sender_id' => $user->id,
-                    'sender_type' => 'user',
-                ];
-
-                $this->notificationService->sendNotification($notificationData, $sender);
-
-                return $family;
-            });
-
-            $family->load([
-                'user:id,name,image,birth_date,phone,gender',
-                'member:id,name,image,birth_date,phone,gender',
-            ]);
-
-            return $this->successResponse($family, 201);
-        } catch (Exception $e) {
+        if ($targetId === $user->id) {
             return response()->json([
                 'message' => [
-                    'en' => 'An unexpected error occurred. Please try again later.',
-                    'ar' => 'حدث خطأ غير متوقع. يرجى المحاولة مرة أخرى لاحقًا.',
+                    'en' => 'You cannot add yourself as a family member.',
+                    'ar' => 'لا يمكنك إضافة نفسك كأحد أفراد العائلة.',
                 ],
-                'error' => $e->getMessage(),
-            ], 500);
+            ], 422);
         }
+
+        $existing = $this->findOpenLink($user->id, $targetId);
+
+        if ($existing !== null) {
+            return response()->json(['message' => $this->openLinkMessage($existing)], 422);
+        }
+
+        $relationship = $request->input('relationship');
+
+        $family = DB::transaction(function () use ($user, $targetId, $relationship) {
+            $family = FamilyMember::create([
+                'user_id' => $user->id,
+                'family_member_id' => $targetId,
+                'relationship' => $relationship,
+                'status' => 'pending',
+            ]);
+
+            $this->notifyUser($user->id, $targetId, fn (User $sender): string => sprintf(
+                '%s لقد أرسل لك طلب تسجيل عائلي للانضمام إلى "%s".',
+                $sender->name,
+                $relationship ?? 'عضو في السجل العائلي'
+            ));
+
+            return $family;
+        });
+
+        $family->load(['user:'.self::PROFILE_COLUMNS, 'member:'.self::PROFILE_COLUMNS]);
+
+        return $this->successResponse($family, 201);
     }
 
     /**
-     * Accept a pending family request.
+     * Accept a family request.
      *
-     * $id refers to the primary key in family_members table (the request record).
+     * `id` is the request's id. Only the user the request was sent to can accept it. Stores
+     * the reverse link too and notifies the sender.
      */
     public function accept(int $id, Request $request): JsonResponse
     {
-        try {
-            $user = $request->user();
+        $user = $request->user();
+        $requestRecord = $this->findPendingRequestTo($user->id, $id);
 
-            // Fetch the pending request where the authenticated user is the recipient.
-            $requestRecord = FamilyMember::where('id', $id)
-                ->where('family_member_id', $user->id)
-                ->where('status', 'pending')
-                ->first();
-
-            if (! $requestRecord) {
-                return response()->json([
-                    'message' => 'Pending family request not found or you are not authorized to accept it.',
-                ], 404);
-            }
-
-            DB::transaction(function () use ($requestRecord, $user) {
-
-                // Update the original request to accepted.
-                $requestRecord->status = 'accepted';
-                $requestRecord->save();
-
-                // Create reciprocal accepted relation if it doesn't exist.
-                $reciprocalExists = FamilyMember::where('user_id', $user->id)
-                    ->where('family_member_id', $requestRecord->user_id)
-                    ->exists();
-
-                if (! $reciprocalExists) {
-                    FamilyMember::create([
-                        'user_id' => $user->id,
-                        'family_member_id' => $requestRecord->user_id,
-                        'relationship' => $requestRecord->relationship,
-                        'status' => 'accepted',
-                    ]);
-                } else {
-                    FamilyMember::where('user_id', $user->id)
-                        ->where('family_member_id', $requestRecord->user_id)
-                        ->update(['status' => 'accepted']);
-                }
-
-                // 🔔 Send acceptance notification to the original sender
-                $sender = User::find($user->id);
-                $recipientId = $requestRecord->user_id;
-
-                $notificationData = [
-                    'content' => sprintf(
-                        'تم قبول طلبك للانضمام إلى السجل العائلي من قبل %s.',
-                        $sender->name
-                    ),
-                    'recipient_id' => $recipientId,
-                    'recipient_type' => 'user',
-                    'sender_id' => $user->id,
-                    'sender_type' => 'user',
-                ];
-
-                $this->notificationService->sendNotification($notificationData, $sender);
-            });
-
-            return $this->successResponse([], 200, 'Family request accepted successfully.');
-        } catch (Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
+        if ($requestRecord === null) {
+            return response()->json([
+                'message' => 'Pending family request not found or you are not authorized to accept it.',
+            ], 404);
         }
+
+        DB::transaction(function () use ($requestRecord, $user) {
+            $requestRecord->update(['status' => 'accepted']);
+
+            // An existing reverse link keeps its own relationship label.
+            $reverse = FamilyMember::firstOrNew(['user_id' => $user->id, 'family_member_id' => $requestRecord->user_id]);
+            if (! $reverse->exists) {
+                $reverse->relationship = $requestRecord->relationship;
+            }
+            $reverse->status = 'accepted';
+            $reverse->save();
+
+            $this->notifyUser($user->id, $requestRecord->user_id, fn (User $sender): string => sprintf(
+                'تم قبول طلبك للانضمام إلى السجل العائلي من قبل %s.',
+                $sender->name
+            ));
+        });
+
+        return $this->successResponse([], 200, 'Family request accepted successfully.');
     }
 
     /**
-     * Reject a pending family request.
+     * Reject a family request.
      *
-     * $id refers to the primary key in family_members table (the request record).
+     * `id` is the request's id. Only the user the request was sent to can reject it. The
+     * sender is notified.
      */
     public function reject(int $id, Request $request): JsonResponse
     {
-        try {
-            $user = $request->user();
+        $user = $request->user();
+        $requestRecord = $this->findPendingRequestTo($user->id, $id);
 
-            // Find the pending request where the authenticated user is the recipient.
-            $requestRecord = FamilyMember::where('id', $id)
-                ->where('family_member_id', $user->id)
-                ->where('status', 'pending')
-                ->first();
-
-            if (! $requestRecord) {
-                return response()->json([
-                    'message' => 'لم يتم العثور على طلب عائلي معلق أو أنك غير مخول لرفضه.',
-                ], 404);
-            }
-
-            DB::transaction(function () use ($requestRecord, $user) {
-
-                // تحديث الحالة إلى مرفوض
-                $requestRecord->status = 'rejected';
-                $requestRecord->save();
-
-                // 🔔 إرسال إشعار للطرف المرسل الأصلي
-                $sender = User::find($user->id);
-                $recipientId = $requestRecord->user_id;
-
-                $notificationData = [
-                    'content' => sprintf(
-                        'قام %s برفض دعوتك للانضمام إلى السجل العائلي.',
-                        $sender->name
-                    ),
-                    'recipient_id' => $recipientId,
-                    'recipient_type' => 'user',
-                    'sender_id' => $user->id,
-                    'sender_type' => 'user',
-                ];
-
-                $this->notificationService->sendNotification($notificationData, $sender);
-            });
-
-            return $this->successResponse([], 200, 'تم رفض الدعوة بنجاح.');
-        } catch (Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
+        if ($requestRecord === null) {
+            return response()->json([
+                'message' => 'لم يتم العثور على طلب عائلي معلق أو أنك غير مخول لرفضه.',
+            ], 404);
         }
+
+        DB::transaction(function () use ($requestRecord, $user) {
+            $requestRecord->update(['status' => 'rejected']);
+
+            $this->notifyUser($user->id, $requestRecord->user_id, fn (User $sender): string => sprintf(
+                'قام %s برفض دعوتك للانضمام إلى السجل العائلي.',
+                $sender->name
+            ));
+        });
+
+        return $this->successResponse([], 200, 'تم رفض الدعوة بنجاح.');
     }
 
     /**
-     * Remove a family relation or cancel a pending request.
+     * Remove a family link or cancel a request.
      *
-     * $id refers to the primary key in family_members table.
-     * Either party (owner or recipient) can delete the relation/request.
+     * `id` is the link's id; either side may remove it. Removing an accepted link also
+     * removes the reverse link.
      */
     public function destroy(int $id, Request $request): JsonResponse
     {
-        try {
-            $user = $request->user();
+        $userId = $request->user()->id;
 
-            // Find the record where the authenticated user is either owner or recipient.
-            $record = FamilyMember::where('id', $id)
-                ->where(function ($q) use ($user) {
-                    $q->where('user_id', $user->id)
-                        ->orWhere('family_member_id', $user->id);
-                })
-                ->first();
+        $record = FamilyMember::where('id', $id)
+            ->where(fn ($query) => $query->where('user_id', $userId)->orWhere('family_member_id', $userId))
+            ->first();
 
-            if (! $record) {
-                return response()->json([
-                    'message' => 'Family relation not found or you are not authorized to delete it.',
-                ], 404);
-            }
-
-            // Delete reciprocal accepted record if exists (to keep symmetry)
-            if ($record->status === 'accepted') {
-                // Determine counterpart owner/recipient
-                $owner = $record->user_id;
-                $member = $record->family_member_id;
-
-                FamilyMember::where('user_id', $member)
-                    ->where('family_member_id', $owner)
-                    ->delete();
-            }
-
-            $record->delete();
-
-            return $this->successResponse([[], 200, 'Family relation/request deleted successfully.']);
-        } catch (Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
+        if ($record === null) {
+            return response()->json([
+                'message' => 'Family relation not found or you are not authorized to delete it.',
+            ], 404);
         }
+
+        if ($record->status === 'accepted') {
+            FamilyMember::where('user_id', $record->family_member_id)
+                ->where('family_member_id', $record->user_id)
+                ->delete();
+        }
+
+        $record->delete();
+
+        return $this->successResponse([[], 200, 'Family relation/request deleted successfully.']);
+    }
+
+    private function findPendingRequestTo(int $recipientId, int $requestId): ?FamilyMember
+    {
+        return FamilyMember::where('id', $requestId)
+            ->where('family_member_id', $recipientId)
+            ->where('status', 'pending')
+            ->first();
+    }
+
+    private function findOpenLink(int $userId, int $otherId): ?FamilyMember
+    {
+        return FamilyMember::where(fn ($query) => $query->where('user_id', $userId)->where('family_member_id', $otherId))
+            ->orWhere(fn ($query) => $query->where('user_id', $otherId)->where('family_member_id', $userId))
+            ->whereIn('status', ['pending', 'accepted'])
+            ->first();
+    }
+
+    /**
+     * @return array{en: string, ar: string}
+     */
+    private function openLinkMessage(FamilyMember $existing): array
+    {
+        return $existing->status === 'accepted'
+            ? [
+                'en' => 'A family relation already exists between you and this user.',
+                'ar' => 'علاقة عائلية موجودة بالفعل بينك وبين هذا المستخدم.',
+            ]
+            : [
+                'en' => 'A family request is already pending between you and this user.',
+                'ar' => 'يوجد بالفعل طلب عائلي قيد الانتظار بينك وبين هذا المستخدم.',
+            ];
+    }
+
+    /**
+     * @param  callable(User): string  $content  builds the text from the sender
+     */
+    private function notifyUser(int $senderId, int $recipientId, callable $content): void
+    {
+        // The sender is looked up as a user by id. With an organization token that is a
+        // different account; kept as is until these routes accept user tokens only.
+        $sender = User::find($senderId);
+
+        $this->notifications->sendNotification([
+            'content' => $content($sender),
+            'recipient_id' => $recipientId,
+            'recipient_type' => 'user',
+            'sender_id' => $senderId,
+            'sender_type' => 'user',
+        ], $sender);
     }
 }

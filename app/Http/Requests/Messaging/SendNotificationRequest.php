@@ -2,6 +2,8 @@
 
 namespace App\Http\Requests\Messaging;
 
+use App\Models\Conversation;
+use App\Support\Auth\AccountAccess;
 use Illuminate\Foundation\Http\FormRequest;
 
 class SendNotificationRequest extends FormRequest
@@ -11,7 +13,11 @@ class SendNotificationRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        return true;
+        $account = $this->user();
+
+        // Admins may notify any account; anyone else only an account they have a conversation with.
+        return AccountAccess::isAdmin($account)
+            || Conversation::existsBetween($account, (string) $this->input('recipient_type'), (int) $this->input('recipient_id'));
     }
 
     /**

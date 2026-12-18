@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Blog;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Blog\StoreArticleComment;
 use App\Models\ArticleComment;
+use App\Support\Auth\AccountAccess;
 use App\Support\Http\ApiResponse;
 use Exception;
 use Illuminate\Http\Request;
@@ -20,7 +21,7 @@ class ArticleCommentController extends Controller
                 'article_id' => 'required|exists:articles,id',
             ]);
 
-            $comments = ArticleComment::where('article_id', $request->article_id)->with(['parent', 'user:id,name,image,email'])->paginate(8);
+            $comments = ArticleComment::where('article_id', $request->article_id)->with(['parent', 'user:id,name,image'])->paginate(8);
 
             if ($comments->total() == 0) {
                 return $this->noContentResponse();
@@ -75,6 +76,11 @@ class ArticleCommentController extends Controller
 
     public function likeComment($commentId)
     {
+        // An organization's id would be saved as a user id, so only user accounts can like.
+        if (AccountAccess::type(auth()->user()) !== 'user') {
+            return $this->errorResponse('Only user accounts can like comments.', 403);
+        }
+
         try {
             $userId = auth()->id(); // جلب معرف المستخدم المسجل حاليًا
 
@@ -112,6 +118,11 @@ class ArticleCommentController extends Controller
 
     public function unlikeComment($commentId)
     {
+        // An organization's id would be saved as a user id, so only user accounts can like.
+        if (AccountAccess::type(auth()->user()) !== 'user') {
+            return $this->errorResponse('Only user accounts can like comments.', 403);
+        }
+
         try {
             $userId = auth()->id(); // جلب معرف المستخدم المسجل حاليًا
 

@@ -8,6 +8,7 @@ use App\Http\Requests\Blog\UpdateArticleRequest;
 use App\Models\Article;
 use App\Models\ArticleTag;
 use App\Services\Media\ImageService;
+use App\Support\Auth\AccountAccess;
 use App\Support\Helpers\TextNormalizer;
 use App\Support\Http\ApiResponse;
 use Exception;
@@ -145,6 +146,11 @@ class ArticleController extends Controller
 
     public function getArticlesByStatus($status, Request $request)
     {
+        // Only admins can list drafts and archived articles.
+        if ($status !== 'published' && ! AccountAccess::isAdmin($request->user('sanctum'))) {
+            return $this->noContentResponse();
+        }
+
         try {
             $query = $request->input('query');
 
@@ -313,11 +319,16 @@ class ArticleController extends Controller
     /**
      * Display the specified resource.
      */
-    public function show($id)
+    public function show(Request $request, $id)
     {
 
         try {
             $article = Article::with(['category', 'tags', 'author', 'interactions'])->findOrFail($id);
+
+            // Drafts and archived articles are for the admin screens only.
+            if ($article->status !== 'published' && ! AccountAccess::isAdmin($request->user('sanctum'))) {
+                return $this->errorResponse('Article not found.', 404);
+            }
 
             return $this->successResponse($article, 200);
         } catch (Exception $e) {

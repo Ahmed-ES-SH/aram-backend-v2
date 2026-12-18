@@ -21,9 +21,9 @@ Every PR lists each changed URL (method, old URL, new URL) so the frontend can f
 | Phase | Domain | Route file | Status | Notes |
 | --- | --- | --- | --- | --- |
 | 0 | Foundation | none | Done (PR #12) | Scramble, these rules, this plan. |
-| 1 | Auth | `routes/api/auth.php` | In review | New URLs under `/api/auth`. The Breeze controllers and `routes/auth.php` stay unless the owner agrees to remove them. |
-| 2 | Users | `routes/api/users.php` | Not started | |
-| 3 | Cards | `routes/api/cards.php` | Not started | |
+| 1 | Auth | `routes/api/auth.php` | Done (PR #13) | New URLs under `/api/auth`. The Breeze controllers and `routes/auth.php` stay unless the owner agrees to remove them. |
+| 2 | Users | `routes/api/users.php` | Done (PR #14) | Admin routes move under `/dashboard/users`. The old verify-email link stays until links in sent emails are no longer used. |
+| 3 | Cards | `routes/api/cards.php` | Done (PR #15) | Public reads under `/api/cards` and `/api/card-categories`; admin writes under `/dashboard`. Owned cards move to `/api/owned-cards`. |
 | 4 | Blog | `routes/api/blog.php` | Not started | |
 | 5 | Marketing | `routes/api/marketing.php` | Not started | |
 | 6 | Messaging | `routes/api/messaging.php` | Not started | |
@@ -31,4 +31,4 @@ Every PR lists each changed URL (method, old URL, new URL) so the frontend can f
 | 8 | Billing | `routes/api/billing.php` | Not started | Starts after the Thawani removal PR is merged. Payment behavior changes only with the owner's OK. |
 | 9 | Services | `routes/api/services.php` | Not started | Largest controllers. `ServiceFormSubmissionController::submit` builds its rules at runtime, so Scramble cannot document it yet. |
 | 10 | Content | `routes/api/content.php` | Not started | `HomePageController::updateSection` builds its rules at runtime too. |
-| 11 | Admin and final pass | `routes/api/admin.php` | Not started | Remove the deprecated aliases, run `scramble:analyze` on the whole API, update `AGENTS.md`. |
+| 11 | Admin and final pass | `routes/api/admin.php` | Not started | Remove the deprecated aliases (the old verify-email link only once sent emails no longer use it), run `scramble:analyze` on the whole API, update `AGENTS.md`. |

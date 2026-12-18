@@ -174,7 +174,7 @@ it('lists the cards an organization owns, with the owner', function () {
     $organization = Organization::factory()->create();
     OwnedCard::create(['owner_id' => $organization->id, 'owner_type' => 'organization', 'card_id' => $card->id]);
 
-    $this->actingAs(User::factory()->create(), 'sanctum')
+    actingAsAccount($organization)
         ->getJson("/api/owned-cards?owner_id={$organization->id}&owner_type=organization")
         ->assertOk()
         ->assertJsonPath('data.owner.id', $organization->id)
@@ -182,10 +182,16 @@ it('lists the cards an organization owns, with the owner', function () {
         ->assertJsonPath('pagination.total', 1);
 });
 
-it('answers 404 for an owner that does not exist', function () {
-    $this->actingAs(User::factory()->create(), 'sanctum')
+it('answers 404 to an admin for an owner that does not exist', function () {
+    $this->actingAs(cardsAdmin(), 'sanctum')
         ->getJson('/api/owned-cards?owner_id=999999&owner_type=user')
         ->assertNotFound();
+});
+
+it('refuses a malformed owner with 422', function () {
+    $this->actingAs(User::factory()->create(), 'sanctum')
+        ->getJson('/api/owned-cards?owner_id[]=1&owner_type=user')
+        ->assertUnprocessable();
 });
 
 it('keeps the old card URLs working as deprecated aliases', function () {

@@ -47,4 +47,12 @@ return [
         'currency' => strtolower(env('STRIPE_CURRENCY', 'omr')),
     ],
 
+    // SMS gateway used by App\Services\Messaging\SMSService.
+    'ismartsms' => [
+        'url' => env('ISMARTSMS_URL'),
+        'user' => env('ISMARTSMS_USER'),
+        'password' => env('ISMARTSMS_PASS'),
+        'header' => env('ISMARTSMS_HEADER'),
+    ],
+
 ];

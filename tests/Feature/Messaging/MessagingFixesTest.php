@@ -77,3 +77,15 @@ it('validates the status of a contact message', function () {
 
     expect($message->fresh()->status)->toBe('resolved');
 });
+
+it('sends SMS with the gateway settings from config', function () {
+    config(['services.ismartsms.url' => 'https://sms.example.test/send', 'services.ismartsms.user' => 'aram']);
+    Illuminate\Support\Facades\Http::fake();
+
+    actingAsAccount(User::factory()->create(['role' => 'admin']))
+        ->postJson('/api/dashboard/sms', ['message' => 'Hello', 'numbers' => ['96890000000']])
+        ->assertOk();
+
+    Illuminate\Support\Facades\Http::assertSent(fn ($request) => $request->url() === 'https://sms.example.test/send'
+        && $request['UserId'] === 'aram');
+});

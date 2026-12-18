@@ -29,10 +29,10 @@ class PromoterTrackingController extends Controller
 
             // Log activity
             PromotionActivity::create([
-                'promoter_type' => $promoter->promoter_type, // Assuming this is stored in promoter table or derived
-                'promoter_id' => $promoter->id,
+                'promoter_type' => $promoter->promoter_type,
+                'promoter_id' => $promoter->promoter_id,
                 'activity_type' => 'visit',
-                'data' => [
+                'metadata' => [
                     'url' => $request->header('referer'),
                     'user_agent' => $request->header('User-Agent'),
                 ],

@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Users;
 
 use App\Http\Requests\BaseFormRequest;
+use App\Support\Auth\AccountAccess;
 
 class StoreUserRequest extends BaseFormRequest
 {
@@ -32,9 +33,20 @@ class StoreUserRequest extends BaseFormRequest
             'gender' => 'required|in:male,female',
             'birth_date' => 'required|date',
             'device_type' => 'nullable|string',
-            'role' => 'nullable|string|in:admin,user,super_admin',
+            'role' => $this->roleRule(),
             'location' => 'nullable|string',
             'ref_code' => 'nullable|string',
         ];
+    }
+
+    /**
+     * /register is public, so anyone could send `role`. Only a signed-in admin may pick
+     * one; everyone else can only be `user`, which is also the column default.
+     */
+    private function roleRule(): string
+    {
+        return AccountAccess::isAdmin($this->user('sanctum'))
+            ? 'nullable|string|in:admin,user,super_admin'
+            : 'nullable|string|in:user';
     }
 }

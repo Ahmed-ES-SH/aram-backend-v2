@@ -3,42 +3,32 @@
 namespace App\Http\Controllers\Marketing;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Marketing\UpdatePromoterRatiosRequest;
 use App\Models\PromoterRatio;
 use App\Support\Http\ApiResponse;
-use Exception;
-use Illuminate\Http\Request;
 
 class PromoterRatioController extends Controller
 {
     use ApiResponse;
 
-    public function getRatiosRatio()
+    /**
+     * Show the commission ratios paid to promoters.
+     *
+     * One amount each for a visit, a signup, a card purchase and a service purchase.
+     */
+    public function show()
     {
-        try {
-            $ratios = PromoterRatio::findOrFail(1);
-
-            return $this->successResponse($ratios, 200);
-        } catch (Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
-        }
+        return $this->successResponse(PromoterRatio::findOrFail(1), 200);
     }
 
-    public function updateRatiosRatio(Request $request)
+    /**
+     * Change the commission ratios paid to promoters.
+     */
+    public function update(UpdatePromoterRatiosRequest $request)
     {
-        try {
-            $request->validate([
-                'signup_ratio' => 'sometimes|numeric',
-                'purchase_ratio' => 'sometimes|numeric',
-                'visit_ratio' => 'sometimes|numeric',
-                'service_ratio' => 'sometimes|numeric',
-            ]);
+        $ratios = PromoterRatio::findOrFail(1);
+        $ratios->update($request->validated());
 
-            $ratios = PromoterRatio::findOrFail(1);
-            $ratios->update($request->only('signup_ratio', 'purchase_ratio', 'visit_ratio', 'service_ratio'));
-
-            return $this->successResponse($ratios, 200);
-        } catch (Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
-        }
+        return $this->successResponse($ratios, 200);
     }
 }

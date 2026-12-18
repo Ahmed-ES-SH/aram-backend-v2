@@ -2,9 +2,9 @@
 
 namespace App\Http\Requests\Marketing;
 
-use Illuminate\Foundation\Http\FormRequest;
+use App\Http\Requests\BaseFormRequest;
 
-class StorePromoterRequest extends FormRequest
+class StorePromoterRequest extends BaseFormRequest
 {
     /**
      * Determine if the user is authorized to make this request.

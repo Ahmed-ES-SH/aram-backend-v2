@@ -2,9 +2,9 @@
 
 namespace App\Http\Requests\Marketing;
 
-use Illuminate\Foundation\Http\FormRequest;
+use App\Http\Requests\BaseFormRequest;
 
-class UpdateCouponRequest extends FormRequest
+class UpdateCouponRequest extends BaseFormRequest
 {
     /**
      * Determine if the user is authorized to make this request.
@@ -25,7 +25,7 @@ class UpdateCouponRequest extends FormRequest
             'code' => 'sometimes|unique:coupons,code',
             'title' => 'sometimes|string|max:255',
             'description' => 'sometimes|string',
-            'image' => 'nullable|file|max:5048',
+            'image' => 'nullable|image|max:5048',
             'type' => 'sometimes|in:user,organization,general',
             'benefit_type' => 'sometimes|in:percentage,fixed,free_card',
             'discount_value' => 'nullable|numeric|min:0',
@@ -34,16 +34,18 @@ class UpdateCouponRequest extends FormRequest
             'category_id' => 'nullable|exists:categories,id',
             'usage_limit' => 'nullable|integer|min:1',
             'status' => 'sometimes|in:active,inactive,expired',
+            // Replaces the coupon's sub-categories when given.
+            'sub_categories' => 'sometimes|array',
+            'sub_categories.*' => 'integer|exists:sub_categories,id',
         ];
     }
 
-    protected function prepareForValidation()
+    protected function prepareForValidation(): void
     {
 
-        if ($this->has('sub_categories') && is_string($this->sub_categories)) {
-            $this->merge([
-                'sub_categories' => json_decode($this->sub_categories, true),
-            ]);
+        // Multipart clients send arrays as JSON strings.
+        if (is_string($this->input('sub_categories'))) {
+            $this->merge(['sub_categories' => json_decode($this->input('sub_categories'), true)]);
         }
     }
 

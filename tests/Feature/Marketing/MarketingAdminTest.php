@@ -50,3 +50,11 @@ it('filters the admin coupon list by benefit type', function () {
         ->assertJsonCount(1, 'data')
         ->assertJsonPath('data.0.benefit_type', 'fixed');
 });
+
+it('finds promoters by account name or referral code', function () {
+    $account = User::factory()->create(['name' => 'Mona Promoter']);
+    Promoter::create(['promoter_type' => 'user', 'promoter_id' => $account->id, 'referral_code' => 'FINDME', 'discount_percentage' => 5, 'status' => 'active']);
+
+    marketingAdmin()->postJson('/api/search-for-promoter', ['query' => 'mona'])->assertOk()->assertJsonCount(1, 'data');
+    marketingAdmin()->postJson('/api/search-for-promoter', ['query' => 'findme'])->assertOk()->assertJsonCount(1, 'data');
+});

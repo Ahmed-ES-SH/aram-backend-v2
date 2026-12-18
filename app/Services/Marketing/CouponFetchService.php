@@ -4,218 +4,97 @@ namespace App\Services\Marketing;
 
 use App\Models\Coupon;
 use App\Support\Helpers\TextNormalizer;
-use App\Support\Http\ApiResponse;
-use Illuminate\Http\Request;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 
+/**
+ * Reads coupons for the admin screens and for accounts.
+ */
 class CouponFetchService
 {
-    use ApiResponse;
-
     /**
-     * Get all coupons with filters.
+     * The admin coupon list, newest first, with optional search and filters.
+     *
+     * @param  array<string, mixed>  $filters  validated ListCouponsRequest data
      */
-    public function getAllCoupons(Request $request)
+    public function paginateForAdmin(array $filters): LengthAwarePaginator
     {
-        // ✅ Validate request inputs
-        $request->validate([
-            'query' => 'nullable|string',
-            'type' => 'nullable|in:user,organization,general',
-            'benefit_type' => 'nullable|in:percentage,fixed,free_card',
-            'status' => 'nullable|in:active,inactive,expired',
-            'category_id' => 'nullable|string', // IDs separated by comma
-            'dateFrom' => 'nullable|date',
-            'dateTo' => 'nullable|date',
-        ]);
+        $benefitType = $filters['benefit_type'] ?? $filters['benefitType'] ?? null;
 
-        // ✅ Base query
-        $couponsQuery = Coupon::query();
-
-        /**
-         * ===============================
-         * Case 1: If search query is provided
-         * ===============================
-         */
-        if ($request->filled('query')) {
-            $normalizedQuery = TextNormalizer::normalizeArabic($request->input('query'));
-
-            // ✅ SQL expressions for normalizing Arabic text
-            $normalizedCode = "LOWER(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(code, 'ة', 'ه'), 'ى', 'ي'), 'أ', 'ا'), 'إ', 'ا'), 'آ', 'ا'), 'ؤ', 'و'))";
-            $normalizedTitle = "LOWER(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(title, 'ة', 'ه'), 'ى', 'ي'), 'أ', 'ا'), 'إ', 'ا'), 'آ', 'ا'), 'ؤ', 'و'))";
-            $normalizedDescription = "LOWER(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(description, 'ة', 'ه'), 'ى', 'ي'), 'أ', 'ا'), 'إ', 'ا'), 'آ', 'ا'), 'ؤ', 'و'))";
-
-            // ✅ Apply search filter on code, title, description
-            $couponsQuery->where(function ($q) use ($normalizedQuery, $normalizedCode, $normalizedTitle, $normalizedDescription) {
-                $q->whereRaw("$normalizedCode LIKE ?", ["%$normalizedQuery%"])
-                    ->orWhereRaw("$normalizedTitle LIKE ?", ["%$normalizedQuery%"])
-                    ->orWhereRaw("$normalizedDescription LIKE ?", ["%$normalizedQuery%"]);
-            });
-        }
-
-        /**
-         * ===============================
-         * Case 2: Apply filters if provided
-         * ===============================
-         */
-
-        // ✅ Filter by type
-        if ($request->filled('type')) {
-            $couponsQuery->where('type', $request->type);
-        }
-
-        // ✅ Filter by benefit_type
-        $benefitType = $request->input('benefit_type', $request->input('benefitType'));
-        if ($benefitType) {
-            $couponsQuery->where('benefit_type', $benefitType);
-        }
-
-        // ✅ Filter by status
-        if ($request->filled('status')) {
-            $couponsQuery->where('status', $request->status);
-        }
-
-        // ✅ Filter by category_id (single or multiple IDs)
-        if ($request->filled('category_id')) {
-            $categories = explode(',', $request->category_id);
-
-            if (count($categories) > 1) {
-                $couponsQuery->whereIn('category_id', $categories);
-            } else {
-                $couponsQuery->where('category_id', $categories[0]);
-            }
-        }
-
-        // ✅ Filter by start_date / end_date
-        $couponsQuery->when($request->filled('dateFrom') || $request->filled('dateTo'), function ($q) use ($request) {
-            $dateFrom = $request->get('dateFrom');
-            $dateTo = $request->get('dateTo');
-
-            if ($dateFrom && $dateTo) {
-                $q->where(function ($subQ) use ($dateFrom, $dateTo) {
-                    $subQ->whereBetween('start_date', [$dateFrom, $dateTo])
-                        ->orWhereBetween('end_date', [$dateFrom, $dateTo]);
-                });
-            } elseif ($dateFrom) {
-                $q->where(function ($subQ) use ($dateFrom) {
-                    $subQ->where('start_date', '>=', $dateFrom)
-                        ->orWhere('end_date', '>=', $dateFrom);
-                });
-            } elseif ($dateTo) {
-                $q->where(function ($subQ) use ($dateTo) {
-                    $subQ->where('start_date', '<=', $dateTo)
-                        ->orWhere('end_date', '<=', $dateTo);
-                });
-            }
-        });
-
-        /**
-         * ===============================
-         * Final Query: Add ordering
-         * ===============================
-         */
-        $coupons = $couponsQuery
+        return Coupon::query()
+            ->when($filters['query'] ?? null, fn (Builder $q, string $term) => $this->search($q, $term, normalized: true))
+            ->when($filters['type'] ?? null, fn (Builder $q, string $type) => $q->where('type', $type))
+            ->when($benefitType, fn (Builder $q, string $type) => $q->where('benefit_type', $type))
+            ->when($filters['status'] ?? null, fn (Builder $q, string $status) => $q->where('status', $status))
+            ->when($filters['category_id'] ?? null, fn (Builder $q, string $ids) => $q->whereIn('category_id', explode(',', $ids)))
+            ->when(
+                ($filters['dateFrom'] ?? null) || ($filters['dateTo'] ?? null),
+                fn (Builder $q) => $this->overlapping($q, $filters['dateFrom'] ?? null, $filters['dateTo'] ?? null)
+            )
             ->withCount('subCategories')
             ->with('category')
-            ->orderBy('created_at', 'desc')
+            ->latest()
             ->paginate(12);
-
-        // ✅ Check if data is empty
-        if ($coupons->isEmpty()) {
-            return $this->noContentResponse();
-        }
-
-        // ✅ Return paginated response
-        return $this->paginationResponse($coupons, 200);
     }
 
     /**
-     * Get active coupons.
+     * Active coupons whose dates include today, with an optional plain-text search.
      */
-    public function getActiveCoupons(Request $request)
+    public function active(?string $term): Collection
     {
-        $coupons = Coupon::where('status', 'active')
+        return Coupon::where('status', 'active')
             ->with('category')
-            ->where(function ($q) {
-                $q->whereNull('start_date')
-                    ->orWhere('start_date', '<=', now());
-            })
-            ->where(function ($q) {
-                $q->whereNull('end_date')
-                    ->orWhere('end_date', '>=', now());
-            });
-
-        // 🔍 Search handling if query is provided
-        if ($request->filled('query')) {
-            $search = $request->query('query');
-
-            $coupons->where(function ($q) use ($search) {
-                $q->where('title', 'LIKE', "%{$search}%")
-                    ->orWhere('description', 'LIKE', "%{$search}%")
-                    ->orWhere('code', 'LIKE', "%{$search}%");
-            });
-        }
-
-        $coupons = $coupons->get();
-
-        return $this->successResponse($coupons, 200);
+            ->where(fn (Builder $q) => $q->whereNull('start_date')->orWhere('start_date', '<=', now()))
+            ->where(fn (Builder $q) => $q->whereNull('end_date')->orWhere('end_date', '>=', now()))
+            ->when($term, fn (Builder $q, string $term) => $this->search($q, $term, normalized: false))
+            ->get();
     }
 
     /**
-     * Get coupons for a specific account (user/organization).
+     * Active coupons given to one account, with how many times that account used each.
      */
-    public function getAccountCoupons(Request $request)
+    public function forAccount(string $type, int $id): Collection
     {
-        $request->validate([
-            'id' => 'required|integer',
-            'type' => 'required|in:user,organization',
-        ]);
+        [$relation, $table, $usageColumn] = $type === 'organization'
+            ? ['organizations', 'organizations', 'organization_id']
+            : ['users', 'users', 'user_id'];
 
-        $coupons = collect();
-
-        if ($request->type === 'user') {
-            $coupons = Coupon::withCount([
-                'usages as usage_count' => function ($query) use ($request) {
-                    $query->where('user_id', $request->id);
-                },
-            ])
-                ->where('status', 'active')
-                ->whereHas('users', function ($q) use ($request) {
-                    $q->where('users.id', $request->id);
-                })
-                ->get();
-        }
-
-        if ($request->type === 'organization') {
-            $coupons = Coupon::withCount([
-                'usages as usage_count' => function ($query) use ($request) {
-                    $query->where('organization_id', $request->id);
-                },
-            ])
-                ->where('status', 'active')
-                ->whereHas('organizations', function ($q) use ($request) {
-                    $q->where('organizations.id', $request->id);
-                })
-                ->get();
-        }
-
-        if ($coupons->isEmpty()) {
-            return $this->noContentResponse();
-        }
-
-        return $this->successResponse($coupons, 200);
+        return Coupon::withCount(['usages as usage_count' => fn (Builder $q) => $q->where($usageColumn, $id)])
+            ->where('status', 'active')
+            ->whereHas($relation, fn (Builder $q) => $q->where("{$table}.id", $id))
+            ->get();
     }
 
     /**
-     * Get single coupon details.
+     * Match the code, title or description. Normalized search folds Arabic letter variants.
      */
-    public function getCouponDetails($id)
+    private function search(Builder $query, string $term, bool $normalized): void
     {
-        try {
-            // Get card with relations
-            $coupon = Coupon::with(['subCategories', 'category', 'users:id,name,image,email', 'organizations:id,title,logo,email'])->findOrFail($id);
+        $columns = ['code', 'title', 'description'];
 
-            return $this->successResponse($coupon, 200);
-        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
-            return $this->errorResponse('Card not found', 404);
-        }
+        $query->where(function (Builder $q) use ($columns, $term, $normalized) {
+            foreach ($columns as $column) {
+                $normalized
+                    ? $q->orWhereRaw(TextNormalizer::sqlNormalizeColumn($column).' LIKE ?', ['%'.TextNormalizer::normalizeArabic($term).'%'])
+                    : $q->orWhere($column, 'LIKE', "%{$term}%");
+            }
+        });
+    }
+
+    /**
+     * Coupons whose start or end date falls in the given range.
+     */
+    private function overlapping(Builder $query, ?string $from, ?string $to): void
+    {
+        $query->where(function (Builder $q) use ($from, $to) {
+            if ($from && $to) {
+                $q->whereBetween('start_date', [$from, $to])->orWhereBetween('end_date', [$from, $to]);
+            } elseif ($from) {
+                $q->where('start_date', '>=', $from)->orWhere('end_date', '>=', $from);
+            } else {
+                $q->where('start_date', '<=', $to)->orWhere('end_date', '<=', $to);
+            }
+        });
     }
 }

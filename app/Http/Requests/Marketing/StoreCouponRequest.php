@@ -2,9 +2,9 @@
 
 namespace App\Http\Requests\Marketing;
 
-use Illuminate\Foundation\Http\FormRequest;
+use App\Http\Requests\BaseFormRequest;
 
-class StoreCouponRequest extends FormRequest
+class StoreCouponRequest extends BaseFormRequest
 {
     /**
      * Determine if the user is authorized to make this request.
@@ -25,7 +25,7 @@ class StoreCouponRequest extends FormRequest
             'code' => 'required|string|max:50|unique:coupons,code',
             'title' => 'required|string|max:255',
             'description' => 'required|string',
-            'image' => 'nullable|file|max:5048',
+            'image' => 'nullable|image|max:5048',
             'type' => 'required|in:user,organization,general',
             'benefit_type' => 'required|in:percentage,fixed,free_card',
             'discount_value' => 'nullable|numeric|min:0',
@@ -34,28 +34,23 @@ class StoreCouponRequest extends FormRequest
             'category_id' => 'required|exists:categories,id',
             'usage_limit' => 'nullable|integer|min:1',
             'status' => 'required|in:active,inactive,expired',
+            'sub_categories' => 'sometimes|array',
+            'sub_categories.*' => 'integer|exists:sub_categories,id',
+            // Lists of objects with an id, sent as arrays or JSON strings.
             'organizations' => 'sometimes|array',
+            'organizations.*.id' => 'required|integer|exists:organizations,id',
             'users' => 'sometimes|array',
+            'users.*.id' => 'required|integer|exists:users,id',
         ];
     }
 
-    protected function prepareForValidation()
+    protected function prepareForValidation(): void
     {
-
-        if ($this->has('sub_categories') && is_string($this->sub_categories)) {
-            $this->merge([
-                'sub_categories' => json_decode($this->sub_categories, true),
-            ]);
-        }
-        if ($this->has('users') && is_string($this->users)) {
-            $this->merge([
-                'users' => json_decode($this->users, true),
-            ]);
-        }
-        if ($this->has('organizations') && is_string($this->organizations)) {
-            $this->merge([
-                'organizations' => json_decode($this->organizations, true),
-            ]);
+        // Multipart clients send arrays as JSON strings.
+        foreach (['sub_categories', 'users', 'organizations'] as $field) {
+            if (is_string($this->input($field))) {
+                $this->merge([$field => json_decode($this->input($field), true)]);
+            }
         }
     }
 

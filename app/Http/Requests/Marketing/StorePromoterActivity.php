@@ -2,9 +2,9 @@
 
 namespace App\Http\Requests\Marketing;
 
-use Illuminate\Foundation\Http\FormRequest;
+use App\Http\Requests\BaseFormRequest;
 
-class StorePromoterActivity extends FormRequest
+class StorePromoterActivity extends BaseFormRequest
 {
     /**
      * Determine if the user is authorized to make this request.
@@ -22,19 +22,14 @@ class StorePromoterActivity extends FormRequest
     public function rules(): array
     {
         return [
-            'promoter_type' => 'nullable',
-            'promoter_id' => 'nullable|exists:users,id',
+            'ref_code' => 'required|string|max:255',
             'activity_type' => 'required|in:signup,purchase,visit',
-            'metadata' => 'nullable',
-            'ip_address' => 'nullable',
-            'country' => 'nullable',
-            'device_type' => 'nullable',
-            'ref_code' => 'nullable',
-            'commission_amount' => 'nullable',
-            'activity_at' => 'nullable',
-            'member_id' => 'nullable',
-            'member_type' => 'nullable',
-            'browser' => 'nullable',
+            'country' => 'nullable|string|max:100',
+            'device_type' => 'nullable|string|max:100',
+            'browser' => 'nullable|string|max:100',
+            // The account the activity is about, such as the member who signed up.
+            'member_id' => 'nullable|integer',
+            'member_type' => 'nullable|in:user,organization',
         ];
     }
 }

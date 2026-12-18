@@ -16,7 +16,6 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\ServiceProvider;
 use League\Flysystem\Filesystem;
 use Masbug\Flysystem\GoogleDriveAdapter;
-use Pusher\Pusher;
 use Stripe\StripeClient;
 
 class AppServiceProvider extends ServiceProvider
@@ -26,17 +25,6 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        // One Pusher client for chat and notifications; tests swap it for a fake.
-        $this->app->singleton(Pusher::class, fn () => new Pusher(
-            config('broadcasting.connections.pusher.key'),
-            config('broadcasting.connections.pusher.secret'),
-            config('broadcasting.connections.pusher.app_id'),
-            [
-                'cluster' => config('broadcasting.connections.pusher.options.cluster'),
-                'useTLS' => config('broadcasting.connections.pusher.options.useTLS'),
-            ]
-        ));
-
         $this->app->singleton(StripeClient::class, fn () => new StripeClient([
             'api_key' => config('services.stripe.secret'),
         ]));

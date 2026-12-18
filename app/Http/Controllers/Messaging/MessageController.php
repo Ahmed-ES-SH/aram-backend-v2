@@ -21,7 +21,7 @@ class MessageController extends Controller
     /**
      * Send a message in a conversation the caller is part of.
      *
-     * Send as multipart/form-data when it has an attachment. The message goes out live over Pusher.
+     * Send as multipart/form-data when it has an attachment. The message goes out live to the conversation.
      */
     public function store(StoreMessageRequest $request)
     {

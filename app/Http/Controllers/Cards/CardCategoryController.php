@@ -3,240 +3,168 @@
 namespace App\Http\Controllers\Cards;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Cards\ListCardCategoriesRequest;
+use App\Http\Requests\Cards\SearchCardCategoriesRequest;
+use App\Http\Requests\Cards\UpdateCardCategoryStateRequest;
 use App\Http\Requests\Content\StoreCategoryRequest;
 use App\Http\Requests\Content\UpdateCategoryRequest;
 use App\Models\CardCategory;
 use App\Services\Media\ImageService;
 use App\Support\Helpers\TextNormalizer;
 use App\Support\Http\ApiResponse;
-use Illuminate\Database\QueryException;
-use Illuminate\Http\Request;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Http\JsonResponse;
 
+/**
+ * Card categories. The list endpoints answer 404 with an empty body when there is
+ * nothing to show. That is how they answered before this cleanup, and it is kept so
+ * existing clients keep working.
+ */
 class CardCategoryController extends Controller
 {
     use ApiResponse;
 
-    protected $imageservice;
+    private const IMAGE_FOLDER = 'images/cardcategories';
 
-    public function __construct(ImageService $imageService)
+    public function __construct(private readonly ImageService $images) {}
+
+    /**
+     * List card categories, 30 per page, newest first.
+     *
+     * Send `is_active` to list only active or only inactive categories.
+     *
+     * @unauthenticated
+     */
+    public function index(ListCardCategoriesRequest $request): JsonResponse
     {
-        $this->imageservice = $imageService;
+        $filters = $request->validated();
+
+        $categories = CardCategory::withCount('cards')
+            ->when(array_key_exists('is_active', $filters), fn ($q) => $q->where('is_active', $filters['is_active']))
+            ->latest()
+            ->paginate(30);
+
+        if ($categories->total() === 0) {
+            return $this->noContentResponse();
+        }
+
+        return $this->paginationResponse($categories, 200);
     }
 
     /**
-     * Display a listing of the resource.
+     * The 12 newest active categories, for the public site.
+     *
+     * @unauthenticated
      */
-    public function index()
+    public function publicCategories(): JsonResponse
     {
-        try {
-            $Categories = CardCategory::withCount('cards')->orderBy('created_at', 'desc')->paginate(30);
-            if ($Categories->total() === 0) {
-                return $this->noContentResponse();
-            }
+        $categories = CardCategory::withCount('cards')
+            ->where('is_active', true)
+            ->latest()
+            ->limit(12)
+            ->get();
 
-            return $this->paginationResponse($Categories, 200);
-        } catch (\Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
-        }
-    }
-
-    public function activeCategories(Request $request)
-    {
-        try {
-
-            $state = $request->state;
-
-            $Categories = CardCategory::withCount('cards')
-                ->orderBy('created_at', 'desc')
-                ->where('is_active', $state)
-                ->paginate(30);
-
-            if ($Categories->total() === 0) {
-                return $this->noContentResponse();
-            }
-
-            return $this->paginationResponse($Categories, 200);
-        } catch (\Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
-        }
-    }
-
-    public function search(Request $request)
-    {
-        try {
-            $query = $request->input('query');
-
-            if (! $query) {
-                return $this->errorResponse([
-                    'message' => 'يرجى إدخال كلمة البحث.',
-                ], 422);
-            }
-
-            // ✅ Normalize Arabic letters
-            $normalizedQuery = TextNormalizer::normalizeArabic($query);
-
-            // ✅ SQL replace chain to normalize Arabic columns
-            $normalizedSql = TextNormalizer::sqlNormalizeColumn('title_ar');
-            // ✅ Execute manual query without Scout
-            $results = CardCategory::withCount('cards')
-                ->where(function ($q) use ($normalizedQuery, $normalizedSql) {
-                    $q->whereRaw("$normalizedSql LIKE ?", ["%$normalizedQuery%"])
-                        ->orWhere('title_en', 'LIKE', "%$normalizedQuery%");
-                })->paginate(30);
-
-            return $this->paginationResponse($results, 200);
-        } catch (\Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
-        }
-    }
-
-    public function publicCategories()
-    {
-        try {
-            $Categories = CardCategory::withCount('cards')->orderBy('created_at', 'desc')->where('is_active', true)->limit(12)->get();
-            if ($Categories->isEmpty()) {
-                return $this->noContentResponse();
-            }
-
-            return $this->successResponse($Categories, 200);
-        } catch (\Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
-        }
-    }
-
-    public function AllCategories()
-    {
-        try {
-            $Categories = CardCategory::withCount('cards')->orderBy('created_at', 'desc')->get();
-            if ($Categories->isEmpty()) {
-                return $this->noContentResponse();
-            }
-
-            return $this->successResponse($Categories, 200);
-        } catch (\Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
-        }
-    }
-
-    public function AllPublicCategories()
-    {
-        try {
-            $Categories = CardCategory::withCount('cards')->orderBy('created_at', 'desc')->get();
-            if ($Categories->isEmpty()) {
-                return $this->noContentResponse();
-            }
-
-            return $this->successResponse($Categories, 200);
-        } catch (\Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
-        }
+        return $this->listOrNoContent($categories);
     }
 
     /**
-     * Store a newly created resource in storage.
+     * Every category, active or not, without paging.
+     *
+     * @unauthenticated
      */
-    public function store(StoreCategoryRequest $request)
+    public function all(): JsonResponse
     {
-        try {
-            $data = $request->validated();
-            $category = new CardCategory;
-            $category->fill($data);
-            if ($request->has('image')) {
-                $this->imageservice->ImageUploaderwithvariable($request, $category, 'images/cardcategories', 'image');
-            }
-
-            return $this->successResponse($category, 201);
-        } catch (\Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
-        }
+        return $this->listOrNoContent(CardCategory::withCount('cards')->latest()->get());
     }
 
     /**
-     * Display the specified resource.
+     * Search categories by Arabic or English title.
      */
-    public function show($id)
+    public function search(SearchCardCategoriesRequest $request): JsonResponse
     {
+        $term = TextNormalizer::normalizeArabic($request->validated('query'));
+        $titleAr = TextNormalizer::sqlNormalizeColumn('title_ar');
 
-        try {
-            $category = CardCategory::with('cards')->findOrFail($id);
+        $results = CardCategory::withCount('cards')
+            ->where(function ($q) use ($term, $titleAr) {
+                $q->whereRaw("$titleAr LIKE ?", ["%$term%"])
+                    ->orWhere('title_en', 'LIKE', "%$term%");
+            })
+            ->paginate(30);
 
-            return $this->successResponse($category, 200);
-        } catch (\Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
-        }
+        return $this->paginationResponse($results, 200);
     }
 
     /**
-     * Update the specified resource in storage.
+     * Create a card category.
+     *
+     * Send as multipart form data; the image is required.
      */
-    public function update($id, UpdateCategoryRequest $request)
+    public function store(StoreCategoryRequest $request): JsonResponse
     {
-        try {
-            $category = CardCategory::findOrFail($id);
-            $data = $request->validated();
-            $category->update($data);
-            if ($request->has('image')) {
-                $this->imageservice->ImageUploaderwithvariable($request, $category, 'images/cardcategories');
-            }
-            $category->fresh();
-            $category->load('sub_categories');
+        $category = new CardCategory($request->validated());
+        // The image column can't be empty, so the uploader sets it and saves the category.
+        $this->images->ImageUploaderwithvariable($request, $category, self::IMAGE_FOLDER, 'image');
+        $category->save();
 
-            return $this->successResponse($category, 200);
-        } catch (\Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
-        }
-    }
-
-    public function updateState($id, Request $request)
-    {
-        try {
-            $category = CardCategory::findOrFail($id);
-
-            // Get the new value of is_active from the request
-            $is_active = $request->is_active;
-
-            // Update using correct array syntax
-            $category->update([
-                'is_active' => $is_active,
-            ]);
-
-            $category->fresh();
-            $category->load('cards');
-
-            // Return the fresh updated model
-            return $this->successResponse($category, 200);
-        } catch (\Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
-        }
+        return $this->successResponse($category, 201);
     }
 
     /**
-     * Remove the specified resource from storage.
+     * Show one category with its cards.
      */
-    public function destroy($id)
+    public function show(CardCategory $category): JsonResponse
     {
-        try {
-            $articleCategory = CardCategory::findOrFail($id);
+        return $this->successResponse($category->load('cards'), 200);
+    }
 
-            if ($articleCategory->image) {
-                $this->imageservice->deleteOldImage($articleCategory, 'images/cardcategories');
-            }
-
-            $articleCategory->delete();
-
-            return $this->successResponse(['name' => $articleCategory->title_en], 200);
-        } catch (QueryException $e) {
-            // 1451 = Cannot delete or update a parent row: a foreign key constraint fails
-            if ($e->errorInfo[1] == 1451) {
-                return $this->errorResponse(
-                    'لا يمكن حذف القسم لأنه مرتبط ببطاقات أخرى.',
-                    400
-                );
-            }
-
-            return $this->errorResponse('حدث خطأ في قاعدة البيانات.', 500);
-        } catch (\Exception $e) {
-            return $this->errorResponse('حدث خطأ غير متوقع.', 500);
+    /**
+     * Update a card category.
+     *
+     * Send as multipart form data: POST with `_method=PUT`.
+     */
+    public function update(UpdateCategoryRequest $request, CardCategory $category): JsonResponse
+    {
+        $category->update($request->validated());
+        if ($request->hasFile('image')) {
+            $this->images->ImageUploaderwithvariable($request, $category, self::IMAGE_FOLDER, 'image');
         }
+
+        return $this->successResponse($category->refresh(), 200);
+    }
+
+    /**
+     * Turn a category on or off for the public site.
+     */
+    public function updateState(UpdateCardCategoryStateRequest $request, CardCategory $category): JsonResponse
+    {
+        $category->update($request->validated());
+
+        return $this->successResponse($category->refresh()->load('cards'), 200);
+    }
+
+    /**
+     * Delete a card category and its image.
+     *
+     * The database deletes the category's cards too (cards.category_id cascades), and with
+     * them every bought copy of those cards.
+     */
+    public function destroy(CardCategory $category): JsonResponse
+    {
+        $category->delete();
+
+        // After the row is gone, so a failed delete doesn't leave a category without its image.
+        if ($category->image) {
+            $this->images->deleteOldImage($category, self::IMAGE_FOLDER);
+        }
+
+        return $this->successResponse(['name' => $category->title_en], 200);
+    }
+
+    private function listOrNoContent(Collection $categories): JsonResponse
+    {
+        return $categories->isEmpty()
+            ? $this->noContentResponse()
+            : $this->successResponse($categories, 200);
     }
 }

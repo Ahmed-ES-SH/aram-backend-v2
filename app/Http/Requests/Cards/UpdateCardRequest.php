@@ -31,6 +31,11 @@ class UpdateCardRequest extends FormRequest
             'active' => 'sometimes|required|boolean',
             'order' => 'sometimes',
             'category_id' => 'sometimes|required|exists:card_categories,id',
+            // Multipart forms send these two lists as JSON strings; prepareForValidation decodes them.
+            'benefits' => 'sometimes|array',
+            'benefits.*.title' => 'required|string',
+            'keywords' => 'sometimes|array',
+            'keywords.*.id' => 'required|integer|exists:keywords,id',
         ];
     }
 

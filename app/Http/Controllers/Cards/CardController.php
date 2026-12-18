@@ -3,307 +3,189 @@
 namespace App\Http\Controllers\Cards;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Cards\ListCardsRequest;
+use App\Http\Requests\Cards\ListPublicCardsRequest;
 use App\Http\Requests\Cards\StoreCardRequest;
 use App\Http\Requests\Cards\UpdateCardRequest;
 use App\Models\Card;
 use App\Services\Media\ImageService;
-use App\Support\Helpers\TextNormalizer;
 use App\Support\Http\ApiResponse;
-use Illuminate\Http\Request;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\DB;
 
+/**
+ * Membership cards: the public catalogue and the admin screens that manage it.
+ */
 class CardController extends Controller
 {
     use ApiResponse;
 
-    protected $imageservice;
+    private const IMAGE_FOLDER = 'images/cards';
 
-    public function __construct(ImageService $imageService)
+    public function __construct(private readonly ImageService $images) {}
+
+    /**
+     * List cards for the admin dashboard.
+     *
+     * Newest first, 12 per page. Includes inactive cards unless `active` is sent.
+     */
+    public function index(ListCardsRequest $request): JsonResponse
     {
-        $this->imageservice = $imageService;
+        $filters = $request->validated();
+
+        $cards = Card::query()
+            ->withCount(['keywords', 'benefits'])
+            ->with(['keywords:id,title', 'category'])
+            ->when($filters['query'] ?? null, fn ($q, $term) => $q->search($term))
+            ->when($filters['category_id'] ?? null, fn ($q, $id) => $q->where('category_id', $id))
+            ->when(array_key_exists('active', $filters), fn ($q) => $q->where('active', $filters['active']))
+            ->when($filters['min_price'] ?? null, fn ($q, $min) => $q->where('price', '>=', $min))
+            ->when($filters['max_price'] ?? null, fn ($q, $max) => $q->where('price', '<=', $max))
+            ->when($filters['duration'] ?? null, fn ($q, $duration) => $q->where('duration', $duration))
+            ->when(
+                $filters['number_of_promotional_purchases'] ?? null,
+                fn ($q, $count) => $q->where('number_of_promotional_purchases', $count)
+            )
+            ->latest()
+            ->paginate(12);
+
+        return $this->paginationResponse($cards, 200);
     }
 
     /**
-     * Display a listing of the resource.
+     * List active cards for the public site.
+     *
+     * Sorted by the admin's `order`, then newest first. `limit` sets the page size (default 12).
+     *
+     * @unauthenticated
      */
-    public function index(Request $request)
+    public function publicCards(ListPublicCardsRequest $request): JsonResponse
     {
-        try {
-            $query = $request->input('query');
-            $categoryId = $request->input('category_id');
-            $active = $request->input('active');
-            $minPrice = $request->input('min_price');
-            $maxPrice = $request->input('max_price');
-            $duration = $request->input('duration');
-            $numberOfPromotionalPurchases = $request->input('number_of_promotional_purchases');
+        $filters = $request->validated();
 
-            $cardsQuery = Card::query()
-                // ✅ Get counts for related benefits & keywords
-                ->withCount(['keywords', 'benefits'])
-                // ✅ Get the keywords themselves
-                ->with(['keywords:id,title', 'category']);
+        $cards = Card::where('active', true)
+            ->withCount(['keywords', 'benefits'])
+            ->with(['keywords:id,title'])
+            ->when($filters['category_id'] ?? null, fn ($q, $id) => $q->where('category_id', $id))
+            ->when($filters['query'] ?? null, fn ($q, $term) => $q->search($term))
+            ->orderBy('order')
+            ->latest()
+            ->paginate($filters['limit'] ?? 12);
 
-            // ✅ Normalize Arabic columns for search
-            $normalizedTitleSql = TextNormalizer::sqlNormalizeColumn('title');
-            $normalizedDescriptionSql = TextNormalizer::sqlNormalizeColumn('description');
-
-            // ✅ Search filter (if query is provided)
-            if ($query) {
-                $normalizedQuery = TextNormalizer::normalizeArabic($query);
-                $cardsQuery->where(function ($q) use ($normalizedQuery, $normalizedTitleSql, $normalizedDescriptionSql) {
-                    $q->whereRaw("$normalizedTitleSql LIKE ?", ["%$normalizedQuery%"])
-                        ->orWhereRaw("$normalizedDescriptionSql LIKE ?", ["%$normalizedQuery%"]);
-                });
-            }
-
-            // ✅ Category filter (if category_id is provided)
-            if ($categoryId) {
-                $cardsQuery->where('category_id', $categoryId);
-            }
-
-            // ✅ Active filter
-            if ($request->has('active')) {
-                $cardsQuery->where('active', $active);
-            }
-
-            // ✅ Price range filter
-            if ($minPrice) {
-                $cardsQuery->where('price', '>=', $minPrice);
-            }
-            if ($maxPrice) {
-                $cardsQuery->where('price', '<=', $maxPrice);
-            }
-
-            // ✅ Duration filter
-            if ($duration) {
-                $cardsQuery->where('duration', $duration);
-            }
-
-            // ✅ Number of promotional purchases filter
-            if ($numberOfPromotionalPurchases) {
-                $cardsQuery->where('number_of_promotional_purchases', $numberOfPromotionalPurchases);
-            }
-
-            // ✅ Get results with pagination (12 per page)
-            $cards = $cardsQuery
-                ->orderBy('created_at', 'desc')
-                ->paginate(12);
-
-            return $this->paginationResponse($cards, 200);
-        } catch (\Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
-        }
-    }
-
-    public function publicCards(Request $request)
-    {
-        try {
-            $query = $request->input('query');
-            $categoryId = $request->input('category_id');
-
-            // Base query: active cards only
-            $cardsQuery = Card::where('active', 1)
-                ->withCount(['keywords', 'benefits']) // ✅ Count services & benefits
-                ->with(['keywords:id,title']); // ✅ Return only keyword ID & name
-
-            // ✅ Filter by category if provided
-            if (! empty($categoryId)) {
-                $cardsQuery->where('category_id', $categoryId);
-            }
-
-            // ✅ If search query provided
-            if (! empty($query)) {
-                $normalizedQuery = TextNormalizer::normalizeArabic($query);
-
-                $normalizedTitle = TextNormalizer::sqlNormalizeColumn('title');
-                $normalizedDescription = TextNormalizer::sqlNormalizeColumn('description');
-
-                $cardsQuery->where(function ($q) use ($normalizedQuery, $normalizedTitle, $normalizedDescription) {
-                    $q->whereRaw("$normalizedTitle LIKE ?", ["%$normalizedQuery%"])
-                        ->orWhereRaw("$normalizedDescription LIKE ?", ["%$normalizedQuery%"]);
-                });
-            }
-
-            // ✅ Pagination (default 12 per page, or custom limit if provided)
-            $limit = $request->input('limit', 12);
-
-            $cards = $cardsQuery
-                ->orderBy('order', 'asc')
-                ->orderBy('created_at', 'desc')
-                ->paginate($limit);
-
-            // ✅ Append keyword count to each card
-            $cards->getCollection()->transform(function ($card) {
-                $card->keywords_count = $card->keywords->count();
-
-                return $card;
-            });
-
-            return $this->paginationResponse($cards, 200);
-        } catch (\Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
-        }
-    }
-
-    public function EightCards(Request $request)
-    {
-        try {
-
-            // Base query: active cards only
-            $cardsQuery = Card::where('active', 1)
-                ->with(['keywords:id,title', 'benefits']); // keep relations
-
-            // ✅ Limit to 8 cards max
-            $cards = $cardsQuery
-                ->orderBy('order', 'asc')
-                ->orderBy('created_at', 'desc')
-                ->take(8)
-                ->get();
-
-            return $this->successResponse($cards, 200);
-        } catch (\Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
-        }
+        return $this->paginationResponse($cards, 200);
     }
 
     /**
-     * Store a newly created resource in storage.
+     * The first eight active cards, with their benefits, for the home page.
+     *
+     * @unauthenticated
      */
-    public function store(StoreCardRequest $request)
+    public function featured(): JsonResponse
     {
-        try {
-            $data = $request->validated();
+        $cards = Card::where('active', true)
+            ->with(['keywords:id,title', 'benefits'])
+            ->orderBy('order')
+            ->latest()
+            ->take(8)
+            ->get();
 
-            // ✅ Create new card
-            $card = new Card;
+        return $this->successResponse($cards, 200);
+    }
+
+    /**
+     * Show one card with its benefits, keywords and category.
+     *
+     * @unauthenticated
+     */
+    public function show(Card $card): JsonResponse
+    {
+        $card->load(['benefits', 'keywords', 'category'])->loadCount('benefits');
+
+        return $this->successResponse($card, 200);
+    }
+
+    /**
+     * Create a card.
+     *
+     * Send as multipart form data. `benefits` and `keywords` may be sent as JSON strings.
+     */
+    public function store(StoreCardRequest $request): JsonResponse
+    {
+        $data = $request->validated();
+
+        $card = DB::transaction(function () use ($request, $data) {
+            $card = new Card($data);
+            // The image column can't be empty, so the uploader sets it and saves the card.
+            $this->images->ImageUploaderwithvariable($request, $card, self::IMAGE_FOLDER, 'image');
+            $card->save();
+
+            $this->replaceBenefits($card, $data['benefits'] ?? []);
+            $card->keywords()->attach(array_column($data['keywords'] ?? [], 'keyword_id'));
+
+            return $card;
+        });
+
+        return $this->successResponse($card->load(['benefits', 'keywords']), 201);
+    }
+
+    /**
+     * Update a card.
+     *
+     * Send as multipart form data: POST with `_method=PUT`. Sending `benefits` or `keywords`
+     * replaces the whole list. Update reads each keyword as `id`, while create reads
+     * `keyword_id`; both are kept as they were so existing clients keep working.
+     */
+    public function update(UpdateCardRequest $request, Card $card): JsonResponse
+    {
+        $data = $request->validated();
+
+        DB::transaction(function () use ($request, $data, $card) {
             $card->fill($data);
-
-            // ✅ Handle image upload if exists
             if ($request->hasFile('image')) {
-                $this->imageservice->ImageUploaderwithvariable($request, $card, 'images/cards', 'image');
+                $this->images->ImageUploaderwithvariable($request, $card, self::IMAGE_FOLDER, 'image');
             }
-
             $card->save();
 
-            // ✅ Store benefits if provided
-            if ($request->has('benefits') && is_array($request->benefits)) {
-                foreach ($request->benefits as $benefit) {
-                    $card->benefits()->create([
-                        'title' => $benefit['title'] ?? null,
-                    ]);
-                }
+            if (array_key_exists('benefits', $data)) {
+                $this->replaceBenefits($card, $data['benefits']);
             }
-
-            // ✅ Store keywords if provided
-            if ($request->has('keywords') && is_array($request->keywords)) {
-                $keywordIds = array_map(function ($keyword) {
-                    return $keyword['keyword_id'] ?? null;
-                }, $request->keywords);
-
-                // Remove nulls
-                $keywordIds = array_filter($keywordIds);
-
-                if (! empty($keywordIds)) {
-                    $card->keywords()->attach($keywordIds);
-                }
+            if (array_key_exists('keywords', $data)) {
+                $card->keywords()->sync(array_column($data['keywords'], 'id'));
             }
+        });
 
-            return $this->successResponse($card->load(['benefits', 'keywords']), 201);
-        } catch (\Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
-        }
+        return $this->successResponse($card->load(['benefits', 'keywords']), 200);
     }
 
     /**
-     * Display the specified resource.
+     * Delete a card with its image, benefits and keyword links.
+     *
+     * The database also deletes every bought copy of the card, because owned_cards cascades.
      */
-    public function show($id)
+    public function destroy(Card $card): JsonResponse
     {
-        try {
-            // Get card with relations
-            $card = Card::with(['benefits', 'keywords', 'category'])->withCount('benefits')->findOrFail($id);
-
-            return $this->successResponse($card, 200);
-        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
-            return $this->errorResponse('Card not found', 404);
-        } catch (\Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
-        }
-    }
-
-    /**
-     * Update the specified resource in storage.
-     */
-    public function update(UpdateCardRequest $request, $id)
-    {
-        try {
-            $data = $request->validated();
-
-            // Find card
-            $card = Card::findOrFail($id);
-
-            // Update card basic fields
-            $card->fill($data);
-
-            // Update image if provided
-            if ($request->has('image')) {
-                $this->imageservice->ImageUploaderwithvariable($request, $card, 'images/cards', 'image');
-            }
-
-            $card->save();
-
-            // Update benefits if provided
-            if ($request->has('benefits')) {
-                // Delete old benefits
-                $card->benefits()->delete();
-
-                // Insert new benefits
-                foreach ($request->benefits as $benefit) {
-                    $card->benefits()->create([
-                        'title' => $benefit['title'],
-                    ]);
-                }
-            }
-
-            // Update keywords if provided
-            if ($request->has('keywords')) {
-                // Extract IDs
-                $keywordIds = collect($request->keywords)->pluck('id')->toArray();
-                $card->keywords()->sync($keywordIds);
-            }
-
-            return $this->successResponse($card->load(['benefits', 'keywords']), 200);
-        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
-            return $this->errorResponse('Card not found', 404);
-        } catch (\Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
-        }
-    }
-
-    /**
-     * Remove the specified resource from storage.
-     */
-    public function destroy($id)
-    {
-        try {
-
-            $card = Card::findOrFail($id);
-
-            if ($card->image) {
-                $this->imageservice->deleteOldImage($card, 'images/cards');
-            }
-
-            // Delete related benefits
+        DB::transaction(function () use ($card) {
             $card->benefits()->delete();
-
-            // Detach related keywords
             $card->keywords()->detach();
-
-            // Delete the main card
             $card->delete();
+        });
 
-            return $this->successResponse(null, 200, 'Card deleted successfully');
-        } catch (\Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
+        // After the rows are gone, so a failed delete doesn't leave a card without its image.
+        if ($card->image) {
+            $this->images->deleteOldImage($card, self::IMAGE_FOLDER);
         }
+
+        return $this->successResponse(null, 200, 'Card deleted successfully');
+    }
+
+    /**
+     * @param  list<array{title: string}>  $benefits
+     */
+    private function replaceBenefits(Card $card, array $benefits): void
+    {
+        $card->benefits()->delete();
+        $card->benefits()->createMany(
+            array_map(fn (array $benefit) => ['title' => $benefit['title']], $benefits)
+        );
     }
 }

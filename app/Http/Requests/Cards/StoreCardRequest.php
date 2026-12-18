@@ -31,6 +31,11 @@ class StoreCardRequest extends FormRequest
             'active' => 'required|boolean',
             'order' => 'nullable',
             'category_id' => 'required|exists:card_categories,id',
+            // Multipart forms send these two lists as JSON strings; prepareForValidation decodes them.
+            'benefits' => 'sometimes|array',
+            'benefits.*.title' => 'required|string',
+            'keywords' => 'sometimes|array',
+            'keywords.*.keyword_id' => 'required|integer|exists:keywords,id',
         ];
     }
 

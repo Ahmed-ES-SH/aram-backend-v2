@@ -18,13 +18,13 @@ class ArticleComment extends Model
         'status',
     ];
 
-    // التعليق الأصلي (الأب)
+    // The comment this one replies to.
     public function parent()
     {
         return $this->belongsTo(ArticleComment::class, 'parent_id');
     }
 
-    // الردود على التعليق
+    // Replies to this comment.
     public function replies()
     {
         return $this->hasMany(ArticleComment::class, 'parent_id');

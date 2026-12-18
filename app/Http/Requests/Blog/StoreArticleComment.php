@@ -3,10 +3,13 @@
 namespace App\Http\Requests\Blog;
 
 use App\Http\Requests\BaseFormRequest;
+use App\Http\Requests\Blog\Concerns\TakesArticleFromRoute;
 use App\Support\Auth\AccountAccess;
 
 class StoreArticleComment extends BaseFormRequest
 {
+    use TakesArticleFromRoute;
+
     /**
      * Determine if the user is authorized to make this request.
      */
@@ -24,7 +27,7 @@ class StoreArticleComment extends BaseFormRequest
     {
         return [
             'content' => 'required|string|max:255',
-            'parent_id' => 'nullable|exists:article_comments,id', // الحقل اختياري لكن إذا أُرسل يجب أن يكون معرفًا صالحًا
+            'parent_id' => 'nullable|exists:article_comments,id',
             'article_id' => 'required|exists:articles,id',
         ];
     }

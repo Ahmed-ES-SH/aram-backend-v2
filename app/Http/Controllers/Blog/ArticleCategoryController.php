@@ -3,185 +3,136 @@
 namespace App\Http\Controllers\Blog;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Blog\SearchArticleCategoriesRequest;
 use App\Http\Requests\Content\StoreCategoryRequest;
 use App\Http\Requests\Content\UpdateCategoryRequest;
 use App\Models\ArticleCategory;
 use App\Services\Media\ImageService;
 use App\Support\Helpers\TextNormalizer;
 use App\Support\Http\ApiResponse;
-use Exception;
-use Illuminate\Http\Request;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Http\JsonResponse;
 
+/**
+ * Article categories. The list endpoints answer 404 with an empty body when there is
+ * nothing to show, as they did before this cleanup, so existing clients keep working.
+ */
 class ArticleCategoryController extends Controller
 {
     use ApiResponse;
 
-    protected $imageservice;
+    private const IMAGE_FOLDER = 'images/articleCategories';
 
-    public function __construct(ImageService $imageService)
+    public function __construct(private readonly ImageService $images) {}
+
+    /**
+     * List article categories, 30 per page, newest first.
+     *
+     * @unauthenticated
+     */
+    public function index(): JsonResponse
     {
-        $this->imageservice = $imageService;
+        $categories = ArticleCategory::latest()->paginate(30);
+
+        if ($categories->total() === 0) {
+            return $this->noContentResponse();
+        }
+
+        return $this->paginationResponse($categories, 200);
     }
 
     /**
-     * Display a listing of the resource.
+     * The 10 newest categories, for the public site.
+     *
+     * @unauthenticated
      */
-    public function index()
+    public function publicCategories(): JsonResponse
     {
-        try {
-            $Categories = ArticleCategory::orderBy('created_at', 'desc')->paginate(30);
-            if ($Categories->total() === 0) {
-                return $this->noContentResponse();
-            }
-
-            return $this->paginationResponse($Categories, 200);
-        } catch (Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
-        }
-    }
-
-    public function allCategories()
-    {
-        try {
-            $categories = ArticleCategory::orderBy('created_at', 'desc')->get();
-
-            if ($categories->isEmpty()) {
-                return $this->noContentResponse();
-            }
-
-            return $this->successResponse($categories, 200);
-        } catch (Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
-        }
-    }
-
-    public function publicCategories()
-    {
-        try {
-            $categories = ArticleCategory::orderByDesc('created_at')->limit(10)->get();
-
-            if ($categories->count() === 0) {
-                return $this->noContentResponse();
-            }
-
-            return $this->successResponse($categories, 200);
-        } catch (Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
-        }
-    }
-
-    public function allpublicCategories()
-    {
-        try {
-            $categories = ArticleCategory::orderByDesc('created_at')->get();
-
-            if ($categories->count() === 0) {
-                return $this->noContentResponse();
-            }
-
-            return $this->successResponse($categories, 200);
-        } catch (Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
-        }
-    }
-
-    public function search(Request $request)
-    {
-        try {
-            $query = $request->input('query');
-
-            if (! $query) {
-                return $this->errorResponse([
-                    'message' => 'يرجى إدخال كلمة البحث.',
-                ], 422);
-            }
-
-            // ✅ Normalize Arabic letters
-            $normalizedQuery = TextNormalizer::normalizeArabic($query);
-
-            // ✅ SQL replace chain to normalize Arabic columns
-            $normalizedSql = TextNormalizer::sqlNormalizeColumn('title_ar');
-            // ✅ Execute manual query without Scout
-            $results = ArticleCategory::where(function ($q) use ($normalizedQuery, $normalizedSql) {
-                $q->whereRaw("$normalizedSql LIKE ?", ["%$normalizedQuery%"])
-                    ->orWhere('title_en', 'LIKE', "%$normalizedQuery%");
-            })->paginate(30);
-
-            return $this->paginationResponse($results, 200);
-        } catch (Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
-        }
+        return $this->listOrNoContent(ArticleCategory::latest()->limit(10)->get());
     }
 
     /**
-     * Store a newly created resource in storage.
+     * Every category, without paging.
+     *
+     * @unauthenticated
      */
-    public function store(StoreCategoryRequest $request)
+    public function all(): JsonResponse
     {
-        try {
-            $data = $request->validated();
-            $category = ArticleCategory::create($data);
-            if ($request->has('image')) {
-                $this->imageservice->ImageUploaderwithvariable($request, $category, 'images/articleCategories', 'image');
-            }
-
-            return $this->successResponse($category, 201);
-        } catch (Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
-        }
+        return $this->listOrNoContent(ArticleCategory::latest()->get());
     }
 
     /**
-     * Display the specified resource.
+     * Search categories by Arabic or English title.
      */
-    public function show($id)
+    public function search(SearchArticleCategoriesRequest $request): JsonResponse
     {
+        $term = TextNormalizer::normalizeArabic($request->validated('query'));
+        $titleAr = TextNormalizer::sqlNormalizeColumn('title_ar');
 
-        try {
-            $category = ArticleCategory::findOrFail($id);
+        $results = ArticleCategory::where(function ($q) use ($term, $titleAr) {
+            $q->whereRaw("$titleAr LIKE ?", ["%$term%"])
+                ->orWhere('title_en', 'LIKE', "%$term%");
+        })->paginate(30);
 
-            return $this->successResponse($category, 200);
-        } catch (Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
-        }
+        return $this->paginationResponse($results, 200);
     }
 
     /**
-     * Update the specified resource in storage.
+     * Create an article category.
+     *
+     * Send as multipart form data; the image is required.
      */
-    public function update($id, UpdateCategoryRequest $request)
+    public function store(StoreCategoryRequest $request): JsonResponse
     {
-        try {
-            $category = ArticleCategory::findOrFail($id);
-            $data = $request->validated();
-            $category->update($data);
-            if ($request->has('image')) {
-                $this->imageservice->ImageUploaderwithvariable($request, $category, 'images/articleCategories');
-            }
+        $category = new ArticleCategory($request->safe()->except('image'));
+        // The image column can't be empty, so the uploader sets it and saves the category.
+        $this->images->ImageUploaderwithvariable($request, $category, self::IMAGE_FOLDER, 'image');
+        $category->save();
 
-            return $this->successResponse($category->fresh(), 200);
-        } catch (Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
-        }
+        return $this->successResponse($category, 201);
     }
 
     /**
-     * Remove the specified resource from storage.
+     * Show one category.
      */
-    public function destroy($id)
+    public function show(ArticleCategory $category): JsonResponse
     {
-        try {
-            $articleCategory = ArticleCategory::findOrFail($id);
+        return $this->successResponse($category, 200);
+    }
 
-            if ($articleCategory->image) {
-                $this->imageservice->deleteOldImage($articleCategory, 'images/articleCategories');
-            }
-
-            $articleCategory->delete();
-
-            return $this->successResponse(['name' => $articleCategory->title_en], 200);
-        } catch (Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
+    /**
+     * Update an article category.
+     *
+     * Send as multipart form data: POST with `_method=PUT`.
+     */
+    public function update(UpdateCategoryRequest $request, ArticleCategory $category): JsonResponse
+    {
+        $category->update($request->safe()->except('image'));
+        if ($request->hasFile('image')) {
+            $this->images->ImageUploaderwithvariable($request, $category, self::IMAGE_FOLDER, 'image');
         }
+
+        return $this->successResponse($category->refresh(), 200);
+    }
+
+    /**
+     * Delete a category.
+     *
+     * The database also deletes every article in it.
+     */
+    public function destroy(ArticleCategory $category): JsonResponse
+    {
+        $category->delete();
+        // Delete the file only after the row is gone, so a failed delete keeps a working image.
+        $this->images->deleteOldImage($category, self::IMAGE_FOLDER);
+
+        return $this->successResponse(['name' => $category->title_en], 200);
+    }
+
+    private function listOrNoContent(Collection $categories): JsonResponse
+    {
+        return $categories->isEmpty()
+            ? $this->noContentResponse()
+            : $this->successResponse($categories, 200);
     }
 }

@@ -3,149 +3,105 @@
 namespace App\Http\Controllers\Blog;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Blog\ListArticleCommentsRequest;
 use App\Http\Requests\Blog\StoreArticleComment;
+use App\Http\Requests\Blog\UpdateArticleCommentRequest;
 use App\Models\ArticleComment;
 use App\Support\Http\ApiResponse;
-use Exception;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
+/**
+ * Comments on articles and likes on comments. All of it needs a signed-in account.
+ * Like messages come in Arabic and English, as the site shows both.
+ */
 class ArticleCommentController extends Controller
 {
     use ApiResponse;
 
-    public function ArticleComments(Request $request)
+    /**
+     * An article's comments, 8 per page, each with its parent and author.
+     *
+     * Answers 404 with an empty body when the article has no comments.
+     */
+    public function index(ListArticleCommentsRequest $request): JsonResponse
     {
-        try {
-            $request->validate([
-                'article_id' => 'required|exists:articles,id',
-            ]);
+        $comments = ArticleComment::where('article_id', $request->validated('article_id'))
+            ->with(['parent', 'user:id,name,image,email'])
+            ->paginate(8);
 
-            $comments = ArticleComment::where('article_id', $request->article_id)->with(['parent', 'user:id,name,image,email'])->paginate(8);
-
-            if ($comments->total() == 0) {
-                return $this->noContentResponse();
-            }
-
-            return $this->paginationResponse($comments, 200);
-        } catch (Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
+        if ($comments->total() === 0) {
+            return $this->noContentResponse();
         }
+
+        return $this->paginationResponse($comments, 200);
     }
 
-    public function store(StoreArticleComment $request)
+    /**
+     * Comment on an article, or reply to a comment with `parent_id`.
+     *
+     * Only user accounts can comment.
+     */
+    public function store(StoreArticleComment $request): JsonResponse
     {
-        try {
-            $data = $request->validated();
-            $data['user_id'] = $request->user()->id;
-            $comment = ArticleComment::create($data);
+        $comment = ArticleComment::create($request->validated() + ['user_id' => $request->user()->id]);
 
-            return $this->successResponse($comment, 201);
-        } catch (\Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
-        }
+        return $this->successResponse($comment, 201);
     }
 
-    public function updateComment(Request $request, $commentId)
+    /**
+     * Edit your own comment.
+     */
+    public function update(UpdateArticleCommentRequest $request, ArticleComment $comment): JsonResponse
     {
-        try {
-            $userId = auth()->id();
-            $comment = ArticleComment::where('id', $commentId)->where('user_id', $userId)->first();
+        $comment->update($request->validated());
 
-            if (! $comment) {
-                return $this->errorResponse([
-                    'ar' => 'التعليق غير موجود أو لا تملك الصلاحية لتعديله.',
-                    'en' => 'The comment does not exist or you do not have permission to edit it.',
-                ], 403);
-            }
+        return $this->successResponse($comment, 200);
+    }
 
-            $data = $request->validate([
-                'content' => 'required|string|max:500',
-            ]);
+    /**
+     * Like a comment.
+     */
+    public function like(Request $request, ArticleComment $comment): JsonResponse
+    {
+        $userId = $request->user()->id;
 
-            $comment->update($data);
-
-            return $this->successResponse($comment, 200);
-        } catch (\Exception $e) {
+        if ($comment->likes()->where('user_id', $userId)->exists()) {
             return $this->errorResponse([
-                'ar' => 'حدث خطأ أثناء تحديث التعليق: '.$e->getMessage(),
-                'en' => 'An error occurred while updating the comment: '.$e->getMessage(),
-            ], 500);
+                'ar' => 'لقد سجلت إعجابك بهذا التعليق من قبل.',
+                'en' => 'You have already liked this comment.',
+            ], 400);
         }
+
+        $comment->likes()->attach($userId);
+        $comment->increment('likes_count');
+
+        return $this->successResponse([
+            'ar' => 'تم تسجيل إعجابك بالتعليق.',
+            'en' => 'You have liked the comment.',
+        ], 200);
     }
 
-    public function likeComment($commentId)
+    /**
+     * Take back your like on a comment.
+     */
+    public function unlike(Request $request, ArticleComment $comment): JsonResponse
     {
-        try {
-            $userId = auth()->id(); // جلب معرف المستخدم المسجل حاليًا
+        $userId = $request->user()->id;
 
-            // التحقق مما إذا كان التعليق موجودًا
-            $comment = ArticleComment::find($commentId);
-            if (! $comment) {
-                return $this->errorResponse([
-                    'ar' => 'التعليق غير موجود.',
-                    'en' => 'The comment does not exist.',
-                ], 404);
-            }
-
-            // التحقق مما إذا كان المستخدم قد سجل إعجابه بالفعل
-            if ($comment->likes()->where('user_id', $userId)->exists()) {
-                return $this->errorResponse([
-                    'ar' => 'لقد سجلت إعجابك بهذا التعليق من قبل.',
-                    'en' => 'You have already liked this comment.',
-                ], 400);
-            }
-
-            // إضافة الإعجاب إلى التعليق
-            $comment->likes()->attach($userId);
-            $comment->increment('likes_count');
-
-            return $this->successResponse([
-                'ar' => 'تم تسجيل إعجابك بالتعليق.',
-                'en' => 'You have liked the comment.',
-            ], 200);
-        } catch (\Exception $e) {
+        if (! $comment->likes()->where('user_id', $userId)->exists()) {
             return $this->errorResponse([
-                'ar' => 'حدث خطأ أثناء تسجيل الإعجاب: '.$e->getMessage(),
-                'en' => 'An error occurred while liking the comment: '.$e->getMessage(),
-            ], 500);
+                'ar' => 'لم تسجل إعجابك بهذا التعليق من قبل.',
+                'en' => 'You have not liked this comment before.',
+            ], 400);
         }
-    }
 
-    public function unlikeComment($commentId)
-    {
-        try {
-            $userId = auth()->id(); // جلب معرف المستخدم المسجل حاليًا
+        $comment->likes()->detach($userId);
+        $comment->decrement('likes_count');
 
-            // التحقق مما إذا كان التعليق موجودًا
-            $comment = ArticleComment::find($commentId);
-            if (! $comment) {
-                return $this->errorResponse([
-                    'ar' => 'التعليق غير موجود.',
-                    'en' => 'The comment does not exist.',
-                ], 404);
-            }
-
-            // التحقق مما إذا كان المستخدم قد سجل إعجابه من قبل
-            if (! $comment->likes()->where('user_id', $userId)->exists()) {
-                return $this->errorResponse([
-                    'ar' => 'لم تسجل إعجابك بهذا التعليق من قبل.',
-                    'en' => 'You have not liked this comment before.',
-                ], 400);
-            }
-
-            // إلغاء الإعجاب
-            $comment->likes()->detach($userId);
-            $comment->decrement('likes_count');
-
-            return $this->successResponse([
-                'ar' => 'تم إلغاء إعجابك بالتعليق.',
-                'en' => 'You have unliked the comment.',
-            ], 200);
-        } catch (\Exception $e) {
-            return $this->errorResponse([
-                'ar' => 'حدث خطأ أثناء إلغاء الإعجاب: '.$e->getMessage(),
-                'en' => 'An error occurred while unliking the comment: '.$e->getMessage(),
-            ], 500);
-        }
+        return $this->successResponse([
+            'ar' => 'تم إلغاء إعجابك بالتعليق.',
+            'en' => 'You have unliked the comment.',
+        ], 200);
     }
 }

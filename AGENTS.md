@@ -8,7 +8,7 @@ Read this file at the start of every session. It holds what an agent needs to wo
 - Database: MySQL. The schema uses fulltext indexes, so SQLite does not work, not even for tests.
 - Auth: Laravel Sanctum API tokens, plus Google sign-in through Socialite.
 - Search: Laravel Scout. The driver comes from `SCOUT_DRIVER` (the config default is `algolia`; the Meilisearch client is installed).
-- Realtime: Pusher (`pusher/pusher-php-server`).
+- Realtime: Laravel broadcasting. The chat and notification events in `app/Events/Messaging` are queued on the `broadcasts` queue and sent after the database transaction commits, on the connection named by `BROADCAST_CONNECTION`: `reverb` (Laravel Reverb, our own WebSocket server) or `pusher` until the frontend moves to Reverb (see [docs/REVERB_PLAN.md](docs/REVERB_PLAN.md)). Who may join each private channel is in `routes/channels.php`; clients sign subscriptions at `POST /api/broadcasting/auth` with their Sanctum token.
 - Backups: `spatie/laravel-backup`, written to the `google` disk.
 - Payments: Stripe Checkout. `CheckoutService` prices the cart on the server and opens a session through `StripeGateway`; `POST /api/stripe/webhook` queues `FulfillInvoiceJob`. See the Stripe section of the coding rules.
 - Route middleware aliases (in `bootstrap/app.php`): `checkAdmin` for admin routes and `check.api.key` for API-key routes. API routes are split by domain in `routes/api/{domain}.php`; `routes/api.php` only requires them. Each file holds its public routes, then its `auth:sanctum` group, then its admin group. Laravel matches routes in registration order: when a new route can match the same URL as an existing one (a fixed segment where the other has a `{param}`), register the fixed one first.
@@ -53,9 +53,9 @@ php artisan migrate --seed
 php artisan storage:link
 ```
 
-`composer run dev` starts `php artisan serve`, a queue listener and Vite together. The queue default is `database` (`QUEUE_CONNECTION`).
+`composer run dev` starts `php artisan serve`, a queue listener (`broadcasts` first, then `default`), the Reverb server and Vite together. The queue default is `database` (`QUEUE_CONNECTION`). Fill the `REVERB_APP_*` keys in `.env` first (any random strings work locally). Every queue worker, here and on the server, must list the `broadcasts` queue, or chat messages and notifications never go out live.
 
-`.env.example` does not list every key the code reads yet. Keys read in code but missing from it include `BACK_END_URL`, `FRONTEND_URL`, `MEILISEARCH_*`, `PUSHER_*`, `GOOGLE_*`, `SMS_API_KEY` and `BACKUP_ARCHIVE_PASSWORD`. Ask the owner for values. Never invent them.
+`.env.example` does not list every key the code reads yet. Keys read in code but missing from it include `BACK_END_URL`, `FRONTEND_URL`, `MEILISEARCH_*`, `GOOGLE_*`, `SMS_API_KEY` and `BACKUP_ARCHIVE_PASSWORD`. Ask the owner for values. Never invent them.
 
 ## Tests and checks
 
@@ -67,7 +67,7 @@ php artisan route:list
 ```
 
 - Tests use Pest (`tests/Feature`, `tests/Unit`). Sign in with `actingAsAccount($userOrOrganization)` from `tests/Pest.php`; `Sanctum::actingAs()` does not take organizations.
-- Mock `Pusher\Pusher` in tests that reach chat or notifications; it is bound once in `AppServiceProvider`.
+- `tests/TestCase.php` fakes the live chat and notification events, so tests never open a connection. Check them with `Event::assertDispatched(MessageSent::class, ...)`. `phpunit.xml` sets `BROADCAST_CONNECTION=reverb` with test keys, so channel sign-in tests get real signatures.
 - `tests/Feature/Security` covers who may call each protected route. Add a case there when you add one.
 - `phpunit.xml` does not set a database, so tests use whatever `DB_*` the environment gives them. **Create `.env.testing` pointing at a separate MySQL database before running tests**, or `RefreshDatabase` wipes your dev database. `.env.testing` is not in `.gitignore` yet, so do not commit it.
 

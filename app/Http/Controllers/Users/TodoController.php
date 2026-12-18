@@ -3,52 +3,43 @@
 namespace App\Http\Controllers\Users;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Users\StoreTodoRequest;
+use App\Http\Requests\Users\UpdateTodoRequest;
 use App\Models\Todo;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Validator;
 
+/**
+ * The signed-in account's own to-do list. Another account's todo answers 404.
+ */
 class TodoController extends Controller
 {
     /**
-     * Display a listing of the resource.
+     * List my todos.
+     *
+     * High priority first, then medium, then low; newest first within a priority.
      */
-    public function index(Request $request)
+    public function index(Request $request): JsonResponse
     {
         $todos = Todo::where('user_id', $request->user()->id)
             ->orderByRaw("FIELD(priority, 'high', 'medium', 'low')")
             ->orderBy('created_at', 'desc')
             ->get();
 
-        return response()->json([
-            'status' => true,
-            'data' => $todos,
-        ]);
+        return response()->json(['status' => true, 'data' => $todos]);
     }
 
     /**
-     * Store a newly created resource in storage.
+     * Add a todo.
+     *
+     * Priority defaults to `medium`.
      */
-    public function store(Request $request)
+    public function store(StoreTodoRequest $request): JsonResponse
     {
-        $validator = Validator::make($request->all(), [
-            'title' => 'required|string|max:255',
-            'description' => 'nullable|string',
-            'priority' => 'nullable|in:low,medium,high',
-        ]);
-
-        if ($validator->fails()) {
-            return response()->json([
-                'status' => false,
-                'errors' => $validator->errors(),
-            ], 422);
-        }
-
         $todo = Todo::create([
+            ...$request->validated(),
             'user_id' => $request->user()->id,
-            'title' => $request->title,
-            'description' => $request->description,
-            // Default to medium if not provided
-            'priority' => $request->priority ?? 'medium',
+            'priority' => $request->validated('priority') ?? 'medium',
             'is_completed' => false,
         ]);
 
@@ -60,54 +51,31 @@ class TodoController extends Controller
     }
 
     /**
-     * Display the specified resource.
+     * Get a todo.
      */
-    public function show(Request $request, $id)
+    public function show(Request $request, int $id): JsonResponse
     {
-        $todo = Todo::where('user_id', $request->user()->id)->find($id);
+        $todo = $this->findOwnTodo($request, $id);
 
-        if (! $todo) {
-            return response()->json([
-                'status' => false,
-                'message' => 'Todo not found',
-            ], 404);
+        if ($todo === null) {
+            return $this->todoNotFound();
         }
 
-        return response()->json([
-            'status' => true,
-            'data' => $todo,
-        ]);
+        return response()->json(['status' => true, 'data' => $todo]);
     }
 
     /**
-     * Update the specified resource in storage.
+     * Update a todo.
      */
-    public function update(Request $request, $id)
+    public function update(UpdateTodoRequest $request, int $id): JsonResponse
     {
-        $todo = Todo::where('user_id', $request->user()->id)->find($id);
+        $todo = $this->findOwnTodo($request, $id);
 
-        if (! $todo) {
-            return response()->json([
-                'status' => false,
-                'message' => 'Todo not found',
-            ], 404);
+        if ($todo === null) {
+            return $this->todoNotFound();
         }
 
-        $validator = Validator::make($request->all(), [
-            'title' => 'sometimes|required|string|max:255',
-            'description' => 'nullable|string',
-            'is_completed' => 'boolean',
-            'priority' => 'nullable|in:low,medium,high',
-        ]);
-
-        if ($validator->fails()) {
-            return response()->json([
-                'status' => false,
-                'errors' => $validator->errors(),
-            ], 422);
-        }
-
-        $todo->update($request->only(['title', 'description', 'is_completed', 'priority']));
+        $todo->update($request->validated());
 
         return response()->json([
             'status' => true,
@@ -117,24 +85,28 @@ class TodoController extends Controller
     }
 
     /**
-     * Remove the specified resource from storage.
+     * Delete a todo.
      */
-    public function destroy(Request $request, $id)
+    public function destroy(Request $request, int $id): JsonResponse
     {
-        $todo = Todo::where('user_id', $request->user()->id)->find($id);
+        $todo = $this->findOwnTodo($request, $id);
 
-        if (! $todo) {
-            return response()->json([
-                'status' => false,
-                'message' => 'Todo not found',
-            ], 404);
+        if ($todo === null) {
+            return $this->todoNotFound();
         }
 
         $todo->delete();
 
-        return response()->json([
-            'status' => true,
-            'message' => 'Todo deleted successfully',
-        ]);
+        return response()->json(['status' => true, 'message' => 'Todo deleted successfully']);
+    }
+
+    private function findOwnTodo(Request $request, int $id): ?Todo
+    {
+        return Todo::where('user_id', $request->user()->id)->find($id);
+    }
+
+    private function todoNotFound(): JsonResponse
+    {
+        return response()->json(['status' => false, 'message' => 'Todo not found'], 404);
     }
 }

@@ -11,9 +11,11 @@ use App\Http\Requests\Blog\StoreArticleRequest;
 use App\Http\Requests\Blog\UpdateArticleRequest;
 use App\Models\Article;
 use App\Services\Media\ImageService;
+use App\Support\Auth\AccountAccess;
 use App\Support\Http\ApiResponse;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 
 /**
@@ -143,6 +145,7 @@ class ArticleController extends Controller
     /**
      * Articles with one status, 12 per page, newest first.
      *
+     * Only admins can list drafts and archived articles; others get 404.
      * `query` matches the titles and bodies, ignoring Arabic letter variants;
      * `category` keeps one category.
      *
@@ -150,6 +153,10 @@ class ArticleController extends Controller
      */
     public function byStatus(ListArticlesByStatusRequest $request, string $status): JsonResponse
     {
+        if (! $this->canSee($request, $status)) {
+            return $this->noContentResponse();
+        }
+
         $filters = $request->validated();
 
         $articles = Article::where('status', $status)
@@ -202,10 +209,16 @@ class ArticleController extends Controller
     /**
      * Show one article with its category, tags, author and reaction counts.
      *
+     * Drafts and archived articles answer 404 to everyone but admins.
+     *
      * @unauthenticated
      */
-    public function show(Article $article): JsonResponse
+    public function show(Request $request, Article $article): JsonResponse
     {
+        if (! $this->canSee($request, $article->status)) {
+            return $this->errorResponse('Article not found.', 404);
+        }
+
         return $this->successResponse($article->load(['category', 'tags', 'author', 'interactions']), 200);
     }
 
@@ -249,6 +262,15 @@ class ArticleController extends Controller
         }
 
         return $this->successResponse(['message' => 'Article deleted.', 'title' => $article->title_en], 200);
+    }
+
+    /**
+     * Drafts and archived articles are for the admin screens only. These routes are
+     * public, so the sanctum guard is asked directly for a signed-in admin.
+     */
+    private function canSee(Request $request, string $status): bool
+    {
+        return $status === 'published' || AccountAccess::isAdmin($request->user('sanctum'));
     }
 
     private function pageOrNoContent(LengthAwarePaginator $page): JsonResponse

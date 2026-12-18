@@ -7,6 +7,7 @@ use App\Http\Requests\Blog\ListArticleCommentsRequest;
 use App\Http\Requests\Blog\StoreArticleComment;
 use App\Http\Requests\Blog\UpdateArticleCommentRequest;
 use App\Models\ArticleComment;
+use App\Support\Auth\AccountAccess;
 use App\Support\Http\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -22,12 +23,13 @@ class ArticleCommentController extends Controller
     /**
      * An article's comments, 8 per page, each with its parent and author.
      *
-     * Answers 404 with an empty body when the article has no comments.
+     * Answers 404 with an empty body when the article has no comments. Commenters
+     * show with their id, name and picture only.
      */
     public function index(ListArticleCommentsRequest $request): JsonResponse
     {
         $comments = ArticleComment::where('article_id', $request->validated('article_id'))
-            ->with(['parent', 'user:id,name,image,email'])
+            ->with(['parent', 'user:id,name,image'])
             ->paginate(8);
 
         if ($comments->total() === 0) {
@@ -64,6 +66,10 @@ class ArticleCommentController extends Controller
      */
     public function like(Request $request, ArticleComment $comment): JsonResponse
     {
+        if (! $this->callerIsUser($request)) {
+            return $this->errorResponse('Only user accounts can like comments.', 403);
+        }
+
         $userId = $request->user()->id;
 
         if ($comment->likes()->where('user_id', $userId)->exists()) {
@@ -87,6 +93,10 @@ class ArticleCommentController extends Controller
      */
     public function unlike(Request $request, ArticleComment $comment): JsonResponse
     {
+        if (! $this->callerIsUser($request)) {
+            return $this->errorResponse('Only user accounts can like comments.', 403);
+        }
+
         $userId = $request->user()->id;
 
         if (! $comment->likes()->where('user_id', $userId)->exists()) {
@@ -103,5 +113,13 @@ class ArticleCommentController extends Controller
             'ar' => 'تم إلغاء إعجابك بالتعليق.',
             'en' => 'You have unliked the comment.',
         ], 200);
+    }
+
+    /**
+     * An organization's id would be saved as a user id, so only user accounts can like.
+     */
+    private function callerIsUser(Request $request): bool
+    {
+        return AccountAccess::type($request->user()) === 'user';
     }
 }

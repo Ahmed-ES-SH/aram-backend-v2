@@ -29,3 +29,24 @@ it('deletes the message named in the address', function () {
 
     expect(Message::find($message->id))->toBeNull();
 });
+
+it('matches conversation participants by account type', function () {
+    $this->mock(Pusher::class);
+    [$one, $two] = User::factory()->count(2)->create();
+    $conversation = chatBetween($one, $two);
+    $message = Message::create([
+        'conversation_id' => $conversation->id, 'message' => 'hi', 'message_type' => 'text',
+        'sender_type' => 'user', 'sender_id' => $two->id, 'receiver_type' => 'user', 'receiver_id' => $one->id,
+    ]);
+    $namesake = App\Models\Organization::factory()->create();
+    $namesake->forceFill(['id' => $one->id])->save();
+
+    actingAsAccount($namesake)->postJson('/api/conversation/mark-as-read', ['conversation_id' => $conversation->id])->assertForbidden();
+    actingAsAccount($namesake)->postJson("/api/conversations/{$conversation->id}/block", [
+        'conversation_id' => $conversation->id, 'blocked_user' => $two->id,
+    ])->assertForbidden();
+    expect($message->fresh()->is_read)->toBeFalsy();
+
+    actingAsAccount($one)->postJson('/api/conversation/mark-as-read', ['conversation_id' => $conversation->id])->assertOk();
+    expect($message->fresh()->is_read)->toBeTruthy();
+});

@@ -91,29 +91,17 @@ class MessageController extends Controller
                 'conversation_id' => 'required|numeric|exists:conversations,id',
             ]);
 
-            $userId = $request->user()->id;
-            $conversationId = $request->conversation_id;
+            $conversation = Conversation::find($request->conversation_id);
+            $other = $conversation?->otherParticipant($request->user());
 
-            // التأكد أن المستخدم مشارك في المحادثة
-            $conversation = Conversation::where('id', $conversationId)
-                ->where(function ($query) use ($userId) {
-                    $query->where('participant_one_id', $userId)
-                        ->orWhere('participant_two_id', $userId);
-                })
-                ->first();
-
-            if (! $conversation) {
+            if (! $other) {
                 return $this->errorResponse('You are not a participant in this conversation.', 403);
             }
 
-            // الطرف الآخر في المحادثة
-            $otherParticipantId = $conversation->participant_one_id == $userId
-                ? $conversation->participant_two_id
-                : $conversation->participant_one_id;
-
-            // جلب الرسائل الغير مقروءة من الطرف الآخر
-            $messages = Message::where('conversation_id', $conversationId)
-                ->where('sender_id', $otherParticipantId) // المرسل هو الطرف الآخر
+            // Unread messages that the other participant sent.
+            $messages = Message::where('conversation_id', $conversation->id)
+                ->where('sender_id', $other['id'])
+                ->where('sender_type', $other['type'])
                 ->where('is_read', false);
 
             if (! $messages->exists()) {

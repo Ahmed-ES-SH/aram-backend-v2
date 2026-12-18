@@ -7,11 +7,11 @@ use App\Http\Requests\Messaging\BlockUserRequest;
 use App\Http\Requests\Messaging\GetConversationRequest;
 use App\Http\Requests\Messaging\SetActiveConversationRequest;
 use App\Http\Requests\Messaging\StoreConversationRequest;
+use App\Models\Conversation;
 use App\Services\Messaging\ConversationService;
 use App\Support\Auth\AccountAccess;
 use App\Support\Http\ApiResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 
 class ConversationController extends Controller
 {
@@ -157,12 +157,12 @@ class ConversationController extends Controller
     public function blockUser(BlockUserRequest $request)
     {
         try {
-            $userId = Auth::id();
-            if (! $userId) {
-                return $this->errorResponse('User not authenticated', 401);
+            $account = $request->user();
+            if (! Conversation::find($request->conversation_id)?->hasParticipant($account)) {
+                return $this->errorResponse('You are not a participant in this conversation.', 403);
             }
 
-            $this->conversationService->blockUser($userId, $request->conversation_id, $request->blocked_user);
+            $this->conversationService->blockUser($account->id, $request->conversation_id, $request->blocked_user);
 
             return $this->successResponse('User has been blocked successfully', 200);
         } catch (\Exception $e) {
@@ -180,12 +180,12 @@ class ConversationController extends Controller
     public function unblockUser(BlockUserRequest $request)
     {
         try {
-            $userId = Auth::id();
-            if (! $userId) {
-                return $this->errorResponse('User not authenticated', 401);
+            $account = $request->user();
+            if (! Conversation::find($request->conversation_id)?->hasParticipant($account)) {
+                return $this->errorResponse('You are not a participant in this conversation.', 403);
             }
 
-            $this->conversationService->unblockUser($userId, $request->conversation_id, $request->blocked_user);
+            $this->conversationService->unblockUser($account->id, $request->conversation_id, $request->blocked_user);
 
             return $this->successResponse('User has been unblocked successfully', 200);
         } catch (\Exception $e) {

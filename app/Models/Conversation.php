@@ -31,6 +31,34 @@ class Conversation extends Model
             || $this->isParticipant('two', $account->id, $types);
     }
 
+    /**
+     * The other side of the conversation for one of its participants, as an id and a short type
+     * ('user' or 'organization'), or null when the account is not a participant.
+     *
+     * @return array{id: int, type: string}|null
+     */
+    public function otherParticipant(mixed $account): ?array
+    {
+        $types = [AccountAccess::type($account), $account::class];
+
+        $other = match (true) {
+            $this->isParticipant('one', $account->id, $types) => 'two',
+            $this->isParticipant('two', $account->id, $types) => 'one',
+            default => null,
+        };
+
+        if ($other === null) {
+            return null;
+        }
+
+        $type = $this->{"participant_{$other}_type"};
+
+        return [
+            'id' => (int) $this->{"participant_{$other}_id"},
+            'type' => in_array($type, ['organization', Organization::class], true) ? 'organization' : 'user',
+        ];
+    }
+
     private function isParticipant(string $slot, int $id, array $types): bool
     {
         return (int) $this->{"participant_{$slot}_id"} === $id

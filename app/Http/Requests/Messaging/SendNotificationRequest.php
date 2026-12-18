@@ -2,11 +2,11 @@
 
 namespace App\Http\Requests\Messaging;
 
+use App\Http\Requests\BaseFormRequest;
 use App\Models\Conversation;
 use App\Support\Auth\AccountAccess;
-use Illuminate\Foundation\Http\FormRequest;
 
-class SendNotificationRequest extends FormRequest
+class SendNotificationRequest extends BaseFormRequest
 {
     /**
      * Determine if the user is authorized to make this request.
@@ -28,7 +28,6 @@ class SendNotificationRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'user_ids' => 'nullable',
             'content' => 'required|string',
             'recipient_id' => 'required|integer',
             'recipient_type' => 'required|in:user,organization',

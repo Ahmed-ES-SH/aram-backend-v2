@@ -32,6 +32,34 @@ class Conversation extends Model
     }
 
     /**
+     * The other side of the conversation for one of its participants, as an id and a short type
+     * ('user' or 'organization'), or null when the account is not a participant.
+     *
+     * @return array{id: int, type: string}|null
+     */
+    public function otherParticipant(mixed $account): ?array
+    {
+        $types = [AccountAccess::type($account), $account::class];
+
+        $other = match (true) {
+            $this->isParticipant('one', $account->id, $types) => 'two',
+            $this->isParticipant('two', $account->id, $types) => 'one',
+            default => null,
+        };
+
+        if ($other === null) {
+            return null;
+        }
+
+        $type = $this->{"participant_{$other}_type"};
+
+        return [
+            'id' => (int) $this->{"participant_{$other}_id"},
+            'type' => in_array($type, ['organization', Organization::class], true) ? 'organization' : 'user',
+        ];
+    }
+
+    /**
      * Whether an account has a conversation with the account of the given short type and id.
      */
     public static function existsBetween(mixed $account, string $otherType, int $otherId): bool

@@ -2,20 +2,22 @@
 
 namespace App\Http\Requests\Messaging;
 
-use Illuminate\Foundation\Http\FormRequest;
+use App\Http\Requests\BaseFormRequest;
 
-class BlockUserRequest extends FormRequest
+class BlockUserRequest extends BaseFormRequest
 {
-    public function authorize()
+    public function authorize(): bool
     {
         return true;
     }
 
-    public function rules()
+    /**
+     * @return array<string, mixed>
+     */
+    public function rules(): array
     {
         return [
-            'conversation_id' => 'required|exists:conversations,id',
-            'blocked_user' => 'required|exists:users,id',
+            'blocked_user' => 'required|integer|exists:users,id',
         ];
     }
 }

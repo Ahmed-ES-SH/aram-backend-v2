@@ -47,6 +47,14 @@ return [
         'currency' => strtolower(env('STRIPE_CURRENCY', 'omr')),
     ],
 
+    // SMS gateway used by App\Services\Messaging\SMSService.
+    'ismartsms' => [
+        'url' => env('ISMARTSMS_URL'),
+        'user' => env('ISMARTSMS_USER'),
+        'password' => env('ISMARTSMS_PASS'),
+        'header' => env('ISMARTSMS_HEADER'),
+    ],
+
     // Shared key that internal services send in the x-api-key header to POST /api/internal/send-sms.
     'internal_sms' => [
         'key' => env('SMS_API_KEY'),

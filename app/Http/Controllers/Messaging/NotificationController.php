@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Messaging;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Messaging\SendBulkNotificationRequest;
 use App\Http\Requests\Messaging\SendNotificationRequest;
 use App\Models\Notification;
 use App\Models\Organization;
@@ -10,6 +11,7 @@ use App\Models\User;
 use App\Services\Messaging\NotificationService;
 use App\Support\Auth\AccountAccess;
 use App\Support\Http\ApiResponse;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -17,215 +19,149 @@ class NotificationController extends Controller
 {
     use ApiResponse;
 
-    protected $notificationService;
+    public function __construct(private NotificationService $notifications) {}
 
-    public function __construct(NotificationService $notificationService)
-    {
-        $this->notificationService = $notificationService;
-    }
-
-    public function sendNotification(SendNotificationRequest $request)
+    /**
+     * Send a notification to one account.
+     *
+     * The sender is always the caller.
+     */
+    public function send(SendNotificationRequest $request)
     {
         $account = $request->user();
-        $data = $request->validated();
-        $data['sender_id'] = $account->id;
-        $data['sender_type'] = AccountAccess::type($account);
-        $sender = $this->senderProfile($data['sender_type'], $data['sender_id']);
-        $result = $this->notificationService->sendNotification($data, $sender);
+        $data = [...$request->validated(), 'sender_id' => $account->id, 'sender_type' => AccountAccess::type($account)];
+
+        $result = $this->notifications->sendNotification($data, $this->senderProfile($data['sender_type'], $data['sender_id']));
 
         if (! $result['success']) {
-            return $this->errorResponse([
-                'ar' => 'فشل إرسال الإشعار. السبب: '.$result['message'],
-                'en' => 'Notification sending failed. Reason: '.$result['message'],
-            ], 500);
+            return $this->errorResponse('Notification sending failed. Reason: '.$result['message'], 500);
         }
 
         return $this->successResponse($result['notification'], 200);
     }
 
-    public function sendMultipleNotification(Request $request)
+    /**
+     * Send one notification to many accounts.
+     *
+     * The sender is the caller unless the request names another account.
+     */
+    public function sendBulk(SendBulkNotificationRequest $request)
     {
-        $data = $request->validate([
-            'user_ids' => 'required', // تأكد من أنها مصفوفة
-            'user_ids.*' => 'exists:users,id',
-            'content' => 'required|string',
-            'sender_id' => 'required',
-            'sender_type' => 'required|in:user,organization',
-            'recipient_type' => 'required|in:user,organization',
-        ]);
+        $data = $request->validated();
+        $account = $request->user();
+        $data['sender_type'] ??= AccountAccess::type($account);
+        $data['sender_id'] ??= $account->id;
 
-        $sender_id = $data['sender_id'];
-        $recipient_type = $data['recipient_type'];
+        $sender = $this->senderProfile($data['sender_type'], (int) $data['sender_id']);
+        if (! $sender) {
+            return $this->errorResponse('Sender not found.', 404);
+        }
 
-        // تحديد المرسل
-        $sender = $data['sender_type'] == 'user'
-            ? User::where('id', $sender_id)->select('id', 'name', 'email', 'image', 'account_type')->first()
-            : Organization::where('id', $sender_id)->select('id', 'title as name', 'email', 'logo as image', 'account_type')->first();
-
-        // استدعاء دالة الخدمة للإشعارات المتعددة
-        $result = $this->notificationService->sendMultipleNotifications($data, $sender, $recipient_type);
+        $result = $this->notifications->sendMultipleNotifications($data, $sender, $data['recipient_type']);
 
         if (! $result['success']) {
-            return $this->errorResponse([
-                'ar' => 'فشل إرسال الإشعارات. السبب: '.$result['message'],
-                'en' => 'Notifications sending failed. Reason: '.$result['message'],
-            ], 500);
+            return $this->errorResponse('Notifications sending failed. Reason: '.$result['message'], 500);
         }
 
         return $this->successResponse($result['notifications'], 200);
     }
 
-    public function getNotificationsForAccount(Request $request, $id, $type = 'user')
+    /**
+     * List an account's notifications, newest first, 30 a page.
+     *
+     * Only the account itself or an admin may read them.
+     */
+    public function forAccount(Request $request)
     {
+        [$type, $id] = $this->routeAccount($request);
         if (! AccountAccess::canManage($request->user(), $type, $id)) {
             return $this->forbidden();
         }
 
-        try {
-            $notifications = Notification::where('recipient_id', $id)
-                ->where('recipient_type', $type)
-                ->orderBy('created_at', 'desc')
-                ->paginate(30);
+        $notifications = $this->queryFor($type, $id)->paginate(30);
+        $this->loadParties($notifications->getCollection());
 
-            $notifications->getCollection()->transform(function ($notification) {
-                // لو المرسل User
-                if ($notification->sender_type === 'user') {
-                    $notification->load([
-                        'sender' => function ($query) {
-                            $query->select('id', 'name', 'email', 'image');
-                        },
-                    ]);
-                }
-
-                // لو المرسل Organization
-                if ($notification->sender_type === 'organization') {
-                    $notification->load([
-                        'sender' => function ($query) {
-                            $query->select('id', 'title as name', 'logo as image', 'email');
-                        },
-                    ]);
-                }
-
-                // نفس الفكرة للـ recipient
-                if ($notification->recipient_type === 'user') {
-                    $notification->load([
-                        'recipient' => function ($query) {
-                            $query->select('id', 'name', 'email', 'image');
-                        },
-                    ]);
-                }
-
-                if ($notification->recipient_type === 'organization') {
-                    $notification->load([
-                        'recipient' => function ($query) {
-                            $query->select('id', 'title as name', 'logo as image', 'email');
-                        },
-                    ]);
-                }
-
-                return $notification;
-            });
-
-            return $this->paginationResponse($notifications, 200);
-        } catch (\Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
-        }
+        return $this->paginationResponse($notifications, 200);
     }
 
-    public function makeAllNotificationsAsRead(Request $request, $id)
+    /**
+     * List an account's ten newest notifications.
+     *
+     * Only the account itself or an admin may read them.
+     */
+    public function latest(Request $request)
+    {
+        [$type, $id] = $this->routeAccount($request);
+        if (! AccountAccess::canManage($request->user(), $type, $id)) {
+            return $this->forbidden();
+        }
+
+        $notifications = $this->queryFor($type, $id)->limit(10)->get();
+        if ($notifications->isEmpty()) {
+            return $this->noContentResponse();
+        }
+
+        return $this->successResponse($this->loadParties($notifications), 200);
+    }
+
+    /**
+     * Mark all of the caller's notifications as read.
+     *
+     * Answers 404 when there is nothing unread.
+     */
+    public function markAllRead(Request $request)
     {
         $account = $request->user();
         $type = AccountAccess::type($account);
-        if (! AccountAccess::owns($account, $type, $id)) {
+
+        // The deprecated address still names the account; it must be the caller.
+        if ($request->route('id') !== null && ! AccountAccess::owns($account, $type, (int) $request->route('id'))) {
             return $this->forbidden();
         }
 
-        try {
-            // Update all unread notifications for the recipient
-            $updatedCount = Notification::where('recipient_id', $id)
-                ->where('recipient_type', $type)
-                ->where('is_read', 0) // assuming is_read is TINYINT(0/1)
-                ->update(['is_read' => 1]);
+        $updated = Notification::where('recipient_id', $account->id)
+            ->where('recipient_type', $type)
+            ->where('is_read', 0)
+            ->update(['is_read' => 1]);
 
-            if ($updatedCount === 0) {
-                return $this->errorResponse([
-                    'ar' => 'لا توجد إشعارات غير مقروءة.',
-                    'en' => 'No unread notifications found.',
-                ], 404);
-            }
-
-            return $this->successResponse([
-                'ar' => 'تم تحديث جميع الإشعارات إلى مقروءة.',
-                'en' => 'All notifications have been marked as read.',
-            ], 200);
-        } catch (\Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
+        if ($updated === 0) {
+            return $this->errorResponse('No unread notifications found.', 404);
         }
+
+        return $this->successResponse('All notifications have been marked as read.', 200);
     }
 
-    public function getLastTenNotifications(Request $request, $id, $type = 'user')
+    /**
+     * @return array{0: string, 1: int}
+     */
+    private function routeAccount(Request $request): array
     {
-        if (! AccountAccess::canManage($request->user(), $type, $id)) {
-            return $this->forbidden();
-        }
+        return [(string) $request->route('type'), (int) $request->route('id')];
+    }
 
-        try {
-            $notifications = Notification::where('recipient_id', $id)
-                ->where('recipient_type', $type)
-                ->orderBy('created_at', 'desc')
-                ->limit(10)
-                ->get();
+    private function queryFor(string $type, int $id)
+    {
+        return Notification::where('recipient_id', $id)->where('recipient_type', $type)->latest();
+    }
 
-            if ($notifications->isEmpty()) {
-                return $this->noContentResponse();
+    /**
+     * Load each notification's sender and recipient with the same profile fields for both account types.
+     */
+    private function loadParties(Collection $notifications): Collection
+    {
+        $columns = [
+            'user' => ['id', 'name', 'email', 'image'],
+            'organization' => ['id', 'title as name', 'logo as image', 'email'],
+        ];
+
+        return $notifications->each(function (Notification $notification) use ($columns) {
+            foreach (['sender', 'recipient'] as $party) {
+                $fields = $columns[$notification->{"{$party}_type"}] ?? null;
+                if ($fields) {
+                    $notification->load([$party => fn ($query) => $query->select($fields)]);
+                }
             }
-
-            $notifications->transform(function ($notification) {
-                // Sender
-                if ($notification->sender_type === 'user') {
-                    $notification->load([
-                        'sender' => function ($query) {
-                            $query->select('id', 'name', 'email', 'image');
-                        },
-                    ]);
-                }
-
-                if ($notification->sender_type == 'organization') {
-                    $notification->load([
-                        'sender' => function ($query) {
-                            $query->select('id', 'title as name', 'logo as image', 'email');
-                        },
-                    ]);
-                }
-
-                // Recipient
-                if ($notification->recipient_type === 'user') {
-                    $notification->load([
-                        'recipient' => function ($query) {
-                            $query->select('id', 'name', 'email', 'image');
-                        },
-                    ]);
-                }
-
-                if ($notification->recipient_type == 'organization') {
-                    $notification->load([
-                        'recipient' => function ($query) {
-                            $query->select('id', 'title as name', 'logo as image', 'email');
-                        },
-                    ]);
-                }
-
-                return $notification;
-            });
-
-            if ($notifications->isEmpty()) {
-                return $this->noContentResponse();
-            }
-
-            return $this->successResponse($notifications, 200);
-        } catch (\Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
-        }
+        });
     }
 
     private function senderProfile(string $type, int $id): User|Organization|null
@@ -237,9 +173,6 @@ class NotificationController extends Controller
 
     private function forbidden(): JsonResponse
     {
-        return $this->errorResponse([
-            'ar' => 'لا تملك صلاحية الوصول إلى هذه الإشعارات.',
-            'en' => 'You do not have access to these notifications.',
-        ], 403);
+        return $this->errorResponse('You do not have access to these notifications.', 403);
     }
 }

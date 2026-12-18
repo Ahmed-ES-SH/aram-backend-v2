@@ -7,189 +7,164 @@ use App\Http\Requests\Messaging\BlockUserRequest;
 use App\Http\Requests\Messaging\GetConversationRequest;
 use App\Http\Requests\Messaging\SetActiveConversationRequest;
 use App\Http\Requests\Messaging\StoreConversationRequest;
+use App\Models\Conversation;
 use App\Services\Messaging\ConversationService;
 use App\Support\Auth\AccountAccess;
 use App\Support\Http\ApiResponse;
+use Exception;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 
 class ConversationController extends Controller
 {
     use ApiResponse;
 
-    protected $conversationService;
+    public function __construct(private ConversationService $conversations) {}
 
     /**
-     * =========================================================================
-     * Constructor: Dependency Injection for ConversationService
-     * =========================================================================
-     * Injects the ConversationService to handle business logic for conversations.
+     * List the caller's conversations, most recently active first.
+     *
+     * Each item has the other participant, the last message and the unread count.
+     * An admin may pass participant_id and participant_type to list another account's.
      */
-    public function __construct(ConversationService $conversationService)
+    public function index(Request $request)
     {
-        $this->conversationService = $conversationService;
+        $account = $request->user();
+        $participantId = (int) ($request->input('participant_id') ?: $account->id);
+        $participantType = $request->input('participant_type') ?: AccountAccess::type($account);
+
+        if (! AccountAccess::canManage($account, $participantType, $participantId)) {
+            return $this->errorResponse('You can only list your own conversations.', 403);
+        }
+
+        return $this->run(function () use ($participantId, $participantType) {
+            $list = $this->conversations->getUserConversations($participantId, $participantType);
+
+            return $list->isEmpty() ? $this->noContentResponse() : $this->successResponse($list, 200);
+        });
     }
 
     /**
-     * =========================================================================
-     * Store Conversation: Create or Retrieve Existing Conversation
-     * =========================================================================
-     * Creates a new conversation between participants or returns an existing one
-     * if it already exists. Uses validated request data.
+     * Start a conversation, or return the existing one between the same two accounts.
+     *
+     * The caller must be one of the two participants.
      */
-    public function StoreConversation(StoreConversationRequest $request)
+    public function store(StoreConversationRequest $request)
     {
-        try {
-            $result = $this->conversationService->store($request->validated());
+        return $this->run(function () use ($request) {
+            $result = $this->conversations->store($request->validated());
             $message = $result['created'] ? 'Conversation created successfully.' : 'Conversation already exists.';
 
             return $this->successResponse($result['conversation'], 201, $message);
-        } catch (\Exception $e) {
-            return $this->errorResponse($e->getMessage(), $e->getCode() ?: 500);
-        }
+        });
     }
 
     /**
-     * =========================================================================
-     * Get Conversation: Retrieve Specific Conversation Details
-     * =========================================================================
-     * Fetches detailed information about a specific conversation, including
-     * messages and participants, based on the provided conversation ID and
-     * participant details.
+     * Show a conversation with its messages and the other participant.
+     *
+     * Answers 404 when the caller is not a participant.
      */
-    public function getConversation(GetConversationRequest $request)
+    public function show(Request $request, Conversation $conversation)
     {
-        try {
-            $data = $this->conversationService->getConversation(
-                $request->conversation_id,
-                $request->participant_id,
-                $request->participant_type
-            );
+        $account = $request->user();
 
-            return $this->successResponse($data, 200);
-        } catch (\Exception $e) {
-            return $this->errorResponse($e->getMessage(), $e->getCode() ?: 500);
-        }
+        return $this->showFor($conversation->id, $account->id, AccountAccess::type($account));
     }
 
     /**
-     * =========================================================================
-     * Get User Conversations: List All Conversations for a Participant
-     * =========================================================================
-     * Retrieves all conversations for a specific participant. If participant
-     * details are not provided in the request, it falls back to the
-     * authenticated user's information.
+     * Deprecated shape of show(): the conversation and the participant come in the query.
      */
-    public function getUserConversations(Request $request)
+    public function showLegacy(GetConversationRequest $request)
     {
-        try {
-            $account = $request->user();
-            $participantId = $request->input('participant_id') ?: $account->id;
-            $participantTypeShort = $request->input('participant_type') ?: AccountAccess::type($account);
-
-            if (! AccountAccess::canManage($account, $participantTypeShort, $participantId)) {
-                return $this->errorResponse('You can only list your own conversations.', 403);
-            }
-
-            $conversations = $this->conversationService->getUserConversations($participantId, $participantTypeShort);
-
-            if ($conversations->isEmpty()) {
-                return $this->noContentResponse();
-            }
-
-            return $this->successResponse($conversations, 200);
-        } catch (\Exception $e) {
-            return $this->errorResponse($e->getMessage(), $e->getCode() ?: 500);
-        }
+        return $this->showFor((int) $request->conversation_id, (int) $request->participant_id, $request->participant_type);
     }
 
     /**
-     * =========================================================================
-     * Set Active Conversation: Mark Conversation as Active for User
-     * =========================================================================
-     * Marks a specific conversation as the active conversation for the
-     * authenticated user. This is useful for tracking the user's current
-     * chat context.
+     * Mark a conversation as the one the caller has open.
+     *
+     * While it is open, new messages in it don't send the caller an unread-count update.
      */
-    public function setActiveConversation(SetActiveConversationRequest $request)
+    public function setActive(SetActiveConversationRequest $request)
     {
-        $user = $request->user();
-        $this->conversationService->setActive($user->id, $user->account_type, $request->conversation_id);
+        $account = $request->user();
+        $this->conversations->setActive($account->id, $account->account_type, $request->conversation_id);
 
         return response()->json([
             'message' => 'Conversation marked as active',
-            'participant' => [
-                'id' => $user->id,
-                'type' => $user->account_type,
-            ],
+            'participant' => ['id' => $account->id, 'type' => $account->account_type],
             'conversation_id' => $request->conversation_id,
         ]);
     }
 
     /**
-     * =========================================================================
-     * Clear Active Conversation: Remove Active Conversation Status
-     * =========================================================================
-     * Clears the active conversation setting for the authenticated user,
-     * effectively resetting their current chat context.
+     * Clear the conversation the caller has open.
      */
-    public function clearActiveConversation(Request $request)
+    public function clearActive(Request $request)
     {
-        $user = $request->user();
-        $this->conversationService->clearActive($user->id, $user->account_type);
+        $account = $request->user();
+        $this->conversations->clearActive($account->id, $account->account_type);
 
         return response()->json([
             'message' => 'Active conversation cleared',
-            'participant' => [
-                'id' => $user->id,
-                'type' => $user->account_type,
-            ],
+            'participant' => ['id' => $account->id, 'type' => $account->account_type],
         ]);
     }
 
     /**
-     * =========================================================================
-     * Block User: Block a User within a Conversation
-     * =========================================================================
-     * Blocks a specific user within a conversation, preventing them from
-     * sending messages. Requires authentication and conversation context.
+     * Block a user in a conversation the caller is part of.
      */
-    public function blockUser(BlockUserRequest $request)
+    public function block(BlockUserRequest $request, Conversation $conversation)
     {
-        try {
-            $userId = Auth::id();
-            if (! $userId) {
-                return $this->errorResponse('User not authenticated', 401);
-            }
+        if (! $conversation->hasParticipant($request->user())) {
+            return $this->notParticipant();
+        }
 
-            $this->conversationService->blockUser($userId, $request->conversation_id, $request->blocked_user);
+        return $this->run(function () use ($request, $conversation) {
+            $this->conversations->blockUser($request->user()->id, $conversation->id, $request->blocked_user);
 
             return $this->successResponse('User has been blocked successfully', 200);
-        } catch (\Exception $e) {
-            return $this->errorResponse($e->getMessage(), $e->getCode() ?: 500);
-        }
+        });
     }
 
     /**
-     * =========================================================================
-     * Unblock User: Unblock a Previously Blocked User
-     * =========================================================================
-     * Reverses the block action, allowing a previously blocked user to send
-     * messages again within the conversation.
+     * Unblock a user the caller blocked in a conversation.
      */
-    public function unblockUser(BlockUserRequest $request)
+    public function unblock(BlockUserRequest $request, Conversation $conversation)
     {
-        try {
-            $userId = Auth::id();
-            if (! $userId) {
-                return $this->errorResponse('User not authenticated', 401);
-            }
+        if (! $conversation->hasParticipant($request->user())) {
+            return $this->notParticipant();
+        }
 
-            $this->conversationService->unblockUser($userId, $request->conversation_id, $request->blocked_user);
+        return $this->run(function () use ($request, $conversation) {
+            $this->conversations->unblockUser($request->user()->id, $conversation->id, $request->blocked_user);
 
             return $this->successResponse('User has been unblocked successfully', 200);
-        } catch (\Exception $e) {
-            return $this->errorResponse($e->getMessage(), $e->getCode() ?: 500);
+        });
+    }
+
+    private function showFor(int $conversationId, int $participantId, string $participantType)
+    {
+        return $this->run(fn () => $this->successResponse(
+            $this->conversations->getConversation($conversationId, $participantId, $participantType),
+            200
+        ));
+    }
+
+    /**
+     * The conversation service signals 4xx answers with an exception code.
+     */
+    private function run(callable $action)
+    {
+        try {
+            return $action();
+        } catch (Exception $e) {
+            $code = (int) $e->getCode();
+
+            return $this->errorResponse($e->getMessage(), $code >= 400 && $code < 600 ? $code : 500);
         }
+    }
+
+    private function notParticipant()
+    {
+        return $this->errorResponse('You are not a participant in this conversation.', 403);
     }
 }

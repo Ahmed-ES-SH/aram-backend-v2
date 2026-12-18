@@ -1,0 +1,91 @@
+<?php
+
+use App\Models\Conversation;
+use App\Models\Message;
+use App\Models\User;
+use Pusher\Pusher;
+
+/*
+ * Regression tests for bugs fixed in the Messaging cleanup.
+ */
+
+function chatBetween(User $one, User $two): Conversation
+{
+    return Conversation::create([
+        'participant_one_type' => User::class, 'participant_one_id' => $one->id,
+        'participant_two_type' => User::class, 'participant_two_id' => $two->id,
+    ]);
+}
+
+it('deletes the message named in the address', function () {
+    $this->mock(Pusher::class);
+    [$sender, $receiver] = User::factory()->count(2)->create();
+    $message = Message::create([
+        'conversation_id' => chatBetween($sender, $receiver)->id, 'message' => 'hi', 'message_type' => 'text',
+        'sender_type' => 'user', 'sender_id' => $sender->id, 'receiver_type' => 'user', 'receiver_id' => $receiver->id,
+    ]);
+
+    actingAsAccount($sender)->deleteJson("/api/messages/{$message->id}")->assertOk();
+
+    expect(Message::find($message->id))->toBeNull();
+});
+
+it('matches conversation participants by account type', function () {
+    $this->mock(Pusher::class);
+    [$one, $two] = User::factory()->count(2)->create();
+    $conversation = chatBetween($one, $two);
+    $message = Message::create([
+        'conversation_id' => $conversation->id, 'message' => 'hi', 'message_type' => 'text',
+        'sender_type' => 'user', 'sender_id' => $two->id, 'receiver_type' => 'user', 'receiver_id' => $one->id,
+    ]);
+    $namesake = App\Models\Organization::factory()->create();
+    $namesake->forceFill(['id' => $one->id])->save();
+
+    actingAsAccount($namesake)->postJson('/api/conversation/mark-as-read', ['conversation_id' => $conversation->id])->assertForbidden();
+    actingAsAccount($namesake)->postJson("/api/conversations/{$conversation->id}/block", [
+        'conversation_id' => $conversation->id, 'blocked_user' => $two->id,
+    ])->assertForbidden();
+    expect($message->fresh()->is_read)->toBeFalsy();
+
+    actingAsAccount($one)->postJson('/api/conversation/mark-as-read', ['conversation_id' => $conversation->id])->assertOk();
+    expect($message->fresh()->is_read)->toBeTruthy();
+});
+
+it('sends to the other participant and skips the unread push while they have the chat open', function () {
+    [$one, $two, $stranger] = User::factory()->count(3)->create();
+    $conversation = chatBetween($one, $two);
+    $pusher = $this->mock(Pusher::class);
+    $pusher->shouldReceive('trigger')->once()->withArgs(fn ($channel) => $channel === "private-conversation.{$conversation->id}");
+    $pusher->shouldNotReceive('trigger')->withArgs(fn ($channel) => str_starts_with($channel, 'private-account.'));
+
+    actingAsAccount($two)->postJson('/api/active-conversation', ['conversation_id' => $conversation->id])->assertOk();
+    actingAsAccount($one)->postJson('/api/send-message', [
+        'conversation_id' => $conversation->id, 'message' => 'hi', 'message_type' => 'text',
+        'sender_type' => 'user', 'sender_id' => $one->id, 'receiver_type' => 'user', 'receiver_id' => $stranger->id,
+    ])->assertCreated();
+
+    expect(Message::first()->receiver_id)->toBe($two->id);
+});
+
+it('validates the status of a contact message', function () {
+    $message = App\Models\ContactMessage::create(['email' => 'a@example.com', 'phone_number' => '123', 'message' => 'Hello']);
+    $admin = User::factory()->create(['role' => 'admin']);
+
+    actingAsAccount($admin)->postJson("/api/update-contact-message/{$message->id}", [])->assertUnprocessable();
+    actingAsAccount($admin)->postJson("/api/update-contact-message/{$message->id}", ['status' => 'closed'])->assertUnprocessable();
+    actingAsAccount($admin)->postJson("/api/update-contact-message/{$message->id}", ['status' => 'resolved'])->assertOk();
+
+    expect($message->fresh()->status)->toBe('resolved');
+});
+
+it('sends SMS with the gateway settings from config', function () {
+    config(['services.ismartsms.url' => 'https://sms.example.test/send', 'services.ismartsms.user' => 'aram']);
+    Illuminate\Support\Facades\Http::fake();
+
+    actingAsAccount(User::factory()->create(['role' => 'admin']))
+        ->postJson('/api/dashboard/sms', ['message' => 'Hello', 'numbers' => ['96890000000']])
+        ->assertOk();
+
+    Illuminate\Support\Facades\Http::assertSent(fn ($request) => $request->url() === 'https://sms.example.test/send'
+        && $request['UserId'] === 'aram');
+});

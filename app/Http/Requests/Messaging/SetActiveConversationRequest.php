@@ -2,9 +2,9 @@
 
 namespace App\Http\Requests\Messaging;
 
-use Illuminate\Foundation\Http\FormRequest;
+use App\Http\Requests\BaseFormRequest;
 
-class SetActiveConversationRequest extends FormRequest
+class SetActiveConversationRequest extends BaseFormRequest
 {
     public function authorize()
     {

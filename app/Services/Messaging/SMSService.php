@@ -16,16 +16,16 @@ class SMSService
     public function send(string $message, array $numbers, int $lang = 0, ?string $schedule = null, ?string $referenceIds = null): Response
     {
         $payload = [
-            'UserId' => env('ISMARTSMS_USER'),
-            'Password' => env('ISMARTSMS_PASS'),
+            'UserId' => config('services.ismartsms.user'),
+            'Password' => config('services.ismartsms.password'),
             'MobileNo' => implode(',', $numbers),
             'Message' => $message,
             'PushDateTime' => $schedule ?? '',
             'Lang' => $lang,
-            'Header' => env('ISMARTSMS_HEADER'),
+            'Header' => config('services.ismartsms.header'),
             'referenceIds' => $referenceIds ?? '',
         ];
 
-        return Http::asForm()->timeout(10)->post(env('ISMARTSMS_URL'), $payload);
+        return Http::asForm()->timeout(10)->post(config('services.ismartsms.url'), $payload);
     }
 }

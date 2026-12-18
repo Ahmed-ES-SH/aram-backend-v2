@@ -84,7 +84,8 @@ it('mails a verification link to the new URL and verifies with it', function () 
     });
     expect($url)->toContain("/api/email-verification/{$user->id}?");
 
-    $this->get($url)->assertRedirect();
+    // Regression: the redirect read FRONTEND_URL with env(), which is empty once the config is cached.
+    $this->get($url)->assertRedirect(config('app.frontend_url').'/login');
     expect($user->fresh()->email_verified_at)->not->toBeNull();
 });
 

@@ -85,6 +85,6 @@ class EmailVerificationController extends Controller
         $account->email_verification_token = null;
         $account->save();
 
-        return redirect(env('FRONTEND_URL').'/login');
+        return redirect(config('app.frontend_url').'/login');
     }
 }

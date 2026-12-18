@@ -35,12 +35,16 @@ class MessageController extends Controller
             $data = $request->validated();
             $account = $request->user();
 
-            if (! Conversation::find($data['conversation_id'])?->hasParticipant($account)) {
+            $receiver = Conversation::find($data['conversation_id'])?->otherParticipant($account);
+            if (! $receiver) {
                 return $this->errorResponse('You are not a participant in this conversation.', 403);
             }
 
+            // The sender is the caller and the receiver is the other participant, whatever the request names.
             $data['sender_id'] = $account->id;
             $data['sender_type'] = AccountAccess::type($account);
+            $data['receiver_id'] = $receiver['id'];
+            $data['receiver_type'] = $receiver['type'];
 
             $response = $this->chatService->sendMessage($data);
 

@@ -2,7 +2,6 @@
 
 namespace App\Services\Messaging;
 
-use App\Models\Conversation;
 use App\Models\Message;
 use App\Services\Media\ImageService;
 use Illuminate\Support\Arr;
@@ -36,10 +35,7 @@ class ChatService
             }
 
             // ✅ تحديد المستقبل بناءً على المحادثة
-            $conversation = Conversation::findOrFail($message->conversation_id);
-            $receiverId = $conversation->participant_one_id == $message->sender_id
-                ? $conversation->participant_two_id
-                : $conversation->participant_one_id;
+            $receiverId = $message->receiver_id;
 
             // ✅ إرسال الرسالة عبر Pusher
             $this->pusher->trigger(
@@ -60,12 +56,14 @@ class ChatService
             );
 
             // ✅ تحقق من المحادثة النشطة للمستقبل
-            $activeConversation = Cache::get("user:{$receiverId}:active_conversation");
+            // Same key as ConversationService::setActive.
+            $activeConversation = Cache::get("participant:{$message->receiver_type}:{$receiverId}:active_conversation");
 
             if ($activeConversation != $message->conversation_id) {
                 // ✅ حساب عدد الرسائل غير المقروءة للمستقبل
                 $unreadCount = Message::where('conversation_id', $message->conversation_id)
-                    ->where('sender_id', '!=', $receiverId)
+                    ->where('receiver_id', $receiverId)
+                    ->where('receiver_type', $message->receiver_type)
                     ->where('is_read', false)
                     ->count();
 

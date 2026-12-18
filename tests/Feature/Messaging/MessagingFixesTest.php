@@ -50,3 +50,19 @@ it('matches conversation participants by account type', function () {
     actingAsAccount($one)->postJson('/api/conversation/mark-as-read', ['conversation_id' => $conversation->id])->assertOk();
     expect($message->fresh()->is_read)->toBeTruthy();
 });
+
+it('sends to the other participant and skips the unread push while they have the chat open', function () {
+    [$one, $two, $stranger] = User::factory()->count(3)->create();
+    $conversation = chatBetween($one, $two);
+    $pusher = $this->mock(Pusher::class);
+    $pusher->shouldReceive('trigger')->once()->withArgs(fn ($channel) => $channel === "conversation.{$conversation->id}");
+    $pusher->shouldNotReceive('trigger')->withArgs(fn ($channel) => str_starts_with($channel, 'user.'));
+
+    actingAsAccount($two)->postJson('/api/active-conversation', ['conversation_id' => $conversation->id])->assertOk();
+    actingAsAccount($one)->postJson('/api/send-message', [
+        'conversation_id' => $conversation->id, 'message' => 'hi', 'message_type' => 'text',
+        'sender_type' => 'user', 'sender_id' => $one->id, 'receiver_type' => 'user', 'receiver_id' => $stranger->id,
+    ])->assertCreated();
+
+    expect(Message::first()->receiver_id)->toBe($two->id);
+});

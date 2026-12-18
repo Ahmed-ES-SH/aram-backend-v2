@@ -17,6 +17,10 @@ function unreadNotificationFor(string $type, int $id): Notification
 
 it('sends a notification as the logged-in account, whatever sender the request names', function () {
     [$caller, $impersonated, $recipient] = User::factory()->count(3)->create();
+    App\Models\Conversation::create([
+        'participant_one_type' => User::class, 'participant_one_id' => $caller->id,
+        'participant_two_type' => User::class, 'participant_two_id' => $recipient->id,
+    ]);
 
     actingAsAccount($caller)->postJson('/api/send-notification', [
         'content' => 'Hello', 'recipient_id' => $recipient->id, 'recipient_type' => 'user',

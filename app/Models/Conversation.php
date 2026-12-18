@@ -31,6 +31,24 @@ class Conversation extends Model
             || $this->isParticipant('two', $account->id, $types);
     }
 
+    /**
+     * Whether an account has a conversation with the account of the given short type and id.
+     */
+    public static function existsBetween(mixed $account, string $otherType, int $otherId): bool
+    {
+        $mine = [AccountAccess::type($account), $account::class];
+        $theirs = [$otherType, $otherType === 'organization' ? Organization::class : User::class];
+
+        $pair = fn ($query, string $a, string $b, array $aTypes, array $aId, array $bTypes, array $bId) => $query
+            ->whereIn("participant_{$a}_type", $aTypes)->whereIn("participant_{$a}_id", $aId)
+            ->whereIn("participant_{$b}_type", $bTypes)->whereIn("participant_{$b}_id", $bId);
+
+        return static::query()
+            ->where(fn ($q) => $pair($q, 'one', 'two', $mine, [$account->id], $theirs, [$otherId]))
+            ->orWhere(fn ($q) => $pair($q, 'one', 'two', $theirs, [$otherId], $mine, [$account->id]))
+            ->exists();
+    }
+
     private function isParticipant(string $slot, int $id, array $types): bool
     {
         return (int) $this->{"participant_{$slot}_id"} === $id

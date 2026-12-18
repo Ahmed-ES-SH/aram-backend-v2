@@ -97,6 +97,7 @@ class ArticleCommentController extends Controller
 
             // إضافة الإعجاب إلى التعليق
             $comment->likes()->attach($userId);
+            $comment->increment('likes_count');
 
             return $this->successResponse([
                 'ar' => 'تم تسجيل إعجابك بالتعليق.',
@@ -134,6 +135,7 @@ class ArticleCommentController extends Controller
 
             // إلغاء الإعجاب
             $comment->likes()->detach($userId);
+            $comment->decrement('likes_count');
 
             return $this->successResponse([
                 'ar' => 'تم إلغاء إعجابك بالتعليق.',

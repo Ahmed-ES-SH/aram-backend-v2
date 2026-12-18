@@ -28,26 +28,26 @@ class Promoter extends Model
         return $this->belongsTo(User::class, 'promoter_id');
     }
 
+    /**
+     * Match the account's name, email or phone, or the promoter's referral code.
+     * Arabic letter variants match each other.
+     */
     public function scopeSearchInPromoterData($query, $term)
     {
         if (! $term) {
             return $query;
         }
 
-        $normalizedQuery = TextNormalizer::normalizeArabic($term);
+        $like = '%'.TextNormalizer::normalizeArabic($term).'%';
+        $matches = fn (string $column) => TextNormalizer::sqlNormalizeColumn($column).' LIKE ?';
 
-        return $query->whereHas('promoter', function ($q) use ($normalizedQuery) {
-            $q->where(function ($subQuery) use ($normalizedQuery) {
-                $normalizedName = "LOWER(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(name, 'ة', 'ه'), 'ى', 'ي'), 'أ', 'ا'), 'إ', 'ا'), 'آ', 'ا'), 'ؤ', 'و'))";
-                $normalizedEmail = "LOWER(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(email, 'ة', 'ه'), 'ى', 'ي'), 'أ', 'ا'), 'إ', 'ا'), 'آ', 'ا'), 'ؤ', 'و'))";
-                $normalizedPhone = "LOWER(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(phone, 'ة', 'ه'), 'ى', 'ي'), 'أ', 'ا'), 'إ', 'ا'), 'آ', 'ا'), 'ؤ', 'و'))";
-                $normalizedReferralCode = "LOWER(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(referral_code, 'ة', 'ه'), 'ى', 'ي'), 'أ', 'ا'), 'إ', 'ا'), 'آ', 'ا'), 'ؤ', 'و'))";
-
-                $subQuery->whereRaw("$normalizedName LIKE ?", ["%$normalizedQuery%"])
-                    ->orWhereRaw("$normalizedEmail LIKE ?", ["%$normalizedQuery%"])
-                    ->orWhereRaw("$normalizedPhone LIKE ?", ["%$normalizedQuery%"])
-                    ->orWhereRaw("$normalizedReferralCode LIKE ?", ["%$normalizedQuery%"]);
-            });
+        return $query->where(function ($q) use ($like, $matches) {
+            $q->whereRaw($matches('referral_code'), [$like])
+                ->orWhereHas('promoter', function ($account) use ($like, $matches) {
+                    $account->whereRaw($matches('name'), [$like])
+                        ->orWhereRaw($matches('email'), [$like])
+                        ->orWhereRaw($matches('phone'), [$like]);
+                });
         });
     }
 

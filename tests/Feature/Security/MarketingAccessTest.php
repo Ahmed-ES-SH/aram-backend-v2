@@ -27,18 +27,18 @@ it('lets an account list only its own coupons', function () {
     $owner = User::factory()->create();
     guardedCoupon()->users()->attach($owner->id);
 
-    actingAsAccount(User::factory()->create())->getJson("/api/account-coupons?type=user&id={$owner->id}")->assertForbidden();
-    actingAsAccount($owner)->getJson("/api/account-coupons?type=user&id={$owner->id}")->assertOk();
+    actingAsAccount(User::factory()->create())->getJson("/api/coupons/account?type=user&id={$owner->id}")->assertForbidden();
+    actingAsAccount($owner)->getJson("/api/coupons/account?type=user&id={$owner->id}")->assertOk();
 });
 
 it('shows coupon recipients to admins only', function () {
     $coupon = guardedCoupon();
     $coupon->users()->attach(User::factory()->create()->id);
 
-    actingAsAccount(User::factory()->create())->getJson("/api/get-coupon/{$coupon->id}")
+    actingAsAccount(User::factory()->create())->getJson("/api/coupons/{$coupon->id}")
         ->assertOk()
         ->assertJsonMissingPath('data.users');
-    actingAsAccount(User::factory()->create(['role' => 'admin']))->getJson("/api/get-coupon/{$coupon->id}")
+    actingAsAccount(User::factory()->create(['role' => 'admin']))->getJson("/api/coupons/{$coupon->id}")
         ->assertOk()
         ->assertJsonCount(1, 'data.users');
 });
@@ -50,8 +50,8 @@ it('records only visits from the public referral endpoint', function () {
         'discount_percentage' => 5, 'status' => 'active',
     ]);
 
-    $this->postJson('/api/promotion-visit', ['ref_code' => 'PUBLIC', 'activity_type' => 'purchase'])->assertUnprocessable();
-    $this->postJson('/api/promotion-visit', ['ref_code' => 'PUBLIC', 'activity_type' => 'visit', 'member_id' => 99, 'member_type' => 'user'])
+    $this->postJson('/api/promotion-activities', ['ref_code' => 'PUBLIC', 'activity_type' => 'purchase'])->assertUnprocessable();
+    $this->postJson('/api/promotion-activities', ['ref_code' => 'PUBLIC', 'activity_type' => 'visit', 'member_id' => 99, 'member_type' => 'user'])
         ->assertCreated();
 
     expect(PromotionActivity::count())->toBe(1)

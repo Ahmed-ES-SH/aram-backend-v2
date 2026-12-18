@@ -3,204 +3,143 @@
 namespace App\Http\Controllers\Marketing;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Marketing\CheckPromoterCodeRequest;
+use App\Http\Requests\Marketing\SearchPromotersRequest;
+use App\Http\Requests\Marketing\ShowPromoterRequest;
 use App\Http\Requests\Marketing\StorePromoterRequest;
+use App\Http\Requests\Marketing\UpdatePromoterRequest;
 use App\Models\Organization;
 use App\Models\Promoter;
 use App\Models\User;
+use App\Services\Marketing\PromoterReportService;
+use App\Services\Marketing\PromotionService;
 use App\Support\Auth\AccountAccess;
 use App\Support\Http\ApiResponse;
-use Exception;
-use Illuminate\Http\Request;
 
 class PromoterController extends Controller
 {
     use ApiResponse;
 
+    public function __construct(
+        private PromoterReportService $reports,
+        private PromotionService $promotions,
+    ) {}
+
+    /**
+     * List the promoters whose account is a regular user.
+     *
+     * Answers 404 with no body when there are none.
+     */
     public function index()
     {
-        try {
-            $promoters = Promoter::whereHas('promoter', function ($query) {
-                $query->where('role', 'user');
-            })->with('promoter:id,name,email,image,phone,role')->paginate(15);
+        $promoters = Promoter::whereHas('promoter', fn ($query) => $query->where('role', 'user'))
+            ->with('promoter:id,name,email,image,phone,role')
+            ->paginate(15);
 
-            if ($promoters->total() === 0) {
-                return $this->noContentResponse();
-            }
-
-            return $this->paginationResponse($promoters, 200);
-        } catch (Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
-        }
-    }
-
-    public function searchForPromoters(Request $request)
-    {
-        try {
-            $validatedData = $request->validate([
-                'query' => 'required|string|max:255',
-            ]);
-            $query = $validatedData['query'];
-
-            $promoters = Promoter::with('promoter:id,name,email,image,phone')
-                ->searchInPromoterData($query)
-                ->paginate(15);
-
-            if ($promoters->total() === 0) {
-                return $this->noContentResponse();
-            }
-
-            return $this->paginationResponse($promoters, 200);
-        } catch (Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
-        }
-    }
-
-    public function addPromoter(StorePromoterRequest $request)
-    {
-        try {
-            $data = $request->validated();
-
-            $modelClass = $data['promoter_type'] === 'user'
-                ? User::class
-                : Organization::class;
-
-            $promotable = $modelClass::findOrFail($data['promoter_id']);
-
-            // Prevent duplicate
-            if ($promotable->promoter) {
-                return response()->json([
-                    'message' => 'This account already has a promoter profile.',
-                ], 409);
-            }
-
-            $promoter = $promotable->promoter()->create([
-                'referral_code' => $data['referral_code'],
-                'discount_percentage' => $data['discount_percentage'],
-                'status' => $data['status'],
-            ]);
-
-            $data = [
-                'message' => 'Promoter added successfully.',
-                'data' => $promoter,
-            ];
-
-            return $this->successResponse($data, 201);
-        } catch (Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
-        }
-    }
-
-    public function getPromoter($id, Request $request)
-    {
-        try {
-            $request->validate([
-                'activities' => 'nullable|boolean',
-                'type' => 'required|in:user,organization',
-            ]);
-
-            if (! AccountAccess::canManage($request->user(), $request->type, $id)) {
-                return $this->errorResponse('You can only view your own promoter profile.', 403);
-            }
-
-            // ===============================
-            // Case 1: Get promoter basic info
-            // ===============================
-            $promoter = Promoter::with('promoter:id,name,email,image,phone')
-                ->where('promoter_id', $id)
-                ->where('promoter_type', $request->type)
-                ->firstOrFail();
-
-            // ======================================================
-            // Case 2: Get paginated activities (data + last_page only)
-            // ======================================================
-            if ($request->activities) {
-                $paginate = $promoter->activities()->paginate(10);
-
-                $activities = [
-                    'data' => $paginate->items(),
-                    'last_page' => $paginate->lastPage(),
-                    'total' => $paginate->total(),
-                    'per_page' => $paginate->perPage(),
-                ];
-
-                return $this->successResponse([
-                    'promoter' => $promoter,
-                    'activities' => $activities,
-                ], 200);
-            }
-
-            return $this->successResponse([
-                'promoter' => $promoter,
-            ], 200);
-        } catch (Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
-        }
+        return $promoters->total() === 0 ? $this->noContentResponse() : $this->paginationResponse($promoters, 200);
     }
 
     /**
-     * Disable a promoter without deleting it.
+     * Search promoters by name, email, phone or referral code.
+     *
+     * Arabic letter variants match each other. Answers 404 with no body when nothing matches.
      */
-    public function updatePromoter(Promoter $promoter, Request $request)
+    public function search(SearchPromotersRequest $request)
     {
-        try {
+        $promoters = Promoter::with('promoter:id,name,email,image,phone')
+            ->searchInPromoterData($request->validated('query'))
+            ->paginate(15);
 
-            $validatedData = $request->validate([
-                'status' => 'sometimes|in:active,disabled',
-                'discount_percentage' => 'sometimes|numeric',
-                'referral_code' => 'sometimes|string',
-            ]);
-
-            $promoter->update($validatedData);
-
-            return $this->successResponse([
-                'message' => 'Promoter disabled successfully.',
-                'data' => $promoter,
-            ], 200);
-        } catch (Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
-        }
+        return $promoters->total() === 0 ? $this->noContentResponse() : $this->paginationResponse($promoters, 200);
     }
 
     /**
-     * Permanently delete a promoter.
+     * Give a user or an organization a promoter profile.
+     *
+     * Answers 409 when the account id already has one.
      */
-    public function deletePromoter($id)
+    public function store(StorePromoterRequest $request)
     {
-        try {
-            $promoter = Promoter::find($id);
+        $data = $request->validated();
+        $modelClass = $data['promoter_type'] === 'user' ? User::class : Organization::class;
+        $modelClass::findOrFail($data['promoter_id']);
 
-            if (! $promoter) {
-                return $this->errorResponse('Promoter not found.', 404);
-            }
-
-            $promoter->delete();
-
-            return $this->successResponse('Promoter deleted successfully.', 200);
-        } catch (Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
+        // promoters.promoter_id is unique across both account types.
+        if (Promoter::where('promoter_id', $data['promoter_id'])->exists()) {
+            return response()->json(['message' => 'This account already has a promoter profile.'], 409);
         }
+
+        $promoter = Promoter::create($data);
+
+        return $this->successResponse(['message' => 'Promoter added successfully.', 'data' => $promoter], 201);
     }
 
-    public function checkPromoterCode(Request $request)
+    /**
+     * Show an account's promoter profile, optionally with a page of its activities.
+     *
+     * The account itself or an admin may read it.
+     */
+    public function show(ShowPromoterRequest $request, int $accountId)
     {
-        try {
-            $request->validate([
-                'ref_code' => 'required|exists:promoters,referral_code',
-            ]);
+        $type = $request->validated('type');
 
-            $promoter = Promoter::where('referral_code', $request->ref_code)->first();
-
-            if (! $promoter) {
-                return $this->errorResponse('Promoter not found.', 404);
-            }
-
-            if ($promoter->status == 'disabled') {
-                return $this->errorResponse('Promoter is disabled.', 403);
-            }
-
-            return $this->successResponse($promoter, 200);
-        } catch (Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
+        if (! AccountAccess::canManage($request->user(), $type, $accountId)) {
+            return $this->errorResponse('You can only view your own promoter profile.', 403);
         }
+
+        $promoter = Promoter::with('promoter:id,name,email,image,phone')
+            ->where('promoter_id', $accountId)
+            ->where('promoter_type', $type)
+            ->firstOrFail();
+
+        if (! $request->validated('activities')) {
+            return $this->successResponse(['promoter' => $promoter], 200);
+        }
+
+        $page = $promoter->activities()->paginate(10);
+
+        return $this->successResponse([
+            'promoter' => $promoter,
+            'activities' => [
+                'data' => $page->items(),
+                'last_page' => $page->lastPage(),
+                'total' => $page->total(),
+                'per_page' => $page->perPage(),
+            ],
+        ], 200);
+    }
+
+    /**
+     * Change a promoter's status, discount or referral code.
+     */
+    public function update(UpdatePromoterRequest $request, Promoter $promoter)
+    {
+        $promoter->update($request->validated());
+
+        return $this->successResponse(['message' => 'Promoter updated successfully.', 'data' => $promoter], 200);
+    }
+
+    /**
+     * Delete a promoter profile and its activities.
+     */
+    public function destroy(Promoter $promoter)
+    {
+        $promoter->delete();
+
+        return $this->successResponse('Promoter deleted successfully.', 200);
+    }
+
+    /**
+     * Check that a referral code belongs to an active promoter.
+     */
+    public function checkCode(CheckPromoterCodeRequest $request)
+    {
+        $promoter = $this->promotions->promoterByCode($request->validated('ref_code'));
+
+        if ($promoter->status === 'disabled') {
+            return $this->errorResponse('Promoter is disabled.', 403);
+        }
+
+        return $this->successResponse($promoter, 200);
     }
 }

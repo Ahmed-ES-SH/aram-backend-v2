@@ -27,7 +27,12 @@ return Application::configure(basePath: dirname(__DIR__))
             DeprecatedRoute::ALIAS => DeprecatedRoute::class,
         ]);
 
-        //
+        // Check the admin role before route model binding, so non-admins get 403 for every id
+        // instead of 404 for ids that do not exist.
+        $middleware->prependToPriorityList(
+            before: \Illuminate\Routing\Middleware\SubstituteBindings::class,
+            prepend: CheckAdmin::class,
+        );
     })
     ->withExceptions(function (Exceptions $exceptions) {
         //

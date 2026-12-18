@@ -6,153 +6,89 @@ use App\Models\Coupon;
 use App\Models\CouponCategory;
 use App\Models\CouponOrganization;
 use App\Models\CouponUser;
-use App\Services\Media\ImageService;
-use App\Support\Http\ApiResponse;
-use Illuminate\Http\Request;
+use App\Models\Organization;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
+/**
+ * Writes coupons and hands them out to accounts.
+ */
 class CouponService
 {
-    use ApiResponse;
-
-    protected $imageservice;
-
-    public function __construct(ImageService $imageService)
+    /**
+     * Create a coupon with its sub-categories and the accounts that may use it.
+     *
+     * @param  array<string, mixed>  $data  validated StoreCouponRequest data
+     */
+    public function create(array $data): Coupon
     {
-        $this->imageservice = $imageService;
+        return DB::transaction(function () use ($data) {
+            $coupon = Coupon::create(collect($data)->except(['image', 'sub_categories', 'users', 'organizations'])->all());
+
+            foreach ($data['sub_categories'] ?? [] as $subCategoryId) {
+                CouponCategory::firstOrCreate(['subcategory_id' => $subCategoryId, 'coupon_id' => $coupon->id]);
+            }
+
+            foreach ($data['organizations'] ?? [] as $organization) {
+                CouponOrganization::firstOrCreate(['organization_id' => $organization['id'], 'coupon_id' => $coupon->id]);
+            }
+
+            foreach ($data['users'] ?? [] as $user) {
+                CouponUser::firstOrCreate(['user_id' => $user['id'], 'coupon_id' => $coupon->id]);
+            }
+
+            return $coupon;
+        });
     }
 
     /**
-     * Create a new coupon.
+     * Update a coupon. A given sub_categories list replaces the current one.
+     *
+     * @param  array<string, mixed>  $data  validated UpdateCouponRequest data
      */
-    public function createCoupon(Request $request, $data)
+    public function update(Coupon $coupon, array $data): Coupon
     {
-        // Create coupon
-        $coupon = Coupon::create($data);
+        DB::transaction(function () use ($coupon, $data) {
+            $coupon->update(collect($data)->except(['image', 'sub_categories'])->all());
 
-        // Upload image if exists
-        if ($request->hasFile('image')) {
-            $this->imageservice->ImageUploaderwithvariable($request, $coupon, 'images/coupons', 'image');
-        }
+            if (! empty($data['sub_categories'])) {
+                CouponCategory::where('coupon_id', $coupon->id)->delete();
 
-        // Add subCategories
-        if ($request->has('sub_categories')) {
-            foreach ($request->sub_categories as $subCategoryId) {
-                CouponCategory::firstOrCreate(
-                    [
-                        'subcategory_id' => $subCategoryId,
-                        'coupon_id' => $coupon->id,
-                    ]
-                );
+                foreach ($data['sub_categories'] as $subCategoryId) {
+                    CouponCategory::firstOrCreate(['coupon_id' => $coupon->id, 'subcategory_id' => $subCategoryId]);
+                }
             }
-        }
+        });
 
-        // Add organizations
-        if ($request->has('organizations')) {
-            foreach ($request->organizations as $organization) {
-                CouponOrganization::firstOrCreate(
-                    [
-                        'organization_id' => $organization['id'],
-                        'coupon_id' => $coupon->id,
-                    ]
-                );
-            }
-        }
-
-        // Add users
-        if ($request->has('users')) {
-            foreach ($request->users as $user) {
-                CouponUser::firstOrCreate(
-                    [
-                        'user_id' => $user['id'],
-                        'coupon_id' => $coupon->id,
-                    ]
-                );
-            }
-        }
-
-        $coupon->save();
-
-        return $this->successResponse($coupon, 201);
+        return $coupon->fresh(['subCategories']);
     }
 
     /**
-     * Update an existing coupon.
+     * Delete a coupon and its links to accounts and sub-categories.
      */
-    public function updateCoupon(Request $request, $id, $data)
+    public function delete(Coupon $coupon): void
     {
-        $coupon = Coupon::with('category')->findOrFail($id);
-
-        $coupon->update($data);
-
-        // Update image
-        if ($request->hasFile('image')) {
-            $this->imageservice->ImageUploaderwithvariable($request, $coupon, 'images/coupons', 'image');
-        }
-
-        // Update subCategories
-        if ($request->filled('sub_categories') && is_array($request->sub_categories)) {
-            // Remove old relations
-            CouponCategory::where('coupon_id', $coupon->id)->delete();
-
-            // Insert new ones
-            foreach ($request->sub_categories as $subCategoryId) {
-                CouponCategory::firstOrCreate([
-                    'coupon_id' => $coupon->id,
-                    'subcategory_id' => $subCategoryId,
-                ]);
-            }
-        }
-
-        $coupon->load(['subCategories']);
-
-        return $this->successResponse($coupon->fresh(), 200);
+        DB::transaction(function () use ($coupon) {
+            $coupon->users()->detach();
+            $coupon->organizations()->detach();
+            $coupon->subCategories()->detach();
+            $coupon->delete();
+        });
     }
 
     /**
-     * Delete a coupon.
+     * Give a coupon to users and organizations, resetting their usage.
+     *
+     * @param  array<string, mixed>  $data  validated SendCouponRequest data
+     *
+     * @throws ValidationException when no account is given
      */
-    public function deleteCoupon($id)
+    public function send(array $data): void
     {
-        $coupon = Coupon::findOrFail($id);
-
-        // Detach relations
-        $coupon->users()->detach();
-        $coupon->organizations()->detach();
-        $coupon->subCategories()->detach();
-
-        // Delete image if stored
-        if ($coupon->image) {
-            $this->imageservice->deleteOldImage($coupon, 'images/coupons');
-        }
-
-        // Delete coupon
-        $coupon->delete();
-
-        return response()->json([
-            'success' => true,
-            'message' => 'Coupon deleted successfully.',
-        ], 200);
-    }
-
-    /**
-     * Send/Assign coupon to users or organizations.
-     */
-    public function sendCoupon(Request $request)
-    {
-        $validated = $request->validate([
-            'users' => 'nullable|json',
-            'organizations' => 'nullable|json',
-            'coupon_id' => 'required|exists:coupons,id',
-            'usage_limit' => 'nullable|integer|min:1',
-        ]);
-
-        $couponId = $validated['coupon_id'];
-        $coupon = Coupon::findOrFail($couponId);
-        $users = json_decode($validated['users'] ?? '[]', true);
-        $organizations = json_decode($validated['organizations'] ?? '[]', true);
-        $limit = $validated['usage_limit'] ?? $coupon->usage_limit ?? null;
+        $coupon = Coupon::findOrFail($data['coupon_id']);
+        $users = $data['users'] ?? [];
+        $organizations = $data['organizations'] ?? [];
+        $limit = $data['usage_limit'] ?? $coupon->usage_limit;
 
         if (empty($users) && empty($organizations)) {
             throw ValidationException::withMessages([
@@ -160,92 +96,53 @@ class CouponService
             ]);
         }
 
-        DB::transaction(function () use ($users, $organizations, $couponId, $limit) {
-            if (! empty($users)) {
-                $userData = collect($users)
-                    ->filter(fn ($u) => isset($u['id']))
-                    ->map(fn ($u) => [
-                        'user_id' => $u['id'],
-                        'coupon_id' => $couponId,
-                        'current_usage' => 0, // ✅ Sign current_usage
-                        'usage_limit' => $limit, // ✅ Sign usage_limit
-                    ])
-                    ->values()
-                    ->toArray();
+        DB::transaction(function () use ($users, $organizations, $coupon, $limit) {
+            $rows = fn (array $accounts, string $key) => collect($accounts)
+                ->map(fn ($account) => [
+                    $key => $account['id'],
+                    'coupon_id' => $coupon->id,
+                    'current_usage' => 0,
+                    'usage_limit' => $limit,
+                ])
+                ->values()
+                ->all();
 
-                if (! empty($userData)) {
-                    // upsert(values, uniqueBy, updateColumns)
-                    // If we want to ensure current_usage is reset to 0, we can include it in update columns or leave update null (all columns)
-                    CouponUser::upsert($userData, ['user_id', 'coupon_id'], ['usage_limit', 'current_usage']);
-                }
+            if (! empty($users)) {
+                CouponUser::upsert($rows($users, 'user_id'), ['user_id', 'coupon_id'], ['usage_limit', 'current_usage']);
             }
 
             if (! empty($organizations)) {
-                $orgData = collect($organizations)
-                    ->filter(fn ($o) => isset($o['id']))
-                    ->map(fn ($o) => [
-                        'organization_id' => $o['id'],
-                        'coupon_id' => $couponId,
-                        'current_usage' => 0, // ✅ Sign current_usage
-                        'usage_limit' => $limit, // ✅ Sign usage_limit
-                    ])
-                    ->values()
-                    ->toArray();
-
-                if (! empty($orgData)) {
-                    CouponOrganization::upsert($orgData, ['organization_id', 'coupon_id'], ['usage_limit', 'current_usage']);
-                }
+                CouponOrganization::upsert($rows($organizations, 'organization_id'), ['organization_id', 'coupon_id'], ['usage_limit', 'current_usage']);
             }
         });
-
-        return $this->successResponse([], 200, 'Coupon successfully assigned.');
     }
 
     /**
-     * Distribute coupon from organization to user.
+     * Whether the organization was given this coupon and may pass it on.
      */
-    public function distributeCoupon(Request $request)
+    public function organizationHolds(Organization $organization, int $couponId): bool
     {
-        // Ensure auth user is an organization
-        $user = $request->user();
-        if ($user->account_type !== 'organization') {
-            return $this->errorResponse('Only organizations can distribute coupons.', 403);
-        }
-
-        $request->validate([
-            'coupon_id' => 'required|exists:coupons,id',
-            'user_id' => 'required|exists:users,id',
-            'usage_limit' => 'nullable|integer|min:1',
-        ]);
-
-        $couponId = $request->coupon_id;
-        $coupon = Coupon::findOrFail($couponId);
-        $targetUserId = $request->user_id;
-        $orgId = $user->id;
-        $limit = $request->usage_limit ?? $coupon->usage_limit ?? null;
-
-        // Verify Organization has this coupon
-        $hasCoupon = CouponOrganization::where('coupon_id', $couponId)
-            ->where('organization_id', $orgId)
+        return CouponOrganization::where('coupon_id', $couponId)
+            ->where('organization_id', $organization->id)
             ->exists();
+    }
 
-        if (! $hasCoupon) {
-            return $this->errorResponse('You do not have this coupon to distribute.', 403);
-        }
+    /**
+     * Pass a coupon from an organization to one of its users, resetting the user's usage.
+     *
+     * @param  array<string, mixed>  $data  validated DistributeCouponRequest data
+     */
+    public function distribute(Organization $organization, array $data): void
+    {
+        $coupon = Coupon::findOrFail($data['coupon_id']);
 
-        // Assign to User with organization_id tracking
         CouponUser::updateOrCreate(
+            ['user_id' => $data['user_id'], 'coupon_id' => $coupon->id],
             [
-                'user_id' => $targetUserId,
-                'coupon_id' => $couponId,
-            ],
-            [
-                'organization_id' => $orgId,
-                'current_usage' => 0, // ✅ Initialize usage
-                'usage_limit' => $limit,
+                'organization_id' => $organization->id,
+                'current_usage' => 0,
+                'usage_limit' => $data['usage_limit'] ?? $coupon->usage_limit,
             ]
         );
-
-        return $this->successResponse([], 200, 'Coupon distributed successfully to the user.');
     }
 }

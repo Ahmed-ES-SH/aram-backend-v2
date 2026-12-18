@@ -23,13 +23,11 @@ class StorePromoterActivity extends BaseFormRequest
     {
         return [
             'ref_code' => 'required|string|max:255',
-            'activity_type' => 'required|in:signup,purchase,visit',
+            // Signups and purchases are recorded by the server, never by this public endpoint.
+            'activity_type' => 'required|in:visit',
             'country' => 'nullable|string|max:100',
             'device_type' => 'nullable|string|max:100',
             'browser' => 'nullable|string|max:100',
-            // The account the activity is about, such as the member who signed up.
-            'member_id' => 'nullable|integer',
-            'member_type' => 'nullable|in:user,organization',
         ];
     }
 }

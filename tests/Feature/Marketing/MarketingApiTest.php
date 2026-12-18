@@ -124,7 +124,7 @@ it('creates, shows, updates and deletes a coupon', function () {
         'status' => 'active', 'users' => json_encode([['id' => $user->id]]),
     ])->assertCreated()->json('data.id');
 
-    actingAsAccount($user)->getJson("/api/coupons/{$id}")->assertOk()->assertJsonPath('data.users.0.id', $user->id);
+    apiAdmin()->getJson("/api/coupons/{$id}")->assertOk()->assertJsonPath('data.users.0.id', $user->id);
     apiAdmin()->putJson("/api/dashboard/coupons/{$id}", ['title' => 'Save more'])->assertOk()->assertJsonPath('data.title', 'Save more');
     apiAdmin()->deleteJson("/api/dashboard/coupons/{$id}")->assertOk();
 

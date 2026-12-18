@@ -21,6 +21,7 @@ use App\Services\Media\ImageService;
 use App\Support\Auth\AccountAccess;
 use App\Support\Http\ApiResponse;
 use Exception;
+use Illuminate\Http\Request;
 
 class CouponController extends Controller
 {
@@ -65,6 +66,11 @@ class CouponController extends Controller
      */
     public function forAccount(ListAccountCouponsRequest $request)
     {
+        // Only the account itself or an admin may read an account's coupons.
+        if (! AccountAccess::canManage($request->user(), $request->validated('type'), (int) $request->validated('id'))) {
+            return $this->errorResponse('You can only view your own coupons.', 403);
+        }
+
         $coupons = $this->fetch->forAccount($request->validated('type'), (int) $request->validated('id'));
 
         return $coupons->isEmpty() ? $this->noContentResponse() : $this->successResponse($coupons, 200);
@@ -151,9 +157,14 @@ class CouponController extends Controller
     /**
      * Show a coupon with its sub-categories and the accounts it was given to.
      */
-    public function show(Coupon $coupon)
+    public function show(Request $request, Coupon $coupon)
     {
-        $coupon->load(['subCategories', 'category', 'users:id,name,image,email', 'organizations:id,title,logo,email']);
+        $coupon->load(['subCategories', 'category']);
+
+        // The accounts a coupon was given to, with their emails, are for admins only.
+        if (AccountAccess::isAdmin($request->user())) {
+            $coupon->load(['users:id,name,image,email', 'organizations:id,title,logo,email']);
+        }
 
         return $this->successResponse($coupon, 200);
     }

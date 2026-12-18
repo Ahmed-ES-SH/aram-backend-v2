@@ -178,8 +178,7 @@ class CardCategoryController extends Controller
             if ($request->has('image')) {
                 $this->imageservice->ImageUploaderwithvariable($request, $category, 'images/cardcategories');
             }
-            $category->fresh();
-            $category->load('sub_categories');
+            $category->refresh();
 
             return $this->successResponse($category, 200);
         } catch (\Exception $e) {

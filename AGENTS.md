@@ -55,7 +55,7 @@ php artisan storage:link
 
 `composer run dev` starts `php artisan serve`, a queue listener and Vite together. The queue default is `database` (`QUEUE_CONNECTION`).
 
-`.env.example` does not list every key the code reads yet. Keys read in code but missing from it include `BACK_END_URL`, `FRONTEND_URL`, `MEILISEARCH_*`, `PUSHER_*`, `GOOGLE_*`, `SMS_API_KEY`, `ISMARTSMS_*` and `BACKUP_ARCHIVE_PASSWORD`. Ask the owner for values. Never invent them.
+`.env.example` does not list every key the code reads yet. Keys read in code but missing from it include `BACK_END_URL`, `FRONTEND_URL`, `MEILISEARCH_*`, `PUSHER_*`, `GOOGLE_*`, `SMS_API_KEY` and `BACKUP_ARCHIVE_PASSWORD`. Ask the owner for values. Never invent them.
 
 ## Tests and checks
 

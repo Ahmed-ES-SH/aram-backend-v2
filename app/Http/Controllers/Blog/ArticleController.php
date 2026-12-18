@@ -3,374 +3,287 @@
 namespace App\Http\Controllers\Blog;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Blog\ListArticlesByStatusRequest;
+use App\Http\Requests\Blog\ListArticlesByTagRequest;
+use App\Http\Requests\Blog\ListArticlesRequest;
+use App\Http\Requests\Blog\SearchArticlesRequest;
 use App\Http\Requests\Blog\StoreArticleRequest;
 use App\Http\Requests\Blog\UpdateArticleRequest;
 use App\Models\Article;
-use App\Models\ArticleTag;
 use App\Services\Media\ImageService;
 use App\Support\Auth\AccountAccess;
-use App\Support\Helpers\TextNormalizer;
 use App\Support\Http\ApiResponse;
-use Exception;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Arr;
+use Illuminate\Pagination\LengthAwarePaginator;
 
+/**
+ * Articles: the public blog lists and the admin screens. The list endpoints answer
+ * 404 with an empty body when there is nothing to show, as they did before this
+ * cleanup, so existing clients keep working.
+ */
 class ArticleController extends Controller
 {
     use ApiResponse;
 
-    protected $imageservice;
+    private const IMAGE_FOLDER = 'images/articles';
 
-    public function __construct(ImageService $imageService)
+    /** What the paged lists load with each article. */
+    private const LIST_RELATIONS = ['author:id,name,image', 'category', 'tags:id,tag'];
+
+    public function __construct(private readonly ImageService $images) {}
+
+    /**
+     * List every article for the admin screens, 20 per page, newest first.
+     *
+     * Filter by category, author, status, a date range on the creation date, or
+     * `search`, which matches the titles and bodies.
+     */
+    public function index(ListArticlesRequest $request): JsonResponse
     {
-        $this->imageservice = $imageService;
+        $filters = $request->validated();
+
+        $articles = Article::query()
+            ->when($filters['category_id'] ?? null, fn ($q, $id) => $q->where('category_id', $id))
+            ->when($filters['author_id'] ?? null, fn ($q, $id) => $q->where('author_id', $id))
+            ->when($filters['status'] ?? null, fn ($q, $status) => $q->where('status', $status))
+            ->when($filters['from_date'] ?? null, fn ($q, $date) => $q->whereDate('created_at', '>=', $date))
+            ->when($filters['to_date'] ?? null, fn ($q, $date) => $q->whereDate('created_at', '<=', $date))
+            ->when($filters['search'] ?? null, fn ($q, $term) => $q->search($term))
+            ->latest()
+            ->with(['author:id,name,image', 'category', 'interactions:id,article_id,totalReactions'])
+            ->withCount('comments', 'tags')
+            ->paginate(20);
+
+        return $this->pageOrNoContent($articles);
     }
 
     /**
-     * Display a listing of the resource.
+     * Search every article, whatever its status, most viewed first.
      */
-    public function index(Request $request)
+    public function adminSearch(SearchArticlesRequest $request): JsonResponse
     {
-        try {
-            $articles = Article::query()
-                ->when($request->filled('category_id'), function ($q) use ($request) {
-                    $q->where('category_id', $request->category_id);
-                })
-                ->when($request->filled('author_id'), function ($q) use ($request) {
-                    $q->where('author_id', $request->author_id);
-                })
-                ->when($request->filled('status'), function ($q) use ($request) {
-                    $q->where('status', $request->status);
-                })
-                ->when($request->filled('from_date'), function ($q) use ($request) {
-                    $q->whereDate('created_at', '>=', $request->from_date);
-                })
-                ->when($request->filled('to_date'), function ($q) use ($request) {
-                    $q->whereDate('created_at', '<=', $request->to_date);
-                })
-                ->when($request->filled('search'), function ($q) use ($request) {
-                    $search = $request->search;
-                    $q->where(function ($subQ) use ($search) {
-                        $subQ->where('title_en', 'like', "%{$search}%")
-                            ->orWhere('title_ar', 'like', "%{$search}%");
-                    });
-                })
-                ->orderBy('created_at', 'desc')
-                ->with(['author:id,name,image', 'category', 'interactions:id,article_id,totalReactions'])
-                ->withCount('comments', 'tags')
-                ->paginate(20);
+        $articles = Article::search($request->validated('search_content'))
+            ->orderByDesc('views')
+            ->withCount('comments', 'tags')
+            ->with(['author:id,name,image', 'category:id,title_en,title_ar', 'interactions:id,article_id,totalReactions'])
+            ->paginate(20);
 
-            if ($articles->total() === 0) {
-                return $this->noContentResponse();
-            }
-
-            return $this->paginationResponse($articles, 200);
-        } catch (Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
-        }
+        return $this->pageOrNoContent($articles);
     }
 
-    public function getArticlesBySearch(Request $request)
+    /**
+     * Search published articles, most viewed first.
+     *
+     * @unauthenticated
+     */
+    public function search(SearchArticlesRequest $request): JsonResponse
     {
-        try {
-            // التحقق من صحة الإدخال
-            $validated = $request->validate([
-                'search_content' => 'required|string|min:2',
-            ]);
+        $articles = Article::published()
+            ->search($request->validated('search_content'))
+            ->orderByDesc('views')
+            ->with(['author:id,name,image', 'category:id,title_en,title_ar', 'interactions:id,article_id,totalReactions'])
+            ->withCount('comments')
+            ->paginate(20);
 
-            // استخدام القيمة الصحيحة
-            $contentSearch = '%'.$validated['search_content'].'%';
-
-            // البحث فقط في المقالات المنشورة
-            $articles = Article::where('title_en', 'like', $contentSearch)
-                ->orWhere('title_ar', 'like', $contentSearch)
-                ->orWhere('content_en', 'like', $contentSearch)
-                ->orWhere('content_ar', 'like', $contentSearch)
-                ->orderByDesc('views')
-                ->withCount('comments', 'tags')
-                ->with([
-                    'author:id,name,image',
-                    'category:id,title_en,title_ar',
-                    'interactions:id,article_id,totalReactions',
-                ])
-                ->paginate(20);
-
-            if ($articles->total() == 0) {
-                return $this->noContentResponse();
-            }
-
-            return $this->paginationResponse($articles, 200);
-        } catch (Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
-        }
+        return $this->pageOrNoContent($articles);
     }
 
-    public function topTenArticlesByViews()
+    /**
+     * The 10 most viewed published articles.
+     *
+     * @unauthenticated
+     */
+    public function top(): JsonResponse
     {
-        try {
-            $articles = Article::whereNotNull('views')
-                ->where('status', 'published')
-                ->orderByDesc('views')
-                ->with(['author:id,name,image', 'category:id,title_en,title_ar,image', 'tags:id,tag'])
-                ->limit(10)
-                ->get();
+        $articles = Article::published()
+            ->orderByDesc('views')
+            ->with(['author:id,name,image', 'category:id,title_en,title_ar,image', 'tags:id,tag'])
+            ->limit(10)
+            ->get();
 
-            if ($articles->isEmpty()) {
-                return $this->noContentResponse();
-            }
-
-            return $this->successResponse($articles, 200);
-        } catch (Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
-        }
+        return $this->listOrNoContent($articles);
     }
 
-    public function getLastThree()
+    /**
+     * The 3 newest published articles.
+     *
+     * @unauthenticated
+     */
+    public function latest(): JsonResponse
     {
-        try {
-            $articles = Article::with(['author:id,name,image', 'category', 'tags:id,tag'])
-                ->withCount('tags')
-                ->where('status', 'published')
-                ->orderBy('created_at', 'desc')
-                ->limit(3)->get();
+        $articles = Article::published()
+            ->with(self::LIST_RELATIONS)
+            ->withCount('tags')
+            ->latest()
+            ->limit(3)
+            ->get();
 
-            if ($articles->isEmpty()) {
-                return $this->noContentResponse();
-            }
-
-            return $this->successResponse($articles, 200);
-        } catch (Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
-        }
+        return $this->listOrNoContent($articles);
     }
 
-    public function getArticlesByStatus($status, Request $request)
+    /**
+     * Up to 8 published articles.
+     *
+     * Despite the name, the order isn't shuffled: it is the database's default order.
+     * An empty list answers 200 with no articles.
+     *
+     * @unauthenticated
+     */
+    public function random(): JsonResponse
     {
-        // Only admins can list drafts and archived articles.
-        if ($status !== 'published' && ! AccountAccess::isAdmin($request->user('sanctum'))) {
+        $articles = Article::published()
+            ->with(['category', 'tags', 'author'])
+            ->withCount('tags')
+            ->limit(8)
+            ->get();
+
+        return $this->successResponse($articles, 200);
+    }
+
+    /**
+     * Articles with one status, 12 per page, newest first.
+     *
+     * Only admins can list drafts and archived articles; others get 404.
+     * `query` matches the titles and bodies, ignoring Arabic letter variants;
+     * `category` keeps one category.
+     *
+     * @unauthenticated
+     */
+    public function byStatus(ListArticlesByStatusRequest $request, string $status): JsonResponse
+    {
+        if (! $this->canSee($request, $status)) {
             return $this->noContentResponse();
         }
 
-        try {
-            $query = $request->input('query');
+        $filters = $request->validated();
 
-            $builder = Article::where('status', $status);
+        $articles = Article::where('status', $status)
+            ->when($filters['query'] ?? null, fn ($q, $term) => $q->search($term))
+            ->when($filters['category'] ?? null, fn ($q, $id) => $q->where('category_id', $id))
+            ->with(self::LIST_RELATIONS)
+            ->withCount('tags')
+            ->latest()
+            ->paginate(12);
 
-            // ✅ Normalize the input query
-            $normalizedQuery = $query ? TextNormalizer::normalizeArabic($query) : null;
-
-            // ✅ SQL normalization expressions for columns
-            $normalizedTitle_en = $this->normalizeColumn('title_en');
-            $normalizedTitle_ar = $this->normalizeColumn('title_ar');
-            $normalizedDescription_en = $this->normalizeColumn('content_en');
-            $normalizedDescription_ar = $this->normalizeColumn('content_ar');
-
-            $builder->when($query, function ($q) use ($normalizedQuery, $normalizedTitle_en, $normalizedTitle_ar, $normalizedDescription_en, $normalizedDescription_ar) {
-                $q->where(function ($subQ) use ($normalizedQuery, $normalizedTitle_en, $normalizedTitle_ar, $normalizedDescription_en, $normalizedDescription_ar) {
-                    $subQ->whereRaw("$normalizedTitle_en LIKE ?", ["%$normalizedQuery%"])
-                        ->orWhereRaw("$normalizedTitle_ar LIKE ?", ["%$normalizedQuery%"])
-                        ->orWhereRaw("$normalizedDescription_en LIKE ?", ["%$normalizedQuery%"])
-                        ->orWhereRaw("$normalizedDescription_ar LIKE ?", ["%$normalizedQuery%"]);
-                });
-            });
-
-            $builder->when($request->filled('category'), function ($q) use ($request) {
-                $q->where('category_id', $request->category);
-            });
-
-            $articles = $builder
-                ->with(['author:id,name,image', 'category', 'tags:id,tag'])
-                ->withCount('tags')
-                ->orderByDesc('created_at')
-                ->paginate(12);
-
-            if ($articles->isEmpty()) {
-                return $this->noContentResponse();
-            }
-
-            return $this->paginationResponse($articles, 200);
-        } catch (Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
-        }
+        return $this->pageOrNoContent($articles);
     }
 
-    public function getArticlesByTag(Request $request)
+    /**
+     * Published articles with one tag, 12 per page.
+     *
+     * The response keeps its own shape, `data.articles` and `data.pagination`, as the
+     * site already reads it.
+     *
+     * @unauthenticated
+     */
+    public function byTag(ListArticlesByTagRequest $request): JsonResponse
     {
-        try {
-            $request->validate([
-                'tag_id' => 'required|exists:tags,id',
-                'category' => 'nullable|exists:article_categories,id',
-            ]);
+        $filters = $request->validated();
 
-            $categoryId = $request->category;
+        $articles = Article::published()
+            ->whereHas('tags', fn ($q) => $q->whereKey($filters['tag_id']))
+            ->when($filters['category'] ?? null, fn ($q, $id) => $q->where('category_id', $id))
+            ->with(['category', 'tags', 'author:id,name,image'])
+            ->withCount('tags')
+            ->paginate(12);
 
-            $articleTags = ArticleTag::where('tag_id', $request->tag_id)
-                ->whereHas('article', function ($q) {
-                    $q->where('status', 'published');
-                })
-                ->with(['article' => function ($query) use ($categoryId) {
-                    $query->where('status', 'published')->with(['category', 'tags', 'author:id,name,image'])->withCount('tags');
-                    if ($categoryId) {
-                        $query->where('category_id', $categoryId);
-                    }
-                }])
-                ->paginate(12);
+        if ($articles->total() === 0) {
+            return $this->noContentResponse();
+        }
 
-            if ($articleTags->total() == 0) {
-                return $this->noContentResponse();
-            }
-
-            // استخراج المقالات فقط من النتائج
-            $articles = $articleTags->getCollection()->pluck('article')->filter();
-
-            // إعادة الهيكلة لتعيد المقالات في مصفوفة منفصلة
-            return response()->json([
-                'data' => [
-                    'articles' => $articles,
-                    'pagination' => [
-                        'current_page' => $articleTags->currentPage(),
-                        'last_page' => $articleTags->lastPage(),
-                        'total' => $articleTags->total(),
-                    ],
+        return response()->json([
+            'data' => [
+                'articles' => $articles->items(),
+                'pagination' => [
+                    'current_page' => $articles->currentPage(),
+                    'last_page' => $articles->lastPage(),
+                    'total' => $articles->total(),
                 ],
-                'message' => 'Articles retrieved successfully',
-            ], 200);
-        } catch (Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
-        }
-    }
-
-    private function normalizeColumn($column)
-    {
-        return "LOWER(
-        REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE($column, 'ة', 'ه'), 'ى', 'ي'), 'أ', 'ا'), 'إ', 'ا'), 'آ', 'ا'), 'ؤ', 'و')
-    )";
-    }
-
-    public function getRandomArticles()
-    {
-        try {
-            $articles = Article::where('status', 'published')->with(['category', 'tags', 'author'])->withCount('tags')->limit(8)->get();
-
-            return $this->successResponse($articles, 200);
-        } catch (Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
-        }
-    }
-
-    public function getPublishedArticlesBySearch(Request $request)
-    {
-        try {
-            // التحقق من صحة الإدخال
-            $validated = $request->validate([
-                'search_content' => 'required|string|min:2',
-            ]);
-
-            // استخدام القيمة الصحيحة
-            $contentSearch = '%'.$validated['search_content'].'%';
-
-            // البحث فقط في المقالات المنشورة
-            $articles = Article::where('status', 'published')
-                ->where(function ($query) use ($contentSearch) {
-                    $query->where('title_en', 'like', $contentSearch)
-                        ->orWhere('title_ar', 'like', $contentSearch)
-                        ->orWhere('content_en', 'like', $contentSearch)
-                        ->orWhere('content_ar', 'like', $contentSearch);
-                })
-                ->orderByDesc('views')
-                ->with([
-                    'author:id,name,image',
-                    'category:id,title_en,title_ar',
-                    'interactions:id,article_id,totalReactions',
-                ])
-                ->withCount('comments')
-                ->paginate(20);
-
-            if ($articles->total() == 0) {
-                return $this->noContentResponse();
-            }
-
-            return $this->paginationResponse($articles, 200);
-        } catch (Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
-        }
+            ],
+            'message' => 'Articles retrieved successfully',
+        ], 200);
     }
 
     /**
-     * Store a newly created resource in storage.
+     * Show one article with its category, tags, author and reaction counts.
+     *
+     * Drafts and archived articles answer 404 to everyone but admins.
+     *
+     * @unauthenticated
      */
-    public function store(StoreArticleRequest $request)
+    public function show(Request $request, Article $article): JsonResponse
     {
-        try {
-            $data = $request->validated();
-            $article = new Article;
-            $article = Article::create(Arr::except($data, ['image']));
-            if ($request->has('image')) {
-                $this->imageservice->ImageUploaderwithvariable($request, $article, 'images/articles', 'image');
-            }
-            $article->refresh();
-
-            return $this->successResponse($article, 201);
-        } catch (Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
+        if (! $this->canSee($request, $article->status)) {
+            return $this->errorResponse('Article not found.', 404);
         }
+
+        return $this->successResponse($article->load(['category', 'tags', 'author', 'interactions']), 200);
     }
 
     /**
-     * Display the specified resource.
+     * Create an article.
+     *
+     * Send as multipart form data; the image is required.
      */
-    public function show(Request $request, $id)
+    public function store(StoreArticleRequest $request): JsonResponse
     {
+        $article = Article::create($request->safe()->except('image'));
+        $this->images->ImageUploaderwithvariable($request, $article, self::IMAGE_FOLDER, 'image');
 
-        try {
-            $article = Article::with(['category', 'tags', 'author', 'interactions'])->findOrFail($id);
-
-            // Drafts and archived articles are for the admin screens only.
-            if ($article->status !== 'published' && ! AccountAccess::isAdmin($request->user('sanctum'))) {
-                return $this->errorResponse('Article not found.', 404);
-            }
-
-            return $this->successResponse($article, 200);
-        } catch (Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
-        }
+        return $this->successResponse($article->refresh(), 201);
     }
 
     /**
-     * Update the specified resource in storage.
+     * Update an article.
+     *
+     * Send as multipart form data: POST with `_method=PUT`.
      */
-    public function update($id, UpdateArticleRequest $request)
+    public function update(UpdateArticleRequest $request, Article $article): JsonResponse
     {
-        try {
-            $data = $request->validated();
-            $article = Article::findOrFail($id);
-            $article->update(Arr::except($data, ['image']));
-            if ($request->has('image')) {
-                $this->imageservice->ImageUploaderwithvariable($request, $article, 'images/articles', 'image');
-            }
-            $article->refresh();
-
-            return $this->successResponse($article, 200);
-        } catch (Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
+        $article->update($request->safe()->except('image'));
+        if ($request->hasFile('image')) {
+            $this->images->ImageUploaderwithvariable($request, $article, self::IMAGE_FOLDER, 'image');
         }
+
+        return $this->successResponse($article->refresh(), 200);
     }
 
     /**
-     * Remove the specified resource from storage.
+     * Delete an article.
      */
-    public function destroy($id)
+    public function destroy(Article $article): JsonResponse
     {
-        try {
-            $article = Article::findOrFail($id);
-            if ($article->image) {
-                $this->imageservice->deleteOldImage($article, 'images/articles');
-            }
-            $article->delete();
-
-            return $this->successResponse(['message' => 'تم حذف المقال بنجاح', 'title' => $article->title_en], 200);
-        } catch (Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
+        $article->delete();
+        // Delete the file only after the row is gone, so a failed delete keeps a working image.
+        if ($article->image) {
+            $this->images->deleteOldImage($article, self::IMAGE_FOLDER);
         }
+
+        return $this->successResponse(['message' => 'Article deleted.', 'title' => $article->title_en], 200);
+    }
+
+    /**
+     * Drafts and archived articles are for the admin screens only. These routes are
+     * public, so the sanctum guard is asked directly for a signed-in admin.
+     */
+    private function canSee(Request $request, string $status): bool
+    {
+        return $status === 'published' || AccountAccess::isAdmin($request->user('sanctum'));
+    }
+
+    private function pageOrNoContent(LengthAwarePaginator $page): JsonResponse
+    {
+        return $page->total() === 0
+            ? $this->noContentResponse()
+            : $this->paginationResponse($page, 200);
+    }
+
+    private function listOrNoContent(Collection $articles): JsonResponse
+    {
+        return $articles->isEmpty()
+            ? $this->noContentResponse()
+            : $this->successResponse($articles, 200);
     }
 }

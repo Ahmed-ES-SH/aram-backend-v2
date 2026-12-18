@@ -15,12 +15,12 @@
         "http-interop/http-factory-guzzle": "^1.2",
         "intervention/image": "^3.11",
         "laravel/framework": "^12.0",
+        "laravel/reverb": "^1.15",
         "laravel/sanctum": "^4.0",
         "laravel/scout": "^10.15",
         "laravel/socialite": "^5.18",
         "laravel/tinker": "^2.10.1",
         "meilisearch/meilisearch-php": "^1.15",
-        "pusher/pusher-php-server": "^7.2",
         "spatie/laravel-backup": "^9.3",
         "stripe/stripe-php": "^23.1"
     },
@@ -65,7 +65,7 @@
         ],
         "dev": [
             "Composer\\Config::disableProcessTimeout",
-            "npx concurrently -c \"#93c5fd,#c4b5fd,#fdba74\" \"php artisan serve\" \"php artisan queue:listen --tries=1\" \"npm run dev\" --names='server,queue,vite'"
+            "npx concurrently -c \"#93c5fd,#c4b5fd,#86efac,#fdba74\" \"php artisan serve\" \"php artisan queue:listen --queue=broadcasts,default --tries=1\" \"php artisan reverb:start\" \"npm run dev\" --names='server,queue,reverb,vite'"
         ]
     },
     "extra": {

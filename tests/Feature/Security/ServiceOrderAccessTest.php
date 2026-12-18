@@ -7,9 +7,6 @@ use App\Models\ServicePageGalleryImage;
 use App\Models\ServiceTracking;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
-use Pusher\Pusher;
-
-beforeEach(fn () => $this->mock(Pusher::class)->shouldReceive('trigger'));
 
 function servicePage(): ServicePage
 {

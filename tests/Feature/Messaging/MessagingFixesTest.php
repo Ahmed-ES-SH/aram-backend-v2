@@ -1,9 +1,11 @@
 <?php
 
+use App\Events\Messaging\MessageSent;
+use App\Events\Messaging\UnreadMessageUpdated;
 use App\Models\Conversation;
 use App\Models\Message;
 use App\Models\User;
-use Pusher\Pusher;
+use Illuminate\Support\Facades\Event;
 
 /*
  * Regression tests for bugs fixed in the Messaging cleanup.
@@ -18,7 +20,6 @@ function chatBetween(User $one, User $two): Conversation
 }
 
 it('deletes the message named in the address', function () {
-    $this->mock(Pusher::class);
     [$sender, $receiver] = User::factory()->count(2)->create();
     $message = Message::create([
         'conversation_id' => chatBetween($sender, $receiver)->id, 'message' => 'hi', 'message_type' => 'text',
@@ -31,7 +32,6 @@ it('deletes the message named in the address', function () {
 });
 
 it('matches conversation participants by account type', function () {
-    $this->mock(Pusher::class);
     [$one, $two] = User::factory()->count(2)->create();
     $conversation = chatBetween($one, $two);
     $message = Message::create([
@@ -54,9 +54,6 @@ it('matches conversation participants by account type', function () {
 it('sends to the other participant and skips the unread push while they have the chat open', function () {
     [$one, $two, $stranger] = User::factory()->count(3)->create();
     $conversation = chatBetween($one, $two);
-    $pusher = $this->mock(Pusher::class);
-    $pusher->shouldReceive('trigger')->once()->withArgs(fn ($channel) => $channel === "private-conversation.{$conversation->id}");
-    $pusher->shouldNotReceive('trigger')->withArgs(fn ($channel) => str_starts_with($channel, 'private-account.'));
 
     actingAsAccount($two)->postJson('/api/active-conversation', ['conversation_id' => $conversation->id])->assertOk();
     actingAsAccount($one)->postJson('/api/send-message', [
@@ -65,6 +62,9 @@ it('sends to the other participant and skips the unread push while they have the
     ])->assertCreated();
 
     expect(Message::first()->receiver_id)->toBe($two->id);
+    Event::assertDispatchedTimes(MessageSent::class, 1);
+    Event::assertDispatched(MessageSent::class, fn (MessageSent $event) => $event->broadcastOn()->name === "private-conversation.{$conversation->id}");
+    Event::assertNotDispatched(UnreadMessageUpdated::class);
 });
 
 it('validates the status of a contact message', function () {

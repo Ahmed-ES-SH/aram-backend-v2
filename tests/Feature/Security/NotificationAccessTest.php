@@ -2,9 +2,6 @@
 
 use App\Models\Notification;
 use App\Models\User;
-use Pusher\Pusher;
-
-beforeEach(fn () => $this->mock(Pusher::class)->shouldReceive('trigger'));
 
 function unreadNotificationFor(string $type, int $id): Notification
 {

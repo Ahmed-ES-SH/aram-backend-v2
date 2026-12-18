@@ -6,12 +6,6 @@ use App\Models\Invoice;
 use App\Models\Organization;
 use App\Models\ProvisionalData;
 use App\Models\User;
-use Pusher\Pusher;
-
-beforeEach(function () {
-    // Fulfillment notifies through Pusher, a third-party API.
-    $this->mock(Pusher::class)->shouldReceive('trigger');
-});
 
 function paidBooking(): Invoice
 {

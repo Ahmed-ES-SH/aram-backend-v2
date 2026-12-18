@@ -6,7 +6,6 @@ use App\Models\Todo;
 use App\Models\User;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
-use Pusher\Pusher;
 
 /*
  * The Users domain at its new URLs, plus the old URLs kept as deprecated aliases
@@ -90,7 +89,6 @@ it('mails a verification link to the new URL and verifies with it', function () 
 });
 
 it('links both users when a family request is accepted', function () {
-    $this->mock(Pusher::class)->shouldReceive('trigger');
     $sender = User::factory()->create();
     $recipient = User::factory()->create();
 

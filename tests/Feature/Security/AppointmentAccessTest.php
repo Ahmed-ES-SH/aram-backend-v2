@@ -4,12 +4,9 @@ use App\Models\Appointment;
 use App\Models\Organization;
 use App\Models\User;
 use Illuminate\Support\Facades\Mail;
-use Pusher\Pusher;
 
 beforeEach(function () {
     Mail::fake();
-    // Pusher is a third-party API; keep tests off the network.
-    $this->mock(Pusher::class)->shouldReceive('trigger');
 });
 
 it('requires a login for appointment changes', function (string $method, string $uri) {

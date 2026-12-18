@@ -3,7 +3,6 @@
 use App\Models\Conversation;
 use App\Models\Message;
 use App\Models\User;
-use Pusher\Pusher;
 
 function conversationBetween(User $one, User $two): Conversation
 {
@@ -47,7 +46,6 @@ it('refuses to list another account\'s conversations', function () {
 });
 
 it('refuses to post into a conversation the caller is not part of', function () {
-    $this->mock(Pusher::class)->shouldReceive('trigger');
     [$one, $two, $outsider] = User::factory()->count(3)->create();
     $conversation = conversationBetween($one, $two);
     $message = fn (User $sender) => [

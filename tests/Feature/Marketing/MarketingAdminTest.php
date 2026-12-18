@@ -58,3 +58,11 @@ it('finds promoters by account name or referral code', function () {
     marketingAdmin()->postJson('/api/search-for-promoter', ['query' => 'mona'])->assertOk()->assertJsonCount(1, 'data');
     marketingAdmin()->postJson('/api/search-for-promoter', ['query' => 'findme'])->assertOk()->assertJsonCount(1, 'data');
 });
+
+it('keeps a coupon code that is sent back unchanged on update', function () {
+    $coupon = marketingCoupon(['code' => 'KEEP']);
+    $other = marketingCoupon(['code' => 'TAKEN']);
+
+    marketingAdmin()->putJson("/api/dashboard/coupons/{$coupon->id}", ['code' => 'KEEP', 'title' => 'Renamed'])->assertOk();
+    marketingAdmin()->putJson("/api/dashboard/coupons/{$coupon->id}", ['code' => $other->code])->assertUnprocessable();
+});

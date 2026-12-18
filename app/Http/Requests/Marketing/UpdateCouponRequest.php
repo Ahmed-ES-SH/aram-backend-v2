@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Marketing;
 
 use App\Http\Requests\BaseFormRequest;
+use Illuminate\Validation\Rule;
 
 class UpdateCouponRequest extends BaseFormRequest
 {
@@ -22,7 +23,7 @@ class UpdateCouponRequest extends BaseFormRequest
     public function rules(): array
     {
         return [
-            'code' => 'sometimes|unique:coupons,code',
+            'code' => ['sometimes', 'string', 'max:50', Rule::unique('coupons', 'code')->ignore($this->route('coupon'))],
             'title' => 'sometimes|string|max:255',
             'description' => 'sometimes|string',
             'image' => 'nullable|image|max:5048',

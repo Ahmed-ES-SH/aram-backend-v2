@@ -13,7 +13,7 @@ use Pusher\Pusher;
  * until the final cleanup phase.
  */
 
-function admin(): User
+function adminUser(): User
 {
     return User::factory()->create(['role' => 'admin']);
 }
@@ -59,13 +59,13 @@ it('keeps the user list and count for admins', function () {
     actingAsAccount(User::factory()->create())->getJson('/api/dashboard/users/count')->assertForbidden();
 
     // The non-admin above and the admin here.
-    actingAsAccount(admin())->getJson('/api/dashboard/users/count')->assertOk()->assertJsonPath('data', 2);
+    actingAsAccount(adminUser())->getJson('/api/dashboard/users/count')->assertOk()->assertJsonPath('data', 2);
 });
 
 it('searches users with a GET query at the new URL', function () {
     User::factory()->create(['name' => 'Mariam Hassan']);
 
-    actingAsAccount(admin())->getJson('/api/dashboard/users/search?query=Mariam')
+    actingAsAccount(adminUser())->getJson('/api/dashboard/users/search?query=Mariam')
         ->assertOk()
         ->assertJsonPath('data.0.name', 'Mariam Hassan');
 });
@@ -118,7 +118,7 @@ it('keeps each todo private to its owner', function () {
 });
 
 it('keeps answering on the old URL with a Deprecation header', function (string $method, string $old, string $new) {
-    actingAsAccount(admin())
+    actingAsAccount(adminUser())
         ->json($method, $old)
         ->assertHeader('Deprecation', 'true')
         ->assertHeader('Link', "<{$new}>; rel=\"successor-version\"");

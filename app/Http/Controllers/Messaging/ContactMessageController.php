@@ -62,14 +62,13 @@ class ContactMessageController extends Controller
      */
     public function update(Request $request, $id)
     {
+        $data = $request->validate(['status' => 'required|in:pending,under_review,resolved']);
+
         try {
             $message = ContactMessage::findOrFail($id);
-            if ($request->has('status')) {
-                $message->status = $request->status;
-                $message->save();
+            $message->update($data);
 
-                return $this->successResponse($message, 200);
-            }
+            return $this->successResponse($message, 200);
         } catch (\Exception $e) {
             return $this->errorResponse($e->getMessage(), 500);
         }

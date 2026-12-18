@@ -66,3 +66,14 @@ it('sends to the other participant and skips the unread push while they have the
 
     expect(Message::first()->receiver_id)->toBe($two->id);
 });
+
+it('validates the status of a contact message', function () {
+    $message = App\Models\ContactMessage::create(['email' => 'a@example.com', 'phone_number' => '123', 'message' => 'Hello']);
+    $admin = User::factory()->create(['role' => 'admin']);
+
+    actingAsAccount($admin)->postJson("/api/update-contact-message/{$message->id}", [])->assertUnprocessable();
+    actingAsAccount($admin)->postJson("/api/update-contact-message/{$message->id}", ['status' => 'closed'])->assertUnprocessable();
+    actingAsAccount($admin)->postJson("/api/update-contact-message/{$message->id}", ['status' => 'resolved'])->assertOk();
+
+    expect($message->fresh()->status)->toBe('resolved');
+});

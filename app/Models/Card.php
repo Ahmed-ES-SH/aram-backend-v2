@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Support\Helpers\TextNormalizer;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
 class Card extends Model
@@ -33,5 +35,22 @@ class Card extends Model
     public function benefits()
     {
         return $this->hasMany(CardBenefit::class);
+    }
+
+    /**
+     * Match the term against the title or description. Both sides go through
+     * TextNormalizer first, so Arabic diacritics and letter variants (alef forms,
+     * alef maqsura, taa marbuta) don't stop a match.
+     */
+    public function scopeSearch(Builder $query, string $term): Builder
+    {
+        $normalized = '%'.TextNormalizer::normalizeArabic($term).'%';
+        $title = TextNormalizer::sqlNormalizeColumn('title');
+        $description = TextNormalizer::sqlNormalizeColumn('description');
+
+        return $query->where(function (Builder $q) use ($normalized, $title, $description) {
+            $q->whereRaw("$title LIKE ?", [$normalized])
+                ->orWhereRaw("$description LIKE ?", [$normalized]);
+        });
     }
 }

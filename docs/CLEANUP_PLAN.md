@@ -25,7 +25,7 @@ Every PR lists each changed URL (method, old URL, new URL) so the frontend can f
 | 2 | Users | `routes/api/users.php` | Done (PR #14) | Admin routes move under `/dashboard/users`. The old verify-email link stays until links in sent emails are no longer used. |
 | 3 | Cards | `routes/api/cards.php` | Done (PR #15) | Public reads under `/api/cards` and `/api/card-categories`; admin writes under `/dashboard`. Owned cards move to `/api/owned-cards`. |
 | 4 | Blog | `routes/api/blog.php` | Done (PR #17) | Public reads under `/api/articles`, `/api/article-categories` and `/api/tags`; reactions and comments under `/api/articles/{article}` and `/api/comments`; admin writes under `/dashboard`. |
-| 5 | Marketing | `routes/api/marketing.php` | Not started | |
+| 5 | Marketing | `routes/api/marketing.php` | Done (PR #19) | |
 | 6 | Messaging | `routes/api/messaging.php` | Not started | |
 | 7 | Organizations | `routes/api/organizations.php` | Not started | |
 | 8 | Billing | `routes/api/billing.php` | Not started | Starts after the Thawani removal PR is merged. Payment behavior changes only with the owner's OK. |

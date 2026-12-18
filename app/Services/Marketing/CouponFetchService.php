@@ -63,8 +63,9 @@ class CouponFetchService
         }
 
         // ✅ Filter by benefit_type
-        if ($request->filled('benefitType')) {
-            $couponsQuery->where('benefit_type', $request->benefitType);
+        $benefitType = $request->input('benefit_type', $request->input('benefitType'));
+        if ($benefitType) {
+            $couponsQuery->where('benefit_type', $benefitType);
         }
 
         // ✅ Filter by status

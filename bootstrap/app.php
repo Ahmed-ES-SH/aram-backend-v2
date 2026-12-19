@@ -26,8 +26,10 @@ return Application::configure(basePath: dirname(__DIR__))
             \App\Http\Middleware\SetLocale::class,
         ]);
 
+        // There is no login page, so a guest is never redirected; the exception handler answers 401.
+        $middleware->redirectGuestsTo(fn (Request $request) => null);
+
         $middleware->alias([
-            'verified' => \App\Http\Middleware\EnsureEmailIsVerified::class,
             'checkAdmin' => CheckAdmin::class,
             'check.api.key' => CheckApiKey::class,
             DeprecatedRoute::ALIAS => DeprecatedRoute::class,

@@ -48,7 +48,7 @@ class ServicePageContactMessageController extends Controller
         }
     }
 
-    public function update(ServicePageContactMessage $messaage, Request $request)
+    public function update(ServicePageContactMessage $message, Request $request)
     {
         try {
             $request->validate([
@@ -57,22 +57,22 @@ class ServicePageContactMessageController extends Controller
 
             $status = $request->status;
 
-            $messaage->update([
+            $message->update([
                 'status' => $status,
             ]);
 
-            return $this->successResponse($messaage, 200);
+            return $this->successResponse($message, 200);
         } catch (Exception $e) {
             return $this->errorResponse($e->getMessage(), $e->getCode());
         }
     }
 
-    public function destroy(ServicePageContactMessage $messaage)
+    public function destroy(ServicePageContactMessage $message)
     {
         try {
-            $messaage->delete();
+            $message->delete();
 
-            return $this->successResponse($messaage, 200);
+            return $this->successResponse($message, 200);
         } catch (Exception $e) {
             return $this->errorResponse($e->getMessage(), $e->getCode());
         }

@@ -1,11 +1,7 @@
 <?php
 
-use App\Models\PendingServiceOrderFile;
-use App\Models\ServiceCategory;
 use App\Models\ServicePageContactMessage;
-use App\Models\ServiceTracking;
 use App\Models\User;
-use Illuminate\Support\Facades\File;
 
 /*
  * Regression tests for the Services bugs fixed in Phase 9.
@@ -20,4 +16,16 @@ it('lists active service pages instead of answering 500', function () {
     servicePage();
 
     $this->getJson('/api/service-pages')->assertOk()->assertJsonCount(1, 'data');
+});
+
+it('updates and deletes the service contact message in the URL', function () {
+    $message = ServicePageContactMessage::forceCreate([
+        'name' => 'Sara', 'email' => 'sara@example.com', 'phone' => '1', 'message' => 'Hi', 'service_page_id' => servicePage()->id,
+    ]);
+
+    servicesAdmin()->postJson("/api/update-service-message/{$message->id}", ['status' => 'completed'])->assertOk();
+    expect($message->fresh()->status)->toBe('completed');
+
+    servicesAdmin()->deleteJson("/api/delete-service-message/{$message->id}")->assertOk();
+    expect(ServicePageContactMessage::count())->toBe(0);
 });

@@ -21,7 +21,7 @@ Every PR lists each changed URL (method, old URL, new URL) so the frontend can f
 | Phase | Domain | Route file | Status | Notes |
 | --- | --- | --- | --- | --- |
 | 0 | Foundation | none | Done (PR #12) | Scramble, these rules, this plan. |
-| 1 | Auth | `routes/api/auth.php` | Done (PR #13) | New URLs under `/api/auth`. The Breeze controllers and `routes/auth.php` stay unless the owner agrees to remove them. |
+| 1 | Auth | `routes/api/auth.php` | Done (PR #13) | New URLs under `/api/auth`. The Breeze routes and controllers were removed later, with the owner's OK. |
 | 2 | Users | `routes/api/users.php` | Done (PR #14) | Admin routes move under `/dashboard/users`. The old verify-email link stays until links in sent emails are no longer used. |
 | 3 | Cards | `routes/api/cards.php` | Done (PR #15) | Public reads under `/api/cards` and `/api/card-categories`; admin writes under `/dashboard`. Owned cards move to `/api/owned-cards`. |
 | 4 | Blog | `routes/api/blog.php` | Done (PR #17) | Public reads under `/api/articles`, `/api/article-categories` and `/api/tags`; reactions and comments under `/api/articles/{article}` and `/api/comments`; admin writes under `/dashboard`. |

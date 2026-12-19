@@ -20,3 +20,7 @@ it('answers 422, not 500, when releasing more than the pending balance', functio
         ->postJson('/api/wallet/release-pending', ['user_id' => $user->id, 'type' => 'user', 'amount' => 10])
         ->assertStatus(422);
 });
+
+it('answers 404, not 500, for a currency that does not exist', function () {
+    actingAsAccount(User::factory()->create(['role' => 'admin']))->getJson('/api/dashboard/currencies/999')->assertNotFound();
+});

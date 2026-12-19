@@ -46,13 +46,7 @@ class CurrencyController extends Controller
      */
     public function show($currencyId)
     {
-        try {
-            $currency = Currency::findOrFail($currencyId);
-
-            return $this->successResponse($currency, 200);
-        } catch (\Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
-        }
+        return $this->successResponse(Currency::findOrFail($currencyId), 200);
     }
 
     /**

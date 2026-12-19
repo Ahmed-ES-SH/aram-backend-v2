@@ -121,13 +121,13 @@ class WalletController extends Controller
 
         $user = $request->type == 'user' ? User::findOrFail($request->user_id) : Organization::findOrFail($request->user_id);
 
-        DB::transaction(function () use ($user, $request) {
-            $wallet = $user->wallet;
+        $wallet = $user->wallet;
 
-            if (! $wallet || $wallet->pending_balance < $request->amount) {
-                throw new \Exception('Not enough pending balance.');
-            }
+        if (! $wallet || $wallet->pending_balance < $request->amount) {
+            return response()->json(['message' => 'Not enough pending balance.'], 422);
+        }
 
+        DB::transaction(function () use ($user, $request, $wallet) {
             $wallet->decrement('pending_balance', $request->amount);
             $wallet->increment('available_balance', $request->amount);
 

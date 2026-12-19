@@ -6,6 +6,7 @@ use App\Models\Invoice;
 use App\Models\Organization;
 use App\Models\ProvisionalData;
 use App\Models\User;
+use App\Models\Wallet;
 
 function paidBooking(): Invoice
 {
@@ -31,7 +32,11 @@ it('books the appointment and marks the invoice paid when the full amount arrive
 
     (new FulfillInvoiceJob('inv-1', 7000, 'omr'))->handle();
 
-    expect($invoice->refresh()->status)->toBe('paid')->and(Appointment::count())->toBe(1);
+    $organization = Organization::firstOrFail();
+    expect($invoice->refresh()->status)->toBe('paid')
+        ->and(Appointment::count())->toBe(1)
+        ->and(Wallet::where('user_id', $organization->id)->where('account_type', 'organization')->value('pending_balance'))->toEqual(7)
+        ->and($organization->number_of_reservations)->toBe(1);
 });
 
 it('delivers nothing when the amount paid differs from the invoice', function (int $amount, string $currency) {

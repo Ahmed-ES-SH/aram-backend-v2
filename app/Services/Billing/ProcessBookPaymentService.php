@@ -95,29 +95,13 @@ class ProcessBookPaymentService
                 'status' => 'completed',
             ]);
 
-            $wallet = Wallet::firstOrCreate(
-                [
-                    'user_id' => $book['orgId'],
-                    'account_type' => 'organization',
-                ],
-                [
-                    'available_balance' => 0,
-                    'pending_balance' => 0,
-                ]
-            );
-
-            // Ensure numeric value
-            $amount = (float) $book['price'];
-
-            // Safely increment pending balance
-            $wallet->pending_balance = (float) $wallet->pending_balance + $amount;
-            $wallet->save();
+            // Locked atomic increment, so two payments landing together both count.
+            Wallet::lockedFor('organization', (int) $book['orgId'])
+                ->increment('pending_balance', (float) $book['price']);
 
             $invoice->update(['status' => 'paid', 'payment_date' => now()]);
 
-            $organization->update([
-                'number_of_reservations' => $organization->number_of_reservations + 1,
-            ]);
+            $organization->increment('number_of_reservations');
 
             $provisionalData->delete();
 

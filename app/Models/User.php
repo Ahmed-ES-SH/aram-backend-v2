@@ -100,7 +100,7 @@ class User extends Authenticatable
 
     public function wallet()
     {
-        return $this->hasOne(Wallet::class, 'user_id');
+        return $this->hasOne(Wallet::class, 'user_id')->where('account_type', 'user');
     }
 
     public function getIdNumberAttribute($value)

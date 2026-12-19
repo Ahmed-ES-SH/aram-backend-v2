@@ -112,7 +112,7 @@ class Organization extends Model
 
     public function wallet()
     {
-        return $this->hasOne(Wallet::class, 'user_id');
+        return $this->hasOne(Wallet::class, 'user_id')->where('account_type', 'organization');
     }
 
     // Many-to-Many with Coupons

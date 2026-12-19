@@ -11,9 +11,17 @@ use App\Support\Auth\AccountAccess;
  */
 class AccountQueryRequest extends BaseFormRequest
 {
+    /**
+     * Only admins may read another account's wallet or transactions.
+     */
     public function authorize(): bool
     {
-        return true;
+        // Without both fields there is no other account to check; validation answers 422.
+        if (! $this->filled('user_id') || ! $this->filled('type')) {
+            return true;
+        }
+
+        return AccountAccess::canManage($this->user(), (string) $this->input('type'), (int) $this->input('user_id'));
     }
 
     /**

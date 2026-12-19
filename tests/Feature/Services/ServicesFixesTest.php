@@ -42,3 +42,9 @@ it('changes a service category\'s state without answering 500', function () {
 it('answers 404, not 500, for a service category that does not exist', function () {
     servicesAdmin()->getJson('/api/service-category/999')->assertNotFound();
 });
+
+it('ignores an unknown sort column on the admin tracking list instead of answering 500', function () {
+    orderWithTracking(User::factory()->create());
+
+    servicesAdmin()->getJson('/api/service-trackings?sort_by=password')->assertOk();
+});

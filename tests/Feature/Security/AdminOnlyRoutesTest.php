@@ -10,6 +10,10 @@ dataset('admin-only routes', [
     'wallet deposit' => ['POST', '/api/wallet/deposit'],
     'wallet add pending' => ['POST', '/api/wallet/add-pending'],
     'wallet release pending' => ['POST', '/api/wallet/release-pending'],
+    'dashboard wallet deposit' => ['POST', '/api/dashboard/wallets/user/1/deposit'],
+    'list withdraw requests' => ['GET', '/api/dashboard/withdraw-requests'],
+    'approve withdraw request' => ['POST', '/api/dashboard/withdraw-requests/1/approve'],
+    'create currency' => ['POST', '/api/dashboard/currencies'],
     'send SMS' => ['POST', '/api/dashboard/sms'],
     'create organization' => ['POST', '/api/add-organization'],
 ]);

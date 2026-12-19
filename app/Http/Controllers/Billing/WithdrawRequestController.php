@@ -3,156 +3,151 @@
 namespace App\Http\Controllers\Billing;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Billing\StoreWithdrawRequest;
 use App\Models\Transaction;
 use App\Models\WithdrawRequest;
 use App\Support\Http\ApiResponse;
-use Exception;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
+/**
+ * Withdrawals from a wallet's available balance. The amount leaves the balance when the
+ * request is made; an admin approves it or rejects it, which returns the amount.
+ */
 class WithdrawRequestController extends Controller
 {
     use ApiResponse;
 
-    public function index(Request $request)
+    /**
+     * List withdraw requests, newest first.
+     *
+     * Admin only. Filter by `status` and `user_id`; 20 per page.
+     */
+    public function index(Request $request): JsonResponse
     {
-        $query = WithdrawRequest::query()->with('user');
-
-        // Optional filters
-        if ($request->has('status')) {
-            $query->where('status', $request->status);
-        }
-
-        if ($request->has('user_id')) {
-            $query->where('user_id', $request->user_id);
-        }
-
-        $withdrawRequests = $query->latest()->paginate(20);
+        $withdrawRequests = WithdrawRequest::query()
+            ->with('user')
+            ->when($request->filled('status'), fn ($query) => $query->where('status', $request->input('status')))
+            ->when($request->filled('user_id'), fn ($query) => $query->where('user_id', $request->input('user_id')))
+            ->latest()
+            ->paginate(20);
 
         return response()->json($withdrawRequests);
     }
 
-    // ✅ Withdraw from available balance
-    public function withdraw(Request $request)
+    /**
+     * Ask to withdraw money from the signed-in account's wallet.
+     *
+     * Takes the amount off the available balance at once and records a pending withdrawal.
+     * Answers 422 when the available balance is too small.
+     */
+    public function store(StoreWithdrawRequest $request): JsonResponse
     {
-        try {
-            $request->validate([
-                'amount' => 'required|numeric|min:1',
-                'bank_number' => 'required|',
-                'method' => 'required|string', // e.g., bank, paypal, etc.
-                'details' => 'nullable',
+        $account = $request->user();
+        $amount = (float) $request->validated('amount');
+        $wallet = $account->wallet;
+
+        if (! $wallet || $wallet->available_balance < $amount) {
+            return response()->json(['message' => 'Insufficient balance'], 422);
+        }
+
+        $data = DB::transaction(function () use ($wallet, $request, $account, $amount) {
+            $wallet->decrement('available_balance', $amount);
+
+            $withdrawRequest = WithdrawRequest::create([
+                'user_id' => $account->id,
+                'account_type' => $account->account_type,
+                'amount' => $amount,
+                'bank_number' => $request->validated('bank_number'),
+                'status' => 'pending',
+                'meta' => [
+                    'method' => $request->validated('method'),
+                    'details' => $request->validated('details') ?? [],
+                ],
             ]);
 
-            $user = $request->user();
+            $transaction = Transaction::create([
+                'user_id' => $account->id,
+                'account_type' => $account->account_type,
+                'type' => 'withdrawal',
+                'direction' => 'out',
+                'amount' => $amount,
+                'status' => 'pending',
+                'note' => 'Withdrawal request',
+                'source_type' => 'withdraw_requests',
+                'source_id' => $withdrawRequest->id,
+            ]);
 
-            $wallet = $user->wallet;
+            return ['transaction' => $transaction, 'withdrawRequest' => $withdrawRequest];
+        });
 
-            if (! $wallet || $wallet->available_balance < $request->amount) {
-                return response()->json(['message' => 'Insufficient balance'], 422);
-            }
-
-            $data = [];
-            DB::transaction(function () use ($wallet, $request, $user, &$data) {
-                // Deduct from available balance
-                $wallet->decrement('available_balance', $request->amount);
-
-                // Create withdraw request first
-                $withdrawRequest = WithdrawRequest::create([
-                    'user_id' => $user->id,
-                    'account_type' => $user->account_type,
-                    'amount' => $request->amount,
-                    'bank_number' => $request->bank_number,
-                    'status' => 'pending',
-                    'meta' => [
-                        'method' => $request->method,
-                        'details' => $request->details ?? [],
-                    ],
-                ]);
-
-                // Then create transaction linked to the withdraw request
-                $transaction = Transaction::create([
-                    'user_id' => $user->id,
-                    'account_type' => $user->account_type,
-                    'type' => 'withdrawal',
-                    'direction' => 'out',
-                    'amount' => $request->amount,
-                    'status' => 'pending',
-                    'note' => 'Withdrawal request',
-                    'source_type' => 'withdraw_requests',
-                    'source_id' => $withdrawRequest->id,
-                    'created_at' => now(),
-                ]);
-
-                $data = [
-                    'transaction' => $transaction,
-                    'withdrawRequest' => $withdrawRequest,
-                ];
-            });
-
-            return $this->successResponse($data, 200, 'Withdrawal request submitted successfully.');
-        } catch (Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
-        }
+        return $this->successResponse($data, 200, 'Withdrawal request submitted successfully.');
     }
 
-    public function show($id)
+    /**
+     * Show one withdraw request.
+     *
+     * Admin only.
+     */
+    public function show(WithdrawRequest $withdrawRequest): JsonResponse
     {
-        $withdrawRequest = WithdrawRequest::with('user')->findOrFail($id);
-
-        return response()->json($withdrawRequest);
+        return response()->json($withdrawRequest->load('user'));
     }
 
-    public function approve($id)
+    /**
+     * Approve a pending withdraw request.
+     *
+     * Admin only. Marks its transaction completed. Answers 422 when it was already handled.
+     */
+    public function approve(WithdrawRequest $withdrawRequest): JsonResponse
     {
-        $withdraw = WithdrawRequest::findOrFail($id);
-
-        if ($withdraw->status !== 'pending') {
-            return response()->json(['message' => 'This request has already been processed.'], 422);
+        if ($withdrawRequest->status !== 'pending') {
+            return $this->alreadyProcessed();
         }
 
-        DB::transaction(function () use ($withdraw) {
-            $withdraw->update(['status' => 'approved']);
-
-            $transaction = Transaction::where('source_type', 'withdraw_requests')
-                ->where('source_id', $withdraw->id)
-                ->first();
-
-            if ($transaction) {
-                $transaction->update(['status' => 'completed']);
-            }
+        DB::transaction(function () use ($withdrawRequest) {
+            $withdrawRequest->update(['status' => 'approved']);
+            $this->transactionOf($withdrawRequest)?->update(['status' => 'completed']);
         });
 
         return response()->json(['message' => 'Withdrawal request approved successfully.']);
     }
 
-    public function reject(Request $request, $id)
+    /**
+     * Reject a pending withdraw request.
+     *
+     * Admin only. Returns the amount to the wallet and marks its transaction failed. An
+     * optional `note` is saved for the account. Answers 422 when it was already handled.
+     */
+    public function reject(Request $request, WithdrawRequest $withdrawRequest): JsonResponse
     {
-        $withdraw = WithdrawRequest::findOrFail($id);
-
-        if ($withdraw->status !== 'pending') {
-            return response()->json(['message' => 'This request has already been processed.'], 422);
+        if ($withdrawRequest->status !== 'pending') {
+            return $this->alreadyProcessed();
         }
 
-        DB::transaction(function () use ($withdraw, $request) {
-            $withdraw->update([
+        DB::transaction(function () use ($withdrawRequest, $request) {
+            $withdrawRequest->update([
                 'status' => 'rejected',
-                'note' => $request->note,
+                'note' => $request->input('note'),
             ]);
 
-            // Return money to wallet
-            $wallet = $withdraw->user->wallet;
-            $wallet->increment('available_balance', $withdraw->amount);
-
-            // Update related transaction
-            $transaction = Transaction::where('source_type', 'withdraw_requests')
-                ->where('source_id', $withdraw->id)
-                ->first();
-
-            if ($transaction) {
-                $transaction->update(['status' => 'failed']);
-            }
+            $withdrawRequest->user->wallet->increment('available_balance', $withdrawRequest->amount);
+            $this->transactionOf($withdrawRequest)?->update(['status' => 'failed']);
         });
 
         return response()->json(['message' => 'Withdrawal request rejected and amount returned.']);
+    }
+
+    private function transactionOf(WithdrawRequest $withdrawRequest): ?Transaction
+    {
+        return Transaction::where('source_type', 'withdraw_requests')
+            ->where('source_id', $withdrawRequest->id)
+            ->first();
+    }
+
+    private function alreadyProcessed(): JsonResponse
+    {
+        return response()->json(['message' => 'This request has already been processed.'], 422);
     }
 }

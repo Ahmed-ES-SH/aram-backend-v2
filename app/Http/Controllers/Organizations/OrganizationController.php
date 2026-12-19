@@ -125,12 +125,18 @@ class OrganizationController extends Controller
     /**
      * Show one organization with its categories, sub-categories, keywords and benefits.
      *
-     * `category` holds its first category.
+     * `category` holds its first category. An organization that is not published answers 404,
+     * except to the organization itself and to admins.
      *
      * @unauthenticated
      */
     public function show(Organization $organization)
     {
+        $viewer = auth('sanctum')->user();
+        if ($organization->status !== 'published' && ! ($viewer && AccountAccess::canManage($viewer, 'organization', $organization->id))) {
+            return $this->errorResponse('Organization not found.', 404);
+        }
+
         $organization->load(['subCategories', 'categories', 'keywords', 'benefits']);
         $organization->setAttribute('category', $organization->categories->first());
 

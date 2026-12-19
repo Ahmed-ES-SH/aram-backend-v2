@@ -37,10 +37,17 @@ class ReviewLikesCheckController extends Controller
     /**
      * List the ids of an organization's reviews that a user liked.
      *
+     * Only the signed-in user's own likes are listed; for anyone else the list is empty.
+     *
      * @unauthenticated
      */
     public function likedByUser(Organization $organization, int $userId)
     {
+        $viewer = auth('sanctum')->user();
+        if (! $viewer || ! AccountAccess::owns($viewer, 'user', $userId)) {
+            return response()->json(['data' => []], 200);
+        }
+
         $reviewIds = ReviewLikesCheck::where('organization_id', $organization->id)
             ->where('user_id', $userId)
             ->pluck('review_id');

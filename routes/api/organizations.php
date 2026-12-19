@@ -113,8 +113,6 @@ $deprecated = fn (string $successor): string => DeprecatedRoute::ALIAS.':/api/'.
 Route::controller(OrganizationController::class)->group(function () use ($deprecated) {
     Route::get('/public-organizations', 'publicIndex')->middleware($deprecated('organizations'));
     Route::get('/categories-for-org/{organization}', 'categories')->whereNumber('organization')->middleware($deprecated('organizations/{organization}/categories'));
-    // Public until it is moved behind the admin check; the dashboard URL is the replacement.
-    Route::get('/organizations-for-selection-table', 'table')->middleware($deprecated('dashboard/organizations/table'));
     Route::get('/top-public-organizations', 'top')->middleware($deprecated('organizations/top'));
     Route::get('/public-organizations-with-selected-data', 'publicOptions')->middleware($deprecated('organizations/options'));
     Route::get('/get-public-organizations-ids', 'publicIds')->middleware($deprecated('organizations/ids'));
@@ -165,6 +163,7 @@ Route::middleware(['auth:sanctum', 'checkAdmin'])->group(function () use ($depre
     Route::controller(OrganizationController::class)->group(function () use ($deprecated) {
         Route::post('/add-organization', 'store')->middleware($deprecated('dashboard/organizations'));
         Route::get('/dashboard/organizations-table', 'table')->middleware($deprecated('dashboard/organizations/table'));
+        Route::get('/organizations-for-selection-table', 'table')->middleware($deprecated('dashboard/organizations/table'));
         Route::get('/dashboard/organizations-ids', 'ids')->middleware($deprecated('dashboard/organizations/ids'));
         Route::get('/dashboard/organizations-with-selected-data', 'options')->middleware($deprecated('dashboard/organizations/options'));
     });

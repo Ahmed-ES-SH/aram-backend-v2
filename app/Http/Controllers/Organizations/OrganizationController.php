@@ -261,9 +261,6 @@ class OrganizationController extends Controller
 
     public function categoriesForOrg(Organization $organization)
     {
-        $orgCats = $organization->select('id')->with('categories:id,title_en,title_ar,icon_name')->first();
-        $data = $orgCats->categories;
-
-        return $this->successResponse($data, 200);
+        return $this->successResponse($organization->categories()->get(['categories.id', 'title_en', 'title_ar', 'icon_name']), 200);
     }
 }

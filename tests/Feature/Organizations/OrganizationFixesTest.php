@@ -1,0 +1,26 @@
+<?php
+
+use App\Models\Category;
+use App\Models\Organization;
+use App\Models\OrganizationPrivacyPolicy;
+use App\Models\User;
+
+/*
+ * Bugs found while cleaning up the Organizations domain, each with the request that showed it.
+ */
+
+function organizationCategory(string $title): Category
+{
+    return Category::create(['title_en' => $title, 'title_ar' => $title, 'bg_color' => '#ffffff', 'icon_name' => 'icon', 'image' => 'image.png']);
+}
+
+it('lists the categories of the organization in the address', function () {
+    [$first, $second] = Organization::factory()->count(2)->create();
+    $first->categories()->attach(organizationCategory('First')->id);
+    $second->categories()->attach(organizationCategory('Second')->id);
+
+    $this->getJson("/api/categories-for-org/{$first->id}")->assertOk()
+        ->assertJsonCount(1, 'data')->assertJsonPath('data.0.title_en', 'First');
+    $this->getJson("/api/categories-for-org/{$second->id}")->assertOk()
+        ->assertJsonCount(1, 'data')->assertJsonPath('data.0.title_en', 'Second');
+});

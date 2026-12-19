@@ -66,6 +66,9 @@ class AppServiceProvider extends ServiceProvider
             Limit::perMinute(20)->by('login-ip:'.$request->ip()),
         ]);
 
+        // Public newsletter sign-ups, so a script can't fill the members list.
+        RateLimiter::for('newsletter', fn (Request $request) => Limit::perMinute(5)->by('newsletter-ip:'.$request->ip()));
+
         RateLimiter::for('one-time-codes', fn (Request $request) => [
             Limit::perMinute(5)->by('code:'.mb_strtolower((string) $request->input('email'))),
             Limit::perMinute(20)->by('code-ip:'.$request->ip()),

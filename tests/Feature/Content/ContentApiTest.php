@@ -12,7 +12,7 @@ use App\Models\User;
 
 function contentCategory(): Category
 {
-    return Category::forceCreate(['title_en' => 'Health', 'title_ar' => 'صحة', 'image' => 'x.png', 'bg_color' => '#fff', 'icon_name' => 'i']);
+    return Category::forceCreate(['title_en' => 'Health', 'title_ar' => 'صحة', 'image' => 'x.png', 'bg_color' => '#fff', 'icon_name' => 'i', 'is_active' => true]);
 }
 
 it('serves the public Content reads at their REST paths', function (string $uri) {

@@ -53,7 +53,7 @@ class MemberController extends Controller
     /**
      * Subscribe an email to the newsletter.
      *
-     * Answers 422 when the email is already subscribed.
+     * Answers 422 when the email is already subscribed. Five sign-ups a minute per IP address.
      *
      * @unauthenticated
      */

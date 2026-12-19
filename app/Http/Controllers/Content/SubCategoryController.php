@@ -24,13 +24,14 @@ class SubCategoryController extends Controller
     /**
      * List sub-categories with their parent, newest first.
      *
+     * Admins see every row; everyone else sees active ones only.
      * 30 per page; answers 404 when there are none.
      *
      * @unauthenticated
      */
     public function index()
     {
-        $Categories = SubCategory::orderBy('created_at', 'desc')->with('parent')->paginate(30);
+        $Categories = SubCategory::visibleTo(auth('sanctum')->user())->orderBy('created_at', 'desc')->with('parent')->paginate(30);
         if ($Categories->total() === 0) {
             return $this->noContentResponse();
         }
@@ -41,6 +42,7 @@ class SubCategoryController extends Controller
     /**
      * List one category's sub-categories.
      *
+     * Admins see every row; everyone else sees active ones only.
      * Send `parent_id`, and `query` to filter by title. 12 per page; answers 404 when there are none.
      *
      * @unauthenticated
@@ -52,7 +54,7 @@ class SubCategoryController extends Controller
             'query' => 'nullable|string|max:255',
         ]);
 
-        $categories = SubCategory::with('parent:id,image,title_en')->withCount('organizations')->where('parent_id', $request->parent_id);
+        $categories = SubCategory::visibleTo(auth('sanctum')->user())->with('parent:id,image,title_en')->withCount('organizations')->where('parent_id', $request->parent_id);
 
         if (filled($request->query('query'))) {
             $categories->whereTitleLike((string) $request->query('query'));
@@ -122,13 +124,14 @@ class SubCategoryController extends Controller
     /**
      * List every sub-category, newest first.
      *
+     * Admins see every row; everyone else sees active ones only.
      * Answers 404 when there are none.
      *
      * @unauthenticated
      */
     public function AllSubCategories()
     {
-        $Categories = SubCategory::orderBy('created_at', 'desc')->get();
+        $Categories = SubCategory::visibleTo(auth('sanctum')->user())->orderBy('created_at', 'desc')->get();
         if ($Categories->isEmpty()) {
             return $this->noContentResponse();
         }

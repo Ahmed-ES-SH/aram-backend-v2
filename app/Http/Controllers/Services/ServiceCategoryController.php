@@ -7,9 +7,7 @@ use App\Http\Requests\Content\StoreCategoryRequest;
 use App\Http\Requests\Content\UpdateCategoryRequest;
 use App\Models\ServiceCategory;
 use App\Services\Media\ImageService;
-use App\Support\Auth\AccountAccess;
 use App\Support\Http\ApiResponse;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 
@@ -34,7 +32,7 @@ class ServiceCategoryController extends Controller
     public function index()
     {
         try {
-            $Categories = $this->visibleCategories()->orderBy('created_at', 'desc')->paginate(30);
+            $Categories = ServiceCategory::visibleTo(auth('sanctum')->user())->orderBy('created_at', 'desc')->paginate(30);
             if ($Categories->total() === 0) {
                 return $this->noContentResponse();
             }
@@ -100,7 +98,7 @@ class ServiceCategoryController extends Controller
     public function AllCategories()
     {
         try {
-            $Categories = $this->visibleCategories()->orderBy('created_at', 'desc')->get();
+            $Categories = ServiceCategory::visibleTo(auth('sanctum')->user())->orderBy('created_at', 'desc')->get();
             if ($Categories->isEmpty()) {
                 return $this->noContentResponse();
             }
@@ -221,15 +219,5 @@ class ServiceCategoryController extends Controller
         } catch (\Exception $e) {
             return $this->errorResponse('حدث خطأ غير متوقع.', 500);
         }
-    }
-
-    /**
-     * Admins see every category; everyone else sees active ones only.
-     */
-    private function visibleCategories(): Builder
-    {
-        return AccountAccess::isAdmin(auth('sanctum')->user())
-            ? ServiceCategory::query()
-            : ServiceCategory::where('is_active', true);
     }
 }

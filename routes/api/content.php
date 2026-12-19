@@ -37,7 +37,7 @@ Route::get('/keywords', [KeywordController::class, 'index'])->name('keywords.ind
 Route::get('/user-policies', [PrivacyPolicyController::class, 'index'])->name('user-policies.index');
 Route::get('/user-terms', [TermsConditionController::class, 'index'])->name('user-terms.index');
 Route::get('/faqs', [QuestionAnswerController::class, 'approvedQuestions'])->name('faqs.index');
-Route::post('/members', [MemberController::class, 'subscribe'])->name('members.store');
+Route::post('/members', [MemberController::class, 'subscribe'])->middleware('throttle:newsletter')->name('members.store');
 
 Route::controller(AboutController::class)->prefix('about')->name('about.')->group(function () {
     Route::get('/', 'index')->name('show');
@@ -84,7 +84,7 @@ Route::get('/details', [AboutController::class, 'index'])->middleware($deprecate
 Route::get('/get-logo', [AboutController::class, 'getLogo'])->middleware($deprecated('about/logo'));
 Route::get('/get-cooperation-file', [AboutController::class, 'getcooperation_pdf'])->middleware($deprecated('about/cooperation-file'));
 Route::get('/approvedQuestions', [QuestionAnswerController::class, 'approvedQuestions'])->middleware($deprecated('faqs'));
-Route::post('/subscribe', [MemberController::class, 'subscribe'])->middleware($deprecated('members'));
+Route::post('/subscribe', [MemberController::class, 'subscribe'])->middleware(['throttle:newsletter', $deprecated('members')]);
 
 Route::middleware(['auth:sanctum', 'checkAdmin'])->prefix('dashboard')->name('dashboard.')->group(function () {
     Route::put('/variable-data', [VariableDataController::class, 'updateVariablesData'])->name('variable-data.update');

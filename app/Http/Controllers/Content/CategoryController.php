@@ -24,13 +24,14 @@ class CategoryController extends Controller
     /**
      * List categories with their sub-category and organization counts, newest first.
      *
+     * Admins see every row; everyone else sees active ones only.
      * 30 per page; answers 404 when there are none.
      *
      * @unauthenticated
      */
     public function index()
     {
-        $Categories = Category::withCount(['sub_categories', 'organizations'])->orderBy('created_at', 'desc')->paginate(30);
+        $Categories = Category::visibleTo(auth('sanctum')->user())->withCount(['sub_categories', 'organizations'])->orderBy('created_at', 'desc')->paginate(30);
         if ($Categories->total() === 0) {
             return $this->noContentResponse();
         }
@@ -41,6 +42,7 @@ class CategoryController extends Controller
     /**
      * List categories by state.
      *
+     * Admins see every row; everyone else sees active ones only.
      * Send `state` (1 or 0). 30 per page; answers 404 when there are none.
      *
      * @unauthenticated
@@ -49,7 +51,7 @@ class CategoryController extends Controller
     {
         $state = $request->state;
 
-        $Categories = Category::withCount(['sub_categories', 'organizations'])
+        $Categories = Category::visibleTo(auth('sanctum')->user())->withCount(['sub_categories', 'organizations'])
             ->orderBy('created_at', 'desc')
             ->where('is_active', $state)
             ->paginate(30);
@@ -64,12 +66,14 @@ class CategoryController extends Controller
     /**
      * List every category with its sub-categories.
      *
+     * Admins see every row; everyone else sees active ones only.
+     *
      * @unauthenticated
      */
     public function activeCategoriesWithSubCategories()
     {
-        $Categories = Category::select('id', 'title_ar', 'title_en', 'image', 'icon_name')->withCount(['sub_categories', 'organizations'])
-            ->with('sub_categories')
+        $Categories = Category::visibleTo(auth('sanctum')->user())->select('id', 'title_ar', 'title_en', 'image', 'icon_name')->withCount(['sub_categories', 'organizations'])
+            ->with(['sub_categories' => fn ($query) => $query->visibleTo(auth('sanctum')->user())])
             ->orderBy('created_at', 'desc')
             ->get();
 
@@ -106,14 +110,15 @@ class CategoryController extends Controller
     /**
      * List categories with their sub-categories, 12 per page.
      *
+     * Admins see every row; everyone else sees active ones only.
      * Answers 404 when there are none.
      *
      * @unauthenticated
      */
     public function publicCategories()
     {
-        $Categories = Category::withCount(['sub_categories', 'organizations'])
-            ->with('sub_categories')
+        $Categories = Category::visibleTo(auth('sanctum')->user())->withCount(['sub_categories', 'organizations'])
+            ->with(['sub_categories' => fn ($query) => $query->visibleTo(auth('sanctum')->user())])
             ->orderBy('created_at', 'desc')
             ->paginate(12);
         if ($Categories->isEmpty()) {
@@ -126,13 +131,14 @@ class CategoryController extends Controller
     /**
      * List every category with its counts, newest first.
      *
+     * Admins see every row; everyone else sees active ones only.
      * Answers 404 when there are none.
      *
      * @unauthenticated
      */
     public function AllPublicCategories(Request $request)
     {
-        $Categories = Category::withCount(['sub_categories', 'organizations'])->orderBy('created_at', 'desc')->get();
+        $Categories = Category::visibleTo(auth('sanctum')->user())->withCount(['sub_categories', 'organizations'])->orderBy('created_at', 'desc')->get();
         if ($Categories->isEmpty()) {
             return $this->noContentResponse();
         }

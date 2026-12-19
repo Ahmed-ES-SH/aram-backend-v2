@@ -2,12 +2,13 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasActiveFlag;
 use App\Models\Concerns\SearchesTitle;
 use Illuminate\Database\Eloquent\Model;
 
 class ServiceCategory extends Model
 {
-    use SearchesTitle;
+    use HasActiveFlag, SearchesTitle;
 
     protected $fillable = [
         'title_en',

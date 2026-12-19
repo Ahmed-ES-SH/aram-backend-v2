@@ -43,18 +43,14 @@ class OrganizationPrivacyPolicyController extends Controller
     // تعديل نقطة
     public function update(Request $request, $id)
     {
-        $request->validate([
+        $data = $request->validate([
             'content_en' => 'sometimes|string',
             'content_ar' => 'sometimes|string',
         ]);
 
+        // Only the languages sent change; a missing one keeps its text.
         $policy = OrganizationPrivacyPolicy::findOrFail($id);
-        $policy->update([
-            'content_en' => $request->content_en,
-            'content_ar' => $request->content_ar,
-        ]);
-
-        $policy->save();
+        $policy->update($data);
 
         return response()->json($policy);
     }

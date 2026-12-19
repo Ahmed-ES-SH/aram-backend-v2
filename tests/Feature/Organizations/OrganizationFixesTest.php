@@ -53,3 +53,12 @@ it('refuses a time slot length outside 5 to 240 minutes', function (string $path
     $this->getJson("/api/organizations/{$organization->id}/{$path}?interval=0")->assertUnprocessable();
     $this->getJson("/api/organizations/{$organization->id}/{$path}?interval=30")->assertOk();
 })->with(['available-times', 'all-times']);
+
+it('keeps the other language when a privacy policy point is updated', function () {
+    $point = OrganizationPrivacyPolicy::create(['content_en' => 'English', 'content_ar' => 'عربي']);
+
+    actingAsAccount(User::factory()->create(['role' => 'admin']))
+        ->postJson("/api/update-organization-point/{$point->id}", ['content_en' => 'New English'])->assertOk();
+
+    expect($point->fresh()->only('content_en', 'content_ar'))->toBe(['content_en' => 'New English', 'content_ar' => 'عربي']);
+});

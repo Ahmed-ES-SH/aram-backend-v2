@@ -31,6 +31,13 @@ class ServicePageController extends Controller
     // PUBLIC ENDPOINTS
     // =========================================================================
 
+    /**
+     * List active service pages as cards.
+     *
+     * Filter by `category_id`, `type`, `min_price`, `max_price`, `is_active` and `search`. Texts follow the `Accept-Language` header (ar or en).
+     *
+     * @unauthenticated
+     */
     public function index(Request $request): JsonResponse
     {
         try {
@@ -69,7 +76,7 @@ class ServicePageController extends Controller
             }
 
             // Order by
-            $query->Sort($query);
+            $query->orderBy('order');
 
             $servicePages = $query->get()
                 ->map(fn ($page) => $this->formatCardData($page, $locale));
@@ -81,7 +88,11 @@ class ServicePageController extends Controller
     }
 
     /**
-     * Get a single service page by slug (full data)
+     * Show one active service page with its sections, form and video.
+     *
+     * Answers 404 for a page that is missing or not active.
+     *
+     * @unauthenticated
      */
     public function show(int $id): JsonResponse|ServicePageResource
     {
@@ -110,6 +121,11 @@ class ServicePageController extends Controller
     // ADMIN ENDPOINTS
     // =========================================================================
 
+    /**
+     * List all service pages for the dashboard.
+     *
+     * Admin only. Filters come from the query string; sort by created_at, price, order, slug or updated_at.
+     */
     public function adminIndex(Request $request): JsonResponse
     {
         try {
@@ -169,7 +185,7 @@ class ServicePageController extends Controller
             if (in_array($sortBy, $allowedSortColumns)) {
                 $query->orderBy($sortBy, $sortOrder === 'desc' ? 'desc' : 'asc');
             } else {
-                $query->Sort($query);
+                $query->orderBy('order');
             }
 
             $servicePages = $query->paginate($perPage);
@@ -187,7 +203,9 @@ class ServicePageController extends Controller
     }
 
     /**
-     * Get a single service page for admin editing
+     * Show one service page with everything needed to edit it.
+     *
+     * Admin only.
      */
     public function adminShow(int $id): JsonResponse
     {
@@ -211,7 +229,9 @@ class ServicePageController extends Controller
     }
 
     /**
-     * Store a new service page
+     * Add a service page.
+     *
+     * Admin only. Answers 400 when another page already has the same `order`.
      */
     public function store(StoreServicePageRequest $request): JsonResponse
     {
@@ -230,7 +250,9 @@ class ServicePageController extends Controller
     }
 
     /**
-     * Update an existing service page
+     * Update a service page.
+     *
+     * Admin only. Send multipart with `_method=PUT`. Answers 400 when another page already has the same `order`.
      */
     public function update(UpdateServicePageRequest $request, int $id): JsonResponse
     {
@@ -254,7 +276,9 @@ class ServicePageController extends Controller
     }
 
     /**
-     * Delete a service page
+     * Delete a service page.
+     *
+     * Admin only.
      */
     public function destroy(int $id): JsonResponse
     {

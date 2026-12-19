@@ -9,161 +9,221 @@ use App\Http\Controllers\Services\ServicePageContactMessageController;
 use App\Http\Controllers\Services\ServicePageController;
 use App\Http\Controllers\Services\ServiceTrackingController;
 use App\Http\Controllers\Services\TempUploadController;
+use App\Http\Middleware\DeprecatedRoute;
 use Illuminate\Support\Facades\Route;
 
-// Service Pages API v1 Routes --
+// Services domain: service pages and their categories, contact messages and forms, the orders
+// placed for a service, their tracking, and the files uploaded before an order is placed.
 
-Route::controller(ServicePageController::class)->group(function () {
-    // Public routes
-    Route::get('/service-pages', 'index');
-    Route::get('/service-pages/{id}', 'show');
+$deprecated = fn (string $successor): string => DeprecatedRoute::ALIAS.':/api/'.$successor;
+
+Route::get('/service-pages', [ServicePageController::class, 'index'])->name('service-pages.index');
+Route::get('/service-pages/{id}', [ServicePageController::class, 'show'])->whereNumber('id')->name('service-pages.show');
+Route::get('/service-pages/{slug}/form', [ServiceFormController::class, 'getFormSchema'])->name('service-pages.form');
+Route::post('/service-messages', [ServicePageContactMessageController::class, 'store'])->name('service-messages.store');
+
+Route::controller(ServiceCategoryController::class)->prefix('service-categories')->name('service-categories.')->group(function () {
+    Route::get('/', 'index')->name('index');
+    Route::get('/featured', 'publicCategories')->name('featured');
+    Route::get('/all', 'AllCategories')->name('all');
 });
 
-//  Service page contact messages  ------
+// Deprecated public aliases, kept while the frontend moves to the URLs above.
+Route::post('/add-service-message', [ServicePageContactMessageController::class, 'store'])->middleware($deprecated('service-messages'));
+Route::get('/service/{slug}/form', [ServiceFormController::class, 'getFormSchema'])->middleware($deprecated('service-pages/{slug}/form'));
+Route::controller(ServiceCategoryController::class)->group(function () use ($deprecated) {
+    Route::get('/public-service-categories', 'publicCategories')->middleware($deprecated('service-categories/featured'));
+    Route::get('/all-service-categories', 'AllCategories')->middleware($deprecated('service-categories/all'));
+    Route::get('/all-service-public-categories', 'AllCategories')->middleware($deprecated('service-categories/all'));
+});
 
-Route::post('/add-service-message', [ServicePageContactMessageController::class, 'store']);
-
-//  Service Form Schema (Public) ----------
-
-Route::get('/service/{slug}/form', [ServiceFormController::class, 'getFormSchema']);
-
-//  Service Categories Routes ----------------
-
-Route::get('/public-service-categories', [ServiceCategoryController::class, 'publicCategories']);
-Route::get('/all-service-categories', [ServiceCategoryController::class, 'AllCategories']);
-Route::get('/all-service-public-categories', [ServiceCategoryController::class, 'AllPublicCategories']);
-Route::get('/service-categories', [ServiceCategoryController::class, 'index']);
-
-Route::middleware(['auth:sanctum'])->group(function () {
-    // service orders for user --
-
-    Route::get('/user-service-orders', [ServiceOrderController::class, 'userServiceOrders']);
-    Route::post('/store-service-order', [ServiceOrderController::class, 'StoreServiceOrder']);
-    Route::get('/user-service-orders/{serviceOrder}', [ServiceOrderController::class, 'showOrder']);
-
-    //  Service Tracking Routes (User) ----------
+Route::middleware('auth:sanctum')->group(function () use ($deprecated) {
+    Route::controller(ServiceOrderController::class)->prefix('service-orders')->name('service-orders.')->group(function () {
+        Route::post('/', 'StoreServiceOrder')->name('store');
+        Route::get('/mine', 'userServiceOrders')->name('mine');
+        Route::get('/{serviceOrder}', 'show')->whereNumber('serviceOrder')->name('show');
+    });
 
     Route::controller(ServiceTrackingController::class)->group(function () {
-        Route::get('/my-service-trackings', 'myTrackings');
-        Route::get('/my-service-trackings/{serviceTracking}', 'myTrackingShow');
-        Route::get('/my-active-trackings-count', 'myActiveCount');
-        Route::post('/cancel-my-tracking/{serviceTracking}', 'cancelMyTracking');
-        Route::get('/tracking-by-order/{orderId}', 'getByOrder');
-        Route::get('/tracking-by-invoice/{invoiceId}', 'getByInvoice');
+        Route::get('/service-trackings/mine', 'myTrackings')->name('service-trackings.mine');
+        Route::get('/service-trackings/mine/active-count', 'myActiveCount')->name('service-trackings.mine.active-count');
+        Route::get('/service-trackings/{serviceTracking}', 'show')->whereNumber('serviceTracking')->name('service-trackings.show');
+        Route::post('/service-trackings/{serviceTracking}/cancel', 'cancelMyTracking')->whereNumber('serviceTracking')->name('service-trackings.cancel');
+        Route::get('/service-orders/{orderId}/tracking', 'getByOrder')->whereNumber('orderId')->name('service-orders.tracking');
+        Route::get('/invoices/{invoiceId}/tracking', 'getByInvoice')->whereNumber('invoiceId')->name('invoices.tracking');
     });
-
-    //  Service Form Submission Routes (User) ---
 
     Route::controller(ServiceFormSubmissionController::class)->group(function () {
-        Route::post('/submit-service-form/{serviceForm}', 'submit');
-        Route::get('/my-form-submissions', 'mySubmissions');
-        Route::get('/my-form-submission/{submission}', 'mySubmissionShow');
+        Route::post('/service-forms/{serviceForm}/submissions', 'submit')->name('service-forms.submissions.store');
+        Route::get('/form-submissions/mine', 'mySubmissions')->name('form-submissions.mine');
+        Route::get('/form-submissions/{submission}', 'show')->whereNumber('submission')->name('form-submissions.show');
     });
 
-    //  Temp File Upload Routes ------------------
+    Route::controller(TempUploadController::class)->prefix('uploads/temp')->name('uploads.temp.')->group(function () {
+        Route::post('/', 'upload')->name('store');
+        Route::delete('/{uuid}', 'destroy')->name('destroy');
+    });
 
-    Route::controller(TempUploadController::class)->group(function () {
-        Route::post('/uploads/temp', 'upload');
-        Route::delete('/uploads/temp/{uuid}', 'destroy');
+    // Deprecated aliases, kept while the frontend moves to the URLs above.
+    Route::controller(ServiceOrderController::class)->group(function () use ($deprecated) {
+        Route::post('/store-service-order', 'StoreServiceOrder')->middleware($deprecated('service-orders'));
+        Route::get('/user-service-orders', 'userServiceOrders')->middleware($deprecated('service-orders/mine'));
+        Route::get('/user-service-orders/{serviceOrder}', 'show')->middleware($deprecated('service-orders/{serviceOrder}'));
+    });
+
+    Route::controller(ServiceTrackingController::class)->group(function () use ($deprecated) {
+        Route::get('/my-service-trackings', 'myTrackings')->middleware($deprecated('service-trackings/mine'));
+        Route::get('/my-service-trackings/{serviceTracking}', 'show')->middleware($deprecated('service-trackings/{serviceTracking}'));
+        Route::get('/my-active-trackings-count', 'myActiveCount')->middleware($deprecated('service-trackings/mine/active-count'));
+        Route::post('/cancel-my-tracking/{serviceTracking}', 'cancelMyTracking')->middleware($deprecated('service-trackings/{serviceTracking}/cancel'));
+        Route::get('/tracking-by-order/{orderId}', 'getByOrder')->middleware($deprecated('service-orders/{orderId}/tracking'));
+        Route::get('/tracking-by-invoice/{invoiceId}', 'getByInvoice')->middleware($deprecated('invoices/{invoiceId}/tracking'));
+    });
+
+    Route::controller(ServiceFormSubmissionController::class)->group(function () use ($deprecated) {
+        Route::post('/submit-service-form/{serviceForm}', 'submit')->middleware($deprecated('service-forms/{serviceForm}/submissions'));
+        Route::get('/my-form-submissions', 'mySubmissions')->middleware($deprecated('form-submissions/mine'));
+        Route::get('/my-form-submission/{submission}', 'show')->middleware($deprecated('form-submissions/{submission}'));
     });
 });
 
-Route::middleware(['auth:sanctum', 'checkAdmin'])->group(function () {
-    //  service orders for admin --
-
-    Route::get('/get-service-orders-options', [ServiceOrderController::class, 'getFilterOptions']);
-    Route::get('/all-service-orders', [ServiceOrderController::class, 'index']);
-    Route::post('/service-orders/create-invoice', [ServiceOrderController::class, 'createServiceOrderInvoice']);
-    Route::get('/service-orders/{serviceOrder}', [ServiceOrderController::class, 'adminShow']);
-    Route::post('/service-orders/{serviceOrder}/update-status', [ServiceOrderController::class, 'updateStatus']);
-
-    //  Service Pages Routes ------------------
-    Route::controller(ServicePageController::class)->group(function () {
-        Route::get('/dashboard/service-pages', 'adminIndex');
-        Route::get('/dashboard/service-pages/{id}', 'adminShow');
-        Route::post('/dashboard/service-pages', 'store');
-        Route::post('/dashboard/service-pages/{id}', 'update');
-        Route::delete('/dashboard/service-pages/{id}', 'destroy');
+Route::middleware(['auth:sanctum', 'checkAdmin'])->prefix('dashboard')->name('dashboard.')->group(function () {
+    Route::controller(ServiceOrderController::class)->prefix('service-orders')->name('service-orders.')->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::get('/options', 'getFilterOptions')->name('options');
+        Route::post('/invoices', 'createServiceOrderInvoice')->name('invoices.store');
+        Route::get('/{serviceOrder}', 'show')->whereNumber('serviceOrder')->name('show');
+        Route::put('/{serviceOrder}/status', 'updateStatus')->whereNumber('serviceOrder')->name('status');
     });
 
-    //  service page contact messages Routes ---
-
-    Route::controller(ServicePageContactMessageController::class)->group(function () {
-        Route::post('/update-service-message/{message}', 'update');
-        Route::delete('/delete-service-message/{message}', 'destroy');
+    Route::controller(ServicePageController::class)->prefix('service-pages')->name('service-pages.')->group(function () {
+        Route::get('/', 'adminIndex')->name('index');
+        Route::post('/', 'store')->name('store');
+        Route::get('/{id}', 'adminShow')->whereNumber('id')->name('show');
+        Route::put('/{id}', 'update')->whereNumber('id')->name('update');
+        Route::delete('/{id}', 'destroy')->whereNumber('id')->name('destroy');
     });
 
-    // main Categories Routes ------------
-
-    Route::controller(ServiceCategoryController::class)->group(function () {
-        Route::post('/add-service-category', 'store');
-        Route::post('/service-categories/search', 'search');
-        Route::get('/service-category/{id}', 'show');
-        Route::post('/update-service-category/{id}', 'update');
-        Route::post('/update-service-category-state/{id}', 'updateState');
-        Route::delete('/delete-service-category/{id}', 'destroy');
+    Route::controller(ServicePageContactMessageController::class)->prefix('service-messages')->name('service-messages.')->group(function () {
+        Route::put('/{message}', 'update')->whereNumber('message')->name('update');
+        Route::delete('/{message}', 'destroy')->whereNumber('message')->name('destroy');
     });
 
-    //  Service Tracking Routes (Admin) ---------
-
-    Route::controller(ServiceTrackingController::class)->group(function () {
-        // CRUD Routes
-        Route::get('/service-trackings', 'index');
-        Route::post('/add-service-tracking', 'store');
-        Route::get('/service-tracking/{serviceTracking}', 'show');
-        Route::post('/update-service-tracking/{serviceTracking}', 'update');
-        Route::delete('/delete-service-tracking/{serviceTracking}', 'destroy');
-
-        // Status and Phase Management
-        Route::post('/service-tracking/{serviceTracking}/status', 'updateStatus');
-        Route::post('/service-tracking/{serviceTracking}/phase', 'updatePhase');
-        Route::post('/service-tracking/{serviceTracking}/advance-phase', 'advancePhase');
-
-        // Statistics and Options
-        Route::get('/service-tracking-statistics', 'statistics');
-        Route::get('/service-tracking-options', 'getOptions');
+    Route::controller(ServiceCategoryController::class)->prefix('service-categories')->name('service-categories.')->group(function () {
+        Route::post('/', 'store')->name('store');
+        Route::get('/search', 'search')->name('search');
+        Route::get('/{id}', 'show')->whereNumber('id')->name('show');
+        Route::put('/{id}', 'update')->whereNumber('id')->name('update');
+        Route::put('/{id}/state', 'updateState')->whereNumber('id')->name('state');
+        Route::delete('/{id}', 'destroy')->whereNumber('id')->name('destroy');
     });
 
-    //  Service Orders Routes (Admin) ------------
-
-    Route::controller(ServiceOrderController::class)->group(function () {
-        Route::post('/add-service-order', 'store');
-        Route::get('/service-order/{serviceOrder}', 'show');
-        Route::post('/update-service-order/{serviceOrder}', 'update');
-        Route::delete('/delete-service-order/{serviceOrder}', 'destroy');
+    Route::controller(ServiceTrackingController::class)->prefix('service-trackings')->name('service-trackings.')->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::post('/', 'store')->name('store');
+        Route::get('/statistics', 'statistics')->name('statistics');
+        Route::get('/options', 'getOptions')->name('options');
+        Route::get('/{serviceTracking}', 'show')->whereNumber('serviceTracking')->name('show');
+        Route::put('/{serviceTracking}', 'update')->whereNumber('serviceTracking')->name('update');
+        Route::delete('/{serviceTracking}', 'destroy')->whereNumber('serviceTracking')->name('destroy');
+        Route::put('/{serviceTracking}/status', 'updateStatus')->whereNumber('serviceTracking')->name('status');
+        Route::put('/{serviceTracking}/phase', 'updatePhase')->whereNumber('serviceTracking')->name('phase');
+        Route::post('/{serviceTracking}/advance-phase', 'advancePhase')->whereNumber('serviceTracking')->name('advance-phase');
     });
 
-    //  Service Forms Routes (Admin) ------------
-
-    Route::controller(ServiceFormController::class)->group(function () {
-        Route::get('/service-forms', 'index');
-        Route::post('/add-service-form', 'store');
-        Route::get('/service-form/{serviceForm}', 'show');
-        Route::post('/update-service-form/{serviceForm}', 'update');
-        Route::delete('/delete-service-form/{serviceForm}', 'destroy');
-        Route::post('/duplicate-service-form/{serviceForm}', 'duplicate');
-        Route::post('/toggle-service-form/{serviceForm}', 'toggleActive');
+    Route::controller(ServiceFormController::class)->prefix('service-forms')->name('service-forms.')->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::post('/', 'store')->name('store');
+        Route::get('/{serviceForm}', 'show')->whereNumber('serviceForm')->name('show');
+        Route::put('/{serviceForm}', 'update')->whereNumber('serviceForm')->name('update');
+        Route::delete('/{serviceForm}', 'destroy')->whereNumber('serviceForm')->name('destroy');
+        Route::post('/{serviceForm}/duplicate', 'duplicate')->whereNumber('serviceForm')->name('duplicate');
+        Route::post('/{serviceForm}/toggle-active', 'toggleActive')->whereNumber('serviceForm')->name('toggle-active');
     });
 
-    //  Service Form Fields Routes (Admin) ------
-
-    Route::controller(ServiceFormFieldController::class)->group(function () {
-        Route::get('/service-form/{serviceForm}/fields', 'index');
-        Route::post('/service-form/{serviceForm}/fields', 'store');
-        Route::get('/service-form-field/{serviceFormField}', 'show');
-        Route::post('/update-service-form-field/{serviceFormField}', 'update');
-        Route::delete('/delete-service-form-field/{serviceFormField}', 'destroy');
-        Route::post('/reorder-service-form-fields/{serviceForm}', 'reorder');
-        Route::get('/service-form-field-types', 'getFieldTypes');
+    Route::controller(ServiceFormFieldController::class)->name('service-form-fields.')->group(function () {
+        Route::get('/service-forms/{serviceForm}/fields', 'index')->whereNumber('serviceForm')->name('index');
+        Route::post('/service-forms/{serviceForm}/fields', 'store')->whereNumber('serviceForm')->name('store');
+        Route::put('/service-forms/{serviceForm}/fields/order', 'reorder')->whereNumber('serviceForm')->name('reorder');
+        Route::get('/service-form-fields/types', 'getFieldTypes')->name('types');
+        Route::get('/service-form-fields/{serviceFormField}', 'show')->whereNumber('serviceFormField')->name('show');
+        Route::put('/service-form-fields/{serviceFormField}', 'update')->whereNumber('serviceFormField')->name('update');
+        Route::delete('/service-form-fields/{serviceFormField}', 'destroy')->whereNumber('serviceFormField')->name('destroy');
     });
 
-    //  Service Form Submissions (Admin) --------
+    Route::controller(ServiceFormSubmissionController::class)->prefix('form-submissions')->name('form-submissions.')->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::get('/statistics', 'statistics')->name('statistics');
+        Route::get('/{submission}', 'show')->whereNumber('submission')->name('show');
+        Route::put('/{submission}/status', 'updateStatus')->whereNumber('submission')->name('status');
+        Route::delete('/{submission}', 'destroy')->whereNumber('submission')->name('destroy');
+    });
+});
 
-    Route::controller(ServiceFormSubmissionController::class)->group(function () {
-        Route::get('/service-form-submissions', 'index');
-        Route::get('/service-form-submission/{submission}', 'show');
-        Route::post('/service-form-submission/{submission}/status', 'updateStatus');
-        Route::delete('/delete-service-form-submission/{submission}', 'destroy');
-        Route::get('/service-form-submission-statistics', 'statistics');
+// Deprecated admin aliases, kept while the frontend moves to the /dashboard URLs above.
+Route::middleware(['auth:sanctum', 'checkAdmin'])->group(function () use ($deprecated) {
+    Route::controller(ServiceOrderController::class)->group(function () use ($deprecated) {
+        Route::get('/get-service-orders-options', 'getFilterOptions')->middleware($deprecated('dashboard/service-orders/options'));
+        Route::get('/all-service-orders', 'index')->middleware($deprecated('dashboard/service-orders'));
+        Route::post('/service-orders/create-invoice', 'createServiceOrderInvoice')->middleware($deprecated('dashboard/service-orders/invoices'));
+        Route::post('/service-orders/{serviceOrder}/update-status', 'updateStatus')->middleware($deprecated('dashboard/service-orders/{serviceOrder}/status'));
+    });
+
+    Route::post('/dashboard/service-pages/{id}', [ServicePageController::class, 'update'])->whereNumber('id')
+        ->middleware($deprecated('dashboard/service-pages/{id}'));
+
+    Route::controller(ServicePageContactMessageController::class)->group(function () use ($deprecated) {
+        Route::post('/update-service-message/{message}', 'update')->middleware($deprecated('dashboard/service-messages/{message}'));
+        Route::delete('/delete-service-message/{message}', 'destroy')->middleware($deprecated('dashboard/service-messages/{message}'));
+    });
+
+    Route::controller(ServiceCategoryController::class)->group(function () use ($deprecated) {
+        Route::post('/add-service-category', 'store')->middleware($deprecated('dashboard/service-categories'));
+        Route::post('/service-categories/search', 'search')->middleware($deprecated('dashboard/service-categories/search'));
+        Route::get('/service-category/{id}', 'show')->middleware($deprecated('dashboard/service-categories/{id}'));
+        Route::post('/update-service-category/{id}', 'update')->middleware($deprecated('dashboard/service-categories/{id}'));
+        Route::post('/update-service-category-state/{id}', 'updateState')->middleware($deprecated('dashboard/service-categories/{id}/state'));
+        Route::delete('/delete-service-category/{id}', 'destroy')->middleware($deprecated('dashboard/service-categories/{id}'));
+    });
+
+    Route::controller(ServiceTrackingController::class)->group(function () use ($deprecated) {
+        Route::get('/service-trackings', 'index')->middleware($deprecated('dashboard/service-trackings'));
+        Route::post('/add-service-tracking', 'store')->middleware($deprecated('dashboard/service-trackings'));
+        Route::get('/service-tracking/{serviceTracking}', 'show')->middleware($deprecated('dashboard/service-trackings/{serviceTracking}'));
+        Route::post('/update-service-tracking/{serviceTracking}', 'update')->middleware($deprecated('dashboard/service-trackings/{serviceTracking}'));
+        Route::delete('/delete-service-tracking/{serviceTracking}', 'destroy')->middleware($deprecated('dashboard/service-trackings/{serviceTracking}'));
+        Route::post('/service-tracking/{serviceTracking}/status', 'updateStatus')->middleware($deprecated('dashboard/service-trackings/{serviceTracking}/status'));
+        Route::post('/service-tracking/{serviceTracking}/phase', 'updatePhase')->middleware($deprecated('dashboard/service-trackings/{serviceTracking}/phase'));
+        Route::post('/service-tracking/{serviceTracking}/advance-phase', 'advancePhase')->middleware($deprecated('dashboard/service-trackings/{serviceTracking}/advance-phase'));
+        Route::get('/service-tracking-statistics', 'statistics')->middleware($deprecated('dashboard/service-trackings/statistics'));
+        Route::get('/service-tracking-options', 'getOptions')->middleware($deprecated('dashboard/service-trackings/options'));
+    });
+
+    Route::controller(ServiceFormController::class)->group(function () use ($deprecated) {
+        Route::get('/service-forms', 'index')->middleware($deprecated('dashboard/service-forms'));
+        Route::post('/add-service-form', 'store')->middleware($deprecated('dashboard/service-forms'));
+        Route::get('/service-form/{serviceForm}', 'show')->middleware($deprecated('dashboard/service-forms/{serviceForm}'));
+        Route::post('/update-service-form/{serviceForm}', 'update')->middleware($deprecated('dashboard/service-forms/{serviceForm}'));
+        Route::delete('/delete-service-form/{serviceForm}', 'destroy')->middleware($deprecated('dashboard/service-forms/{serviceForm}'));
+        Route::post('/duplicate-service-form/{serviceForm}', 'duplicate')->middleware($deprecated('dashboard/service-forms/{serviceForm}/duplicate'));
+        Route::post('/toggle-service-form/{serviceForm}', 'toggleActive')->middleware($deprecated('dashboard/service-forms/{serviceForm}/toggle-active'));
+    });
+
+    Route::controller(ServiceFormFieldController::class)->group(function () use ($deprecated) {
+        Route::get('/service-form/{serviceForm}/fields', 'index')->middleware($deprecated('dashboard/service-forms/{serviceForm}/fields'));
+        Route::post('/service-form/{serviceForm}/fields', 'store')->middleware($deprecated('dashboard/service-forms/{serviceForm}/fields'));
+        Route::get('/service-form-field/{serviceFormField}', 'show')->middleware($deprecated('dashboard/service-form-fields/{serviceFormField}'));
+        Route::post('/update-service-form-field/{serviceFormField}', 'update')->middleware($deprecated('dashboard/service-form-fields/{serviceFormField}'));
+        Route::delete('/delete-service-form-field/{serviceFormField}', 'destroy')->middleware($deprecated('dashboard/service-form-fields/{serviceFormField}'));
+        Route::post('/reorder-service-form-fields/{serviceForm}', 'reorder')->middleware($deprecated('dashboard/service-forms/{serviceForm}/fields/order'));
+        Route::get('/service-form-field-types', 'getFieldTypes')->middleware($deprecated('dashboard/service-form-fields/types'));
+    });
+
+    Route::controller(ServiceFormSubmissionController::class)->group(function () use ($deprecated) {
+        Route::get('/service-form-submissions', 'index')->middleware($deprecated('dashboard/form-submissions'));
+        Route::get('/service-form-submission/{submission}', 'show')->middleware($deprecated('dashboard/form-submissions/{submission}'));
+        Route::post('/service-form-submission/{submission}/status', 'updateStatus')->middleware($deprecated('dashboard/form-submissions/{submission}/status'));
+        Route::delete('/delete-service-form-submission/{submission}', 'destroy')->middleware($deprecated('dashboard/form-submissions/{submission}'));
+        Route::get('/service-form-submission-statistics', 'statistics')->middleware($deprecated('dashboard/form-submissions/statistics'));
     });
 });

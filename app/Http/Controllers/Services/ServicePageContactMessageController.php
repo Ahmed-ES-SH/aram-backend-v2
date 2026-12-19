@@ -23,6 +23,13 @@ class ServicePageContactMessageController extends Controller
         $this->notificationService = $notificationService;
     }
 
+    /**
+     * Send a message from a service page's contact form.
+     *
+     * Admins get a notification.
+     *
+     * @unauthenticated
+     */
     public function store(StoreServiceContactMessageRequest $request)
     {
         try {
@@ -48,7 +55,12 @@ class ServicePageContactMessageController extends Controller
         }
     }
 
-    public function update(ServicePageContactMessage $messaage, Request $request)
+    /**
+     * Change a service contact message's status.
+     *
+     * Admin only. Status is pending, processing or completed.
+     */
+    public function update(ServicePageContactMessage $message, Request $request)
     {
         try {
             $request->validate([
@@ -57,22 +69,27 @@ class ServicePageContactMessageController extends Controller
 
             $status = $request->status;
 
-            $messaage->update([
+            $message->update([
                 'status' => $status,
             ]);
 
-            return $this->successResponse($messaage, 200);
+            return $this->successResponse($message, 200);
         } catch (Exception $e) {
             return $this->errorResponse($e->getMessage(), $e->getCode());
         }
     }
 
-    public function destroy(ServicePageContactMessage $messaage)
+    /**
+     * Delete a service contact message.
+     *
+     * Admin only.
+     */
+    public function destroy(ServicePageContactMessage $message)
     {
         try {
-            $messaage->delete();
+            $message->delete();
 
-            return $this->successResponse($messaage, 200);
+            return $this->successResponse($message, 200);
         } catch (Exception $e) {
             return $this->errorResponse($e->getMessage(), $e->getCode());
         }

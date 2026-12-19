@@ -15,6 +15,10 @@ dataset('admin-only routes', [
     'approve withdraw request' => ['POST', '/api/dashboard/withdraw-requests/1/approve'],
     'create currency' => ['POST', '/api/dashboard/currencies'],
     'send SMS' => ['POST', '/api/dashboard/sms'],
+    'list service orders' => ['GET', '/api/dashboard/service-orders'],
+    'list service trackings' => ['GET', '/api/dashboard/service-trackings'],
+    'create service category' => ['POST', '/api/dashboard/service-categories'],
+    'list form submissions' => ['GET', '/api/dashboard/form-submissions'],
     'create organization' => ['POST', '/api/add-organization'],
 ]);
 

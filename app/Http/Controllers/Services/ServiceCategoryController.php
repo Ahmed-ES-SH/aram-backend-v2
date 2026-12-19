@@ -24,7 +24,11 @@ class ServiceCategoryController extends Controller
     }
 
     /**
-     * Display a listing of the resource.
+     * List service categories, newest first.
+     *
+     * 30 per page; answers 404 when there are none.
+     *
+     * @unauthenticated
      */
     public function index()
     {
@@ -40,6 +44,11 @@ class ServiceCategoryController extends Controller
         }
     }
 
+    /**
+     * Search service categories by Arabic or English title.
+     *
+     * Admin only. Send `query`; Arabic letter variants match each other. 30 per page.
+     */
     public function search(Request $request)
     {
         try {
@@ -68,6 +77,13 @@ class ServiceCategoryController extends Controller
         }
     }
 
+    /**
+     * List the 12 newest active service categories.
+     *
+     * Answers 404 when there are none.
+     *
+     * @unauthenticated
+     */
     public function publicCategories()
     {
         try {
@@ -82,6 +98,13 @@ class ServiceCategoryController extends Controller
         }
     }
 
+    /**
+     * List every service category, newest first.
+     *
+     * Answers 404 when there are none.
+     *
+     * @unauthenticated
+     */
     public function AllCategories()
     {
         try {
@@ -96,22 +119,10 @@ class ServiceCategoryController extends Controller
         }
     }
 
-    public function AllPublicCategories()
-    {
-        try {
-            $Categories = ServiceCategory::orderBy('created_at', 'desc')->get();
-            if ($Categories->isEmpty()) {
-                return $this->noContentResponse();
-            }
-
-            return $this->successResponse($Categories, 200);
-        } catch (\Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
-        }
-    }
-
     /**
-     * Store a newly created resource in storage.
+     * Add a service category with its image.
+     *
+     * Admin only.
      */
     public function store(StoreCategoryRequest $request)
     {
@@ -130,21 +141,19 @@ class ServiceCategoryController extends Controller
     }
 
     /**
-     * Display the specified resource.
+     * Show one service category.
+     *
+     * Admin only.
      */
     public function show($id)
     {
-        try {
-            $category = ServiceCategory::findOrFail($id);
-
-            return $this->successResponse($category, 200);
-        } catch (\Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
-        }
+        return $this->successResponse(ServiceCategory::findOrFail($id), 200);
     }
 
     /**
-     * Update the specified resource in storage.
+     * Update a service category.
+     *
+     * Admin only. A new `image` replaces the old one.
      */
     public function update($id, UpdateCategoryRequest $request)
     {
@@ -163,6 +172,11 @@ class ServiceCategoryController extends Controller
         }
     }
 
+    /**
+     * Turn a service category on or off.
+     *
+     * Admin only. Send `is_active`.
+     */
     public function updateState($id, Request $request)
     {
         try {
@@ -177,7 +191,6 @@ class ServiceCategoryController extends Controller
             ]);
 
             $category->fresh();
-            $category->load('cards');
 
             // Return the fresh updated model
             return $this->successResponse($category, 200);
@@ -187,7 +200,9 @@ class ServiceCategoryController extends Controller
     }
 
     /**
-     * Remove the specified resource from storage.
+     * Delete a service category and its image.
+     *
+     * Admin only. Answers 400 while services still use it.
      */
     public function destroy($id)
     {

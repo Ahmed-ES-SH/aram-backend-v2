@@ -81,8 +81,10 @@ class ServiceTrackingController extends Controller
         }
 
         // Sort
-        $sortBy = $request->get('sort_by', 'created_at');
-        $sortOrder = $request->get('sort_order', 'desc');
+        $sortBy = in_array($request->get('sort_by'), ['created_at', 'updated_at', 'status', 'current_phase'], true)
+            ? $request->get('sort_by')
+            : 'created_at';
+        $sortOrder = $request->get('sort_order') === 'asc' ? 'asc' : 'desc';
         $query->orderBy($sortBy, $sortOrder);
 
         $trackings = $query->paginate($request->get('per_page', 15));
@@ -154,10 +156,16 @@ class ServiceTrackingController extends Controller
     }
 
     /**
-     * Display the specified service tracking (Admin).
+     * Show one service tracking with its service, order, invoice and owner.
+     *
+     * For the account it belongs to, or an admin.
      */
     public function show(ServiceTracking $serviceTracking): JsonResponse
     {
+        if (! AccountAccess::canManage(Auth::user(), (string) $serviceTracking->user_type, $serviceTracking->user_id)) {
+            return $this->trackingForbidden();
+        }
+
         $serviceTracking->load(['service', 'order', 'invoice']);
 
         // Load owner based on user_type
@@ -300,7 +308,7 @@ class ServiceTrackingController extends Controller
         $stats['by_phase'] = $byPhase;
 
         // Get counts by service
-        $byService = ServiceTracking::selectRaw('service_id, count(*) as count')
+        $byService = (clone $query)->selectRaw('service_id, count(*) as count')
             ->groupBy('service_id')
             ->with('service:id,slug')
             ->get();
@@ -331,7 +339,7 @@ class ServiceTrackingController extends Controller
     // ========== USER FUNCTIONS ==========
 
     /**
-     * Get current user's service trackings.
+     * List the signed-in account's service trackings, newest first.
      */
     public function myTrackings(Request $request): JsonResponse
     {
@@ -366,31 +374,7 @@ class ServiceTrackingController extends Controller
     }
 
     /**
-     * Get a specific tracking for the current user.
-     */
-    public function myTrackingShow(ServiceTracking $serviceTracking): JsonResponse
-    {
-        $user = Auth::user();
-        $userType = $user instanceof Organization ? 'organization' : 'user';
-
-        // Ensure the tracking belongs to the current user
-        if ($serviceTracking->user_id !== $user->id || $serviceTracking->user_type !== $userType) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Unauthorized access to this tracking',
-            ], 403);
-        }
-
-        $serviceTracking->load(['service', 'order', 'invoice']);
-
-        return response()->json([
-            'success' => true,
-            'data' => $serviceTracking,
-        ]);
-    }
-
-    /**
-     * Get active trackings count for current user.
+     * Count the signed-in account's active service trackings.
      */
     public function myActiveCount(): JsonResponse
     {
@@ -410,7 +394,9 @@ class ServiceTrackingController extends Controller
     }
 
     /**
-     * Cancel a tracking (User can only cancel their own pending trackings).
+     * Cancel one of the signed-in account's pending service trackings.
+     *
+     * Answers 400 when the tracking is no longer pending.
      */
     public function cancelMyTracking(ServiceTracking $serviceTracking): JsonResponse
     {
@@ -443,7 +429,9 @@ class ServiceTrackingController extends Controller
     }
 
     /**
-     * Get tracking by order ID.
+     * Show the tracking of one service order.
+     *
+     * For the account that owns it.
      */
     public function getByOrder(int $orderId): JsonResponse
     {
@@ -469,7 +457,9 @@ class ServiceTrackingController extends Controller
     }
 
     /**
-     * Get tracking by invoice ID.
+     * Show the tracking of one invoice.
+     *
+     * For the account that owns it.
      */
     public function getByInvoice(int $invoiceId): JsonResponse
     {

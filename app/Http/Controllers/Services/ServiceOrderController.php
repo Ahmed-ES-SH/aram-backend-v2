@@ -15,6 +15,7 @@ use App\Support\Auth\AccountAccess;
 use App\Support\Http\ApiResponse;
 use Exception;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Throwable;
 
@@ -32,6 +33,11 @@ class ServiceOrderController extends Controller
         $this->storeServiceOrderService = $storeServiceOrderService;
     }
 
+    /**
+     * List service orders with their service, invoice and owner.
+     *
+     * Admin only. Filters come from the query string; `per_page` defaults to 15. Answers 404 when there are none.
+     */
     public function index(Request $request)
     {
         try {
@@ -42,22 +48,7 @@ class ServiceOrderController extends Controller
                     'service',
                     'service.firstImage',
                     'invoice',
-                    'owner' => function (MorphTo $morphTo) {
-                        $morphTo->constrain([
-                            User::class => function ($query) {
-                                $query->select('id', 'name', 'email', 'image', 'account_type');
-                            },
-                            Organization::class => function ($query) {
-                                $query->select(
-                                    'id',
-                                    'email',
-                                    'title as name',
-                                    'logo as image',
-                                    'account_type'
-                                );
-                            },
-                        ]);
-                    },
+                    'owner' => fn (MorphTo $morphTo) => $this->constrainOwner($morphTo),
                 ])
                 ->withCount('tracking')
                 ->paginate($request->get('per_page', 15));
@@ -76,7 +67,12 @@ class ServiceOrderController extends Controller
         }
     }
 
-    public function getFilterOptions(): \Illuminate\Http\JsonResponse
+    /**
+     * List the values the admin order filters accept.
+     *
+     * Admin only.
+     */
+    public function getFilterOptions(): JsonResponse
     {
         return $this->successResponse([
             'statuses' => ['pending', 'confirmed', 'in_progress', 'on_hold', 'completed', 'canceled', 'refunded'],
@@ -86,50 +82,11 @@ class ServiceOrderController extends Controller
         ], 200);
     }
 
-    public function adminShow(ServiceOrder $serviceOrder)
-    {
-        try {
-            $serviceOrder->load([
-                'service',
-                'service.firstImage',
-                'tracking',
-                'tracking.files',
-                'invoice',
-                'owner' => function (MorphTo $morphTo) {
-                    $morphTo->constrain([
-                        User::class => function ($query) {
-                            $query->select('id', 'name', 'email', 'image', 'account_type');
-                        },
-                        Organization::class => function ($query) {
-                            $query->select(
-                                'id',
-                                'email',
-                                'title as name',
-                                'logo as image',
-                                'account_type'
-                            );
-                        },
-                    ]);
-                },
-            ]);
-
-            if ($serviceOrder->user_type === 'user') {
-                $serviceOrder->load('user:id,name,email,image');
-            } else {
-                $serviceOrder->load('organization:id,title as name,email,logo as image');
-            }
-
-            $this->normalizeOrder($serviceOrder);
-
-            return $this->successResponse(
-                new ServiceOrderResource($serviceOrder),
-                200
-            );
-        } catch (Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
-        }
-    }
-
+    /**
+     * Place a service order for the signed-in account.
+     *
+     * The order belongs to the caller whatever owner the body names.
+     */
     public function StoreServiceOrder(StoreServiceOrderRequest $request)
     {
         try {
@@ -150,6 +107,11 @@ class ServiceOrderController extends Controller
         }
     }
 
+    /**
+     * Create the invoice for a service order.
+     *
+     * Admin only.
+     */
     public function createServiceOrderInvoice(CreateServiceOrderInvoiceRequest $request)
     {
         try {
@@ -165,6 +127,11 @@ class ServiceOrderController extends Controller
         }
     }
 
+    /**
+     * List the signed-in account's service orders, newest first.
+     *
+     * 15 per page; answers 404 when there are none.
+     */
     public function userServiceOrders(Request $request)
     {
         try {
@@ -196,6 +163,11 @@ class ServiceOrderController extends Controller
         }
     }
 
+    /**
+     * Change a service order's status.
+     *
+     * Admin only.
+     */
     public function updateStatus(ServiceOrder $serviceOrder, Request $request)
     {
         try {
@@ -216,26 +188,45 @@ class ServiceOrderController extends Controller
         }
     }
 
-    public function showOrder(ServiceOrder $serviceOrder, Request $request)
+    /**
+     * Show one service order with its service, invoice, tracking and owner.
+     *
+     * For the account that placed it, or an admin.
+     */
+    public function show(ServiceOrder $serviceOrder, Request $request): JsonResponse
     {
-        if (! AccountAccess::owns($request->user(), (string) $serviceOrder->user_type, $serviceOrder->user_id)) {
+        if (! AccountAccess::canManage($request->user(), (string) $serviceOrder->user_type, $serviceOrder->user_id)) {
             return $this->errorResponse('You can only view your own orders.', 403);
         }
 
         $serviceOrder->load([
             'service',
+            'service.firstImage',
             'service.galleryImages',
             'invoice',
             'tracking',
             'tracking.files',
+            'owner' => fn (MorphTo $morphTo) => $this->constrainOwner($morphTo),
         ]);
+
+        $serviceOrder->user_type === 'user'
+            ? $serviceOrder->load('user:id,name,email,image')
+            : $serviceOrder->load('organization:id,title as name,email,logo as image');
 
         $this->normalizeOrder($serviceOrder);
 
-        return $this->successResponse(
-            new ServiceOrderResource($serviceOrder),
-            200
-        );
+        return $this->successResponse(new ServiceOrderResource($serviceOrder), 200);
+    }
+
+    /**
+     * Select the same public fields for a user or an organization owner.
+     */
+    private function constrainOwner(MorphTo $morphTo): void
+    {
+        $morphTo->constrain([
+            User::class => fn ($query) => $query->select('id', 'name', 'email', 'image', 'account_type'),
+            Organization::class => fn ($query) => $query->select('id', 'email', 'title as name', 'logo as image', 'account_type'),
+        ]);
     }
 
     private function normalizeOrder(ServiceOrder $order): ServiceOrder

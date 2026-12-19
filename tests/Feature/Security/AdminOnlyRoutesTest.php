@@ -11,6 +11,10 @@ dataset('admin-only routes', [
     'wallet add pending' => ['POST', '/api/wallet/add-pending'],
     'wallet release pending' => ['POST', '/api/wallet/release-pending'],
     'send SMS' => ['POST', '/api/dashboard/sms'],
+    'list service orders' => ['GET', '/api/dashboard/service-orders'],
+    'list service trackings' => ['GET', '/api/dashboard/service-trackings'],
+    'create service category' => ['POST', '/api/dashboard/service-categories'],
+    'list form submissions' => ['GET', '/api/dashboard/form-submissions'],
     'create organization' => ['POST', '/api/add-organization'],
 ]);
 

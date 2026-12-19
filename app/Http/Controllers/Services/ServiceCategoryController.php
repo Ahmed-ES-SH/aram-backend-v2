@@ -56,7 +56,7 @@ class ServiceCategoryController extends Controller
 
             // ✅ SQL replace chain to normalize Arabic columns
             $normalizedSql = TextNormalizer::sqlNormalizeColumn('title_ar');
-            // ✅ Execute manual query without Scout
+            // ✅ Execute manual query
             $results = ServiceCategory::where(function ($q) use ($normalizedQuery, $normalizedSql) {
                 $q->whereRaw("$normalizedSql LIKE ?", ["%$normalizedQuery%"])
                     ->orWhere('title_en', 'LIKE', "%$normalizedQuery%");

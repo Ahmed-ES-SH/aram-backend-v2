@@ -94,7 +94,7 @@ class CategoryController extends Controller
 
             // ✅ SQL replace chain to normalize Arabic columns
             $normalizedSql = TextNormalizer::sqlNormalizeColumn('title_ar');
-            // ✅ Execute manual query without Scout
+            // ✅ Execute manual query
             $results = Category::with('sub_categories')
                 ->withCount(['sub_categories', 'organizations'])
                 ->where(function ($q) use ($normalizedQuery, $normalizedSql) {

@@ -1,0 +1,44 @@
+# Production containers for the API. All three run the image built from ./Dockerfile.
+# Setup, first run, deploys and the Reverb switch: docs/DEPLOYMENT.md.
+
+x-laravel: &laravel
+  image: aram-backend:latest
+  env_file: .env
+  restart: unless-stopped
+  # Uploads and logs stay on the server, so they survive a rebuild and the host's Nginx
+  # can serve the uploaded files from ./public.
+  volumes:
+    - ./storage:/var/www/html/storage
+    - ./public/images:/var/www/html/public/images
+    - ./public/videos:/var/www/html/public/videos
+    - ./public/uploads:/var/www/html/public/uploads
+    - ./public/attachments:/var/www/html/public/attachments
+
+services:
+  app:
+    <<: *laravel
+    # Built once here; queue and reverb run the same image.
+    build: .
+    # Nginx on the host passes PHP requests here (docker/nginx/aram.conf).
+    ports:
+      - "127.0.0.1:9000:9000"
+
+  queue:
+    <<: *laravel
+    # Same user as php-fpm's workers, so both can write the same log files.
+    user: www-data
+    # broadcasts first: chat messages and notifications must not wait behind other jobs.
+    command: php artisan queue:work --queue=broadcasts,default --sleep=1 --tries=3 --max-time=3600
+
+  reverb:
+    <<: *laravel
+    user: www-data
+    command: php artisan reverb:start --host=0.0.0.0 --port=8080
+    # Reachable only from this server; Nginx terminates TLS in front of it.
+    ports:
+      - "127.0.0.1:8080:8080"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/up"]
+      interval: 30s
+      timeout: 5s
+      retries: 3

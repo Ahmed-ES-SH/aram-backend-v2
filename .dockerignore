@@ -1,0 +1,22 @@
+# Kept out of the image: secrets, files rebuilt inside it, and runtime data.
+# Secrets and settings come from the server's .env through docker-compose.yml (env_file).
+
+.git
+.env
+.env.*
+!.env.example
+
+/vendor
+/node_modules
+/public/build
+/public/hot
+/.phpunit.cache
+.phpunit.result.cache
+
+# Runtime data lives on the server and is mounted into the containers.
+/storage/logs/*
+/storage/framework/cache/*
+/storage/framework/sessions/*
+/storage/framework/views/*
+/storage/backups
+/public/storage

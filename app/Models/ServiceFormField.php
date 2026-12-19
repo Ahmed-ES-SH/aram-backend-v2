@@ -211,39 +211,4 @@ class ServiceFormField extends Model
 
         return $rules;
     }
-
-    /**
-     * Check if field is visible based on submission data
-     */
-    public function isVisible(array $submissionData): bool
-    {
-        if (! $this->visibility_logic) {
-            return true;
-        }
-
-        $dependsOn = $this->visibility_logic['depends_on'] ?? null;
-        $condition = $this->visibility_logic['condition'] ?? 'equals';
-        $value = $this->visibility_logic['value'] ?? null;
-
-        if (! $dependsOn) {
-            return true;
-        }
-
-        $fieldValue = $submissionData[$dependsOn] ?? null;
-
-        switch ($condition) {
-            case 'equals':
-                return $fieldValue === $value;
-            case 'not_equals':
-                return $fieldValue !== $value;
-            case 'contains':
-                return is_array($fieldValue) && in_array($value, $fieldValue);
-            case 'not_empty':
-                return ! empty($fieldValue);
-            case 'empty':
-                return empty($fieldValue);
-            default:
-                return true;
-        }
-    }
 }

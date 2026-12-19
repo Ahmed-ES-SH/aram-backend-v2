@@ -2,8 +2,6 @@
 
 namespace App\Models;
 
-// use Illuminate\Contracts\Auth\MustVerifyEmail;
-
 use App\Support\Helpers\TextNormalizer;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -77,26 +75,9 @@ class User extends Authenticatable
         return $this->morphMany(Message::class, 'sender');
     }
 
-    public function conversationsAsFirst()
-    {
-        return $this->morphMany(Conversation::class, 'participantOne');
-    }
-
-    public function conversationsAsSecond()
-    {
-        return $this->morphMany(Conversation::class, 'participantTwo');
-    }
-
     public function notifications()
     {
         return $this->hasMany(Notification::class, 'recipient_id')->where('recipient_type', 'user');
-    }
-
-    // Messages sent by the user
-    public function sentMessages()
-    {
-        return $this->hasMany(Message::class, 'sender_id')
-            ->where('sender_type', 'user');
     }
 
     // Messages received by the user

@@ -40,26 +40,6 @@ class ServiceCategoryController extends Controller
         }
     }
 
-    public function activeCategories(Request $request)
-    {
-        try {
-
-            $state = $request->state;
-
-            $Categories = ServiceCategory::orderBy('created_at', 'desc')
-                ->where('is_active', $state)
-                ->paginate(30);
-
-            if ($Categories->total() === 0) {
-                return $this->noContentResponse();
-            }
-
-            return $this->paginationResponse($Categories, 200);
-        } catch (\Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
-        }
-    }
-
     public function search(Request $request)
     {
         try {
@@ -154,7 +134,6 @@ class ServiceCategoryController extends Controller
      */
     public function show($id)
     {
-
         try {
             $category = ServiceCategory::findOrFail($id);
 

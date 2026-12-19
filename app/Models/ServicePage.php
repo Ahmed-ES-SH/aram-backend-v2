@@ -101,14 +101,6 @@ class ServicePage extends Model
         return $this->hasOne(ServiceForm::class, 'service_page_id');
     }
 
-    /**
-     * Get active form for this service
-     */
-    public function activeForm(): HasOne
-    {
-        return $this->hasOne(ServiceForm::class)->where('is_active', true);
-    }
-
     // ========== SERVICE TRACKING ==========
 
     /**
@@ -117,11 +109,6 @@ class ServicePage extends Model
     public function trackings(): HasMany
     {
         return $this->hasMany(ServiceTracking::class, 'service_id');
-    }
-
-    public function trackingFiles(): HasMany
-    {
-        return $this->hasMany(ServiceTrackingFile::class);
     }
 
     /**
@@ -148,35 +135,6 @@ class ServicePage extends Model
     {
         return $this->hasMany(ServiceTracking::class, 'service_id')
             ->where('status', ServiceTracking::STATUS_COMPLETED);
-    }
-
-    /**
-     * Get the count of active trackings.
-     */
-    public function getActiveTrackingsCountAttribute(): int
-    {
-        return $this->activeTrackings()->count();
-    }
-
-    /**
-     * Get the count of completed trackings.
-     */
-    public function getCompletedTrackingsCountAttribute(): int
-    {
-        return $this->completedTrackings()->count();
-    }
-
-    /**
-     * Get the total trackings count.
-     */
-    public function getTotalTrackingsCountAttribute(): int
-    {
-        return $this->trackings()->count();
-    }
-
-    public function ScopeSort($query)
-    {
-        return $query->orderBy('order');
     }
 
     public function scopeSearchNormalized($query, $term)

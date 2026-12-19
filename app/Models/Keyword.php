@@ -13,10 +13,4 @@ class Keyword extends Model
         return $this->belongsToMany(Card::class, 'card_keywords', 'keyword_id', 'card_id')
             ->withTimestamps();
     }
-
-    public function organizations()
-    {
-        return $this->belongsToMany(Card::class, 'organization_keywords', 'keyword_id', 'organization_id')
-            ->withTimestamps();
-    }
 }

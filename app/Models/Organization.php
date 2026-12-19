@@ -105,22 +105,6 @@ class Organization extends Model
             ->where('receiver_type', 'organization');
     }
 
-    public function sentMessages()
-    {
-        return $this->hasMany(Message::class, 'sender_id')
-            ->where('sender_type', 'organization');
-    }
-
-    public function conversationsAsFirst()
-    {
-        return $this->morphMany(Conversation::class, 'participantOne');
-    }
-
-    public function conversationsAsSecond()
-    {
-        return $this->morphMany(Conversation::class, 'participantTwo');
-    }
-
     public function appointments()
     {
         return $this->hasMany(Appointment::class);

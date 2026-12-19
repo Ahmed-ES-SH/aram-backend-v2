@@ -12,7 +12,9 @@ class QuestionAnswerController extends Controller
     use ApiResponse;
 
     /**
-     * Display a listing of the resource.
+     * List every FAQ, newest first.
+     *
+     * Admin only. 12 per page.
      */
     public function index()
     {
@@ -21,6 +23,13 @@ class QuestionAnswerController extends Controller
         return $this->paginationResponse($Q_As, 200);
     }
 
+    /**
+     * List the visible FAQs, newest first.
+     *
+     * 12 per page.
+     *
+     * @unauthenticated
+     */
     public function approvedQuestions()
     {
         $approvedQuestions = QuestionAnswer::where('is_visible', true)
@@ -31,7 +40,9 @@ class QuestionAnswerController extends Controller
     }
 
     /**
-     * Store a newly created resource in storage.
+     * Add a FAQ.
+     *
+     * Admin only.
      */
     public function store(StoreQuestionAnswerRequest $request)
     {
@@ -42,7 +53,9 @@ class QuestionAnswerController extends Controller
     }
 
     /**
-     * Display the specified resource.
+     * Show one FAQ.
+     *
+     * Admin only.
      */
     public function show($id)
     {
@@ -52,7 +65,9 @@ class QuestionAnswerController extends Controller
     }
 
     /**
-     * Update the specified resource in storage.
+     * Update a FAQ.
+     *
+     * Admin only.
      */
     public function update(StoreQuestionAnswerRequest $request, $id)
     {
@@ -64,7 +79,9 @@ class QuestionAnswerController extends Controller
     }
 
     /**
-     * Remove the specified resource from storage.
+     * Delete a FAQ.
+     *
+     * Admin only.
      */
     public function destroy($id)
     {

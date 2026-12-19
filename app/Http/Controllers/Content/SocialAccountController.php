@@ -11,6 +11,11 @@ class SocialAccountController extends Controller
 {
     use ApiResponse;
 
+    /**
+     * Show the site's social and contact accounts.
+     *
+     * @unauthenticated
+     */
     public function getAccounts()
     {
         $accounts = SocialAccount::findOrFail(1);
@@ -18,11 +23,21 @@ class SocialAccountController extends Controller
         return $this->successResponse($accounts, 200);
     }
 
+    /**
+     * Show the site's WhatsApp number.
+     *
+     * @unauthenticated
+     */
     public function getWhatsappNumber()
     {
         return $this->successResponse(SocialAccount::select('whatsapp_number')->findOrFail(1));
     }
 
+    /**
+     * Update the site's social and contact accounts.
+     *
+     * Admin only.
+     */
     public function update(UpdateSocialAccountsRequest $request)
     {
         $data = $request->validated();

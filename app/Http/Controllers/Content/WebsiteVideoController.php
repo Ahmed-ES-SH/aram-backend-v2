@@ -21,6 +21,13 @@ class WebsiteVideoController extends Controller
         $this->imageservice = $imageService;
     }
 
+    /**
+     * Show one site video by its `video_id`.
+     *
+     * Answers 404 when there is none.
+     *
+     * @unauthenticated
+     */
     public function getVideo(Request $request)
     {
         $request->validate([
@@ -36,6 +43,11 @@ class WebsiteVideoController extends Controller
         return $this->successResponse($video, 200);
     }
 
+    /**
+     * Show the main and demo home page videos.
+     *
+     * @unauthenticated
+     */
     public function getMainPageVideos()
     {
         $Mainvideo = WebsiteVideo::where('video_id', 'main_page')->first();
@@ -49,6 +61,11 @@ class WebsiteVideoController extends Controller
         return $this->successResponse($data, 200);
     }
 
+    /**
+     * Add or update a site video.
+     *
+     * Admin only. Send a file, or a YouTube `video_url` with `video_type=youtube`.
+     */
     public function updateVideo(Request $request)
     {
         $validated = $request->validate([

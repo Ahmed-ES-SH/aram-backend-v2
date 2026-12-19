@@ -12,6 +12,11 @@ class FooterLinkController extends Controller
 {
     use ApiResponse;
 
+    /**
+     * Add a footer link.
+     *
+     * Admin only.
+     */
     public function store(StoreFooterListLinkRequest $request)
     {
         $data = $request->validated();
@@ -20,6 +25,11 @@ class FooterLinkController extends Controller
         return $this->successResponse($link, 201);
     }
 
+    /**
+     * List the footer lists with their links.
+     *
+     * @unauthenticated
+     */
     public function getLinksByList()
     {
         $lists = FooterList::with('links')->get();
@@ -27,6 +37,11 @@ class FooterLinkController extends Controller
         return $this->successResponse($lists, 200);
     }
 
+    /**
+     * Show one footer link.
+     *
+     * Admin only.
+     */
     public function show($linkId)
     {
         $link = FooterLink::findOrFail($linkId);
@@ -34,6 +49,11 @@ class FooterLinkController extends Controller
         return $this->successResponse($link, 200);
     }
 
+    /**
+     * Update a footer link.
+     *
+     * Admin only.
+     */
     public function update(StoreFooterListLinkRequest $request, $linkId)
     {
         $data = $request->validated();
@@ -43,6 +63,11 @@ class FooterLinkController extends Controller
         return $this->successResponse($link, 200);
     }
 
+    /**
+     * Delete a footer link.
+     *
+     * Admin only.
+     */
     public function destroy($linkId)
     {
         $link = FooterLink::findOrFail($linkId);

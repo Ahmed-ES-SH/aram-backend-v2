@@ -21,6 +21,11 @@ class VariableDataController extends Controller
         $this->imageservice = $imageService;
     }
 
+    /**
+     * Update one block of editable site data.
+     *
+     * Admin only. Send `id` and up to `limit` (1 to 30) `column_N` fields; image and video files are saved and their links stored.
+     */
     public function updateVariablesData(Request $request)
     {
         $request->validate([
@@ -95,6 +100,13 @@ class VariableDataController extends Controller
         return $this->successResponse($updateData, 200);
     }
 
+    /**
+     * Show one block of editable site data.
+     *
+     * Send `id`; `limit` caps the columns (default 30).
+     *
+     * @unauthenticated
+     */
     public function getVariablesData(Request $request)
     {
         $request->validate([
@@ -131,6 +143,11 @@ class VariableDataController extends Controller
         return $this->successResponse($result, 200);
     }
 
+    /**
+     * Show the four main home page sections.
+     *
+     * @unauthenticated
+     */
     public function getMainSections()
     {
         $sectionIds = [1, 2, 3, 4];

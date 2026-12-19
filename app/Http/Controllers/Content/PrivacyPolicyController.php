@@ -11,6 +11,11 @@ class PrivacyPolicyController extends Controller
 {
     use ApiResponse;
 
+    /**
+     * List the user privacy policy points.
+     *
+     * @unauthenticated
+     */
     public function index()
     {
         $points = PrivacyPolicy::all();
@@ -19,6 +24,12 @@ class PrivacyPolicyController extends Controller
     }
 
     // إضافة نقطة جديدة
+
+    /**
+     * Add a user privacy policy point.
+     *
+     * Admin only.
+     */
     public function store(Request $request)
     {
         $request->validate([
@@ -37,6 +48,12 @@ class PrivacyPolicyController extends Controller
     }
 
     // تعديل نقطة
+
+    /**
+     * Update a user privacy policy point.
+     *
+     * Admin only. Only the languages sent change.
+     */
     public function update(Request $request, $id)
     {
         $request->validate([
@@ -53,6 +70,12 @@ class PrivacyPolicyController extends Controller
     }
 
     // حذف نقطة
+
+    /**
+     * Delete a user privacy policy point.
+     *
+     * Admin only.
+     */
     public function destroy($id)
     {
         $policy = PrivacyPolicy::findOrFail($id);

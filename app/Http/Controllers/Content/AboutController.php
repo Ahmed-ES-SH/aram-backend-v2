@@ -20,6 +20,11 @@ class AboutController extends Controller
         $this->imageservice = $imageservice;
     }
 
+    /**
+     * Show the company details.
+     *
+     * @unauthenticated
+     */
     public function index()
     {
         $companydetailes = About::findOrFail(1);
@@ -27,6 +32,11 @@ class AboutController extends Controller
         return $this->successResponse($companydetailes, 200);
     }
 
+    /**
+     * Show the cooperation file link.
+     *
+     * @unauthenticated
+     */
     public function getcooperation_pdf()
     {
         $model = About::findOrFail(1);
@@ -34,6 +44,11 @@ class AboutController extends Controller
         return $this->successResponse($model->cooperation_pdf, 200);
     }
 
+    /**
+     * Set the cooperation file link.
+     *
+     * Admin only. Send `cooperation_pdf`.
+     */
     public function uploadcooperation_pdf(Request $request)
     {
         $model = About::findOrFail(1);
@@ -44,7 +59,9 @@ class AboutController extends Controller
     }
 
     /**
-     * Update the specified resource in storage.
+     * Update the company details and their images.
+     *
+     * Admin only. Send multipart with `_method=PUT`; each image field replaces the old file.
      */
     public function update(UpdateAboutContentRequest $request)
     {
@@ -66,6 +83,11 @@ class AboutController extends Controller
         return $this->successResponse($detailes, 200);
     }
 
+    /**
+     * Show the site logo.
+     *
+     * @unauthenticated
+     */
     public function getLogo()
     {
         $logo = About::where('id', 1)->select('id', 'logo')->first();

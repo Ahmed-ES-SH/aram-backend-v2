@@ -21,7 +21,9 @@ class SlideController extends Controller
     }
 
     /**
-     * Display a listing of the resource.
+     * List every slide.
+     *
+     * Admin only.
      */
     public function index()
     {
@@ -43,6 +45,11 @@ class SlideController extends Controller
         return $this->successResponse($slides, 200);
     }
 
+    /**
+     * List the active slides.
+     *
+     * @unauthenticated
+     */
     public function activeSlides()
     {
         $slides = Slide::where('status', 'active')->get();
@@ -64,7 +71,9 @@ class SlideController extends Controller
     }
 
     /**
-     * Store a newly created resource in storage.
+     * Add a slide with its image.
+     *
+     * Admin only.
      */
     public function store(StoreSlideRequest $request)
     {
@@ -79,7 +88,9 @@ class SlideController extends Controller
     }
 
     /**
-     * Display the specified resource.
+     * Show one slide.
+     *
+     * Admin only.
      */
     public function show($id)
     {
@@ -98,7 +109,9 @@ class SlideController extends Controller
     }
 
     /**
-     * Update the specified resource in storage.
+     * Update a slide.
+     *
+     * Admin only. Send multipart with `_method=PUT`; a new `image` replaces the old one.
      */
     public function update(UpdateSlideRequest $request, $id)
     {
@@ -125,7 +138,9 @@ class SlideController extends Controller
     }
 
     /**
-     * Remove the specified resource from storage.
+     * Delete a slide and its image.
+     *
+     * Admin only.
      */
     public function destroy($id)
     {

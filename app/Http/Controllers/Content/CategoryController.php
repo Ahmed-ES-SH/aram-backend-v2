@@ -22,7 +22,11 @@ class CategoryController extends Controller
     }
 
     /**
-     * Display a listing of the resource.
+     * List categories with their sub-category and organization counts, newest first.
+     *
+     * 30 per page; answers 404 when there are none.
+     *
+     * @unauthenticated
      */
     public function index()
     {
@@ -34,6 +38,13 @@ class CategoryController extends Controller
         return $this->paginationResponse($Categories, 200);
     }
 
+    /**
+     * List categories by state.
+     *
+     * Send `state` (1 or 0). 30 per page; answers 404 when there are none.
+     *
+     * @unauthenticated
+     */
     public function activeCategories(Request $request)
     {
         $state = $request->state;
@@ -50,6 +61,11 @@ class CategoryController extends Controller
         return $this->paginationResponse($Categories, 200);
     }
 
+    /**
+     * List every category with its sub-categories.
+     *
+     * @unauthenticated
+     */
     public function activeCategoriesWithSubCategories()
     {
         $Categories = Category::select('id', 'title_ar', 'title_en', 'image', 'icon_name')->withCount(['sub_categories', 'organizations'])
@@ -64,6 +80,11 @@ class CategoryController extends Controller
         return $this->successResponse($Categories, 200);
     }
 
+    /**
+     * Search categories by Arabic or English title.
+     *
+     * Admin only. Send `query`. 30 per page.
+     */
     public function search(Request $request)
     {
         $query = $request->input('query');
@@ -82,6 +103,13 @@ class CategoryController extends Controller
         return $this->paginationResponse($results, 200);
     }
 
+    /**
+     * List categories with their sub-categories, 12 per page.
+     *
+     * Answers 404 when there are none.
+     *
+     * @unauthenticated
+     */
     public function publicCategories()
     {
         $Categories = Category::withCount(['sub_categories', 'organizations'])
@@ -95,14 +123,15 @@ class CategoryController extends Controller
         return $this->paginationResponse($Categories, 200);
     }
 
+    /**
+     * List every category with its counts, newest first.
+     *
+     * Answers 404 when there are none.
+     *
+     * @unauthenticated
+     */
     public function AllPublicCategories(Request $request)
     {
-        $request->validate([
-            'public' => 'nullable|boolean',
-        ]);
-
-        $state = $request->boolean('public') ?? false;
-
         $Categories = Category::withCount(['sub_categories', 'organizations'])->orderBy('created_at', 'desc')->get();
         if ($Categories->isEmpty()) {
             return $this->noContentResponse();
@@ -112,7 +141,9 @@ class CategoryController extends Controller
     }
 
     /**
-     * Store a newly created resource in storage.
+     * Add a category with its image.
+     *
+     * Admin only.
      */
     public function store(StoreCategoryRequest $request)
     {
@@ -127,7 +158,9 @@ class CategoryController extends Controller
     }
 
     /**
-     * Display the specified resource.
+     * Show one category with its organizations.
+     *
+     * Admin only.
      */
     public function show($id)
     {
@@ -137,7 +170,9 @@ class CategoryController extends Controller
     }
 
     /**
-     * Update the specified resource in storage.
+     * Update a category.
+     *
+     * Admin only. A new `image` replaces the old one.
      */
     public function update($id, UpdateCategoryRequest $request)
     {
@@ -153,6 +188,11 @@ class CategoryController extends Controller
         return $this->successResponse($category, 200);
     }
 
+    /**
+     * Turn a category on or off.
+     *
+     * Admin only. Send `is_active`.
+     */
     public function updateState($id, Request $request)
     {
         $category = Category::findOrFail($id);
@@ -173,7 +213,9 @@ class CategoryController extends Controller
     }
 
     /**
-     * Remove the specified resource from storage.
+     * Delete a category and its image.
+     *
+     * Admin only.
      */
     public function destroy($id)
     {

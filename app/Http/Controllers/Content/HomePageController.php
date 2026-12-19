@@ -20,6 +20,11 @@ class HomePageController extends Controller
         $this->imageservice = $imageService;
     }
 
+    /**
+     * Show whether the home page hero section is on.
+     *
+     * @unauthenticated
+     */
     public function activeHeroSection()
     {
         $section = HomePage::findOrFail(1);
@@ -28,6 +33,13 @@ class HomePageController extends Controller
         return $this->successResponse($is_active, 200);
     }
 
+    /**
+     * Show one home page section's columns.
+     *
+     * `limit_number` (1 to 30) caps the columns; `main_page` adds the main and demo videos.
+     *
+     * @unauthenticated
+     */
     public function getSection($id, Request $request)
     {
         $request->validate([
@@ -83,6 +95,11 @@ class HomePageController extends Controller
         return $this->successResponse($data, 200);
     }
 
+    /**
+     * Update a home page section, creating it if it does not exist.
+     *
+     * Admin only. `limit_number` in the query sets how many `column_N` fields are required.
+     */
     public function updateSection(Request $request, $id)
     {
         // تحقق أساسي من الصورة

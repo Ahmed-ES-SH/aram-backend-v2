@@ -6,12 +6,20 @@ use App\Http\Controllers\Controller;
 use App\Models\Keyword;
 use App\Support\Helpers\TextNormalizer;
 use App\Support\Http\ApiResponse;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class KeywordController extends Controller
 {
     use ApiResponse;
 
+    /**
+     * List keywords, filtered by `query` when given.
+     *
+     * Arabic letter variants match each other.
+     *
+     * @unauthenticated
+     */
     public function index(Request $request)
     {
         $query = $request->get('query');
@@ -36,7 +44,9 @@ class KeywordController extends Controller
     }
 
     /**
-     * Store a newly created resource in storage.
+     * Add a keyword.
+     *
+     * Admin only. Titles are unique.
      */
     public function store(Request $request)
     {
@@ -50,16 +60,26 @@ class KeywordController extends Controller
     }
 
     /**
-     * Remove the specified resource from storage.
+     * Delete a keyword.
+     *
+     * Admin only.
      */
-    public function destroy(Request $request)
+    public function destroy(Keyword $keyword): JsonResponse
     {
-        $request->validate([
-            'keyword_id' => 'required|exists:keywords,id',
-        ]);
-
-        Keyword::findOrFail($request->keyword_id)->delete();
+        $keyword->delete();
 
         return $this->successResponse(null, 200, 'The keyword deleted successfully');
+    }
+
+    /**
+     * Delete a keyword named in the body (old URL).
+     *
+     * @deprecated Use DELETE /api/dashboard/keywords/{keyword}.
+     */
+    public function destroyLegacy(Request $request): JsonResponse
+    {
+        $request->validate(['keyword_id' => 'required|exists:keywords,id']);
+
+        return $this->destroy(Keyword::findOrFail($request->input('keyword_id')));
     }
 }

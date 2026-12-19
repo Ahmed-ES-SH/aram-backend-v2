@@ -11,6 +11,11 @@ class MemberController extends Controller
 {
     use ApiResponse;
 
+    /**
+     * List newsletter members, filtered by email with `query`.
+     *
+     * Admin only. 20 per page; answers 404 when there are none.
+     */
     public function index(Request $request)
     {
         $request->validate([
@@ -33,6 +38,11 @@ class MemberController extends Controller
         return $this->paginationResponse($members, 200);
     }
 
+    /**
+     * List every newsletter member's email.
+     *
+     * Admin only.
+     */
     public function getMembersEmails()
     {
         $membersEmails = Member::pluck('email')->toArray();
@@ -41,7 +51,11 @@ class MemberController extends Controller
     }
 
     /**
-     * اشتراك في النشرة البريدية
+     * Subscribe an email to the newsletter.
+     *
+     * Answers 422 when the email is already subscribed.
+     *
+     * @unauthenticated
      */
     public function subscribe(Request $request)
     {
@@ -54,6 +68,11 @@ class MemberController extends Controller
         return response()->json(['message' => 'Subscription successful!'], 201);
     }
 
+    /**
+     * Remove a newsletter member.
+     *
+     * Admin only.
+     */
     public function unsubscribe($id)
     {
         $member = Member::findOrFail($id);

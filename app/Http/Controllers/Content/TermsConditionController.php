@@ -11,6 +11,11 @@ class TermsConditionController extends Controller
 {
     use ApiResponse;
 
+    /**
+     * List the user terms points.
+     *
+     * @unauthenticated
+     */
     public function index()
     {
         $points = TermsCondition::all();
@@ -19,6 +24,12 @@ class TermsConditionController extends Controller
     }
 
     // إضافة نقطة جديدة
+
+    /**
+     * Add a user terms point.
+     *
+     * Admin only.
+     */
     public function store(Request $request)
     {
         $request->validate([
@@ -37,6 +48,12 @@ class TermsConditionController extends Controller
     }
 
     // تعديل نقطة
+
+    /**
+     * Update a user terms point.
+     *
+     * Admin only. Only the languages sent change.
+     */
     public function update(Request $request, $id)
     {
         $request->validate([
@@ -53,6 +70,12 @@ class TermsConditionController extends Controller
     }
 
     // حذف نقطة
+
+    /**
+     * Delete a user terms point.
+     *
+     * Admin only.
+     */
     public function destroy($id)
     {
         $policy = TermsCondition::findOrFail($id);

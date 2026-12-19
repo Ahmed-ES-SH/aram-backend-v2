@@ -22,7 +22,11 @@ class SubCategoryController extends Controller
     }
 
     /**
-     * Display a listing of the resource.
+     * List sub-categories with their parent, newest first.
+     *
+     * 30 per page; answers 404 when there are none.
+     *
+     * @unauthenticated
      */
     public function index()
     {
@@ -34,6 +38,13 @@ class SubCategoryController extends Controller
         return $this->paginationResponse($Categories, 200);
     }
 
+    /**
+     * List one category's sub-categories.
+     *
+     * Send `parent_id`, and `query` to filter by title. 12 per page; answers 404 when there are none.
+     *
+     * @unauthenticated
+     */
     public function getSubCategoriesByParent(Request $request)
     {
         $request->validate([
@@ -56,6 +67,11 @@ class SubCategoryController extends Controller
         return $this->paginationResponse($categories, 200);
     }
 
+    /**
+     * Search sub-categories by Arabic or English title.
+     *
+     * Admin only. Send `query`. 30 per page.
+     */
     public function search(Request $request)
     {
         $query = $request->input('query');
@@ -69,6 +85,11 @@ class SubCategoryController extends Controller
         return $this->paginationResponse($results, 200);
     }
 
+    /**
+     * List sub-categories by state.
+     *
+     * Admin only. Send `state` (1 or 0). 30 per page; answers 404 when there are none.
+     */
     public function activeSubCategories(Request $request)
     {
         $state = $request->state;
@@ -81,6 +102,13 @@ class SubCategoryController extends Controller
         return $this->paginationResponse($Categories, 200);
     }
 
+    /**
+     * List active sub-categories, 15 per page.
+     *
+     * Answers 404 when there are none.
+     *
+     * @unauthenticated
+     */
     public function publicSubCategories()
     {
         $Categories = SubCategory::orderBy('created_at', 'desc')->where('is_active', true)->paginate(15);
@@ -91,6 +119,13 @@ class SubCategoryController extends Controller
         return $this->paginationResponse($Categories, 200);
     }
 
+    /**
+     * List every sub-category, newest first.
+     *
+     * Answers 404 when there are none.
+     *
+     * @unauthenticated
+     */
     public function AllSubCategories()
     {
         $Categories = SubCategory::orderBy('created_at', 'desc')->get();
@@ -102,7 +137,9 @@ class SubCategoryController extends Controller
     }
 
     /**
-     * Store a newly created resource in storage.
+     * Add a sub-category.
+     *
+     * Admin only.
      */
     public function store(StoreSubCategoryRequest $request)
     {
@@ -117,7 +154,9 @@ class SubCategoryController extends Controller
     }
 
     /**
-     * Display the specified resource.
+     * Show one sub-category.
+     *
+     * Admin only.
      */
     public function show($id)
     {
@@ -127,7 +166,9 @@ class SubCategoryController extends Controller
     }
 
     /**
-     * Update the specified resource in storage.
+     * Update a sub-category.
+     *
+     * Admin only.
      */
     public function update($id, UpdateSubCategoryRequest $request)
     {
@@ -141,6 +182,11 @@ class SubCategoryController extends Controller
         return $this->successResponse($category->fresh(), 200);
     }
 
+    /**
+     * Turn a sub-category on or off.
+     *
+     * Admin only. Send `is_active`.
+     */
     public function updateState($id, Request $request)
     {
         $category = SubCategory::findOrFail($id);
@@ -158,7 +204,9 @@ class SubCategoryController extends Controller
     }
 
     /**
-     * Remove the specified resource from storage.
+     * Delete a sub-category and its image.
+     *
+     * Admin only.
      */
     public function destroy($id)
     {

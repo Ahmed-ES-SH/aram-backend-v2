@@ -15,6 +15,8 @@ dataset('admin-only routes', [
     'approve withdraw request' => ['POST', '/api/dashboard/withdraw-requests/1/approve'],
     'create currency' => ['POST', '/api/dashboard/currencies'],
     'send SMS' => ['POST', '/api/dashboard/sms'],
+    'dashboard numbers' => ['GET', '/api/dashboard/stats'],
+    'dashboard charts' => ['GET', '/api/dashboard/charts'],
     'add category' => ['POST', '/api/dashboard/categories'],
     'list FAQs' => ['GET', '/api/dashboard/faqs'],
     'list newsletter members' => ['GET', '/api/dashboard/members'],

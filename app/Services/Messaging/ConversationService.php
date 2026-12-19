@@ -199,14 +199,10 @@ class ConversationService
                 'type' => $other->account_type ?? ($otherType === User::class ? 'user' : 'organization'),
             ];
 
+            // Both queries above select name and image, organizations through column aliases.
             if ($other) {
-                if ($otherType === User::class) {
-                    $participantData['name'] = $other->name;
-                    $participantData['image'] = $other->image;
-                } else {
-                    $participantData['name'] = $other->title;
-                    $participantData['image'] = $other->logo;
-                }
+                $participantData['name'] = $other->name;
+                $participantData['image'] = $other->image;
             }
 
             $otherShortType = ($otherType == Organization::class) ? 'organization' : 'user';

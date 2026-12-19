@@ -89,3 +89,16 @@ it('sends SMS with the gateway settings from config', function () {
     Illuminate\Support\Facades\Http::assertSent(fn ($request) => $request->url() === 'https://sms.example.test/send'
         && $request['UserId'] === 'aram');
 });
+
+it('shows an organization participant with its name and logo in the conversation list', function () {
+    $user = User::factory()->create();
+    $organization = App\Models\Organization::factory()->create();
+    Conversation::create([
+        'participant_one_type' => User::class, 'participant_one_id' => $user->id,
+        'participant_two_type' => App\Models\Organization::class, 'participant_two_id' => $organization->id,
+    ]);
+
+    actingAsAccount($user)->getJson('/api/conversations')->assertOk()
+        ->assertJsonPath('data.0.participant.name', $organization->title)
+        ->assertJsonPath('data.0.participant.image', $organization->logo);
+});

@@ -69,6 +69,26 @@ class SubCategoryController extends Controller
         return $this->paginationResponse($categories, 200);
     }
 
+    public function search(Request $request)
+    {
+        $query = $request->input('query');
+
+        if (! $query) {
+            return $this->errorResponse(['message' => 'يرجى إدخال كلمة البحث.'], 422);
+        }
+
+        $normalizedQuery = TextNormalizer::normalizeArabic($query);
+        $normalizedSql = TextNormalizer::sqlNormalizeColumn('title_ar');
+
+        $results = SubCategory::with('parent')
+            ->where(function ($q) use ($normalizedQuery, $normalizedSql) {
+                $q->whereRaw("$normalizedSql LIKE ?", ["%$normalizedQuery%"])
+                    ->orWhere('title_en', 'LIKE', "%$normalizedQuery%");
+            })->paginate(30);
+
+        return $this->paginationResponse($results, 200);
+    }
+
     public function activeSubCategories(Request $request)
     {
         $state = $request->state;

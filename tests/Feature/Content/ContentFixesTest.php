@@ -1,7 +1,9 @@
 <?php
 
+use App\Models\Category;
 use App\Models\Keyword;
 use App\Models\PrivacyPolicy;
+use App\Models\SubCategory;
 use App\Models\TermsCondition;
 use App\Models\User;
 
@@ -43,3 +45,10 @@ it('keeps the other language when a privacy or terms point is updated', function
     'privacy point' => [PrivacyPolicy::class, 'update-user-point'],
     'terms point' => [TermsCondition::class, 'update-user-term'],
 ]);
+
+it('searches sub-categories by title', function () {
+    $parent = Category::forceCreate(['title_en' => 'Health', 'title_ar' => 'صحة', 'image' => 'x.png', 'bg_color' => '#fff', 'icon_name' => 'i']);
+    SubCategory::forceCreate(['title_en' => 'Dentists', 'title_ar' => 'أطباء أسنان', 'image' => 'x.png', 'bg_color' => '#fff', 'icon_name' => 'i', 'parent_id' => $parent->id]);
+
+    contentAdmin()->postJson('/api/sub-categories/search', ['query' => 'Dent'])->assertOk()->assertJsonCount(1, 'data');
+});

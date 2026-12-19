@@ -1,6 +1,8 @@
 <?php
 
 use App\Models\Keyword;
+use App\Models\PrivacyPolicy;
+use App\Models\TermsCondition;
 use App\Models\User;
 
 /*
@@ -30,3 +32,14 @@ it('answers 422, not 500, for a keyword that already exists', function () {
 
     contentAdmin()->postJson('/api/add-keyword', ['title' => 'design'])->assertStatus(422);
 });
+
+it('keeps the other language when a privacy or terms point is updated', function (string $model, string $uri) {
+    $point = $model::create(['content_en' => 'English', 'content_ar' => 'عربي']);
+
+    contentAdmin()->postJson("/api/{$uri}/{$point->id}", ['content_en' => 'New English'])->assertOk();
+
+    expect($point->fresh()->content_ar)->toBe('عربي')->and($point->fresh()->content_en)->toBe('New English');
+})->with([
+    'privacy point' => [PrivacyPolicy::class, 'update-user-point'],
+    'terms point' => [TermsCondition::class, 'update-user-term'],
+]);

@@ -45,10 +45,7 @@ class PrivacyPolicyController extends Controller
         ]);
 
         $policy = PrivacyPolicy::findOrFail($id);
-        $policy->update([
-            'content_en' => $request->content_en,
-            'content_ar' => $request->content_ar,
-        ]);
+        $policy->update($request->only(['content_en', 'content_ar']));
 
         $policy->save();
 

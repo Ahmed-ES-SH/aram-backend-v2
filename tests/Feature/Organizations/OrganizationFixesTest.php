@@ -31,3 +31,8 @@ it('answers 200 when an organization checks its correct password', function () {
     actingAsAccount($organization)->postJson("/api/ckeck-organization-password/{$organization->id}", ['password' => 'password'])
         ->assertOk();
 });
+
+it('answers an empty organizations table with an empty list', function () {
+    actingAsAccount(User::factory()->create(['role' => 'admin']))->getJson('/api/dashboard/organizations-table')
+        ->assertOk()->assertJsonPath('data', []);
+});

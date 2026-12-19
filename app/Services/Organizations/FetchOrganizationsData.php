@@ -27,7 +27,7 @@ class FetchOrganizationsData
                 ->paginate(25);
 
             if ($orgs->isEmpty()) {
-                return $this->successResponse([], 'No organizations found.', 200);
+                return $this->successResponse([], 200, 'No organizations found.');
             }
 
             return $this->paginationResponse($orgs, 200);

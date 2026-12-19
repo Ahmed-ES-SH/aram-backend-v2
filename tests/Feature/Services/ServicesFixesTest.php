@@ -2,6 +2,7 @@
 
 use App\Models\ServiceCategory;
 use App\Models\ServicePageContactMessage;
+use App\Models\ServiceTracking;
 use App\Models\User;
 
 /*
@@ -47,4 +48,14 @@ it('ignores an unknown sort column on the admin tracking list instead of answeri
     orderWithTracking(User::factory()->create());
 
     servicesAdmin()->getJson('/api/service-trackings?sort_by=password')->assertOk();
+});
+
+it('applies the date filter to the per-service tracking counts', function () {
+    orderWithTracking(User::factory()->create());
+    ServiceTracking::query()->update(['created_at' => now()->subYear()]);
+
+    servicesAdmin()->getJson('/api/service-tracking-statistics?from_date='.now()->toDateString())
+        ->assertOk()
+        ->assertJsonPath('data.total', 0)
+        ->assertJsonCount(0, 'data.by_service');
 });

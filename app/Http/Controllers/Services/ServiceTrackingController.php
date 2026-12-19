@@ -302,7 +302,7 @@ class ServiceTrackingController extends Controller
         $stats['by_phase'] = $byPhase;
 
         // Get counts by service
-        $byService = ServiceTracking::selectRaw('service_id, count(*) as count')
+        $byService = (clone $query)->selectRaw('service_id, count(*) as count')
             ->groupBy('service_id')
             ->with('service:id,slug')
             ->get();

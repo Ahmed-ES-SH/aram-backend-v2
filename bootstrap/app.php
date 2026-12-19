@@ -6,6 +6,7 @@ use App\Http\Middleware\DeprecatedRoute;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Request;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -25,8 +26,10 @@ return Application::configure(basePath: dirname(__DIR__))
             \App\Http\Middleware\SetLocale::class,
         ]);
 
+        // There is no login page, so a guest is never redirected; the exception handler answers 401.
+        $middleware->redirectGuestsTo(fn (Request $request) => null);
+
         $middleware->alias([
-            'verified' => \App\Http\Middleware\EnsureEmailIsVerified::class,
             'checkAdmin' => CheckAdmin::class,
             'check.api.key' => CheckApiKey::class,
             DeprecatedRoute::ALIAS => DeprecatedRoute::class,
@@ -40,5 +43,6 @@ return Application::configure(basePath: dirname(__DIR__))
         );
     })
     ->withExceptions(function (Exceptions $exceptions) {
-        //
+        // The API has no login page to redirect to, so its errors are always JSON (a guest gets 401).
+        $exceptions->shouldRenderJsonWhen(fn (Request $request) => $request->is('api/*') || $request->expectsJson());
     })->create();

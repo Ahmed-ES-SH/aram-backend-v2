@@ -7,7 +7,7 @@ Read this file at the start of every session. It holds what an agent needs to wo
 - A REST API backend built with Laravel 12 (`laravel/framework` ^12, PHP ^8.2, developed on PHP 8.3). There is no frontend in this repo. The frontend is a separate app at `FRONTEND_URL`.
 - Database: MySQL. The schema uses fulltext indexes, so SQLite does not work, not even for tests.
 - Auth: Laravel Sanctum API tokens, plus Google sign-in through Socialite.
-- Search: Laravel Scout. The driver comes from `SCOUT_DRIVER` (the config default is `algolia`; the Meilisearch client is installed).
+- Search: SQL queries (`LIKE` and fulltext indexes, with `TextNormalizer` for Arabic letter variants). There is no search engine package.
 - Realtime: Laravel broadcasting. The chat and notification events in `app/Events/Messaging` are queued on the `broadcasts` queue and sent after the database transaction commits, to Laravel Reverb, our own WebSocket server (`BROADCAST_CONNECTION=reverb`; history in [docs/REVERB_PLAN.md](docs/REVERB_PLAN.md)). Who may join each private channel is in `routes/channels.php`; clients sign subscriptions at `POST /api/broadcasting/auth` with their Sanctum token.
 - Production: Docker on a VPS. `docker-compose.yml` runs the `app` (php-fpm), `queue` and `reverb` containers from the one `Dockerfile`; Nginx on the host sits in front. See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 - Backups: `spatie/laravel-backup`, written to the `google` disk.
@@ -56,7 +56,7 @@ php artisan storage:link
 
 `composer run dev` starts `php artisan serve`, a queue listener (`broadcasts` first, then `default`), the Reverb server and Vite together. The queue default is `database` (`QUEUE_CONNECTION`). Fill the `REVERB_APP_*` keys in `.env` first (any random strings work locally). Every queue worker, here and on the server, must list the `broadcasts` queue, or chat messages and notifications never go out live.
 
-`.env.example` does not list every key the code reads yet. Keys read in code but missing from it include `BACK_END_URL`, `FRONTEND_URL`, `MEILISEARCH_*`, `GOOGLE_*`, `SMS_API_KEY` and `BACKUP_ARCHIVE_PASSWORD`. Ask the owner for values. Never invent them.
+`.env.example` does not list every key the code reads yet. Keys read in code but missing from it include `BACK_END_URL`, `FRONTEND_URL`, `GOOGLE_*`, `SMS_API_KEY` and `BACKUP_ARCHIVE_PASSWORD`. Ask the owner for values. Never invent them.
 
 ## Tests and checks
 
@@ -79,8 +79,8 @@ The approved plan has 5 phases, one PR each:
 1. **Repo cleanup:** done (PR #1). Dumps, backups and media untracked; translations in `lang/`; seed data in `database/data/`; coding rules added.
 2. **Database:** done (PR #3). Migration names sort correctly (production runs `php artisan migrations:rename-legacy` once before `migrate`); service pages are built from `database/data/service_pages/*.php`; seeders are split into `database/seeders/Core` (reference data and site content) and `database/seeders/Demo` (fake users and activity).
 3. **Services and support:** done (PR #4). Services live in `app/Services/{Billing,Marketing,Media,Messaging,Organizations,Services}`; the `ApiResponse` trait is in `app/Support/Http` and `TextNormalizer` in `app/Support/Helpers`. `Media` holds `ImageService`, which every domain uses for uploads. Put new services in the matching domain folder.
-4. **HTTP layer:** done (PR #5). Controllers, Requests and Resources live in `app/Http/{Controllers,Requests,Resources}/{Domain}`; the base `Controller`, `BaseFormRequest` and the Breeze controllers in `Controllers/Auth` stay where they were. Routes are in `routes/api/{domain}.php`.
-5. **Naming and duplicates:** done in the Phase 5 PR. Misspelled class and method names fixed, unused controllers and classes removed, SMS sending goes through `SMSService`, and the whole codebase is formatted with Pint (that commit is in `.git-blame-ignore-revs`). The Breeze controllers are still there; see Known issues.
+4. **HTTP layer:** done (PR #5). Controllers, Requests and Resources live in `app/Http/{Controllers,Requests,Resources}/{Domain}`; the base `Controller` and `BaseFormRequest` stay where they were. Routes are in `routes/api/{domain}.php`.
+5. **Naming and duplicates:** done in the Phase 5 PR. Misspelled class and method names fixed, unused controllers and classes removed, SMS sending goes through `SMSService`, and the whole codebase is formatted with Pint (that commit is in `.git-blame-ignore-revs`).
 
 Two security passes followed (PRs #8 and #9): protected routes take the acting account from the login token, admin-only routes sit behind `checkAdmin`, and sign-in and code routes are rate limited. For chats, `Conversation::hasParticipant()` checks that an account is in a conversation; it accepts both the class name and the short alias as the stored participant type.
 
@@ -96,6 +96,5 @@ Check each against the code before relying on it. Remove an item here in the PR 
 
 - TLS: `AppServiceProvider` sets `verify => false` for the Google Drive client.
 - `env()` is called outside `config/` in 16 files under `app/` and `database/seeders/`.
-- Duplicates: the Breeze auth controllers and `routes/auth.php` (loaded from `routes/web.php`, so `/login`, `/register` and the others have no `/api` prefix) exist beside the custom `AuthController`. Removing them removes live endpoints and the tests in `tests/Feature/Auth`, so ask the owner first.
 - Seeders that need an image pick a random file from a `public/images/*` folder through `Database\Seeders\Concerns\PicksSeedImage`. On a fresh clone those folders are empty, so seeded URLs point to `missing.png`. Copy `public/images` from the server for real images.
 - `Demo/UsersSeeder` creates users, some with admin roles, all with the password `asd`. `DatabaseSeeder` skips Demo in production; keep it that way.

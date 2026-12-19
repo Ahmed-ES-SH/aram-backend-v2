@@ -34,10 +34,10 @@ it('keeps the comment like count in step with the likes', function () {
     $comment = makeArticleComment();
     $reader = User::factory()->create();
 
-    actingAsAccount($reader)->postJson("/api/like-comment/{$comment->id}")->assertOk();
+    actingAsAccount($reader)->postJson("/api/comments/{$comment->id}/like")->assertOk();
     expect($comment->refresh()->likes_count)->toBe(1);
 
-    actingAsAccount($reader)->postJson("/api/unlike-comment/{$comment->id}")->assertOk();
+    actingAsAccount($reader)->deleteJson("/api/comments/{$comment->id}/like")->assertOk();
     expect($comment->refresh()->likes_count)->toBe(0);
 });
 

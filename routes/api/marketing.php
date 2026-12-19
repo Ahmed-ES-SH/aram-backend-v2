@@ -79,7 +79,6 @@ Route::post('/promotion-visit', [PromotionActivityController::class, 'store'])->
 Route::middleware('auth:sanctum')->group(function () use ($deprecated) {
     Route::get('/get-promoter/{accountId}', [PromoterController::class, 'show'])->middleware($deprecated('promoters/{accountId}'));
     Route::post('/check-promoter-code', [PromoterController::class, 'checkCode'])->middleware($deprecated('promoters/check-code'));
-    Route::post('/promoter/track-visit', PromoterTrackingController::class)->middleware($deprecated('promoters/track-visit'));
     Route::get('/promoter-activities', [PromotionActivityController::class, 'mine'])->middleware($deprecated('promoters/me/activities'));
 
     Route::controller(CouponController::class)->group(function () use ($deprecated) {

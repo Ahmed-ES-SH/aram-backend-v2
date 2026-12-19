@@ -111,10 +111,6 @@ it('keeps the old category URLs working as deprecated aliases', function () {
         ->assertHeader('Deprecation', 'true')
         ->assertJsonPath('data.0.id', $category->id);
 
-    $this->getJson('/api/all-card-public-categories')
-        ->assertOk()
-        ->assertHeader('Link', '</api/card-categories/all>; rel="successor-version"');
-
     $this->actingAs(cardCategoriesAdmin(), 'sanctum')
         ->postJson("/api/update-card-category/{$category->id}", ['title_en' => 'Wellness'])
         ->assertOk()

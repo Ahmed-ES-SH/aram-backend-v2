@@ -32,12 +32,12 @@ it('keeps the total reaction count in step with the reactions', function () {
     expect(ArticleInteractions::sole()->only('likes', 'totalReactions'))->toBe(['likes' => 1, 'totalReactions' => 1]);
 
     // Changing the reaction moves the count between types; the total stays the same.
-    actingAsAccount($user)->postJson('/api/update-article-interaction', $body + ['interaction_type' => 'love'])
+    actingAsAccount($user)->putJson("/api/articles/{$article->id}/reaction", ['interaction_type' => 'love'])
         ->assertOk();
     expect(ArticleInteractions::sole()->only('likes', 'loves', 'totalReactions'))
         ->toBe(['likes' => 0, 'loves' => 1, 'totalReactions' => 1]);
 
-    actingAsAccount($user)->deleteJson('/api/cancel-article-interaction', $body)->assertOk();
+    actingAsAccount($user)->deleteJson("/api/articles/{$article->id}/reaction")->assertOk();
     expect(ArticleInteractions::sole()->only('loves', 'totalReactions'))->toBe(['loves' => 0, 'totalReactions' => 0]);
 });
 

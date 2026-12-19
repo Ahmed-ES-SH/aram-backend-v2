@@ -117,12 +117,9 @@ Route::controller(OrganizationController::class)->group(function () use ($deprec
     Route::get('/public-organizations-with-selected-data', 'publicOptions')->middleware($deprecated('organizations/options'));
     Route::get('/get-public-organizations-ids', 'publicIds')->middleware($deprecated('organizations/ids'));
     Route::get('/active-organizations', 'active')->middleware($deprecated('organizations/active'));
-    Route::get('/organizations-count', 'count')->middleware($deprecated('organizations/count'));
     Route::get('/organization-time-work/{organization}', 'workingHours')->whereNumber('organization')->middleware($deprecated('organizations/{organization}/working-hours'));
     Route::post('/register-org', 'signUp')->middleware($deprecated('organizations/sign-up'));
     Route::post('/validate-org-email', 'checkEmail')->middleware($deprecated('organizations/email-check'));
-    Route::get('/organizations-locations', 'locations')->middleware($deprecated('organizations/locations'));
-    Route::get('/all-org-without-times', 'withoutWorkingHours')->middleware($deprecated('organizations/without-working-hours'));
 });
 
 Route::get('/organizations-points', [OrganizationPrivacyPolicyController::class, 'index'])->middleware($deprecated('organization-policies'));
@@ -147,12 +144,10 @@ Route::middleware('auth:sanctum')->group(function () use ($deprecated) {
 
     Route::controller(OrganizationController::class)->group(function () use ($deprecated) {
         Route::post('/update-organization/{organization}', 'update')->whereNumber('organization')->middleware($deprecated('organizations/{organization}'));
-        Route::post('/ckeck-organization-password/{organization}', 'checkPassword')->whereNumber('organization')->middleware($deprecated('organizations/{organization}/password-check'));
         Route::delete('/delete-organization/{organization}', 'destroy')->whereNumber('organization')->middleware($deprecated('organizations/{organization}'));
     });
 
     Route::post('/add-review', [OrganizationReviewController::class, 'store'])->middleware($deprecated('organization-reviews'));
-    Route::delete('/delete-review/{review}', [OrganizationReviewController::class, 'destroy'])->whereNumber('review')->middleware($deprecated('organization-reviews/{review}'));
 
     Route::get('/account-offers', [OfferController::class, 'allForOrganizationLegacy'])->middleware($deprecated('organizations/{organization}/offers/all'));
     Route::post('/add-offer', [OfferController::class, 'store'])->middleware($deprecated('offers'));
@@ -164,14 +159,18 @@ Route::middleware(['auth:sanctum', 'checkAdmin'])->group(function () use ($depre
         Route::post('/add-organization', 'store')->middleware($deprecated('dashboard/organizations'));
         Route::get('/dashboard/organizations-table', 'table')->middleware($deprecated('dashboard/organizations/table'));
         Route::get('/organizations-for-selection-table', 'table')->middleware($deprecated('dashboard/organizations/table'));
-        Route::get('/dashboard/organizations-ids', 'ids')->middleware($deprecated('dashboard/organizations/ids'));
-        Route::get('/dashboard/organizations-with-selected-data', 'options')->middleware($deprecated('dashboard/organizations/options'));
     });
 
     Route::controller(OfferController::class)->group(function () use ($deprecated) {
         Route::post('/dashboard/update-offer/{offer}', 'update')->whereNumber('offer')->middleware($deprecated('dashboard/offers/{offer}'));
-        Route::post('/dashboard/update-status-offer/{offer}', 'updateStatus')->whereNumber('offer')->middleware($deprecated('dashboard/offers/{offer}/status'));
         Route::delete('/dashboard/delete-offer/{offer}', 'destroy')->whereNumber('offer')->middleware($deprecated('dashboard/offers/{offer}'));
+    });
+
+    // These three once wrote to the user terms table; they now manage the organization terms.
+    Route::controller(OrganizationTermsConditionController::class)->group(function () use ($deprecated) {
+        Route::post('/add-oranization-term', 'store')->middleware($deprecated('dashboard/organization-terms'));
+        Route::post('/update-oranization-term/{term}', 'update')->whereNumber('term')->middleware($deprecated('dashboard/organization-terms/{term}'));
+        Route::delete('/oranization-term/{term}', 'destroy')->whereNumber('term')->middleware($deprecated('dashboard/organization-terms/{term}'));
     });
 
     Route::controller(OrganizationPrivacyPolicyController::class)->group(function () use ($deprecated) {

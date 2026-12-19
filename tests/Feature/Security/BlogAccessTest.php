@@ -56,8 +56,8 @@ it('refuses comment likes from organization accounts', function () {
     $article = guardedArticle('published');
     $comment = ArticleComment::create(['content' => 'Nice', 'article_id' => $article->id, 'user_id' => User::factory()->create()->id]);
 
-    actingAsAccount(Organization::factory()->create())->postJson("/api/like-comment/{$comment->id}")->assertForbidden();
-    actingAsAccount(Organization::factory()->create())->postJson("/api/unlike-comment/{$comment->id}")->assertForbidden();
+    actingAsAccount(Organization::factory()->create())->postJson("/api/comments/{$comment->id}/like")->assertForbidden();
+    actingAsAccount(Organization::factory()->create())->deleteJson("/api/comments/{$comment->id}/like")->assertForbidden();
 
     expect($comment->likes()->count())->toBe(0);
 });

@@ -10,7 +10,7 @@ dataset('admin-only routes', [
     'wallet deposit' => ['POST', '/api/wallet/deposit'],
     'wallet add pending' => ['POST', '/api/wallet/add-pending'],
     'wallet release pending' => ['POST', '/api/wallet/release-pending'],
-    'send SMS' => ['POST', '/api/send-sms'],
+    'send SMS' => ['POST', '/api/dashboard/sms'],
     'create organization' => ['POST', '/api/add-organization'],
 ]);
 

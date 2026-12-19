@@ -1,6 +1,6 @@
 # Realtime migration plan: Pusher to Laravel Reverb
 
-Status: approved by the owner on 2026-12-18. Step 1 (backend) is in review. Steps 2 to 5 have not started.
+Status: approved by the owner on 2026-12-18. Step 1 was merged on 2026-12-19 (PR #23). Step 2 is in review. Steps 3 to 5 have not started.
 
 This plan moves the live chat and notification events of aram-backend-v2 from the Pusher PHP SDK to Laravel broadcasting served by Laravel Reverb, and removes Pusher from the application logic. It follows the rules in [CODING_RULES.md](CODING_RULES.md) and the guard review in `AGENTS.md`. It was written against `main` at `2809bca` (PR #21 merged).
 
@@ -237,6 +237,8 @@ Route::post('/pusher/auth', [BroadcastController::class, 'authenticate'])
 
 ## 6. Running Reverb in production
 
+The owner deploys with Docker on a VPS. That setup (three containers from one image, host Nginx, the server `.env`, deploy commands) is in [DEPLOYMENT.md](DEPLOYMENT.md); the general notes below still apply.
+
 Reverb is a long-running PHP process (`php artisan reverb:start`). It cannot run on hosting that only runs PHP per request (most shared hosting). The setup depends on [open question 1](#11-open-questions-for-the-owner). For a VPS or a Docker host:
 
 | Process | Command | Notes |
@@ -247,7 +249,7 @@ Reverb is a long-running PHP process (`php artisan reverb:start`). It cannot run
 
 - **TLS:** Nginx (or the platform's proxy) terminates TLS and forwards WebSocket upgrades to port 8080, on a subdomain such as `ws.example.com` or on the API domain under `/app` and `/apps`. Clients then use `wss://` on 443.
 - **Health:** Reverb answers `GET /up`; point the uptime check or container health check at it.
-- **Deploys:** `php artisan reverb:restart` and `php artisan queue:restart` after each deploy, so both pick up new code.
+- **Deploys:** `php artisan reverb:restart` and `php artisan queue:restart` after each deploy, so both pick up new code. With Docker, recreating the containers does the same (see [DEPLOYMENT.md](DEPLOYMENT.md)).
 - **Limits and scaling:** one Reverb process is enough for this app's size. Past roughly a thousand open connections, raise the open-file limit and install the `uv` extension; more than one Reverb server needs Redis and `REVERB_SCALING_ENABLED=true`. Neither is needed now.
 
 The details (Nginx block, Supervisor `minfds`, `ulimit`, `ext-uv`) are in the [Laravel Reverb production docs](https://laravel.com/docs/12.x/reverb#production); the plan follows them as written.
@@ -341,7 +343,7 @@ Recommended order: this migration first, then the performance PR, so the bulk-se
 
 ## 11. Open questions for the owner
 
-1. **Hosting:** where does the API run in production (VPS with root access, Docker on a platform, shared hosting)? This decides how Reverb and the worker run, and whether Reverb can run at all.
+1. **Hosting:** answered on 2026-12-19: Docker on a VPS. Step 2 follows [DEPLOYMENT.md](DEPLOYMENT.md).
 2. **Old auth URL:** keep `POST /api/pusher/auth` as a deprecated alias until Phase 11 (recommended), or have the frontend move straight to `/api/broadcasting/auth` and drop the old path in step 1?
 3. **Frontend:** does it use `laravel-echo` or `pusher-js` directly, and has it shipped the private channels from PR #22? If you want, give me the frontend repo name and I will add exact file changes to Section 7.
 4. **Chat delivery:** queued on `broadcasts` (recommended) or sent in the request with `ShouldBroadcastNow`?

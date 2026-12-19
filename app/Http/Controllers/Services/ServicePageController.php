@@ -69,7 +69,7 @@ class ServicePageController extends Controller
             }
 
             // Order by
-            $query->Sort($query);
+            $query->orderBy('order');
 
             $servicePages = $query->get()
                 ->map(fn ($page) => $this->formatCardData($page, $locale));
@@ -169,7 +169,7 @@ class ServicePageController extends Controller
             if (in_array($sortBy, $allowedSortColumns)) {
                 $query->orderBy($sortBy, $sortOrder === 'desc' ? 'desc' : 'asc');
             } else {
-                $query->Sort($query);
+                $query->orderBy('order');
             }
 
             $servicePages = $query->paginate($perPage);

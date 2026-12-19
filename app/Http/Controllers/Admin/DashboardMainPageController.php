@@ -11,96 +11,95 @@ use App\Models\ServicePage;
 use App\Models\User;
 use App\Support\Http\ApiResponse;
 use Carbon\Carbon;
-use Exception;
 use Illuminate\Support\Str;
 
 class DashboardMainPageController extends Controller
 {
     use ApiResponse;
 
+    /**
+     * Count users, organizations, promoters, services, offers and coupons.
+     *
+     * Admin only.
+     */
     public function getStats()
     {
-        try {
-            $usersCount = User::count();
-            $organizationsCount = Organization::count();
-            $promotersCount = Promoter::count();
-            $servicesCount = ServicePage::count();
-            $offersCount = Offer::count();
-            $couponsCount = Coupon::count();
+        $usersCount = User::count();
+        $organizationsCount = Organization::count();
+        $promotersCount = Promoter::count();
+        $servicesCount = ServicePage::count();
+        $offersCount = Offer::count();
+        $couponsCount = Coupon::count();
 
-            $data = [
-                'usersCount' => $usersCount,
-                'organizationsCount' => $organizationsCount,
-                'promotersCount' => $promotersCount,
-                'servicesCount' => $servicesCount,
-                'offersCount' => $offersCount,
-                'couponsCount' => $couponsCount,
-            ];
+        $data = [
+            'usersCount' => $usersCount,
+            'organizationsCount' => $organizationsCount,
+            'promotersCount' => $promotersCount,
+            'servicesCount' => $servicesCount,
+            'offersCount' => $offersCount,
+            'couponsCount' => $couponsCount,
+        ];
 
-            return $this->successResponse($data, 200);
-        } catch (Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
-        }
+        return $this->successResponse($data, 200);
     }
 
+    /**
+     * Show the dashboard charts: this year's sign-ups per month, orders per service and organizations per city.
+     *
+     * Admin only.
+     */
     public function getChartsData()
     {
-        try {
-            // Arabic months in correct order
-            $months = [
-                'يناير',
-                'فبراير',
-                'مارس',
-                'أبريل',
-                'مايو',
-                'يونيو',
-                'يوليو',
-                'أغسطس',
-                'سبتمبر',
-                'أكتوبر',
-                'نوفمبر',
-                'ديسمبر',
+        // Arabic months in correct order
+        $months = [
+            'يناير',
+            'فبراير',
+            'مارس',
+            'أبريل',
+            'مايو',
+            'يونيو',
+            'يوليو',
+            'أغسطس',
+            'سبتمبر',
+            'أكتوبر',
+            'نوفمبر',
+            'ديسمبر',
+        ];
+
+        // One grouped query for this year's sign-ups per month.
+        $signUps = User::whereYear('created_at', Carbon::now()->year)
+            ->selectRaw('MONTH(created_at) as month, COUNT(*) as total')
+            ->groupBy('month')
+            ->pluck('total', 'month');
+
+        $usersData = [];
+        foreach ($months as $index => $monthName) {
+            $usersData[] = [
+                'month' => $monthName,
+                'users' => (int) ($signUps[$index + 1] ?? 0),
             ];
-
-            // Prepare array
-            $usersData = [];
-
-            for ($i = 1; $i <= 12; $i++) {
-
-                // Count users per month
-                $count = User::whereMonth('created_at', $i)
-                    ->whereYear('created_at', Carbon::now()->year)
-                    ->count();
-
-                $usersData[] = [
-                    'month' => $months[$i - 1],
-                    'users' => $count,
-                ];
-            }
-
-            // Fetch services with their orders_count
-            $services = ServicePage::select('slug', 'orders_count')
-                ->orderBy('orders_count', 'desc') // optional: sort by usage
-                ->get();
-
-            // Map to required format
-            $servicesData = $services->map(function ($item) {
-                return [
-                    'service' => Str::limit($item->slug, 10),
-                    'usage' => $item->orders_count,
-                ];
-            });
-
-            $finalData = [
-                'users' => $usersData,
-                'services' => $servicesData,
-                'organizations' => $this->getCentersDistribution(),
-            ];
-
-            return $this->successResponse($finalData, 200);
-        } catch (Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
         }
+
+        // Fetch services with their orders_count
+        $services = ServicePage::select('slug', 'orders_count')
+            ->orderBy('orders_count', 'desc') // optional: sort by usage
+            ->get();
+
+        // Map to required format
+        $servicesData = $services->map(function ($item) {
+            return [
+                'service' => Str::limit($item->slug, 10),
+                'usage' => $item->orders_count,
+            ];
+        });
+
+        $finalData = [
+            'users' => $usersData,
+            'services' => $servicesData,
+            'organizations' => $this->getCentersDistribution(),
+        ];
+
+        return $this->successResponse($finalData, 200);
     }
 
     private function getCentersDistribution()

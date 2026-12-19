@@ -86,7 +86,7 @@ Two security passes followed (PRs #8 and #9): protected routes take the acting a
 
 Then payments moved from Thawani to Stripe, as described in the coding rules, and the Thawani code was removed. Set `STRIPE_SECRET`, `STRIPE_WEBHOOK_SECRET` and `STRIPE_CURRENCY` (see `.env.example`) and run a queue worker, because fulfillment is a queued job.
 
-Now the API is being cleaned up one domain at a time (unused and duplicated code, Form Requests, REST URLs, comments, API docs), one PR per phase. The phases and their status are in [docs/CLEANUP_PLAN.md](docs/CLEANUP_PLAN.md).
+Then the API was cleaned up one domain at a time (unused and duplicated code, Form Requests, REST URLs, comments, API docs), one PR per phase; the phases are in [docs/CLEANUP_PLAN.md](docs/CLEANUP_PLAN.md). Every route now has a REST URL, admin routes live under `/api/dashboard`, and the API docs are at `/docs/api`. The old URLs (283 of them) are still served as deprecated aliases that point to their successor. Remove them in one PR once the frontend calls only the new URLs; keep the old email verification link until sent emails no longer use it.
 
 Domains: Auth, Users, Organizations, Cards, Billing, Marketing, Services, Blog, Messaging, Content, Admin. `app/Models` stays flat, because model class names are stored in polymorphic columns such as `personal_access_tokens.tokenable_type`.
 
@@ -95,6 +95,6 @@ Domains: Auth, Users, Organizations, Cards, Billing, Marketing, Services, Blog, 
 Check each against the code before relying on it. Remove an item here in the PR that fixes it.
 
 - TLS: `AppServiceProvider` sets `verify => false` for the Google Drive client.
-- `env()` is called outside `config/` in 16 files under `app/` and `database/seeders/`.
+- `env()` is called outside `config/` in 10 files under `app/` and `database/seeders/`.
 - Seeders that need an image pick a random file from a `public/images/*` folder through `Database\Seeders\Concerns\PicksSeedImage`. On a fresh clone those folders are empty, so seeded URLs point to `missing.png`. Copy `public/images` from the server for real images.
 - `Demo/UsersSeeder` creates users, some with admin roles, all with the password `asd`. `DatabaseSeeder` skips Demo in production; keep it that way.

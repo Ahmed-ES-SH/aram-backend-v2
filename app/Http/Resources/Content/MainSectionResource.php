@@ -4,6 +4,9 @@ namespace App\Http\Resources\Content;
 
 use Illuminate\Http\Resources\Json\JsonResource;
 
+/**
+ * @mixin \App\Models\VariableData
+ */
 class MainSectionResource extends JsonResource
 {
     public function toArray($request)

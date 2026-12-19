@@ -7,7 +7,6 @@ use App\Http\Requests\Services\StoreServiceTrackingRequest;
 use App\Http\Requests\Services\UpdateServiceTrackingPhaseRequest;
 use App\Http\Requests\Services\UpdateServiceTrackingRequest;
 use App\Http\Requests\Services\UpdateServiceTrackingStatusRequest;
-use App\Models\Organization;
 use App\Models\PendingServiceOrderFile;
 use App\Models\ServicePage;
 use App\Models\ServiceTracking;
@@ -345,7 +344,7 @@ class ServiceTrackingController extends Controller
     public function myTrackings(Request $request): JsonResponse
     {
         $user = Auth::user();
-        $userType = $user instanceof Organization ? 'organization' : 'user';
+        $userType = (string) AccountAccess::type($user);
 
         $query = ServiceTracking::forUser($user->id, $userType)
             ->with(['service', 'order', 'invoice']);
@@ -380,7 +379,7 @@ class ServiceTrackingController extends Controller
     public function myActiveCount(): JsonResponse
     {
         $user = Auth::user();
-        $userType = $user instanceof Organization ? 'organization' : 'user';
+        $userType = (string) AccountAccess::type($user);
 
         $count = ServiceTracking::forUser($user->id, $userType)
             ->active()
@@ -402,7 +401,7 @@ class ServiceTrackingController extends Controller
     public function cancelMyTracking(ServiceTracking $serviceTracking): JsonResponse
     {
         $user = Auth::user();
-        $userType = $user instanceof Organization ? 'organization' : 'user';
+        $userType = (string) AccountAccess::type($user);
 
         // Ensure the tracking belongs to the current user
         if ($serviceTracking->user_id !== $user->id || $serviceTracking->user_type !== $userType) {
@@ -498,7 +497,7 @@ class ServiceTrackingController extends Controller
         $files = is_array($files) ? $files : [$files];
 
         $user = Auth::user();
-        $uploadedByType = $user instanceof Organization ? 'organization' : 'user';
+        $uploadedByType = (string) AccountAccess::type($user);
 
         // Base upload directory (relative to public/)
         $relativePath = 'uploads/service-tracking';

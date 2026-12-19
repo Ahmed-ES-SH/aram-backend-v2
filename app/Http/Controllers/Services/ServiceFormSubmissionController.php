@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Services;
 
 use App\Http\Controllers\Controller;
-use App\Models\Organization;
 use App\Models\ServiceForm;
 use App\Models\ServiceFormSubmission;
 use App\Models\ServiceFormSubmissionValue;
@@ -48,7 +47,7 @@ class ServiceFormSubmissionController extends Controller
             }
 
             $user = Auth::user();
-            $userType = $user instanceof Organization ? 'organization' : 'user';
+            $userType = (string) AccountAccess::type($user);
 
             // Build dynamic validation rules from form fields
             $rules = [];
@@ -130,7 +129,7 @@ class ServiceFormSubmissionController extends Controller
     {
         try {
             $user = Auth::user();
-            $userType = $user instanceof Organization ? 'organization' : 'user';
+            $userType = (string) AccountAccess::type($user);
 
             $query = ServiceFormSubmission::forUser($user->id, $userType)
                 ->with(['form:id,name_ar,name_en', 'form.servicePage:id,slug']);

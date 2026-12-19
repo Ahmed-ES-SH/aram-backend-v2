@@ -22,9 +22,4 @@ class OrganizationReview extends Model
     {
         return $this->belongsTo(User::class);
     }
-
-    public function orgreviewslikes()
-    {
-        return $this->hasMany(ReviewLikesCheck::class, 'user_id');
-    }
 }

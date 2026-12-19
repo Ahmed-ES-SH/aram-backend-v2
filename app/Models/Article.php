@@ -45,13 +45,6 @@ class Article extends Model
         return $this->hasMany(ArticleComment::class, 'article_id');
     }
 
-    public function commentsWithReplies()
-    {
-        return $this->hasMany(ArticleComment::class, 'article_id')
-            ->whereNull('parent_id')
-            ->with('replies'); // Load each comment with its replies.
-    }
-
     /**
      * Only articles that readers can see.
      */

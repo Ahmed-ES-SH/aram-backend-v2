@@ -232,59 +232,11 @@ class ServiceTracking extends Model
     // ========== HELPER METHODS ==========
 
     /**
-     * Check if the tracking is pending.
-     */
-    public function isPending(): bool
-    {
-        return $this->status === self::STATUS_PENDING;
-    }
-
-    /**
-     * Check if the tracking is in progress.
-     */
-    public function isInProgress(): bool
-    {
-        return $this->status === self::STATUS_IN_PROGRESS;
-    }
-
-    /**
-     * Check if the tracking is completed.
-     */
-    public function isCompleted(): bool
-    {
-        return $this->status === self::STATUS_COMPLETED;
-    }
-
-    /**
-     * Check if the tracking is cancelled.
-     */
-    public function isCancelled(): bool
-    {
-        return $this->status === self::STATUS_CANCELLED;
-    }
-
-    /**
-     * Check if the tracking is active (not completed or cancelled).
-     */
-    public function isActive(): bool
-    {
-        return in_array($this->status, [self::STATUS_PENDING, self::STATUS_IN_PROGRESS]);
-    }
-
-    /**
      * Check if owner is a user.
      */
     public function isUserOwned(): bool
     {
         return $this->user_type === self::USER_TYPE_USER;
-    }
-
-    /**
-     * Check if owner is an organization.
-     */
-    public function isOrganizationOwned(): bool
-    {
-        return $this->user_type === self::USER_TYPE_ORGANIZATION;
     }
 
     /**
@@ -311,21 +263,6 @@ class ServiceTracking extends Model
     }
 
     /**
-     * Complete the service tracking.
-     */
-    public function complete(): bool
-    {
-        if ($this->status !== self::STATUS_IN_PROGRESS) {
-            return false;
-        }
-
-        return $this->update([
-            'status' => self::STATUS_COMPLETED,
-            'end_time' => now(),
-        ]);
-    }
-
-    /**
      * Cancel the service tracking.
      */
     public function cancel(): bool
@@ -346,30 +283,6 @@ class ServiceTracking extends Model
     public function updatePhase(string $phase): bool
     {
         return $this->update(['current_phase' => $phase]);
-    }
-
-    /**
-     * Add metadata to the tracking.
-     */
-    public function addMetadata(array $data): bool
-    {
-        $currentMetadata = $this->metadata ?? [];
-
-        return $this->update([
-            'metadata' => array_merge($currentMetadata, $data),
-        ]);
-    }
-
-    /**
-     * Get the duration of the service in minutes.
-     */
-    public function getDurationInMinutes(): ?int
-    {
-        if (! $this->start_time || ! $this->end_time) {
-            return null;
-        }
-
-        return $this->start_time->diffInMinutes($this->end_time);
     }
 
     /**

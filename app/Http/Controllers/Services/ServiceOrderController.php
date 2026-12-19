@@ -76,35 +76,6 @@ class ServiceOrderController extends Controller
         }
     }
 
-    public function getDealOrders(Request $request)
-    {
-        try {
-            $filters = $request->all();
-            $query = ServiceOrder::where('is_deal', true);
-
-            $orders = $query->with([
-                'service',
-                'service.firstImage',
-                'invoice',
-            ])
-                ->withCount('tracking')
-                ->filter($filters)
-                ->paginate($request->get('per_page', 15));
-
-            if ($orders->total() === 0) {
-                return $this->noContentResponse();
-            }
-
-            $orders->getCollection()->transform(function ($order) {
-                return $this->normalizeOrder($order);
-            });
-
-            return $this->paginationResponse($orders, 200);
-        } catch (Throwable $e) {
-            return $this->errorResponse($e->getMessage(), 500);
-        }
-    }
-
     public function getFilterOptions(): \Illuminate\Http\JsonResponse
     {
         return $this->successResponse([
@@ -118,7 +89,6 @@ class ServiceOrderController extends Controller
     public function adminShow(ServiceOrder $serviceOrder)
     {
         try {
-
             $serviceOrder->load([
                 'service',
                 'service.firstImage',
@@ -195,18 +165,6 @@ class ServiceOrderController extends Controller
         }
     }
 
-    public function checkExpiredSubscriptions()
-    {
-        try {
-            // Trigger the command to handle expiration
-            \Illuminate\Support\Facades\Artisan::call('subscriptions:check-expired');
-
-            return $this->successResponse('Expired subscriptions check initiated successfully', 200);
-        } catch (Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
-        }
-    }
-
     public function userServiceOrders(Request $request)
     {
         try {
@@ -241,7 +199,6 @@ class ServiceOrderController extends Controller
     public function updateStatus(ServiceOrder $serviceOrder, Request $request)
     {
         try {
-
             $request->validate([
                 'status' => 'required|string|in:pending,confirmed,in_progress,on_hold,completed,canceled,refunded',
             ]);

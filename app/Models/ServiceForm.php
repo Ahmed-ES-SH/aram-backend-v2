@@ -48,11 +48,6 @@ class ServiceForm extends Model
         return $query->where('is_active', true);
     }
 
-    public function scopeForService(Builder $query, int $servicePageId): Builder
-    {
-        return $query->where('service_page_id', $servicePageId);
-    }
-
     // ========== HELPER METHODS ==========
 
     /**
@@ -97,25 +92,5 @@ class ServiceForm extends Model
     public function incrementVersion(): bool
     {
         return $this->update(['version' => $this->version + 1]);
-    }
-
-    /**
-     * Get localized name
-     */
-    public function getLocalizedName(string $locale = 'en'): string
-    {
-        $field = "name_{$locale}";
-
-        return $this->$field ?? $this->name_en;
-    }
-
-    /**
-     * Get localized description
-     */
-    public function getLocalizedDescription(string $locale = 'en'): ?string
-    {
-        $field = "description_{$locale}";
-
-        return $this->$field ?? $this->description_en;
     }
 }

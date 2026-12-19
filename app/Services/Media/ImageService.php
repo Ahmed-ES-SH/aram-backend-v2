@@ -56,56 +56,6 @@ class ImageService
         }
     }
 
-    // public function ImageUploaderwithvariableWithLogo(Request $request, $model, string $storagePath = 'images/users', $variable = 'image')
-    // {
-    //     if ($request->hasFile($variable)) {
-    //         $imageFile = $request->file($variable);
-
-    //         // Generate unique filename
-    //         $originalName = pathinfo($imageFile->getClientOriginalName(), PATHINFO_FILENAME);
-    //         $extension = $imageFile->getClientOriginalExtension();
-    //         $filename = $originalName . '_' . uniqid() . '.' . $extension;
-
-    //         // Create full path for saving
-    //         $fullPath = public_path($storagePath . '/' . $filename);
-
-    //         // Process image with Intervention/Image
-    //         $img = Image::make($imageFile);
-
-    //         // Save the processed image
-    //         $img->save($fullPath);
-
-    //         $fullImagePath = url('/') . '/' . $storagePath . '/' . $filename;
-
-    //         // Handle based on type: model or relation
-    //         if ($model instanceof \Illuminate\Database\Eloquent\Relations\HasMany) {
-    //             // Add new image record in related table
-    //             $model->create(['image' => $fullImagePath]);
-    //         } else {
-    //             // Handle single image column
-    //             $columnName = $variable;
-
-    //             // Delete old image if exists
-    //             $old_image = $model->{$columnName};
-    //             if ($old_image) {
-    //                 $old_image_name = basename(parse_url($old_image, PHP_URL_PATH));
-    //                 $file_path = public_path($storagePath . '/' . $old_image_name);
-    //                 if (\Illuminate\Support\Facades\File::exists($file_path)) {
-    //                     \Illuminate\Support\Facades\File::delete($file_path);
-    //                 }
-    //             }
-
-    //             // Update image column
-    //             $model->{$columnName} = $fullImagePath;
-    //             $model->save();
-    //         }
-
-    //         return $fullImagePath;
-    //     } else {
-    //         return 'file not found';
-    //     }
-    // }
-
     public function deleteOldImage($model, $storagePath)
     {
         if ($model) {

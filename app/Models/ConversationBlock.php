@@ -16,14 +16,4 @@ class ConversationBlock extends Model
     {
         return $this->belongsTo(Conversation::class, 'conversation_id');
     }
-
-    public function blocker()
-    {
-        return $this->belongsTo(User::class, 'blocked_by');
-    }
-
-    public function blocked()
-    {
-        return $this->belongsTo(User::class, 'blocked_user');
-    }
 }

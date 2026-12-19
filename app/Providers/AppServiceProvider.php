@@ -6,7 +6,6 @@ use App\Events\SubscriptionExpired;
 use App\Listeners\SendSubscriptionExpiredNotification;
 use App\Services\Billing\Contracts\PaymentGateway;
 use App\Services\Billing\StripeGateway;
-use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\Request;
@@ -42,21 +41,6 @@ class AppServiceProvider extends ServiceProvider
         ]));
         $this->app->bind(PaymentGateway::class, StripeGateway::class);
     }
-
-    /**
-     * Bootstrap any application services.
-     */
-    // public function boot(): void
-    // {
-    //     ResetPassword::createUrlUsing(function (object $notifiable, string $token) {
-    //         return config('app.frontend_url') . "/password-reset/$token?email={$notifiable->getEmailForPasswordReset()}";
-    //     });
-
-    //     Relation::morphMap([
-    //         'user' => \App\Models\User::class,
-    //         'organization' => \App\Models\Organization::class,
-    //     ]);
-    // }
 
     public function boot()
     {

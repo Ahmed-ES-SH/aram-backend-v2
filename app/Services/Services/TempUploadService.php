@@ -2,9 +2,7 @@
 
 namespace App\Services\Services;
 
-use App\Models\Organization;
 use App\Models\PendingServiceOrderFile;
-use App\Models\ServiceTrackingFile;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\File;
@@ -122,57 +120,6 @@ class TempUploadService
     }
 
     /**
-     * Attach temp files to a ServiceTracking entity.
-     *
-     * @param  \App\Models\ServiceTracking  $serviceTracking
-     * @return array Array of created ServiceTrackingFile records
-     */
-    public function attachToServiceTracking(array $uuids, $serviceTracking): array
-    {
-        $user = Auth::user();
-        $uploadedByType = $user instanceof Organization ? 'organization' : 'user';
-
-        $createdFiles = [];
-
-        foreach ($uuids as $uuid) {
-            $pendingFile = $this->getByUuid($uuid);
-
-            if (! $pendingFile) {
-                continue; // Skip invalid/expired/already attached files
-            }
-
-            // Determine file type based on MIME
-            $isImage = in_array($pendingFile->mime_type, [
-                'image/jpeg',
-                'image/png',
-                'image/gif',
-                'image/webp',
-            ]);
-            $fileType = $isImage ? 'design_file' : 'attachment';
-
-            // Create final file record
-            $serviceTrackingFile = ServiceTrackingFile::create([
-                'service_tracking_id' => $serviceTracking->id,
-                'disk' => $pendingFile->disk,
-                'path' => url($pendingFile->file_path),
-                'file_type' => $fileType,
-                'original_name' => $pendingFile->original_name,
-                'mime_type' => $pendingFile->mime_type,
-                'size' => $pendingFile->size,
-                'uploaded_by' => $user->id,
-                'uploaded_by_type' => $uploadedByType,
-            ]);
-
-            // Mark pending file as attached
-            $pendingFile->update(['attached_at' => now()]);
-
-            $createdFiles[] = $serviceTrackingFile;
-        }
-
-        return $createdFiles;
-    }
-
-    /**
      * Delete a pending file by UUID.
      */
     public function deleteByUuid(string $uuid): bool
@@ -195,31 +142,6 @@ class TempUploadService
         $pendingFile->delete();
 
         return true;
-    }
-
-    /**
-     * Cleanup expired temp files.
-     *
-     * @return int Number of deleted files
-     */
-    public function cleanupExpired(): int
-    {
-        $expiredFiles = PendingServiceOrderFile::expired()
-            ->notAttached()
-            ->get();
-
-        $count = 0;
-
-        foreach ($expiredFiles as $file) {
-            $filePath = public_path($file->file_path);
-            if (File::exists($filePath)) {
-                File::delete($filePath);
-            }
-            $file->delete();
-            $count++;
-        }
-
-        return $count;
     }
 
     /**

@@ -75,30 +75,6 @@ class PendingServiceOrderFile extends Model
     }
 
     /**
-     * Check if file is expired.
-     */
-    public function isExpired(): bool
-    {
-        return Carbon::parse($this->expires_at)->isPast();
-    }
-
-    /**
-     * Check if file is attached.
-     */
-    public function isAttached(): bool
-    {
-        return ! is_null($this->attached_at);
-    }
-
-    /**
-     * Get full URL for the file.
-     */
-    public function getFullUrl(): string
-    {
-        return url($this->file_path);
-    }
-
-    /**
      * Accessor for attached_at.
      */
     public function getAttachedAtAttribute($value)

@@ -120,16 +120,6 @@ class ServiceFormSubmission extends Model
     }
 
     /**
-     * Get submission data as key-value array
-     */
-    public function getFormattedValues(): array
-    {
-        return $this->values->mapWithKeys(function ($value) {
-            return [$value->field->field_key => $value->value];
-        })->toArray();
-    }
-
-    /**
      * Get submission data with field details
      */
     public function getDetailedValues(string $locale = 'en'): array

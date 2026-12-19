@@ -55,14 +55,6 @@ class ServiceOrder extends Model
         return $this->hasMany(ServiceTracking::class, 'service_order_id');
     }
 
-    /**
-     * Files attached during payment (temporary, before payment confirmed)
-     */
-    public function pendingFiles()
-    {
-        return $this->hasMany(PendingServiceOrderFile::class, 'service_order_id');
-    }
-
     public function invoice()
     {
         return $this->belongsTo(Invoice::class, 'invoice_id');

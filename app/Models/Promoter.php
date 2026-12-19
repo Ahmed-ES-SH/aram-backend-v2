@@ -51,18 +51,6 @@ class Promoter extends Model
         });
     }
 
-    /**
-     * Generate a new unique referral code.
-     */
-    public static function generateReferralCode(): string
-    {
-        do {
-            $code = strtoupper(bin2hex(random_bytes(4))); // 8-character random code
-        } while (self::where('referral_code', $code)->exists());
-
-        return $code;
-    }
-
     public function referrals()
     {
         return $this->hasMany(Referral::class);

@@ -63,7 +63,6 @@ Route::post('/add-contact-message', [ContactMessageController::class, 'store'])-
 
 Route::middleware('auth:sanctum')->group(function () use ($deprecated) {
     Route::controller(NotificationController::class)->group(function () use ($deprecated) {
-        Route::post('/send-notification', 'send')->middleware($deprecated('notifications'));
         Route::get('/notifications/{id}/{type}', 'forAccount')
             ->whereNumber('id')->whereIn('type', ['user', 'organization'])->middleware($deprecated('accounts/{type}/{id}/notifications'));
         Route::get('/last-ten-notifications/{id}/{type}', 'latest')
@@ -87,7 +86,6 @@ Route::middleware('auth:sanctum')->group(function () use ($deprecated) {
 });
 
 Route::middleware(['auth:sanctum', 'checkAdmin'])->group(function () use ($deprecated) {
-    Route::post('/send-sms', [SMSController::class, 'send'])->middleware($deprecated('dashboard/sms'));
     Route::post('/send-multiple-notification', [NotificationController::class, 'sendBulk'])->middleware($deprecated('dashboard/notifications/bulk'));
 
     Route::controller(ContactMessageController::class)->group(function () use ($deprecated) {

@@ -25,12 +25,12 @@ it('lets only the author or an admin delete a review', function () {
     $review = OrganizationReview::factory()->create();
 
     actingAsAccount(User::factory()->create())
-        ->deleteJson("/api/delete-review/{$review->id}")
+        ->deleteJson("/api/organization-reviews/{$review->id}")
         ->assertForbidden();
     expect(OrganizationReview::find($review->id))->not->toBeNull();
 
     actingAsAccount(User::factory()->create(['role' => 'admin']))
-        ->deleteJson("/api/delete-review/{$review->id}")
+        ->deleteJson("/api/organization-reviews/{$review->id}")
         ->assertSuccessful();
     expect(OrganizationReview::find($review->id))->toBeNull();
 });

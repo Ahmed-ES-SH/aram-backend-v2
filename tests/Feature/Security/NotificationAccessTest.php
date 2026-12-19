@@ -19,7 +19,7 @@ it('sends a notification as the logged-in account, whatever sender the request n
         'participant_two_type' => User::class, 'participant_two_id' => $recipient->id,
     ]);
 
-    actingAsAccount($caller)->postJson('/api/send-notification', [
+    actingAsAccount($caller)->postJson('/api/notifications', [
         'content' => 'Hello', 'recipient_id' => $recipient->id, 'recipient_type' => 'user',
         'sender_id' => $impersonated->id, 'sender_type' => 'user',
     ])->assertOk();

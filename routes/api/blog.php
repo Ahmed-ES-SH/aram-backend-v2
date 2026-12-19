@@ -71,7 +71,6 @@ Route::middleware(['auth:sanctum', 'checkAdmin'])->prefix('dashboard')->name('da
 $deprecated = fn (string $successor): string => DeprecatedRoute::ALIAS.':/api/'.$successor;
 
 Route::controller(ArticleCategoryController::class)->group(function () use ($deprecated) {
-    Route::get('/public-article-categories', 'publicCategories')->middleware($deprecated('article-categories/public'));
     Route::get('/all-article-categories', 'all')->middleware($deprecated('article-categories/all'));
     // Was a second copy of /all-article-categories.
     Route::get('/all-public-article-categories', 'all')->middleware($deprecated('article-categories/all'));
@@ -81,7 +80,6 @@ Route::controller(ArticleController::class)->group(function () use ($deprecated,
     Route::get('/top-ten-articles', 'top')->middleware($deprecated('articles/top'));
     Route::get('/last-three-articles', 'latest')->middleware($deprecated('articles/latest'));
     Route::get('/random-articles', 'random')->middleware($deprecated('articles/random'));
-    Route::get('/articles-by-search', 'search')->middleware($deprecated('articles/search'));
     Route::get('/articles-by-tag', 'byTag')->middleware($deprecated('articles/by-tag'));
     Route::get('/articles-by-status/{status}', 'byStatus')->where('status', $statuses)
         ->middleware($deprecated('articles/status/{status}'));
@@ -92,16 +90,11 @@ Route::middleware('auth:sanctum')->group(function () use ($deprecated) {
     Route::controller(ArticleInteractionsController::class)->group(function () use ($deprecated) {
         Route::post('/check-user-interaction', 'show')->middleware($deprecated('articles/{article}/reaction'));
         Route::post('/add-article-interaction', 'update')->middleware($deprecated('articles/{article}/reaction'));
-        Route::post('/update-article-interaction', 'update')->middleware($deprecated('articles/{article}/reaction'));
-        Route::delete('/cancel-article-interaction', 'destroy')->middleware($deprecated('articles/{article}/reaction'));
     });
 
     Route::controller(ArticleCommentController::class)->group(function () use ($deprecated) {
         Route::get('/article-comments', 'index')->middleware($deprecated('articles/{article}/comments'));
         Route::post('/add-comment', 'store')->middleware($deprecated('articles/{article}/comments'));
-        Route::post('/update-comment/{comment}', 'update')->middleware($deprecated('comments/{comment}'));
-        Route::post('/like-comment/{comment}', 'like')->middleware($deprecated('comments/{comment}/like'));
-        Route::post('/unlike-comment/{comment}', 'unlike')->middleware($deprecated('comments/{comment}/like'));
     });
 });
 
@@ -118,7 +111,6 @@ Route::middleware(['auth:sanctum', 'checkAdmin'])->group(function () use ($depre
 
     Route::controller(ArticleController::class)->group(function () use ($deprecated) {
         Route::get('/articles', 'index')->middleware($deprecated('dashboard/articles'));
-        Route::post('/get-articles-by-search', 'adminSearch')->middleware($deprecated('dashboard/articles/search'));
         Route::post('/add-article', 'store')->middleware($deprecated('dashboard/articles'));
         Route::post('/update-article/{article}', 'update')->middleware($deprecated('dashboard/articles/{article}'));
         Route::delete('/delete-article/{article}', 'destroy')->middleware($deprecated('dashboard/articles/{article}'));

@@ -54,12 +54,10 @@ Route::controller(CardController::class)->group(function () use ($deprecated) {
 });
 
 Route::controller(CardCategoryController::class)->group(function () use ($deprecated) {
-    Route::get('/public-card-categories', 'publicCategories')->middleware($deprecated('card-categories/public'));
     // Sends the filter as `state`; ListCardCategoriesRequest maps it to `is_active`.
     Route::get('/card-categories-by-state', 'index')->middleware($deprecated('card-categories'));
     Route::get('/all-card-categories', 'all')->middleware($deprecated('card-categories/all'));
     // Was a second copy of /all-card-categories.
-    Route::get('/all-card-public-categories', 'all')->middleware($deprecated('card-categories/all'));
 });
 
 Route::get('/cards-account', [OwnedCardController::class, 'index'])
@@ -77,8 +75,6 @@ Route::middleware(['auth:sanctum', 'checkAdmin'])->group(function () use ($depre
         Route::post('/card-categories/search', 'search')->middleware($deprecated('dashboard/card-categories/search'));
         Route::get('/card-category/{category}', 'show')->middleware($deprecated('dashboard/card-categories/{category}'));
         Route::post('/update-card-category/{category}', 'update')->middleware($deprecated('dashboard/card-categories/{category}'));
-        Route::post('/update-card-category-state/{category}', 'updateState')
-            ->middleware($deprecated('dashboard/card-categories/{category}/state'));
         Route::delete('/delete-card-category/{category}', 'destroy')
             ->middleware($deprecated('dashboard/card-categories/{category}'));
     });

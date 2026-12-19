@@ -65,6 +65,6 @@ it('checks a password only for the signed-in account', function (string $uri) {
         ->postJson(sprintf($uri, $user->id, $organization->id), ['password' => 'password'])
         ->assertForbidden();
 })->with([
-    'user' => ['/api/check-password-user/%1$d'],
-    'organization' => ['/api/ckeck-organization-password/%2$d'],
+    'user' => ['/api/users/%1$d/password/check'],
+    'organization' => ['/api/organizations/%2$d/password-check'],
 ]);

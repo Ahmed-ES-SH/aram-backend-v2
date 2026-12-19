@@ -164,7 +164,7 @@ it('keeps the old article URLs working as deprecated aliases', function () {
     $this->getJson('/api/all-public-article-categories')->assertOk()->assertHeader('Deprecation', 'true');
 
     $this->actingAs(blogAdmin(), 'sanctum')->getJson('/api/articles')->assertOk()->assertHeader('Deprecation', 'true');
-    $this->postJson('/api/get-articles-by-search', ['search_content' => 'Old'])->assertOk()->assertJsonCount(1, 'data');
+    $this->getJson('/api/dashboard/articles/search?search_content=Old')->assertOk()->assertJsonCount(1, 'data');
     $this->postJson("/api/update-article/{$article->id}", ['title_en' => 'New'])
         ->assertOk()
         ->assertHeader('Deprecation', 'true')

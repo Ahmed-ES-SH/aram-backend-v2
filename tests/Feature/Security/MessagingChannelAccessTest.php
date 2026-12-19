@@ -40,7 +40,7 @@ it('sends chat and notification events on private channels', function () {
         'conversation_id' => $conversation->id, 'message' => 'hi', 'message_type' => 'text',
         'sender_type' => 'user', 'sender_id' => $one->id, 'receiver_type' => 'user', 'receiver_id' => $two->id,
     ])->assertCreated();
-    actingAsAccount($one)->postJson('/api/send-notification', [
+    actingAsAccount($one)->postJson('/api/notifications', [
         'content' => 'Hello', 'recipient_type' => 'user', 'recipient_id' => $two->id,
     ])->assertOk();
 
@@ -85,7 +85,7 @@ it('refuses to sign a channel without a login', function () {
 it('lets an account notify only accounts it has a conversation with', function () {
     [$sender, $contact, $stranger] = User::factory()->count(3)->create();
     liveChatBetween($contact, $sender);
-    $notify = fn (User $caller, User $recipient) => actingAsAccount($caller)->postJson('/api/send-notification', [
+    $notify = fn (User $caller, User $recipient) => actingAsAccount($caller)->postJson('/api/notifications', [
         'content' => 'Hello', 'recipient_type' => 'user', 'recipient_id' => $recipient->id,
     ]);
 

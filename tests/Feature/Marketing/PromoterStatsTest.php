@@ -51,7 +51,7 @@ it('logs a tracked visit under the promoter account', function () {
     $promoter = statsPromoter(code: 'TRACK');
 
     actingAsAccount(User::factory()->create())
-        ->postJson('/api/promoter/track-visit', ['ref_code' => 'TRACK'])
+        ->postJson('/api/promoters/track-visit', ['ref_code' => 'TRACK'])
         ->assertOk();
 
     expect(PromotionActivity::where('promoter_id', $promoter->promoter_id)->where('activity_type', 'visit')->count())->toBe(1)

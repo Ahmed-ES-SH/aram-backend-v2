@@ -127,7 +127,6 @@ Route::middleware(['auth:sanctum', 'checkAdmin'])->group(function () {
     //  Service Orders Routes (Admin) ------------
 
     Route::controller(ServiceOrderController::class)->group(function () {
-        Route::get('/service-orders', 'index');
         Route::post('/add-service-order', 'store');
         Route::get('/service-order/{serviceOrder}', 'show');
         Route::post('/update-service-order/{serviceOrder}', 'update');

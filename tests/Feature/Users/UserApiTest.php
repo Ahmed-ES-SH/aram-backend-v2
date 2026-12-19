@@ -131,12 +131,10 @@ it('keeps answering on the old URL with a Deprecation header', function (string 
     'users for center' => ['GET', '/api/users-for-center', '/api/users/lookup'],
     'show user' => ['GET', '/api/user/1', '/api/users/{id}'],
     'update user' => ['POST', '/api/update-user/999999', '/api/users/{id}'],
-    'check password' => ['POST', '/api/check-password-user/1', '/api/users/{id}/password/check'],
     'list users' => ['GET', '/api/users', '/api/dashboard/users'],
     'user options' => ['GET', '/api/users-with-selected-data', '/api/dashboard/users/options'],
     'active ids' => ['GET', '/api/get-public-users-ids', '/api/dashboard/users/active-ids'],
     'all ids' => ['GET', '/api/users-ids', '/api/dashboard/users/ids'],
-    'count' => ['GET', '/api/users-count', '/api/dashboard/users/count'],
     'search' => ['POST', '/api/search-for-user-by-name', '/api/dashboard/users/search'],
     'delete user' => ['DELETE', '/api/delete-user/999999', '/api/dashboard/users/{id}'],
 ]);

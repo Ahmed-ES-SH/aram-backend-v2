@@ -83,7 +83,6 @@ Route::middleware('auth:sanctum')->group(function () use ($deprecated) {
         Route::get('/users-for-center', 'usersForCenter')->middleware($deprecated('users/lookup'));
         Route::get('/user/{id}', 'show')->whereNumber('id')->middleware($deprecated('users/{id}'));
         Route::post('/update-user/{id}', 'update')->whereNumber('id')->middleware($deprecated('users/{id}'));
-        Route::post('/check-password-user/{id}', 'checkPassword')->whereNumber('id')->middleware($deprecated('users/{id}/password/check'));
     });
 });
 
@@ -92,7 +91,6 @@ Route::middleware(['auth:sanctum', 'checkAdmin'])->controller(UserController::cl
     Route::get('/users-with-selected-data', 'usersWithSelectedData')->middleware($deprecated('dashboard/users/options'));
     Route::get('/get-public-users-ids', 'getPublicUsersIds')->middleware($deprecated('dashboard/users/active-ids'));
     Route::get('/users-ids', 'getUsersIds')->middleware($deprecated('dashboard/users/ids'));
-    Route::get('/users-count', 'getUsersCount')->middleware($deprecated('dashboard/users/count'));
     Route::post('/search-for-user-by-name', 'searchForUsers')->middleware($deprecated('dashboard/users/search'));
     Route::delete('/delete-user/{id}', 'destroy')->whereNumber('id')->middleware($deprecated('dashboard/users/{id}'));
 });

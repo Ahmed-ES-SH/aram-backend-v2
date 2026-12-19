@@ -4,6 +4,9 @@ namespace App\Http\Resources\Organizations;
 
 use Illuminate\Http\Resources\Json\JsonResource;
 
+/**
+ * @mixin \App\Models\Organization
+ */
 class SelectedOrganizationDataResource extends JsonResource
 {
     /**

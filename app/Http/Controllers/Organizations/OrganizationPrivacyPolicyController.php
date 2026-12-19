@@ -11,58 +11,47 @@ class OrganizationPrivacyPolicyController extends Controller
 {
     use ApiResponse;
 
+    /**
+     * List the privacy policy points for organizations, in English and Arabic.
+     *
+     * @unauthenticated
+     */
     public function index()
     {
-        try {
-            $points = OrganizationPrivacyPolicy::all();
-
-            return $this->successResponse($points, 200);
-        } catch (\Exception $e) {
-            return $this->errorResponse('Faild Error', ['message' => $e->getMessage()], 500);
-        }
+        return $this->successResponse(OrganizationPrivacyPolicy::all(), 200);
     }
 
-    // إضافة نقطة جديدة
+    /**
+     * Add a privacy policy point.
+     */
     public function store(Request $request)
     {
-        $request->validate([
+        $data = $request->validate([
             'content_en' => 'required|string',
             'content_ar' => 'required|string',
         ]);
 
-        $policy = OrganizationPrivacyPolicy::create([
-            'content_en' => $request->content_en,
-            'content_ar' => $request->content_ar,
-        ]);
-
-        $policy->save();
-
-        return response()->json($policy, 201);
+        return response()->json(OrganizationPrivacyPolicy::create($data), 201);
     }
 
-    // تعديل نقطة
-    public function update(Request $request, $id)
+    /**
+     * Update a privacy policy point. A language that is not sent keeps its text.
+     */
+    public function update(Request $request, OrganizationPrivacyPolicy $policy)
     {
-        $request->validate([
+        $policy->update($request->validate([
             'content_en' => 'sometimes|string',
             'content_ar' => 'sometimes|string',
-        ]);
-
-        $policy = OrganizationPrivacyPolicy::findOrFail($id);
-        $policy->update([
-            'content_en' => $request->content_en,
-            'content_ar' => $request->content_ar,
-        ]);
-
-        $policy->save();
+        ]));
 
         return response()->json($policy);
     }
 
-    // حذف نقطة
-    public function destroy($id)
+    /**
+     * Delete a privacy policy point.
+     */
+    public function destroy(OrganizationPrivacyPolicy $policy)
     {
-        $policy = OrganizationPrivacyPolicy::findOrFail($id);
         $policy->delete();
 
         return response()->json(['message' => 'Policy deleted successfully']);

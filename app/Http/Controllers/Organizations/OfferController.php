@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Organizations\StoreOfferRequest;
 use App\Http\Requests\Organizations\UpdateOfferRequest;
 use App\Models\Offer;
+use App\Models\Organization;
 use App\Services\Media\ImageService;
 use App\Support\Helpers\TextNormalizer;
 use App\Support\Http\ApiResponse;
@@ -23,10 +24,14 @@ class OfferController extends Controller
     }
 
     /**
-     * Display a listing of the resource.
+     * List all offers for the admin screen, 12 a page.
+     *
+     * Filters: query, status, category_id, discount_type, start_date and end_date. per_page is at most 100.
      */
     public function index(Request $request)
     {
+        $this->validatePageSize($request, 'per_page');
+
         try {
             $query = $request->get('query', '');
 
@@ -91,8 +96,18 @@ class OfferController extends Controller
         }
     }
 
-    public function activeOffers(Request $request)
+    /**
+     * List active offers, 10 a page.
+     *
+     * query searches title and description; category filters by category; sort_by is newest, popular,
+     * expiring or discount. per_page is at most 100.
+     *
+     * @unauthenticated
+     */
+    public function publicIndex(Request $request)
     {
+        $this->validatePageSize($request, 'per_page');
+
         try {
             $query = $request->get('query', '');
             $sortBy = $request->get('sort_by', 'newest'); // Default to newest
@@ -159,8 +174,18 @@ class OfferController extends Controller
         }
     }
 
-    public function activeOffersByOrganization(Request $request, $id)
+    /**
+     * List an organization's active, unexpired offers, biggest discount first.
+     *
+     * limit is the page size, 10 by default and at most 100. Answers 404 with no body when there are none.
+     *
+     * @unauthenticated
+     */
+    public function forOrganization(Request $request, Organization $organization)
     {
+        $this->validatePageSize($request, 'limit');
+        $id = $organization->id;
+
         try {
             // Get pagination limit (default 10 if not provided)
             $limit = $request->input('limit', 10);
@@ -195,15 +220,33 @@ class OfferController extends Controller
         }
     }
 
-    public function accountOffers(Request $request)
+    /**
+     * List all of an organization's offers, whatever their status, 12 a page.
+     *
+     * Answers 404 with no body when there are none.
+     */
+    public function allForOrganization(Organization $organization)
+    {
+        return $this->organizationOffers($organization->id);
+    }
+
+    /**
+     * Deprecated shape of allForOrganization(): the organization id comes in the query.
+     */
+    public function allForOrganizationLegacy(Request $request)
+    {
+        $request->validate([
+            'id' => 'required|exists:organizations,id',
+        ]);
+
+        return $this->organizationOffers((int) $request->id);
+    }
+
+    private function organizationOffers(int $organizationId)
     {
         try {
-            $request->validate([
-                'id' => 'required|exists:organizations,id',
-            ]);
-
             $offers = Offer::with(['category', 'categories', 'organization:id,title,description,image,rating'])
-                ->where('organization_id', $request->id)
+                ->where('organization_id', $organizationId)
                 ->orderByDesc('created_at')
                 ->paginate(12);
 
@@ -218,7 +261,9 @@ class OfferController extends Controller
     }
 
     /**
-     * Store a newly created resource in storage.
+     * Create an offer for an organization.
+     *
+     * The organization itself or an admin may add one. Send as multipart/form-data with an image.
      */
     public function store(StoreOfferRequest $request)
     {
@@ -244,16 +289,16 @@ class OfferController extends Controller
     }
 
     /**
-     * Display the specified resource.
+     * Show one offer with its category ids and organization.
      */
-    public function show($id)
+    public function show(Offer $offer)
     {
         try {
-            $offer = Offer::with([
+            $offer->load([
                 'category',
                 'categories:id',
                 'organization:id,title,description,image,rating',
-            ])->findOrFail($id);
+            ]);
 
             $offer->setRelation(
                 'categories',
@@ -267,12 +312,14 @@ class OfferController extends Controller
     }
 
     /**
-     * Update the specified resource in storage.
+     * Update an offer.
+     *
+     * Send as multipart/form-data with _method=PUT when it carries an image.
      */
-    public function update(UpdateOfferRequest $request, $id)
+    public function update(UpdateOfferRequest $request, Offer $offer)
     {
         try {
-            $offer = Offer::with(['category', 'categories', 'organization:id,title,description,image,rating'])->findOrFail($id);
+            $offer->load(['category', 'categories', 'organization:id,title,description,image,rating']);
             $data = $request->validated();
 
             $offer->update($data);
@@ -292,39 +339,26 @@ class OfferController extends Controller
         }
     }
 
-    public function updateStatus(Request $request, $id)
+    /**
+     * Change an offer's status to waiting, active or expired.
+     */
+    public function updateStatus(Request $request, Offer $offer)
     {
-        try {
-            // Validate that 'status' is present and is a valid string
-            $validated = $request->validate([
-                'status' => ['required', 'string', 'in:waiting,active,expired'],
-            ]);
+        $validated = $request->validate([
+            'status' => ['required', 'string', 'in:waiting,active,expired'],
+        ]);
 
-            // Retrieve the service by ID or fail
-            $service = Offer::findOrFail($id);
+        $offer->update(['status' => $validated['status']]);
 
-            // Update only the status
-            $service->update([
-                'status' => $validated['status'],
-            ]);
-
-            // Return the updated service
-            return $this->successResponse($service, 200, 'Offer status updated successfully.');
-        } catch (\Illuminate\Validation\ValidationException $ve) {
-            return $this->errorResponse($ve->errors(), 422);
-        } catch (\Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
-        }
+        return $this->successResponse($offer, 200, 'Offer status updated successfully.');
     }
 
     /**
-     * Remove the specified resource from storage.
+     * Delete an offer and its image.
      */
-    public function destroy($id)
+    public function destroy(Offer $offer)
     {
         try {
-            $offer = Offer::findOrFail($id);
-
             if (! empty($offer->image)) {
                 $this->imageservice->deleteOldImage($offer, 'images/offers');
             }
@@ -332,10 +366,13 @@ class OfferController extends Controller
             $offer->delete();
 
             return $this->successResponse([], 200);
-        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
-            return $this->errorResponse('Offer not found', 404);
         } catch (\Exception $e) {
             return $this->errorResponse($e->getMessage(), 500);
         }
+    }
+
+    private function validatePageSize(Request $request, string $field): void
+    {
+        $request->validate([$field => 'nullable|integer|min:1|max:100']);
     }
 }

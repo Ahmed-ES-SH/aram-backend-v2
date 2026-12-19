@@ -75,7 +75,6 @@ class AppointmentResponseService
 
             // 4. Start transaction
             return DB::transaction(function () use ($appointment, $validated, $organization) {
-                Log::info("Starting transaction for appointment ID: {$appointment->id}");
 
                 // 4.1 Update appointment status
                 $appointment->update([
@@ -83,15 +82,12 @@ class AppointmentResponseService
                     'organization_notes' => $validated['organization_notes'] ?? null,
                     'responded_at' => now(),
                 ]);
-                Log::info("Appointment ID: {$appointment->id} updated to status: {$validated['status']}");
 
                 // 4.2 Send internal notification to user
                 $user = User::find($appointment->user_id);
 
                 if (! $user) {
                     Log::error("User not found for appointment ID: {$appointment->id}");
-                } else {
-                    Log::info("User found for appointment ID: {$appointment->id}. Email: {$user->email}");
                 }
 
                 $notificationData = [
@@ -105,11 +101,9 @@ class AppointmentResponseService
                 ];
 
                 $this->notificationService->sendNotification($notificationData, $organization);
-                Log::info("Notification sent (internal) for appointment ID: {$appointment->id}");
 
                 // 4.3 Send email to user
                 if ($user && $user->email) {
-                    Log::info("Attempting to send email to: {$user->email}");
                     try {
                         Mail::send('emails.appointment_response', [
                             'organization' => $organization,
@@ -122,7 +116,6 @@ class AppointmentResponseService
 
                             $message->to($user->email, $user->name)->subject($subject);
                         });
-                        Log::info("Mail::send executed successfully for {$user->email}");
                     } catch (Exception $e) {
                         Log::error('Email sending failed (Appointment Response): '.$e->getMessage());
                         Log::error($e->getTraceAsString());

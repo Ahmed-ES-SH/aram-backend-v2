@@ -15,7 +15,6 @@ class FetchOrganizationsData
     public function OrganizationsForSelectionTable($query = null)
     {
         try {
-
             $orgsQuery = Organization::query();
 
             if ($query) {
@@ -27,7 +26,7 @@ class FetchOrganizationsData
                 ->paginate(25);
 
             if ($orgs->isEmpty()) {
-                return $this->successResponse([], 'No organizations found.', 200);
+                return $this->successResponse([], 200, 'No organizations found.');
             }
 
             return $this->paginationResponse($orgs, 200);
@@ -70,6 +69,9 @@ class FetchOrganizationsData
                 $organizations = Cache::remember('published_organizations', 3, function () use ($orgsQuery) {
                     return $orgsQuery->get();
                 });
+
+                // The full list is not paginated, so it goes out as a plain list.
+                return $this->successResponse($organizations, 200);
             }
 
             return $this->paginationResponse($organizations, 200);
@@ -388,20 +390,6 @@ class FetchOrganizationsData
     }
 
     // ===============================
-    // Case 6: Get organization time work
-    // ===============================
-    public function getOrgTimeWork($id)
-    {
-        try {
-            $org = Organization::select('open_at', 'close_at', 'confirmation_price', 'confirmation_status')->findOrFail($id);
-
-            return $this->successResponse($org, 200);
-        } catch (Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
-        }
-    }
-
-    // ===============================
     // Case 7: Get organization locations
     // ===============================
     public function getLocations($request)
@@ -417,8 +405,9 @@ class FetchOrganizationsData
                 ->where('status', 'published')
                 ->select('id', 'location');
 
+            // Organizations link to categories through the organization_categories pivot table.
             if ($categoryId) {
-                $orgsQuery->where('category_id', $categoryId);
+                $orgsQuery->whereHas('categories', fn ($query) => $query->where('categories.id', $categoryId));
             }
 
             $locations = $orgsQuery->get()->map(function ($org) {

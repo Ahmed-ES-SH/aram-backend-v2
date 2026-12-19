@@ -2,9 +2,9 @@
 
 namespace App\Http\Requests\Organizations;
 
-use Illuminate\Foundation\Http\FormRequest;
+use App\Http\Requests\BaseFormRequest;
 
-class UpdateOfferRequest extends FormRequest
+class UpdateOfferRequest extends BaseFormRequest
 {
     /**
      * Determine if the user is authorized to make this request.
@@ -22,7 +22,8 @@ class UpdateOfferRequest extends FormRequest
     public function rules(): array
     {
 
-        $offerId = $this->route('id');
+        $offer = $this->route('offer');
+        $offerId = $offer->id ?? $offer;
 
         return [
             'title' => 'sometimes|required|string|max:255',

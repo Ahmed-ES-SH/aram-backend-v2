@@ -13,6 +13,7 @@ use App\Services\Messaging\NotificationService;
 use App\Services\Services\StoreServiceOrderService;
 use App\Support\Auth\AccountAccess;
 use App\Support\Http\ApiResponse;
+use App\Support\Http\PerPage;
 use Exception;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Http\JsonResponse;
@@ -36,7 +37,7 @@ class ServiceOrderController extends Controller
     /**
      * List service orders with their service, invoice and owner.
      *
-     * Admin only. Filters come from the query string; `per_page` defaults to 15. Answers 404 when there are none.
+     * Admin only. Filters come from the query string; `per_page` defaults to 15, at most 100. Answers 404 when there are none.
      */
     public function index(Request $request)
     {
@@ -51,7 +52,7 @@ class ServiceOrderController extends Controller
                     'owner' => fn (MorphTo $morphTo) => $this->constrainOwner($morphTo),
                 ])
                 ->withCount('tracking')
-                ->paginate($request->get('per_page', 15));
+                ->paginate(PerPage::from($request));
 
             if ($orders->total() === 0) {
                 return $this->noContentResponse();

@@ -9,6 +9,7 @@ use App\Models\ServiceFormSubmission;
 use App\Models\ServiceFormSubmissionValue;
 use App\Support\Auth\AccountAccess;
 use App\Support\Http\ApiResponse;
+use App\Support\Http\PerPage;
 use Exception;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -140,7 +141,7 @@ class ServiceFormSubmissionController extends Controller
             }
 
             $submissions = $query->orderBy('created_at', 'desc')
-                ->paginate($request->get('per_page', 10));
+                ->paginate(PerPage::from($request, 10));
 
             return $this->paginationResponse($submissions);
         } catch (Exception $e) {
@@ -184,7 +185,7 @@ class ServiceFormSubmissionController extends Controller
                 $query->whereDate('created_at', '<=', $request->to_date);
             }
 
-            $perPage = $request->get('per_page', 15);
+            $perPage = PerPage::from($request);
             $submissions = $query->orderBy('created_at', 'desc')->paginate($perPage);
 
             return $this->paginationResponse($submissions);

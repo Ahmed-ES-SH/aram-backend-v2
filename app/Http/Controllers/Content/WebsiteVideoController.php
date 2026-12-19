@@ -102,7 +102,7 @@ class WebsiteVideoController extends Controller
                 $filename =
                     pathinfo($videoFile->getClientOriginalName(), PATHINFO_FILENAME)
                     .'_'.uniqid()
-                    .'.'.$videoFile->getClientOriginalExtension();
+                    .'.'.\App\Support\Helpers\UploadExtension::for($videoFile);
 
                 $storagePath = 'videos/website_videos';
                 $videoFile->move(public_path($storagePath), $filename);

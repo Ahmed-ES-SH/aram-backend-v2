@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Services;
 
+use App\Services\Services\TempUploadService;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -40,7 +41,7 @@ class StoreServiceTrackingRequest extends FormRequest
             'start_time' => 'nullable|date',
             'end_time' => 'nullable|date|after_or_equal:start_time',
             'files' => 'nullable|array',
-            'files.*' => 'file|max:10240', // Max 10MB per file
+            'files.*' => 'file|max:10240|mimetypes:'.TempUploadService::getAllowedMimesString(), // Max 10MB per file
         ];
     }
 

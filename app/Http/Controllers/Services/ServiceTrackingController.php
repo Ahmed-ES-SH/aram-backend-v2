@@ -17,6 +17,7 @@ use App\Services\Messaging\NotificationService;
 use App\Services\Services\TempUploadService;
 use App\Support\Auth\AccountAccess;
 use App\Support\Http\ApiResponse;
+use App\Support\Http\PerPage;
 use Exception;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -87,7 +88,7 @@ class ServiceTrackingController extends Controller
         $sortOrder = $request->get('sort_order') === 'asc' ? 'asc' : 'desc';
         $query->orderBy($sortBy, $sortOrder);
 
-        $trackings = $query->paginate($request->get('per_page', 15));
+        $trackings = $query->paginate(PerPage::from($request));
 
         return response()->json([
             'success' => true,
@@ -365,7 +366,7 @@ class ServiceTrackingController extends Controller
         }
 
         $trackings = $query->orderBy('created_at', 'desc')
-            ->paginate($request->get('per_page', 10));
+            ->paginate(PerPage::from($request, 10));
 
         return response()->json([
             'success' => true,
@@ -519,7 +520,7 @@ class ServiceTrackingController extends Controller
          |----------------------------------------------------------
          */
             $originalName = $file->getClientOriginalName();
-            $extension = $file->getClientOriginalExtension();
+            $extension = \App\Support\Helpers\UploadExtension::for($file);
             $mimeType = $file->getMimeType();
             $size = $file->getSize();
 

@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\ServiceCategory;
 use App\Models\ServicePageContactMessage;
 use App\Models\User;
 
@@ -28,4 +29,12 @@ it('updates and deletes the service contact message in the URL', function () {
 
     servicesAdmin()->deleteJson("/api/delete-service-message/{$message->id}")->assertOk();
     expect(ServicePageContactMessage::count())->toBe(0);
+});
+
+it('changes a service category\'s state without answering 500', function () {
+    $category = ServiceCategory::forceCreate(['title_en' => 'Design', 'title_ar' => 'تصميم', 'bg_color' => '#fff', 'icon_name' => 'pen', 'image' => 'x.png', 'is_active' => true]);
+
+    servicesAdmin()->postJson("/api/update-service-category-state/{$category->id}", ['is_active' => false])->assertOk();
+
+    expect($category->fresh()->is_active)->toBeFalsy();
 });

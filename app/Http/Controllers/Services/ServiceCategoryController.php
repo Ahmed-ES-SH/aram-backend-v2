@@ -177,7 +177,6 @@ class ServiceCategoryController extends Controller
             ]);
 
             $category->fresh();
-            $category->load('cards');
 
             // Return the fresh updated model
             return $this->successResponse($category, 200);

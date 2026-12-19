@@ -38,3 +38,7 @@ it('changes a service category\'s state without answering 500', function () {
 
     expect($category->fresh()->is_active)->toBeFalsy();
 });
+
+it('answers 404, not 500, for a service category that does not exist', function () {
+    servicesAdmin()->getJson('/api/service-category/999')->assertNotFound();
+});

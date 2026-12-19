@@ -134,13 +134,7 @@ class ServiceCategoryController extends Controller
      */
     public function show($id)
     {
-        try {
-            $category = ServiceCategory::findOrFail($id);
-
-            return $this->successResponse($category, 200);
-        } catch (\Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
-        }
+        return $this->successResponse(ServiceCategory::findOrFail($id), 200);
     }
 
     /**

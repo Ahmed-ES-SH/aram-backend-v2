@@ -1,6 +1,6 @@
 # Realtime migration plan: Pusher to Laravel Reverb
 
-Status: approved by the owner on 2026-12-18. Step 1 was merged on 2026-12-19 (PR #23). Step 2 is in review. Steps 3 to 5 have not started.
+Status: done in code. Step 1 (PR #23) and step 2 (PR #25) were merged on 2026-12-19. The site is not live yet, so steps 3 to 5 happen together: the frontend moves to Echo (new-aram-front, branch `feat/reverb-echo`) and the backend drops the `pusher` connection and the `/api/pusher/auth` alias (branch `chore/remove-pusher-connection`). The staged rollout in Section 8 was written for a live site and is kept for reference.
 
 This plan moves the live chat and notification events of aram-backend-v2 from the Pusher PHP SDK to Laravel broadcasting served by Laravel Reverb, and removes Pusher from the application logic. It follows the rules in [CODING_RULES.md](CODING_RULES.md) and the guard review in `AGENTS.md`. It was written against `main` at `2809bca` (PR #21 merged).
 
@@ -344,7 +344,7 @@ Recommended order: this migration first, then the performance PR, so the bulk-se
 ## 11. Open questions for the owner
 
 1. **Hosting:** answered on 2026-12-19: Docker on a VPS. Step 2 follows [DEPLOYMENT.md](DEPLOYMENT.md).
-2. **Old auth URL:** keep `POST /api/pusher/auth` as a deprecated alias until Phase 11 (recommended), or have the frontend move straight to `/api/broadcasting/auth` and drop the old path in step 1?
-3. **Frontend:** does it use `laravel-echo` or `pusher-js` directly, and has it shipped the private channels from PR #22? If you want, give me the frontend repo name and I will add exact file changes to Section 7.
+2. **Old auth URL:** answered: no client used `/api/pusher/auth`, so it is removed with the `pusher` connection.
+3. **Frontend:** answered: `new-aram-front` used `pusher-js` directly on public channels. It now uses Laravel Echo on the private channels (`app/lib/echo.ts`, `useEchoEvent`).
 4. **Chat delivery:** queued on `broadcasts` (recommended) or sent in the request with `ShouldBroadcastNow`?
 5. **Performance PR:** after this migration (recommended), before it, or not now?

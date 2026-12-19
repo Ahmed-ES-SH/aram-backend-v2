@@ -49,13 +49,13 @@ it('sends chat and notification events on private channels', function () {
     Event::assertDispatched(NotificationSent::class, fn ($event) => $event->broadcastOn()->name === "private-notifications.user.{$two->id}");
 });
 
-it('signs a private channel only for its own participants', function (string $authUrl) {
+it('signs a private channel only for its own participants', function () {
     [$one, $two, $outsider] = User::factory()->count(3)->create();
     $organization = Organization::factory()->create();
     $conversation = liveChatBetween($one, $two);
     $orgChat = liveChatBetween($one, $organization);
     $join = fn (Model $account, string $channel) => actingAsAccount($account)
-        ->postJson($authUrl, ['socket_id' => '1234.5678', 'channel_name' => $channel]);
+        ->postJson('/api/broadcasting/auth', ['socket_id' => '1234.5678', 'channel_name' => $channel]);
 
     $join($one, "private-conversation.{$conversation->id}")->assertOk()->assertJsonStructure(['auth']);
     $join($outsider, "private-conversation.{$conversation->id}")->assertForbidden();
@@ -75,23 +75,11 @@ it('signs a private channel only for its own participants', function (string $au
     $join($one, "private-notifications.user.{$one->id}x")->assertForbidden();
     $join($one, "private-conversation.{$conversation->id}x")->assertForbidden();
     $join($one, 'private-anything.1')->assertForbidden();
-})->with([
-    'current address' => '/api/broadcasting/auth',
-    'deprecated Pusher address' => '/api/pusher/auth',
-]);
+});
 
 it('refuses to sign a channel without a login', function () {
     $this->postJson('/api/broadcasting/auth', ['socket_id' => '1234.5678', 'channel_name' => 'private-notifications.user.1'])
         ->assertUnauthorized();
-});
-
-it('marks the old Pusher sign-in address as deprecated', function () {
-    $user = User::factory()->create();
-
-    actingAsAccount($user)->postJson('/api/pusher/auth', ['socket_id' => '1234.5678', 'channel_name' => "private-account.user.{$user->id}"])
-        ->assertOk()
-        ->assertHeader('Deprecation', 'true')
-        ->assertHeader('Link', '</api/broadcasting/auth>; rel="successor-version"');
 });
 
 it('lets an account notify only accounts it has a conversation with', function () {

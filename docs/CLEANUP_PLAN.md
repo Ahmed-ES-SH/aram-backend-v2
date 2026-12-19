@@ -31,4 +31,4 @@ Every PR lists each changed URL (method, old URL, new URL) so the frontend can f
 | 8 | Billing | `routes/api/billing.php` | Not started | Starts after the Thawani removal PR is merged. Payment behavior changes only with the owner's OK. |
 | 9 | Services | `routes/api/services.php` | Not started | Largest controllers. `ServiceFormSubmissionController::submit` builds its rules at runtime, so Scramble cannot document it yet. |
 | 10 | Content | `routes/api/content.php` | Not started | `HomePageController::updateSection` builds its rules at runtime too. |
-| 11 | Admin and final pass | `routes/api/admin.php` | Not started | Remove the deprecated aliases (the old verify-email link only once sent emails no longer use it, and `POST /api/pusher/auth` only once the frontend signs at `/api/broadcasting/auth`), run `scramble:analyze` on the whole API, update `AGENTS.md`. |
+| 11 | Admin and final pass | `routes/api/admin.php` | Not started | Remove the deprecated aliases (the old verify-email link only once sent emails no longer use it), run `scramble:analyze` on the whole API, update `AGENTS.md`. |

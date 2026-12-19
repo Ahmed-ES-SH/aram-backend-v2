@@ -17,7 +17,7 @@ Compose passes the server's `.env` to all three containers (`env_file`). `.docke
 | Key | Value |
 | --- | --- |
 | `QUEUE_CONNECTION` | `database` |
-| `BROADCAST_CONNECTION` | `pusher` until the frontend uses Reverb, then `reverb` |
+| `BROADCAST_CONNECTION` | `reverb` |
 | `REVERB_APP_ID`, `REVERB_APP_KEY`, `REVERB_APP_SECRET` | Random strings, made once (for example `openssl rand -hex 16`). The frontend gets the key, never the secret. |
 | `REVERB_HOST`, `REVERB_PORT`, `REVERB_SCHEME` | `reverb`, `8080`, `http`. The API publishes events to the `reverb` container over the Docker network, without TLS. |
 | `REVERB_ALLOWED_ORIGINS` | The frontend's host names, comma separated, for example `example.com,www.example.com` |
@@ -55,7 +55,3 @@ docker compose exec app php artisan migrate --force
 - `docker compose ps`: `reverb` shows `healthy` (its health check calls `GET /up`).
 - `curl -fsS https://ws.example.com/up` answers through Nginx (Reverb's health route takes GET only).
 - `docker compose logs -f queue` shows `App\Events\Messaging\...` jobs as `DONE` when a message or notification is sent.
-
-## Switching from Pusher to Reverb
-
-Step 4 of [REVERB_PLAN.md](REVERB_PLAN.md): set `BROADCAST_CONNECTION=reverb` in the server `.env`, run `docker compose up -d --force-recreate`, and deploy the frontend with the Reverb settings in the same window. To go back, set `BROADCAST_CONNECTION=pusher` and run the same command.

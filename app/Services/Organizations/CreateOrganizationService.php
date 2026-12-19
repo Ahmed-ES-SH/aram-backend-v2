@@ -34,12 +34,9 @@ class CreateOrganizationService
     public function storeOrganizationWithOffer($request)
     {
         try {
-            Log::info('🚀 Starting storeOrganizationWithOffer');
 
             $refCode = $request->ref_code;
             $organizationData = $request->validated();
-
-            Log::info('📝 Validated data received', ['keys' => array_keys($organizationData)]);
 
             // احتفظ فقط بالحقول المطلوبة من البيانات الموثقة
             $organizationData = collect($organizationData)
@@ -79,77 +76,59 @@ class CreateOrganizationService
                 $organizationData['account_type'] = 'organization';
                 $organization = Organization::create($organizationData);
 
-                Log::info('✅ Organization created', ['id' => $organization->id]);
-
                 // Generate and assign a unique verification token
                 $organization->email_verification_token = sha1(time());
                 $organization->save();
 
                 // Handle Referral
                 if ($refCode) {
-                    Log::info('🔗 Processing referral', ['ref_code' => $refCode]);
                     $this->processReferral($organization, $refCode, $request->ip(), $request->device_type);
                 }
 
                 if ($request['image']) {
-                    Log::info('🖼️ Uploading organization image...');
                     $this->imageservice->ImageUploaderwithvariable(
                         $request,
                         $organization,
                         'images/organizations',
                         'image'
                     );
-                    Log::info('✅ Organization image uploaded successfully');
                 }
 
                 if ($request['logo']) {
-                    Log::info('🏷️ Uploading organization logo...');
                     $this->imageservice->ImageUploaderwithvariable(
                         $request,
                         $organization,
                         'images/logo-organizations',
                         'logo'
                     );
-                    Log::info('✅ Organization logo uploaded successfully');
                 }
 
                 // Update Main Categories if provided
                 if ($request['categories']) {
-                    Log::info('📁 Syncing categories', ['categories' => $request['categories']]);
                     $organization->categories()->sync($request['categories']);
                 }
 
                 // Update subCategories if provided
                 if ($request['subcategories']) {
-                    Log::info('📂 Syncing sub_categories', ['sub_categories' => $request->subcategories]);
                     $organization->subCategories()->sync($request->subcategories);
                 }
 
                 // Update keywords if provided
                 if ($request['keywords']) {
-                    Log::info('🏷️ Syncing keywords');
                     $this->syncKeywords($organization, $request->keywords);
                 }
 
                 // Create offer linked to this organization
-                Log::info('🎁 Creating offer', ['offer_data' => $offerData]);
                 $offer = $organization->offers()->create($offerData);
 
                 if (isset($offerData['categories'])) {
                     $offer->categories()->sync($offerData['categories']);
                 }
 
-                Log::info('✅ Offer created', ['offer_id' => $offer->id]);
-
                 // Handle offer image upload directly
                 $offerImageFile = $request->file('offer.image') ?? ($request['offer']['image'] ?? null);
-                Log::info('🖼️ Checking offer image', [
-                    'has_offer_image' => $offerImageFile !== null,
-                    'is_file' => $offerImageFile instanceof \Illuminate\Http\UploadedFile,
-                ]);
 
                 if ($offerImageFile && $offerImageFile instanceof \Illuminate\Http\UploadedFile) {
-                    Log::info('🖼️ Uploading offer image...');
 
                     // Generate unique filename
                     $originalName = pathinfo($offerImageFile->getClientOriginalName(), PATHINFO_FILENAME);
@@ -176,18 +155,14 @@ class CreateOrganizationService
                     $offer->image = $fullImagePath;
                     $offer->save();
 
-                    Log::info('✅ Offer image uploaded successfully', ['path' => $fullImagePath]);
                 }
 
                 // Send verification email (outside transaction concern - won't rollback)
                 try {
                     Mail::to($organization->email)->send(new VerifyEmail($organization));
-                    Log::info('📧 Verification email sent');
                 } catch (Exception $e) {
                     Log::error('❌ Error sending organization verification email', ['error' => $e->getMessage()]);
                 }
-
-                Log::info('🎉 Transaction completed successfully');
 
                 return [
                     'offer' => $offer,

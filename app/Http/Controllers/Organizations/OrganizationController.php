@@ -234,7 +234,7 @@ class OrganizationController extends Controller
             $org = Organization::findOrFail($id);
 
             if (Hash::check($request->password, $org->password)) {
-                return $this->successResponse(['Message' => 'Password is Correct'], 'Done', 200);
+                return $this->successResponse(['Message' => 'Password is Correct'], 200);
             } else {
                 return $this->errorResponse('Incorrect Password', 401);
             }

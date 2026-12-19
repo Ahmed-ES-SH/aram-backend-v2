@@ -24,3 +24,10 @@ it('lists the categories of the organization in the address', function () {
     $this->getJson("/api/categories-for-org/{$second->id}")->assertOk()
         ->assertJsonCount(1, 'data')->assertJsonPath('data.0.title_en', 'Second');
 });
+
+it('answers 200 when an organization checks its correct password', function () {
+    $organization = Organization::factory()->create();
+
+    actingAsAccount($organization)->postJson("/api/ckeck-organization-password/{$organization->id}", ['password' => 'password'])
+        ->assertOk();
+});

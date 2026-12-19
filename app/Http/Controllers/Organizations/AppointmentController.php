@@ -22,9 +22,11 @@ class AppointmentController extends Controller
     // available times for users to show the times he can selected
     public function getAvailableTimes(Request $request, Organization $organization)
     {
+        $this->validateSlotQuery($request);
+
         try {
             $date = $request->input('date', now()->toDateString());
-            $interval = $request->input('interval', 30); // minutes
+            $interval = (int) $request->input('interval', 30); // minutes
 
             $openAt = $organization->open_at;
             $closeAt = $organization->close_at;
@@ -76,6 +78,8 @@ class AppointmentController extends Controller
 
     public function getAllTimes(Request $request, Organization $organization)
     {
+        $this->validateSlotQuery($request);
+
         try {
             $date = $request->input('date', now()->toDateString());
             $interval = (int) $request->input('interval', 30);
@@ -415,6 +419,17 @@ class AppointmentController extends Controller
 
             return $this->errorResponse($e->getMessage(), 500);
         }
+    }
+
+    /**
+     * A slot length of 0 would never end the loop that builds the day's slots, so it is bounded.
+     */
+    private function validateSlotQuery(Request $request): void
+    {
+        $request->validate([
+            'date' => 'nullable|date_format:Y-m-d',
+            'interval' => 'nullable|integer|min:5|max:240',
+        ]);
     }
 
     private function isParty(mixed $account, Appointment $appointment): bool

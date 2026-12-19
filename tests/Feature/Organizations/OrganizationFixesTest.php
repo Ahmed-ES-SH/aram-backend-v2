@@ -46,3 +46,10 @@ it('filters organization locations by category', function () {
     $this->getJson("/api/organizations-locations?category_id={$category->id}")->assertOk()
         ->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $organization->id);
 });
+
+it('refuses a time slot length outside 5 to 240 minutes', function (string $path) {
+    $organization = Organization::factory()->create();
+
+    $this->getJson("/api/organizations/{$organization->id}/{$path}?interval=0")->assertUnprocessable();
+    $this->getJson("/api/organizations/{$organization->id}/{$path}?interval=30")->assertOk();
+})->with(['available-times', 'all-times']);

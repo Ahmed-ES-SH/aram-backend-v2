@@ -8,7 +8,6 @@ use App\Http\Requests\Content\UpdateCategoryRequest;
 use App\Models\ServiceCategory;
 use App\Services\Media\ImageService;
 use App\Support\Auth\AccountAccess;
-use App\Support\Helpers\TextNormalizer;
 use App\Support\Http\ApiResponse;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\QueryException;
@@ -62,16 +61,7 @@ class ServiceCategoryController extends Controller
                 ], 422);
             }
 
-            // ✅ Normalize Arabic letters
-            $normalizedQuery = TextNormalizer::normalizeArabic($query);
-
-            // ✅ SQL replace chain to normalize Arabic columns
-            $normalizedSql = TextNormalizer::sqlNormalizeColumn('title_ar');
-            // ✅ Execute manual query
-            $results = ServiceCategory::where(function ($q) use ($normalizedQuery, $normalizedSql) {
-                $q->whereRaw("$normalizedSql LIKE ?", ["%$normalizedQuery%"])
-                    ->orWhere('title_en', 'LIKE', "%$normalizedQuery%");
-            })->paginate(30);
+            $results = ServiceCategory::whereTitleLike($query)->paginate(30);
 
             return $this->paginationResponse($results, 200);
         } catch (\Exception $e) {

@@ -7,7 +7,6 @@ use App\Http\Requests\Content\StoreCategoryRequest;
 use App\Http\Requests\Content\UpdateCategoryRequest;
 use App\Models\Category;
 use App\Services\Media\ImageService;
-use App\Support\Helpers\TextNormalizer;
 use App\Support\Http\ApiResponse;
 use Illuminate\Http\Request;
 
@@ -75,18 +74,10 @@ class CategoryController extends Controller
             ], 422);
         }
 
-        // ✅ Normalize Arabic letters
-        $normalizedQuery = TextNormalizer::normalizeArabic($query);
-
-        // ✅ SQL replace chain to normalize Arabic columns
-        $normalizedSql = TextNormalizer::sqlNormalizeColumn('title_ar');
-        // ✅ Execute manual query
         $results = Category::with('sub_categories')
             ->withCount(['sub_categories', 'organizations'])
-            ->where(function ($q) use ($normalizedQuery, $normalizedSql) {
-                $q->whereRaw("$normalizedSql LIKE ?", ["%$normalizedQuery%"])
-                    ->orWhere('title_en', 'LIKE', "%$normalizedQuery%");
-            })->paginate(30);
+            ->whereTitleLike($query)
+            ->paginate(30);
 
         return $this->paginationResponse($results, 200);
     }

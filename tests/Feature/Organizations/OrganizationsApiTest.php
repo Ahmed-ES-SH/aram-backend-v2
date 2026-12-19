@@ -44,7 +44,7 @@ it('serves the public organization lists at the new URLs', function () {
 });
 
 it('shows one organization and answers 404 for a missing one', function () {
-    $organization = Organization::factory()->create();
+    $organization = Organization::factory()->create(['status' => 'published']);
 
     $this->getJson("/api/organizations/{$organization->id}")->assertOk()->assertJsonPath('data.id', $organization->id);
     $this->getJson("/api/organizations/{$organization->id}/working-hours")->assertOk()

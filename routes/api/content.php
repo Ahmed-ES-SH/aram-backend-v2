@@ -174,14 +174,6 @@ Route::middleware(['auth:sanctum', 'checkAdmin'])->group(function () {
         Route::delete('/user-term/{id}', 'destroy');
     });
 
-    // organiztions TermsCondition Routes ------
-
-    Route::controller(TermsConditionController::class)->group(function () {
-        Route::post('/add-oranization-term', 'store');
-        Route::post('/update-oranization-term/{id}', 'update');
-        Route::delete('/oranization-term/{id}', 'destroy');
-    });
-
     //  Social Contact Info Routes ----
 
     Route::controller(SocialAccountController::class)->group(function () {

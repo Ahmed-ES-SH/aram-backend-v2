@@ -174,6 +174,13 @@ Route::middleware(['auth:sanctum', 'checkAdmin'])->group(function () use ($depre
         Route::delete('/dashboard/delete-offer/{offer}', 'destroy')->whereNumber('offer')->middleware($deprecated('dashboard/offers/{offer}'));
     });
 
+    // These three once wrote to the user terms table; they now manage the organization terms.
+    Route::controller(OrganizationTermsConditionController::class)->group(function () use ($deprecated) {
+        Route::post('/add-oranization-term', 'store')->middleware($deprecated('dashboard/organization-terms'));
+        Route::post('/update-oranization-term/{term}', 'update')->whereNumber('term')->middleware($deprecated('dashboard/organization-terms/{term}'));
+        Route::delete('/oranization-term/{term}', 'destroy')->whereNumber('term')->middleware($deprecated('dashboard/organization-terms/{term}'));
+    });
+
     Route::controller(OrganizationPrivacyPolicyController::class)->group(function () use ($deprecated) {
         Route::post('/add-organization-point', 'store')->middleware($deprecated('dashboard/organization-policies'));
         Route::post('/update-organization-point/{policy}', 'update')->whereNumber('policy')->middleware($deprecated('dashboard/organization-policies/{policy}'));

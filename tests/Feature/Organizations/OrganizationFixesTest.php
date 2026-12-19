@@ -69,3 +69,16 @@ it('lists organizations for the admin picker without a search', function () {
     actingAsAccount(User::factory()->create(['role' => 'admin']))->getJson('/api/dashboard/organizations-with-selected-data')
         ->assertOk()->assertJsonCount(1, 'data');
 });
+
+it('saves the organization terms from the admin terms page in the organization terms', function () {
+    $admin = actingAsAccount(User::factory()->create(['role' => 'admin']));
+
+    $id = $admin->postJson('/api/add-oranization-term', ['content_en' => 'Be on time', 'content_ar' => 'التزم'])->assertSuccessful()->json('data.id');
+    $admin->postJson("/api/update-oranization-term/{$id}", ['content_en' => 'Arrive early'])->assertOk();
+
+    expect(App\Models\OrganizationTermsCondition::find($id)?->content_en)->toBe('Arrive early');
+    expect(App\Models\TermsCondition::count())->toBe(0);
+
+    $admin->deleteJson("/api/oranization-term/{$id}")->assertOk();
+    expect(App\Models\OrganizationTermsCondition::count())->toBe(0);
+});

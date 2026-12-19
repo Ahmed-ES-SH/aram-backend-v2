@@ -3,10 +3,8 @@
 use App\Models\Conversation;
 use App\Models\Message;
 use App\Models\User;
-use Pusher\Pusher;
 
 it('lets only the sender delete a message', function () {
-    $this->mock(Pusher::class);
     [$sender, $receiver] = User::factory()->count(2)->create();
     $conversation = Conversation::create([
         'participant_one_type' => 'user', 'participant_one_id' => $sender->id,

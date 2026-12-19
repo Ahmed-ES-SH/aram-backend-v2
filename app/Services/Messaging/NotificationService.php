@@ -2,42 +2,21 @@
 
 namespace App\Services\Messaging;
 
+use App\Events\Messaging\NotificationSent;
 use App\Models\Notification;
-use Pusher\Pusher;
+use Illuminate\Database\Eloquent\Model;
 
 class NotificationService
 {
-    protected $pusher;
-
-    public function __construct(Pusher $pusher)
-    {
-        $this->pusher = $pusher;
-    }
-
     /**
-     * إرسال إشعار للمستخدم عبر Pusher
+     * Save a notification and send it live to its recipient.
      */
-    public function sendNotification(array $data, $sender)
+    public function sendNotification(array $data, ?Model $sender)
     {
         try {
-            // حفظ الإشعار في قاعدة البيانات
             $notification = Notification::create($data);
 
-            // إرسال الإشعار عبر Pusher
-            $this->pusher->trigger(
-                'private-notifications.'.$data['recipient_type'].'.'.$data['recipient_id'],
-                'NotificationSent',
-                [
-                    'content' => $data['content'],
-                    'recipient_id' => $data['recipient_id'],
-                    'sender_id' => $data['sender_id'],
-                    'recipient_type' => $data['recipient_type'],
-                    'sender_type' => $data['sender_type'],
-                    'sender' => $sender,
-                    'created_at' => now(),
-                    'is_read' => 0,
-                ]
-            );
+            broadcast(new NotificationSent($notification, $sender));
 
             return ['success' => true, 'notification' => $notification];
         } catch (\Exception $e) {
@@ -45,6 +24,11 @@ class NotificationService
         }
     }
 
+    /**
+     * Save one notification per recipient and send each one live.
+     *
+     * $data['user_ids'] is an array or a JSON-encoded array of recipient ids, all of type $type.
+     */
     public function sendMultipleNotifications(array $data, $sender, $type = 'user')
     {
         try {
@@ -55,36 +39,17 @@ class NotificationService
             $createdNotifications = [];
 
             foreach ($userIds as $userId) {
-
-                // تجهيز بيانات الإشعار بنفس شكل sendNotification
-                $notificationData = [
+                $notification = Notification::create([
                     'recipient_id' => $userId,
                     'recipient_type' => $type,
                     'content' => $data['content'],
                     'sender_id' => $sender->id,
                     'sender_type' => $sender->account_type ?? $data['sender_type'],
                     'is_read' => 0,
-                ];
-
-                // 1️⃣ إنشاء الإشعار في قاعدة البيانات -> Model حقيقي
-                $notification = Notification::create($notificationData);
+                ]);
                 $createdNotifications[] = $notification;
 
-                // 2️⃣ إطلاق الإشعار عبر Pusher بنفس القناة
-                $this->pusher->trigger(
-                    'private-notifications.'.$type.'.'.$userId,
-                    'NotificationSent',
-                    [
-                        'content' => $notification->content,
-                        'recipient_id' => $notification->recipient_id,
-                        'recipient_type' => $notification->recipient_type,
-                        'sender_id' => $notification->sender_id,
-                        'sender_type' => $notification->sender_type,
-                        'sender' => $sender, // نفس sendNotification
-                        'created_at' => $notification->created_at,
-                        'is_read' => 0,
-                    ]
-                );
+                broadcast(new NotificationSent($notification, $sender));
             }
 
             return [

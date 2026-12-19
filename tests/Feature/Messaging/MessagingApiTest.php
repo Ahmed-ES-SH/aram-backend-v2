@@ -5,7 +5,6 @@ use App\Models\Conversation;
 use App\Models\Message;
 use App\Models\Notification;
 use App\Models\User;
-use Pusher\Pusher;
 
 /*
  * The Messaging REST routes: notifications, conversations, messages, the contact form and SMS.
@@ -17,7 +16,6 @@ function messagingAdmin(): Tests\TestCase
 }
 
 it('sends, lists and marks notifications as read', function () {
-    $this->mock(Pusher::class)->shouldReceive('trigger');
     [$sender, $recipient] = User::factory()->count(2)->create();
     Conversation::create([
         'participant_one_type' => User::class, 'participant_one_id' => $sender->id,
@@ -40,7 +38,6 @@ it('sends, lists and marks notifications as read', function () {
 });
 
 it('sends one notification to many accounts from the dashboard', function () {
-    $this->mock(Pusher::class)->shouldReceive('trigger');
     $recipients = User::factory()->count(2)->create();
 
     messagingAdmin()->postJson('/api/dashboard/notifications/bulk', [
@@ -82,7 +79,6 @@ it('blocks and unblocks a user in a conversation', function () {
 });
 
 it('sends, reads and deletes messages', function () {
-    $this->mock(Pusher::class)->shouldReceive('trigger');
     [$one, $two] = User::factory()->count(2)->create();
     $conversation = Conversation::create([
         'participant_one_type' => User::class, 'participant_one_id' => $one->id,

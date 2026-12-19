@@ -4,9 +4,9 @@ use App\Http\Controllers\Messaging\ContactMessageController;
 use App\Http\Controllers\Messaging\ConversationController;
 use App\Http\Controllers\Messaging\MessageController;
 use App\Http\Controllers\Messaging\NotificationController;
-use App\Http\Controllers\Messaging\PusherAuthController;
 use App\Http\Controllers\Messaging\SMSController;
 use App\Http\Middleware\DeprecatedRoute;
+use Illuminate\Broadcasting\BroadcastController;
 use Illuminate\Support\Facades\Route;
 
 // Messaging domain: chat conversations and messages, notifications, the contact form and SMS.
@@ -17,9 +17,6 @@ Route::post('/internal/send-sms', [SMSController::class, 'send'])->middleware('c
 Route::post('/contact-messages', [ContactMessageController::class, 'store'])->name('contact-messages.store');
 
 Route::middleware('auth:sanctum')->group(function () {
-    // Pusher's client library signs private-channel subscriptions here.
-    Route::post('/pusher/auth', PusherAuthController::class)->name('pusher.auth');
-
     Route::controller(NotificationController::class)->group(function () {
         Route::post('/notifications', 'send')->name('notifications.send');
         Route::post('/notifications/read-all', 'markAllRead')->name('notifications.read-all');
@@ -65,6 +62,9 @@ $deprecated = fn (string $successor): string => DeprecatedRoute::ALIAS.':/api/'.
 Route::post('/add-contact-message', [ContactMessageController::class, 'store'])->middleware($deprecated('contact-messages'));
 
 Route::middleware('auth:sanctum')->group(function () use ($deprecated) {
+    // Private-channel sign-in now lives at POST /api/broadcasting/auth (bootstrap/app.php).
+    Route::post('/pusher/auth', [BroadcastController::class, 'authenticate'])->middleware($deprecated('broadcasting/auth'));
+
     Route::controller(NotificationController::class)->group(function () use ($deprecated) {
         Route::post('/send-notification', 'send')->middleware($deprecated('notifications'));
         Route::get('/notifications/{id}/{type}', 'forAccount')

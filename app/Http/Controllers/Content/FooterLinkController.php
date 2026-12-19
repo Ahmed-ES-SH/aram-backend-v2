@@ -14,60 +14,40 @@ class FooterLinkController extends Controller
 
     public function store(StoreFooterListLinkRequest $request)
     {
-        try {
-            $data = $request->validated();
-            $link = FooterLink::create($data);
+        $data = $request->validated();
+        $link = FooterLink::create($data);
 
-            return $this->successResponse($link, 201);
-        } catch (\Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
-        }
+        return $this->successResponse($link, 201);
     }
 
     public function getLinksByList()
     {
-        try {
-            $lists = FooterList::with('links')->get();
+        $lists = FooterList::with('links')->get();
 
-            return $this->successResponse($lists, 200);
-        } catch (\Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
-        }
+        return $this->successResponse($lists, 200);
     }
 
     public function show($linkId)
     {
-        try {
-            $link = FooterLink::findOrFail($linkId);
+        $link = FooterLink::findOrFail($linkId);
 
-            return $this->successResponse($link, 200);
-        } catch (\Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
-        }
+        return $this->successResponse($link, 200);
     }
 
     public function update(StoreFooterListLinkRequest $request, $linkId)
     {
-        try {
-            $data = $request->validated();
-            $link = FooterLink::findOrFail($linkId);
-            $link->update($data);
+        $data = $request->validated();
+        $link = FooterLink::findOrFail($linkId);
+        $link->update($data);
 
-            return $this->successResponse($link, 200);
-        } catch (\Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
-        }
+        return $this->successResponse($link, 200);
     }
 
     public function destroy($linkId)
     {
-        try {
-            $link = FooterLink::findOrFail($linkId);
-            $link->delete();
+        $link = FooterLink::findOrFail($linkId);
+        $link->delete();
 
-            return $this->successResponse($link, 200);
-        } catch (\Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
-        }
+        return $this->successResponse($link, 200);
     }
 }

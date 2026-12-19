@@ -16,30 +16,18 @@ class QuestionAnswerController extends Controller
      */
     public function index()
     {
-        try {
-            $Q_As = QuestionAnswer::orderBy('created_at', 'desc')->paginate(12);
+        $Q_As = QuestionAnswer::orderBy('created_at', 'desc')->paginate(12);
 
-            return $this->paginationResponse($Q_As, 200);
-        } catch (\Exception $e) {
-            return response()->json([
-                'message' => $e->getMessage(), // تصحيح اسم المفتاح
-            ], 500); // إضافة كود الحالة 500
-        }
+        return $this->paginationResponse($Q_As, 200);
     }
 
     public function approvedQuestions()
     {
-        try {
-            $approvedQuestions = QuestionAnswer::where('is_visible', true)
-                ->orderBy('created_at', 'desc')
-                ->paginate(12);
+        $approvedQuestions = QuestionAnswer::where('is_visible', true)
+            ->orderBy('created_at', 'desc')
+            ->paginate(12);
 
-            return $this->paginationResponse($approvedQuestions, 200);
-        } catch (\Exception $e) {
-            return response()->json([
-                'message' => $e->getMessage(),
-            ], 500);
-        }
+        return $this->paginationResponse($approvedQuestions, 200);
     }
 
     /**
@@ -47,14 +35,10 @@ class QuestionAnswerController extends Controller
      */
     public function store(StoreQuestionAnswerRequest $request)
     {
-        try {
-            $data = $request->validated();
-            $Q_A = QuestionAnswer::create($data);
+        $data = $request->validated();
+        $Q_A = QuestionAnswer::create($data);
 
-            return $this->successResponse($Q_A, 201);
-        } catch (\Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
-        }
+        return $this->successResponse($Q_A, 201);
     }
 
     /**
@@ -62,13 +46,9 @@ class QuestionAnswerController extends Controller
      */
     public function show($id)
     {
-        try {
-            $Q_A = QuestionAnswer::findOrFail($id);
+        $Q_A = QuestionAnswer::findOrFail($id);
 
-            return $this->successResponse($Q_A, 200);
-        } catch (\Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
-        }
+        return $this->successResponse($Q_A, 200);
     }
 
     /**
@@ -76,17 +56,11 @@ class QuestionAnswerController extends Controller
      */
     public function update(StoreQuestionAnswerRequest $request, $id)
     {
-        try {
-            $data = $request->validated();
-            $Q_A = QuestionAnswer::findOrFail($id);
-            $Q_A->update($data);
+        $data = $request->validated();
+        $Q_A = QuestionAnswer::findOrFail($id);
+        $Q_A->update($data);
 
-            return $this->successResponse($Q_A, 200);
-        } catch (\Exception $e) {
-            return response()->json([
-                'message' => $e->getMessage(),
-            ], 500); // إضافة كود الحالة 500 للأخطاء العامة
-        }
+        return $this->successResponse($Q_A, 200);
     }
 
     /**
@@ -94,14 +68,10 @@ class QuestionAnswerController extends Controller
      */
     public function destroy($id)
     {
-        try {
-            // البحث عن السجل باستخدام المعرف
-            $Q_A = QuestionAnswer::findOrFail($id);
-            $Q_A->delete(); // حذف السجل
+        // البحث عن السجل باستخدام المعرف
+        $Q_A = QuestionAnswer::findOrFail($id);
+        $Q_A->delete(); // حذف السجل
 
-            return $this->successResponse([], 200, 'Question and answer deleted successfully');
-        } catch (\Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
-        }
+        return $this->successResponse([], 200, 'Question and answer deleted successfully');
     }
 }

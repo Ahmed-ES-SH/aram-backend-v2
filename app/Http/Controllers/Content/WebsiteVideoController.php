@@ -6,7 +6,6 @@ use App\Http\Controllers\Controller;
 use App\Models\WebsiteVideo;
 use App\Services\Media\ImageService;
 use App\Support\Http\ApiResponse;
-use Exception;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
@@ -24,40 +23,30 @@ class WebsiteVideoController extends Controller
 
     public function getVideo(Request $request)
     {
-        try {
+        $request->validate([
+            'video_id' => 'required|string',
+        ]);
 
-            $request->validate([
-                'video_id' => 'required|string',
-            ]);
+        $video = WebsiteVideo::where('video_id', $request->video_id)->first();
 
-            $video = WebsiteVideo::where('video_id', $request->video_id)->first();
-
-            if (! $video) {
-                return $this->noContentResponse();
-            }
-
-            return $this->successResponse($video, 200);
-        } catch (Exception $e) {
-            return $this->errorResponse($e->getMessage(), $e->getCode() ?? 500);
+        if (! $video) {
+            return $this->noContentResponse();
         }
+
+        return $this->successResponse($video, 200);
     }
 
     public function getMainPageVideos()
     {
-        try {
+        $Mainvideo = WebsiteVideo::where('video_id', 'main_page')->first();
+        $demovideo = WebsiteVideo::where('video_id', 'demo_video')->first();
 
-            $Mainvideo = WebsiteVideo::where('video_id', 'main_page')->first();
-            $demovideo = WebsiteVideo::where('video_id', 'demo_video')->first();
+        $data = [
+            'main_video' => $Mainvideo,
+            'demo_video' => $demovideo,
+        ];
 
-            $data = [
-                'main_video' => $Mainvideo,
-                'demo_video' => $demovideo,
-            ];
-
-            return $this->successResponse($data, 200);
-        } catch (Exception $e) {
-            return $this->errorResponse($e->getMessage(), $e->getCode() ?? 500);
-        }
+        return $this->successResponse($data, 200);
     }
 
     public function updateVideo(Request $request)

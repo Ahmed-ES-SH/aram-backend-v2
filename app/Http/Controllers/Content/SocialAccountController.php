@@ -13,13 +13,9 @@ class SocialAccountController extends Controller
 
     public function getAccounts()
     {
-        try {
-            $accounts = SocialAccount::findOrFail(1);
+        $accounts = SocialAccount::findOrFail(1);
 
-            return $this->successResponse($accounts, 200);
-        } catch (\Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
-        }
+        return $this->successResponse($accounts, 200);
     }
 
     public function getWhatsappNumber()
@@ -29,14 +25,10 @@ class SocialAccountController extends Controller
 
     public function update(UpdateSocialAccountsRequest $request)
     {
-        try {
-            $data = $request->validated();
-            $accounts = SocialAccount::findOrFail(1);
-            $accounts->update($data);
+        $data = $request->validated();
+        $accounts = SocialAccount::findOrFail(1);
+        $accounts->update($data);
 
-            return $this->successResponse($accounts, 200);
-        } catch (\Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
-        }
+        return $this->successResponse($accounts, 200);
     }
 }

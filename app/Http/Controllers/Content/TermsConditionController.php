@@ -13,13 +13,9 @@ class TermsConditionController extends Controller
 
     public function index()
     {
-        try {
-            $points = TermsCondition::all();
+        $points = TermsCondition::all();
 
-            return $this->successResponse($points, 200);
-        } catch (\Exception $e) {
-            return $this->errorResponse('Faild Error', ['message' => $e->getMessage()], 500);
-        }
+        return $this->successResponse($points, 200);
     }
 
     // إضافة نقطة جديدة

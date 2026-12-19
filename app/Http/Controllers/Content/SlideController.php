@@ -8,7 +8,6 @@ use App\Http\Requests\Content\UpdateSlideRequest;
 use App\Models\Slide;
 use App\Services\Media\ImageService;
 use App\Support\Http\ApiResponse;
-use Exception;
 
 class SlideController extends Controller
 {
@@ -26,50 +25,42 @@ class SlideController extends Controller
      */
     public function index()
     {
-        try {
-            $slides = Slide::all();
+        $slides = Slide::all();
 
-            // Decode JSON fields if needed
-            $slides->transform(function ($slide) {
-                if (is_string($slide->title)) {
-                    $slide->title = json_decode($slide->title, true);
-                }
+        // Decode JSON fields if needed
+        $slides->transform(function ($slide) {
+            if (is_string($slide->title)) {
+                $slide->title = json_decode($slide->title, true);
+            }
 
-                if (is_string($slide->description)) {
-                    $slide->description = json_decode($slide->description, true);
-                }
+            if (is_string($slide->description)) {
+                $slide->description = json_decode($slide->description, true);
+            }
 
-                return $slide;
-            });
+            return $slide;
+        });
 
-            return $this->successResponse($slides, 200);
-        } catch (Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
-        }
+        return $this->successResponse($slides, 200);
     }
 
     public function activeSlides()
     {
-        try {
-            $slides = Slide::where('status', 'active')->get();
+        $slides = Slide::where('status', 'active')->get();
 
-            // Decode JSON fields if needed
-            $slides->transform(function ($slide) {
-                if (is_string($slide->title)) {
-                    $slide->title = json_decode($slide->title, true);
-                }
+        // Decode JSON fields if needed
+        $slides->transform(function ($slide) {
+            if (is_string($slide->title)) {
+                $slide->title = json_decode($slide->title, true);
+            }
 
-                if (is_string($slide->description)) {
-                    $slide->description = json_decode($slide->description, true);
-                }
+            if (is_string($slide->description)) {
+                $slide->description = json_decode($slide->description, true);
+            }
 
-                return $slide;
-            });
+            return $slide;
+        });
 
-            return $this->successResponse($slides, 200);
-        } catch (Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
-        }
+        return $this->successResponse($slides, 200);
     }
 
     /**
@@ -77,18 +68,14 @@ class SlideController extends Controller
      */
     public function store(StoreSlideRequest $request)
     {
-        try {
-            $data = $request->validated();
-            $slide = Slide::create(collect($data)->except('image')->toArray());
-            // معالجة الصورة إذا تم رفعها
-            if ($request->hasFile('image')) {
-                $this->imageservice->ImageUploaderwithvariable($request, $slide, 'images/slides', 'image');
-            }
-
-            return $this->successResponse($slide, 201);
-        } catch (Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
+        $data = $request->validated();
+        $slide = Slide::create(collect($data)->except('image')->toArray());
+        // معالجة الصورة إذا تم رفعها
+        if ($request->hasFile('image')) {
+            $this->imageservice->ImageUploaderwithvariable($request, $slide, 'images/slides', 'image');
         }
+
+        return $this->successResponse($slide, 201);
     }
 
     /**
@@ -96,22 +83,18 @@ class SlideController extends Controller
      */
     public function show($id)
     {
-        try {
-            $slide = Slide::findOrFail($id);
+        $slide = Slide::findOrFail($id);
 
-            // Decode JSON fields if needed
-            if (is_string($slide->title)) {
-                $slide->title = json_decode($slide->title, true);
-            }
-
-            if (is_string($slide->description)) {
-                $slide->description = json_decode($slide->description, true);
-            }
-
-            return $this->successResponse($slide, 200);
-        } catch (Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
+        // Decode JSON fields if needed
+        if (is_string($slide->title)) {
+            $slide->title = json_decode($slide->title, true);
         }
+
+        if (is_string($slide->description)) {
+            $slide->description = json_decode($slide->description, true);
+        }
+
+        return $this->successResponse($slide, 200);
     }
 
     /**
@@ -119,30 +102,26 @@ class SlideController extends Controller
      */
     public function update(UpdateSlideRequest $request, $id)
     {
-        try {
-            $data = $request->validated();
-            $slide = Slide::findOrFail($id);
+        $data = $request->validated();
+        $slide = Slide::findOrFail($id);
 
-            $slide->update(collect($data)->except('image')->toArray());
+        $slide->update(collect($data)->except('image')->toArray());
 
-            // Handle image upload if provided
-            if ($request->hasFile('image')) {
-                $this->imageservice->ImageUploaderwithvariable($request, $slide, 'images/slides', 'image');
-            }
-
-            // Decode JSON fields if needed
-            if (is_string($slide->title)) {
-                $slide->title = json_decode($slide->title, true);
-            }
-
-            if (is_string($slide->description)) {
-                $slide->description = json_decode($slide->description, true);
-            }
-
-            return $this->successResponse($slide, 200);
-        } catch (Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
+        // Handle image upload if provided
+        if ($request->hasFile('image')) {
+            $this->imageservice->ImageUploaderwithvariable($request, $slide, 'images/slides', 'image');
         }
+
+        // Decode JSON fields if needed
+        if (is_string($slide->title)) {
+            $slide->title = json_decode($slide->title, true);
+        }
+
+        if (is_string($slide->description)) {
+            $slide->description = json_decode($slide->description, true);
+        }
+
+        return $this->successResponse($slide, 200);
     }
 
     /**
@@ -150,17 +129,13 @@ class SlideController extends Controller
      */
     public function destroy($id)
     {
-        try {
-            $slide = Slide::findOrFail($id);
-            if (filled($slide->image)) {
-                $this->imageservice->deleteOldImage($slide, 'images/slides');
-            }
-
-            $slide->delete();
-
-            return $this->successResponse([], 200, 'slide deleted successfully .');
-        } catch (Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
+        $slide = Slide::findOrFail($id);
+        if (filled($slide->image)) {
+            $this->imageservice->deleteOldImage($slide, 'images/slides');
         }
+
+        $slide->delete();
+
+        return $this->successResponse([], 200, 'slide deleted successfully .');
     }
 }

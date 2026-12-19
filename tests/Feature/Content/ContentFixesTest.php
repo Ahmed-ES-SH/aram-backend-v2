@@ -1,0 +1,32 @@
+<?php
+
+use App\Models\Keyword;
+use App\Models\User;
+
+/*
+ * Regression tests for the Content bugs fixed in Phase 10.
+ */
+
+function contentAdmin(): Tests\TestCase
+{
+    return actingAsAccount(User::factory()->create(['role' => 'admin']));
+}
+
+it('answers 422 and 404 instead of 500 for bad Content requests', function (string $method, string $uri, int $status, bool $admin) {
+    $client = $admin ? contentAdmin() : $this;
+
+    $client->json($method, $uri)->assertStatus($status);
+})->with([
+    'variable data without an id' => ['GET', '/api/get-variable-data', 422, false],
+    'video without an id' => ['GET', '/api/get-video', 422, false],
+    'sub-categories without a parent' => ['GET', '/api/sub-categories-by-parent', 422, false],
+    'missing home page section' => ['GET', '/api/get-section/999', 404, false],
+    'missing category' => ['GET', '/api/category/999', 404, true],
+    'missing FAQ' => ['GET', '/api/get-faq/999', 404, true],
+]);
+
+it('answers 422, not 500, for a keyword that already exists', function () {
+    Keyword::create(['title' => 'design']);
+
+    contentAdmin()->postJson('/api/add-keyword', ['title' => 'design'])->assertStatus(422);
+});

@@ -132,7 +132,7 @@ class CreateOrganizationService
 
                     // Generate unique filename
                     $originalName = pathinfo($offerImageFile->getClientOriginalName(), PATHINFO_FILENAME);
-                    $extension = $offerImageFile->getClientOriginalExtension();
+                    $extension = \App\Support\Helpers\UploadExtension::for($offerImageFile);
                     $filename = $originalName.'_'.uniqid().'.'.$extension;
 
                     $storagePath = 'images/offers';

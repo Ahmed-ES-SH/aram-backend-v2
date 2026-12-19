@@ -256,6 +256,7 @@ Models stay flat in `app/Models` with no subfolders, because their class names a
 - Register `Relation::enforceMorphMap()` in a service provider, so polymorphic columns store short aliases instead of class names.
 - Enable `Model::preventLazyLoading(! app()->isProduction())` and fix every N+1 with `with()`.
 - List endpoints always `paginate()`. Never return `->get()` on an unbounded table.
+- Read a client's page size with `App\Support\Http\PerPage::from()`, which keeps `per_page` between 1 and 100.
 - Put reusable query conditions in local scopes (`scopeActive`), not in Controllers.
 
 **Migrations:**
@@ -350,6 +351,7 @@ app/Models/StripeEvent.php
 - Use `Storage::disk()` only. No `public_path()` or `move()` for uploads.
 - Private files (contracts, service tracking files) go to a private disk and are served with `temporaryUrl()` or a signed route.
 - Store files with `hashName()`, never the original client file name.
+- Older code still saves into `public/` with `move()`. Until it moves to `Storage`, it names files with `App\Support\Helpers\UploadExtension::for()`, which reads the extension from the file's content and never gives one a server can run.
 - Save relative paths in the database, never full URLs. Build URLs at response time.
 - No uploads, backups or `.sql` dumps are ever committed to git.
 

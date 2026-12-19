@@ -8,6 +8,7 @@ use App\Http\Requests\Services\UpdateServiceFormRequest;
 use App\Models\ServiceForm;
 use App\Models\ServicePage;
 use App\Support\Http\ApiResponse;
+use App\Support\Http\PerPage;
 use Exception;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -55,7 +56,7 @@ class ServiceFormController extends Controller
                 });
             }
 
-            $perPage = $request->get('per_page', 15);
+            $perPage = PerPage::from($request);
             $forms = $query->orderBy('created_at', 'desc')->paginate($perPage);
 
             return $this->paginationResponse($forms);

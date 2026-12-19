@@ -11,6 +11,7 @@ use App\Models\ServicePage;
 use App\Models\WebsiteVideo;
 use App\Services\Services\ServicePageService;
 use App\Support\Http\ApiResponse;
+use App\Support\Http\PerPage;
 use Exception;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -129,7 +130,7 @@ class ServicePageController extends Controller
     public function adminIndex(Request $request): JsonResponse
     {
         try {
-            $perPage = $request->input('per_page', 15);
+            $perPage = PerPage::from($request);
             $locale = $this->getLocale($request);
 
             $query = ServicePage::query()

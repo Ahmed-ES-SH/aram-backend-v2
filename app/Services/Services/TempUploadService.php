@@ -3,6 +3,7 @@
 namespace App\Services\Services;
 
 use App\Models\PendingServiceOrderFile;
+use App\Support\Auth\AccountAccess;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\File;
@@ -62,7 +63,7 @@ class TempUploadService
 
         // Extract file metadata BEFORE moving
         $originalName = $file->getClientOriginalName();
-        $extension = $file->getClientOriginalExtension();
+        $extension = \App\Support\Helpers\UploadExtension::for($file);
         $mimeType = $file->getMimeType();
         $size = $file->getSize();
 
@@ -120,15 +121,18 @@ class TempUploadService
     }
 
     /**
-     * Delete a pending file by UUID.
+     * Delete a pending file by UUID, when it belongs to an order of the given account.
      */
-    public function deleteByUuid(string $uuid): bool
+    public function deleteByUuid(string $uuid, mixed $account): bool
     {
         $pendingFile = PendingServiceOrderFile::where('uuid', $uuid)
             ->notAttached()
+            ->with('serviceOrder')
             ->first();
 
-        if (! $pendingFile) {
+        $order = $pendingFile?->serviceOrder;
+
+        if (! $order || ! AccountAccess::owns($account, (string) $order->user_type, $order->user_id)) {
             return false;
         }
 

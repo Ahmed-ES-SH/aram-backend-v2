@@ -64,7 +64,7 @@ class ServicePageService
                 $imageFile = $request->file('hero_image');
 
                 $originalName = pathinfo($imageFile->getClientOriginalName(), PATHINFO_FILENAME);
-                $extension = $imageFile->getClientOriginalExtension();
+                $extension = \App\Support\Helpers\UploadExtension::for($imageFile);
                 $filename = $originalName.'_'.uniqid().'.'.$extension;
 
                 // Upload file
@@ -140,7 +140,7 @@ class ServicePageService
                     $imageFile = $request->file('hero_image');
 
                     $originalName = pathinfo($imageFile->getClientOriginalName(), PATHINFO_FILENAME);
-                    $extension = $imageFile->getClientOriginalExtension();
+                    $extension = \App\Support\Helpers\UploadExtension::for($imageFile);
                     $filename = $originalName.'_'.uniqid().'.'.$extension;
 
                     // Upload file
@@ -560,7 +560,7 @@ class ServicePageService
 
                     // Upload new file
                     $originalName = pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME);
-                    $extension = $file->getClientOriginalExtension();
+                    $extension = \App\Support\Helpers\UploadExtension::for($file);
                     $filename = $originalName.'_'.uniqid().'.'.$extension;
                     $file->move(public_path($storagePath), $filename);
 
@@ -573,7 +573,7 @@ class ServicePageService
                 // --- CREATE NEW (no existing record found) ---
                 if ($file instanceof \Illuminate\Http\UploadedFile) {
                     $originalName = pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME);
-                    $extension = $file->getClientOriginalExtension();
+                    $extension = \App\Support\Helpers\UploadExtension::for($file);
                     $filename = $originalName.'_'.uniqid().'.'.$extension;
 
                     $file->move(public_path($storagePath), $filename);
@@ -631,7 +631,7 @@ class ServicePageService
                 $avatar->getClientOriginalName(),
                 PATHINFO_FILENAME
             );
-            $extension = $avatar->getClientOriginalExtension();
+            $extension = \App\Support\Helpers\UploadExtension::for($avatar);
             $filename = $originalName.'_'.uniqid().'.'.$extension;
 
             $avatar->move(public_path($storagePath), $filename);

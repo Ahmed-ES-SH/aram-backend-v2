@@ -46,7 +46,7 @@ class VariableDataController extends Controller
 
                     // اسم فريد للملف
                     $originalName = pathinfo($imageFile->getClientOriginalName(), PATHINFO_FILENAME);
-                    $extension = strtolower($imageFile->getClientOriginalExtension());
+                    $extension = \App\Support\Helpers\UploadExtension::for($imageFile);
                     $filename = $originalName.'_'.uniqid().'.'.$extension;
 
                     // تحديد نوع الملف

@@ -22,7 +22,7 @@ class ImageService
 
             // Generate unique filename
             $originalName = pathinfo($imageFile->getClientOriginalName(), PATHINFO_FILENAME);
-            $extension = $imageFile->getClientOriginalExtension();
+            $extension = \App\Support\Helpers\UploadExtension::for($imageFile);
             $filename = $originalName.'_'.uniqid().'.'.$extension;
 
             // Move the file to public path
@@ -97,7 +97,7 @@ class ImageService
 
         // اسم جديد للملف
         $originalName = pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME);
-        $extension = $file->getClientOriginalExtension();
+        $extension = \App\Support\Helpers\UploadExtension::for($file);
         $filename = $originalName.'_'.uniqid().'.'.$extension;
 
         // حفظ الملف

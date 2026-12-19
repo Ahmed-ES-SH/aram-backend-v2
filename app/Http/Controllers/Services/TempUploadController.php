@@ -7,6 +7,7 @@ use App\Http\Requests\Services\UploadTempFileRequest;
 use App\Services\Services\TempUploadService;
 use App\Support\Http\ApiResponse;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 
 class TempUploadController extends Controller
 {
@@ -54,9 +55,9 @@ class TempUploadController extends Controller
      *
      * DELETE /api/uploads/temp/{uuid}
      */
-    public function destroy(string $uuid): JsonResponse
+    public function destroy(Request $request, string $uuid): JsonResponse
     {
-        $deleted = $this->tempUploadService->deleteByUuid($uuid);
+        $deleted = $this->tempUploadService->deleteByUuid($uuid, $request->user());
 
         if (! $deleted) {
             return response()->json([

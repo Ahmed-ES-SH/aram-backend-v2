@@ -77,7 +77,8 @@ class StoreServiceOrderService
                 $fullPath = 'uploads/service-tracking/'.$filename;
 
                 $file->move($storagePath, $filename);
-                $mimeType = mime_content_type($fullPath);
+                $absolutePath = $storagePath.'/'.$filename;
+                $mimeType = mime_content_type($absolutePath);
                 $isImage = Str::startsWith($mimeType, 'image/');
 
                 ServiceTrackingFile::create([
@@ -86,7 +87,7 @@ class StoreServiceOrderService
                     'path' => env('BACK_END_URL').'/'.$fullPath,
                     'original_name' => $file->getClientOriginalName(),
                     'mime_type' => $mimeType,
-                    'size' => filesize($fullPath),
+                    'size' => filesize($absolutePath),
                     'uploaded_by' => $data['user_id'],
                     'uploaded_by_type' => $data['account_type'],
                 ]);
@@ -175,7 +176,7 @@ class StoreServiceOrderService
     private function generateUniqueFilename(UploadedFile $file): string
     {
         $originalName = pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME);
-        $extension = $file->getClientOriginalExtension();
+        $extension = \App\Support\Helpers\UploadExtension::for($file);
 
         return $originalName.'_'.uniqid().'.'.$extension;
     }

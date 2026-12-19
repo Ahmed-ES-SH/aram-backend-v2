@@ -27,7 +27,7 @@ Every PR lists each changed URL (method, old URL, new URL) so the frontend can f
 | 4 | Blog | `routes/api/blog.php` | Done (PR #17) | Public reads under `/api/articles`, `/api/article-categories` and `/api/tags`; reactions and comments under `/api/articles/{article}` and `/api/comments`; admin writes under `/dashboard`. |
 | 5 | Marketing | `routes/api/marketing.php` | Done (PR #19) | |
 | 6 | Messaging | `routes/api/messaging.php` | Done (PR #21) | |
-| 7 | Organizations | `routes/api/organizations.php` | Not started | |
+| 7 | Organizations | `routes/api/organizations.php` | Done (PR #29) | Public reads under `/api/organizations` and `/api/offers`; appointments under `/api/appointments` and `/api/accounts/{type}/{id}/appointments`; reviews under `/api/organization-reviews`; admin writes under `/dashboard`, including new routes for the organization terms points. |
 | 8 | Billing | `routes/api/billing.php` | Not started | Starts after the Thawani removal PR is merged. Payment behavior changes only with the owner's OK. |
 | 9 | Services | `routes/api/services.php` | Not started | Largest controllers. `ServiceFormSubmissionController::submit` builds its rules at runtime, so Scramble cannot document it yet. |
 | 10 | Content | `routes/api/content.php` | Not started | `HomePageController::updateSection` builds its rules at runtime too. |

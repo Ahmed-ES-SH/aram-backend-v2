@@ -1,44 +1,8 @@
 <?php
 
-use App\Models\Invoice;
 use App\Models\ServiceOrder;
-use App\Models\ServicePage;
-use App\Models\ServicePageGalleryImage;
-use App\Models\ServiceTracking;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
-
-function servicePage(): ServicePage
-{
-    $page = ServicePage::forceCreate([
-        'slug' => 'logo-design', 'order' => 1, 'status' => 'active', 'type' => 'one_time',
-        'payment_type' => 'after_deal', 'price' => 100, 'price_before_discount' => 100,
-    ]);
-    // The order resource shows the page's first gallery image.
-    ServicePageGalleryImage::forceCreate([
-        'service_page_id' => $page->id, 'path' => 'logo.png', 'alt_ar' => 'شعار', 'alt_en' => 'Logo',
-    ]);
-
-    return $page;
-}
-
-function orderWithTracking(User $owner): ServiceOrder
-{
-    $order = ServiceOrder::forceCreate([
-        'service_page_id' => servicePage()->id, 'user_id' => $owner->id, 'user_type' => 'user',
-        'status' => 'pending', 'payment_status' => 'pending',
-    ]);
-    $invoice = Invoice::forceCreate([
-        'invoice_number' => fake()->uuid(), 'invoice_type' => 'service', 'total_invoice' => 100,
-        'owner_id' => $owner->id, 'owner_type' => 'user',
-    ]);
-    ServiceTracking::forceCreate([
-        'service_id' => $order->service_page_id, 'service_order_id' => $order->id, 'invoice_id' => $invoice->id,
-        'user_id' => $owner->id, 'user_type' => 'user', 'status' => 'pending', 'current_phase' => 'initiation',
-    ]);
-
-    return $order;
-}
 
 it('records a new service order for the caller, whatever user the request names', function () {
     [$caller, $impersonated] = User::factory()->count(2)->create();

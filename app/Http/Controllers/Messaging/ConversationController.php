@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Messaging;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Messaging\BlockUserRequest;
 use App\Http\Requests\Messaging\GetConversationRequest;
+use App\Http\Requests\Messaging\ListConversationMessagesRequest;
 use App\Http\Requests\Messaging\SetActiveConversationRequest;
 use App\Http\Requests\Messaging\StoreConversationRequest;
 use App\Models\Conversation;
@@ -59,8 +60,10 @@ class ConversationController extends Controller
     }
 
     /**
-     * Show a conversation with its messages and the other participant.
+     * Show a conversation with its newest messages and the other participant.
      *
+     * `messages` holds the newest 50 messages, oldest first. When `has_more_messages` is true,
+     * load older ones from GET /api/conversations/{conversation}/messages with before_id.
      * Answers 404 when the caller is not a participant.
      */
     public function show(Request $request, Conversation $conversation)
@@ -68,6 +71,27 @@ class ConversationController extends Controller
         $account = $request->user();
 
         return $this->showFor($conversation->id, $account->id, AccountAccess::type($account));
+    }
+
+    /**
+     * List a page of a conversation's messages, oldest first.
+     *
+     * Without before_id it returns the newest messages. To load older ones, pass the id of the
+     * oldest message you have as before_id. `has_more` says whether older messages remain.
+     */
+    public function messages(ListConversationMessagesRequest $request, Conversation $conversation)
+    {
+        if (! $conversation->hasParticipant($request->user())) {
+            return $this->notParticipant();
+        }
+
+        $page = $this->conversations->messagesPage(
+            $conversation->id,
+            $request->integer('before_id') ?: null,
+            $request->integer('limit') ?: ConversationService::MESSAGES_PER_PAGE,
+        );
+
+        return response()->json(['data' => $page['messages'], 'has_more' => $page['has_more']]);
     }
 
     /**

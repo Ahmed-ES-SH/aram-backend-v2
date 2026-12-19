@@ -11,6 +11,8 @@ use Illuminate\Support\Facades\Cache;
 
 class ConversationService
 {
+    public const MESSAGES_PER_PAGE = 50;
+
     protected $typeMap = [
         'user' => User::class,
         'organization' => Organization::class,
@@ -43,9 +45,11 @@ class ConversationService
                 ->where('participant_one_type', $p2Type)
                 ->where('participant_two_id', $data['participant_one_id'])
                 ->where('participant_two_type', $p1Type);
-        })->with(['messages', 'participantOne', 'participantTwo'])->first();
+        })->with(['participantOne', 'participantTwo'])->first();
 
         if ($conversation) {
+            $conversation->setRelation('messages', $this->messagesPage($conversation->id)['messages']);
+
             return ['conversation' => $conversation, 'created' => false];
         }
 
@@ -76,7 +80,7 @@ class ConversationService
             throw new \Exception('Participant not found.', 404);
         }
 
-        $conversation = Conversation::with(['participantOne', 'participantTwo', 'messages'])
+        $conversation = Conversation::with(['participantOne', 'participantTwo'])
             ->where('id', $conversationId)
             ->where(function ($query) use ($participantId, $modelType) {
                 $query->where(function ($q) use ($participantId, $modelType) {
@@ -103,10 +107,33 @@ class ConversationService
 
         $participantData = $this->formatParticipant($otherParticipant);
 
+        $page = $this->messagesPage($conversation->id);
+
         return [
             'id' => $conversation->id,
             'participant' => $participantData,
-            'messages' => $conversation->messages,
+            'messages' => $page['messages'],
+            'has_more_messages' => $page['has_more'],
+        ];
+    }
+
+    /**
+     * One page of a conversation's messages, oldest first: the newest $limit messages,
+     * or the $limit messages just before message $beforeId when it is given.
+     *
+     * @return array{messages: \Illuminate\Support\Collection<int, Message>, has_more: bool}
+     */
+    public function messagesPage(int $conversationId, ?int $beforeId = null, int $limit = self::MESSAGES_PER_PAGE): array
+    {
+        $rows = Message::where('conversation_id', $conversationId)
+            ->when($beforeId, fn ($query) => $query->where('id', '<', $beforeId))
+            ->orderByDesc('id')
+            ->limit($limit + 1)
+            ->get();
+
+        return [
+            'messages' => $rows->take($limit)->reverse()->values(),
+            'has_more' => $rows->count() > $limit,
         ];
     }
 
@@ -121,7 +148,7 @@ class ConversationService
         }
 
         // Load conversations
-        $conversations = Conversation::with(['lastMessage', 'unreadMessages'])
+        $conversations = Conversation::with('lastMessage')
             ->where(function ($q) use ($participantId, $participantModelClass) {
                 $q->where(function ($q2) use ($participantId, $participantModelClass) {
                     $q2->where('participant_one_id', $participantId)
@@ -175,13 +202,15 @@ class ConversationService
             ? Organization::whereIn('id', $otherOrgIds)->get(['id', 'title as name', 'logo as image', 'account_type'])->keyBy('id')
             : collect();
 
+        $unreadCounts = $this->unreadCountsBySender($conversations->pluck('id')->all(), $participantId, $participantTypeShort);
+
         // Format result
         $filtered = $conversations->map(function ($conv) use (
             $participantId,
             $participantModelClass,
             $usersById,
             $orgsById,
-            $participantTypeShort
+            $unreadCounts
         ) {
             $isP1 = ($conv->participant_one_id == $participantId)
                 && ($conv->participant_one_type === $participantModelClass);
@@ -207,14 +236,7 @@ class ConversationService
 
             $otherShortType = ($otherType == Organization::class) ? 'organization' : 'user';
 
-            // Unread count
-            $unreadCount = Message::where('conversation_id', $conv->id)
-                ->where('is_read', 0)
-                ->where('sender_id', $otherId)
-                ->where('sender_type', $otherShortType)
-                ->where('receiver_id', $participantId)
-                ->where('receiver_type', $participantTypeShort)
-                ->count();
+            $unreadCount = $unreadCounts["{$conv->id}:{$otherShortType}:{$otherId}"] ?? 0;
 
             // Last message
             $lastMessage = $conv->lastMessage ? [
@@ -237,6 +259,30 @@ class ConversationService
         });
 
         return $filtered;
+    }
+
+    /**
+     * Unread messages sent to one account, counted in one query for many conversations.
+     *
+     * @param  array<int, int>  $conversationIds
+     * @return array<string, int> keyed by "conversation_id:sender_type:sender_id"
+     */
+    private function unreadCountsBySender(array $conversationIds, int $receiverId, string $receiverType): array
+    {
+        if ($conversationIds === []) {
+            return [];
+        }
+
+        return Message::query()
+            ->whereIn('conversation_id', $conversationIds)
+            ->where('receiver_id', $receiverId)
+            ->where('receiver_type', $receiverType)
+            ->where('is_read', false)
+            ->groupBy('conversation_id', 'sender_type', 'sender_id')
+            ->selectRaw('conversation_id, sender_type, sender_id, COUNT(*) AS unread')
+            ->get()
+            ->mapWithKeys(fn ($row) => ["{$row->conversation_id}:{$row->sender_type}:{$row->sender_id}" => (int) $row->unread])
+            ->all();
     }
 
     public function setActive($userId, $accountType, $conversationId)

@@ -31,6 +31,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::put('/active', 'setActive')->name('active.set');
         Route::delete('/active', 'clearActive')->name('active.clear');
         Route::get('/{conversation}', 'show')->whereNumber('conversation')->name('show');
+        Route::get('/{conversation}/messages', 'messages')->whereNumber('conversation')->name('messages');
         Route::post('/{conversation}/block', 'block')->whereNumber('conversation')->name('block');
         Route::delete('/{conversation}/block', 'unblock')->whereNumber('conversation')->name('unblock');
     });

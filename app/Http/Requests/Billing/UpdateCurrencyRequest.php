@@ -24,7 +24,7 @@ class UpdateCurrencyRequest extends BaseFormRequest
     {
         return [
             'name' => 'sometimes|required|string|max:255',
-            'code' => ['sometimes', 'required', 'string', 'max:10', Rule::unique('currencies', 'code')->ignore($this->route('currencyId'))],
+            'code' => ['sometimes', 'required', 'string', 'max:10', Rule::unique('currencies', 'code')->ignore($this->route('currency'))],
             'symbol' => 'sometimes|required|string|max:10',
             'exchange_rate' => 'sometimes|required|numeric|min:0',
             'is_default' => 'nullable|boolean',

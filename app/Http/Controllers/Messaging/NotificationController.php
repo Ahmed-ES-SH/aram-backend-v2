@@ -154,14 +154,16 @@ class NotificationController extends Controller
             'organization' => ['id', 'title as name', 'logo as image', 'email'],
         ];
 
-        return $notifications->each(function (Notification $notification) use ($columns) {
-            foreach (['sender', 'recipient'] as $party) {
-                $fields = $columns[$notification->{"{$party}_type"}] ?? null;
-                if ($fields) {
-                    $notification->load([$party => fn ($query) => $query->select($fields)]);
+        // One query per party and account type, however many notifications there are.
+        foreach (['sender', 'recipient'] as $party) {
+            foreach ($notifications->groupBy("{$party}_type") as $type => $group) {
+                if (isset($columns[$type])) {
+                    $group->load([$party => fn ($query) => $query->select($columns[$type])]);
                 }
             }
-        });
+        }
+
+        return $notifications;
     }
 
     private function senderProfile(string $type, int $id): User|Organization|null

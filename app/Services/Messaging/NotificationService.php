@@ -5,6 +5,7 @@ namespace App\Services\Messaging;
 use App\Events\Messaging\NotificationSent;
 use App\Models\Notification;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 
 class NotificationService
 {
@@ -36,21 +37,27 @@ class NotificationService
                 ? $data['user_ids']
                 : json_decode($data['user_ids']);
 
-            $createdNotifications = [];
+            // One transaction for all the rows: one commit instead of one per recipient.
+            // The live events go out once it commits.
+            $createdNotifications = DB::transaction(function () use ($userIds, $type, $data, $sender) {
+                $created = [];
 
-            foreach ($userIds as $userId) {
-                $notification = Notification::create([
-                    'recipient_id' => $userId,
-                    'recipient_type' => $type,
-                    'content' => $data['content'],
-                    'sender_id' => $sender->id,
-                    'sender_type' => $sender->account_type ?? $data['sender_type'],
-                    'is_read' => 0,
-                ]);
-                $createdNotifications[] = $notification;
+                foreach ($userIds as $userId) {
+                    $notification = Notification::create([
+                        'recipient_id' => $userId,
+                        'recipient_type' => $type,
+                        'content' => $data['content'],
+                        'sender_id' => $sender->id,
+                        'sender_type' => $sender->account_type ?? $data['sender_type'],
+                        'is_read' => 0,
+                    ]);
+                    $created[] = $notification;
 
-                broadcast(new NotificationSent($notification, $sender));
-            }
+                    broadcast(new NotificationSent($notification, $sender));
+                }
+
+                return $created;
+            });
 
             return [
                 'success' => true,

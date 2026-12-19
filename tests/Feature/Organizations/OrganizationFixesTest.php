@@ -36,3 +36,13 @@ it('answers an empty organizations table with an empty list', function () {
     actingAsAccount(User::factory()->create(['role' => 'admin']))->getJson('/api/dashboard/organizations-table')
         ->assertOk()->assertJsonPath('data', []);
 });
+
+it('filters organization locations by category', function () {
+    $organization = Organization::factory()->create(['status' => 'published']);
+    Organization::factory()->create(['status' => 'published']);
+    $category = organizationCategory('Dental');
+    $organization->categories()->attach($category->id);
+
+    $this->getJson("/api/organizations-locations?category_id={$category->id}")->assertOk()
+        ->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $organization->id);
+});

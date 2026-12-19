@@ -417,8 +417,9 @@ class FetchOrganizationsData
                 ->where('status', 'published')
                 ->select('id', 'location');
 
+            // Organizations link to categories through the organization_categories pivot table.
             if ($categoryId) {
-                $orgsQuery->where('category_id', $categoryId);
+                $orgsQuery->whereHas('categories', fn ($query) => $query->where('categories.id', $categoryId));
             }
 
             $locations = $orgsQuery->get()->map(function ($org) {

@@ -52,3 +52,12 @@ it('searches sub-categories by title', function () {
 
     contentAdmin()->postJson('/api/sub-categories/search', ['query' => 'Dent'])->assertOk()->assertJsonCount(1, 'data');
 });
+
+it('filters a parent\'s sub-categories by a search term without answering 500', function () {
+    $parent = Category::forceCreate(['title_en' => 'Health', 'title_ar' => 'صحة', 'image' => 'x.png', 'bg_color' => '#fff', 'icon_name' => 'i']);
+    foreach (['Dentists', 'Pharmacies'] as $title) {
+        SubCategory::forceCreate(['title_en' => $title, 'title_ar' => $title, 'image' => 'x.png', 'bg_color' => '#fff', 'icon_name' => 'i', 'parent_id' => $parent->id]);
+    }
+
+    $this->getJson("/api/sub-categories-by-parent?parent_id={$parent->id}&query=Dent")->assertOk()->assertJsonCount(1, 'data');
+});

@@ -7,7 +7,6 @@ use App\Http\Requests\Content\StoreSubCategoryRequest;
 use App\Http\Requests\Content\UpdateSubCategoryRequest;
 use App\Models\SubCategory;
 use App\Services\Media\ImageService;
-use App\Support\Helpers\TextNormalizer;
 use App\Support\Http\ApiResponse;
 use Illuminate\Http\Request;
 
@@ -44,20 +43,8 @@ class SubCategoryController extends Controller
 
         $categories = SubCategory::with('parent:id,image,title_en')->withCount('organizations')->where('parent_id', $request->parent_id);
 
-        if (! empty($request->query('query'))) {
-            $query = $request->query('query', ''); // default string
-
-            // ✅ Normalize Arabic search term
-            $normalizedQuery = TextNormalizer::normalizeArabic($query);
-
-            // ✅ SQL normalize for Arabic column
-            $normalizedSql = TextNormalizer::sqlNormalizeColumn('title_ar');
-
-            // ✅ Fulltext search
-            $categories->where(function ($q) use ($normalizedQuery, $normalizedSql, $query) {
-                $q->whereRaw('MATCH(title_en) AGAINST (? IN BOOLEAN MODE)', [$query])
-                    ->orWhereRaw("MATCH($normalizedSql) AGAINST (? IN BOOLEAN MODE)", [$normalizedQuery]);
-            });
+        if (filled($request->query('query'))) {
+            $categories->whereTitleLike((string) $request->query('query'));
         }
 
         $categories = $categories->orderBy('created_at', 'desc')->paginate(12);

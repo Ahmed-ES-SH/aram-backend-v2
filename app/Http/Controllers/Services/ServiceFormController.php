@@ -168,7 +168,9 @@ class ServiceFormController extends Controller
     // ========== PUBLIC ENDPOINTS ==========
 
     /**
-     * Get form schema for a service (Public/User)
+     * Show the active form of a service page, by the page's slug.
+     *
+     * @unauthenticated
      */
     public function getFormSchema(string $slug, Request $request): JsonResponse
     {

@@ -7,6 +7,7 @@ use App\Models\Organization;
 use App\Models\ServiceForm;
 use App\Models\ServiceFormSubmission;
 use App\Models\ServiceFormSubmissionValue;
+use App\Support\Auth\AccountAccess;
 use App\Support\Http\ApiResponse;
 use Exception;
 use Illuminate\Http\JsonResponse;
@@ -34,7 +35,9 @@ class ServiceFormSubmissionController extends Controller
     // ========== USER ENDPOINTS ==========
 
     /**
-     * Submit a service form (User)
+     * Send answers to a service form.
+     *
+     * The fields are validated against the form's own field rules.
      */
     public function submit(Request $request, ServiceForm $serviceForm): JsonResponse
     {
@@ -120,7 +123,7 @@ class ServiceFormSubmissionController extends Controller
     }
 
     /**
-     * Get user's form submissions (User)
+     * List the signed-in account's form submissions, newest first.
      */
     public function mySubmissions(Request $request): JsonResponse
     {
@@ -140,31 +143,6 @@ class ServiceFormSubmissionController extends Controller
                 ->paginate($request->get('per_page', 10));
 
             return $this->paginationResponse($submissions);
-        } catch (Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
-        }
-    }
-
-    /**
-     * Get single submission details (User)
-     */
-    public function mySubmissionShow(ServiceFormSubmission $submission, Request $request): JsonResponse
-    {
-        try {
-            $user = Auth::user();
-            $userType = $user instanceof Organization ? 'organization' : 'user';
-
-            if ($submission->user_id !== $user->id || $submission->user_type !== $userType) {
-                return $this->errorResponse('Unauthorized', 403);
-            }
-
-            $locale = $this->getLocale($request);
-            $submission->load(['form', 'values.field']);
-
-            return $this->successResponse([
-                'submission' => $submission,
-                'values' => $submission->getDetailedValues($locale),
-            ]);
         } catch (Exception $e) {
             return $this->errorResponse($e->getMessage(), 500);
         }
@@ -216,10 +194,16 @@ class ServiceFormSubmissionController extends Controller
     }
 
     /**
-     * Get single submission details (Admin)
+     * Show one form submission with its answers and owner.
+     *
+     * For the account that sent it, or an admin.
      */
     public function show(ServiceFormSubmission $submission, Request $request): JsonResponse
     {
+        if (! AccountAccess::canManage($request->user(), (string) $submission->user_type, $submission->user_id)) {
+            return $this->errorResponse('Unauthorized', 403);
+        }
+
         try {
             $locale = $this->getLocale($request);
             $submission->load(['form', 'values.field']);

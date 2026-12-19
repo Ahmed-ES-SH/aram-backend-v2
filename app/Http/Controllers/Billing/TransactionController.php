@@ -13,11 +13,12 @@ class TransactionController extends Controller
 
     public function getUserTransactions(Request $request)
     {
+        $request->validate([
+            'user_id' => 'required',
+            'type' => 'required|in:user,organization',
+        ]);
+
         try {
-            $request->validate([
-                'user_id' => 'required',
-                'type' => 'required|in:user,organization',
-            ]);
 
             $transactions = Transaction::where('user_id', $request->user_id)
                 ->where('account_type', $request->type)

@@ -3,144 +3,175 @@
 namespace App\Http\Controllers\Billing;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Billing\AccountQueryRequest;
+use App\Http\Requests\Billing\AdjustWalletRequest;
+use App\Http\Requests\Billing\LegacyAdjustWalletRequest;
 use App\Models\Organization;
 use App\Models\Transaction;
 use App\Models\User;
 use App\Models\Wallet;
+use App\Support\Auth\AccountAccess;
 use App\Support\Http\ApiResponse;
-use Illuminate\Http\Request;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
 
+/**
+ * Wallet balances. Each account has an available balance it can withdraw and a pending
+ * balance that an admin releases into it.
+ */
 class WalletController extends Controller
 {
     use ApiResponse;
 
-    // ✅ Show wallet info for a given user
-    public function show(Request $request)
+    /**
+     * Show a wallet.
+     *
+     * Without `user_id` and `type`, shows the signed-in account's wallet. A wallet is created
+     * with zero balances the first time it is read.
+     */
+    public function show(AccountQueryRequest $request): JsonResponse
     {
-        try {
-            $request->validate([
-                'user_id' => 'required',
-                'type' => 'required|in:user,organization',
-            ]);
+        [$type, $accountId] = $request->account();
 
-            $wallet = Wallet::where('user_id', $request->user_id)->where('account_type', $request->type)->first();
+        $wallet = Wallet::forAccount($type, $accountId);
 
-            if (! $wallet) {
-                $wallet = Wallet::create([
-                    'user_id' => $request->user_id,
-                    'account_type' => $request->type,
-                    'available_balance' => 0,
-                    'pending_balance' => 0,
-                ]);
-            }
+        $wallet['total_balance'] = $wallet->available_balance + $wallet->pending_balance;
 
-            $wallet['total_balance'] = $wallet->available_balance + $wallet->pending_balance;
-
-            return $this->successResponse($wallet, 200);
-        } catch (\Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
-        }
+        return $this->successResponse($wallet);
     }
 
-    // ✅ Deposit (simulated) to available balance for given user
-    public function deposit(Request $request)
+    /**
+     * Add money to an account's available balance.
+     *
+     * Admin only. Records a completed manual deposit.
+     */
+    public function deposit(AdjustWalletRequest $request, string $type, int $accountId): JsonResponse
     {
-        $request->validate([
-            'user_id' => 'required',
-            'type' => 'required|in:user,organization',
-            'amount' => 'required|numeric|min:1',
-        ]);
+        return $this->applyDeposit($this->findAccount($type, $accountId), (float) $request->validated('amount'));
+    }
 
-        $user = $request->type == 'user' ? User::findOrFail($request->user_id) : Organization::findOrFail($request->user_id);
-        $wallet = $user->wallet ?? $user->wallet()->create([
-            'available_balance' => 0,
-            'pending_balance' => 0,
-        ]);
+    /**
+     * Add money to an account's available balance (old URL).
+     *
+     * @deprecated Use POST /api/dashboard/wallets/{type}/{accountId}/deposit.
+     */
+    public function depositLegacy(LegacyAdjustWalletRequest $request): JsonResponse
+    {
+        return $this->applyDeposit($this->legacyAccount($request), (float) $request->validated('amount'));
+    }
 
-        DB::transaction(function () use ($wallet, $request, $user) {
-            $wallet->increment('available_balance', $request->amount);
+    /**
+     * Add money to an account's pending balance.
+     *
+     * Admin only. Records a pending sale.
+     */
+    public function addPending(AdjustWalletRequest $request, string $type, int $accountId): JsonResponse
+    {
+        return $this->applyAddPending($this->findAccount($type, $accountId), (float) $request->validated('amount'));
+    }
 
-            Transaction::create([
-                'user_id' => $user->id,
-                'account_type' => $user->account_type,
-                'type' => 'deposit',
-                'direction' => 'in',
-                'amount' => $request->amount,
-                'status' => 'completed',
-                'note' => 'Simulated deposit',
-                'meta' => ['method' => 'manual'],
-            ]);
+    /**
+     * Add money to an account's pending balance (old URL).
+     *
+     * @deprecated Use POST /api/dashboard/wallets/{type}/{accountId}/pending.
+     */
+    public function addPendingLegacy(LegacyAdjustWalletRequest $request): JsonResponse
+    {
+        return $this->applyAddPending($this->legacyAccount($request), (float) $request->validated('amount'));
+    }
+
+    /**
+     * Move money from an account's pending balance to its available balance.
+     *
+     * Admin only. Answers 422 when the pending balance is smaller than the amount.
+     */
+    public function releasePending(AdjustWalletRequest $request, string $type, int $accountId): JsonResponse
+    {
+        return $this->applyRelease($this->findAccount($type, $accountId), (float) $request->validated('amount'));
+    }
+
+    /**
+     * Move pending money to the available balance (old URL).
+     *
+     * @deprecated Use POST /api/dashboard/wallets/{type}/{accountId}/pending/release.
+     */
+    public function releasePendingLegacy(LegacyAdjustWalletRequest $request): JsonResponse
+    {
+        return $this->applyRelease($this->legacyAccount($request), (float) $request->validated('amount'));
+    }
+
+    private function applyDeposit(User|Organization $account, float $amount): JsonResponse
+    {
+        DB::transaction(function () use ($account, $amount) {
+            $this->lockedWalletOf($account)->increment('available_balance', $amount);
+
+            $this->record($account, $amount, 'deposit', 'completed', 'Simulated deposit', ['method' => 'manual']);
         });
 
         return response()->json(['message' => 'Deposit successful']);
     }
 
-    // ✅ Add pending balance to a user
-    public function addPending(Request $request)
+    private function applyAddPending(User|Organization $account, float $amount): JsonResponse
     {
-        $request->validate([
-            'user_id' => 'required|integer',
-            'type' => 'required|in:user,organization',
-            'amount' => 'required|numeric|min:1',
-        ]);
+        DB::transaction(function () use ($account, $amount) {
+            $this->lockedWalletOf($account)->increment('pending_balance', $amount);
 
-        $user = $request->type == 'user' ? User::findOrFail($request->user_id) : Organization::findOrFail($request->user_id);
-
-        DB::transaction(function () use ($user, $request) {
-            $wallet = $user->wallet ?? $user->wallet()->create([
-                'available_balance' => 0,
-                'pending_balance' => 0,
-            ]);
-
-            $wallet->increment('pending_balance', $request->amount);
-
-            Transaction::create([
-                'user_id' => $user->id,
-                'account_type' => $user->account_type,
-                'type' => 'sale',
-                'direction' => 'in',
-                'amount' => $request->amount,
-                'status' => 'pending',
-                'note' => 'Service sale - pending earnings',
-            ]);
+            $this->record($account, $amount, 'sale', 'pending', 'Service sale - pending earnings');
         });
 
         return response()->json(['message' => 'Pending balance added']);
     }
 
-    // ✅ Release pending balance into available
-    public function releasePending(Request $request)
+    private function applyRelease(User|Organization $account, float $amount): JsonResponse
     {
-        $request->validate([
-            'user_id' => 'required|integer',
-            'type' => 'required|in:user,organization',
-            'amount' => 'required|numeric|min:1',
-        ]);
+        $released = DB::transaction(function () use ($account, $amount) {
+            $wallet = $this->lockedWalletOf($account);
 
-        $user = $request->type == 'user' ? User::findOrFail($request->user_id) : Organization::findOrFail($request->user_id);
-
-        DB::transaction(function () use ($user, $request) {
-            $wallet = $user->wallet;
-
-            if (! $wallet || $wallet->pending_balance < $request->amount) {
-                throw new \Exception('Not enough pending balance.');
+            if ($wallet->pending_balance < $amount) {
+                return false;
             }
 
-            $wallet->decrement('pending_balance', $request->amount);
-            $wallet->increment('available_balance', $request->amount);
+            $wallet->decrement('pending_balance', $amount);
+            $wallet->increment('available_balance', $amount);
+            $this->record($account, $amount, 'transfer', 'completed', 'Released from pending to available');
 
-            Transaction::create([
-                'user_id' => $user->id,
-                'account_type' => $user->account_type,
-                'type' => 'transfer',
-                'direction' => 'in',
-                'amount' => $request->amount,
-                'status' => 'completed',
-                'note' => 'Released from pending to available',
-            ]);
+            return true;
         });
 
-        return response()->json(['message' => 'Pending balance released']);
+        return $released
+            ? response()->json(['message' => 'Pending balance released'])
+            : response()->json(['message' => 'Not enough pending balance.'], 422);
+    }
+
+    private function lockedWalletOf(User|Organization $account): Wallet
+    {
+        return Wallet::lockedFor((string) AccountAccess::type($account), (int) $account->id);
+    }
+
+    /**
+     * @param  array<string, mixed>|null  $meta
+     */
+    private function record(User|Organization $account, float $amount, string $type, string $status, string $note, ?array $meta = null): void
+    {
+        Transaction::create([
+            'user_id' => $account->id,
+            'account_type' => $account->account_type,
+            'type' => $type,
+            'direction' => 'in',
+            'amount' => $amount,
+            'status' => $status,
+            'note' => $note,
+            'meta' => $meta,
+        ]);
+    }
+
+    private function findAccount(string $type, int $accountId): User|Organization
+    {
+        return $type === 'organization' ? Organization::findOrFail($accountId) : User::findOrFail($accountId);
+    }
+
+    private function legacyAccount(LegacyAdjustWalletRequest $request): User|Organization
+    {
+        return $this->findAccount((string) $request->validated('type'), (int) $request->validated('user_id'));
     }
 }

@@ -7,82 +7,63 @@ use App\Http\Requests\Billing\StoreCurrencyRequest;
 use App\Http\Requests\Billing\UpdateCurrencyRequest;
 use App\Models\Currency;
 use App\Support\Http\ApiResponse;
+use Illuminate\Http\JsonResponse;
 
 class CurrencyController extends Controller
 {
     use ApiResponse;
 
     /**
-     * Display a listing of the resource.
+     * List all currencies.
+     *
+     * @unauthenticated
      */
-    public function index()
+    public function index(): JsonResponse
     {
-        try {
-            $currencies = Currency::all();
-
-            return $this->successResponse($currencies, 200);
-        } catch (\Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
-        }
+        return $this->successResponse(Currency::all());
     }
 
     /**
-     * Store a newly created resource in storage.
+     * Add a currency.
+     *
+     * Admin only. The code must be unique.
      */
-    public function store(StoreCurrencyRequest $request)
+    public function store(StoreCurrencyRequest $request): JsonResponse
     {
-        try {
-            $data = $request->validated();
-            $currency = Currency::create($data);
-
-            return $this->successResponse($currency, 201);
-        } catch (\Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
-        }
+        return $this->successResponse(Currency::create($request->validated()), 201);
     }
 
     /**
-     * Display the specified resource.
+     * Show one currency.
+     *
+     * Admin only.
      */
-    public function show($currencyId)
+    public function show(Currency $currency): JsonResponse
     {
-        try {
-            $currency = Currency::findOrFail($currencyId);
-
-            return $this->successResponse($currency, 200);
-        } catch (\Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
-        }
+        return $this->successResponse($currency);
     }
 
     /**
-     * Update the specified resource in storage.
+     * Update a currency.
+     *
+     * Admin only. Send only the fields to change; the code must stay unique.
      */
-    public function update(UpdateCurrencyRequest $request, $currencyId)
+    public function update(UpdateCurrencyRequest $request, Currency $currency): JsonResponse
     {
-        try {
-            $data = $request->validated();
-            $currency = Currency::findOrFail($currencyId);
-            $currency->update($data);
+        $currency->update($request->validated());
 
-            return $this->successResponse($currency, 200);
-        } catch (\Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
-        }
+        return $this->successResponse($currency);
     }
 
     /**
-     * Remove the specified resource from storage.
+     * Delete a currency.
+     *
+     * Admin only. Returns the deleted currency.
      */
-    public function destroy($currencyId)
+    public function destroy(Currency $currency): JsonResponse
     {
-        try {
-            $currency = Currency::findOrFail($currencyId);
-            $currency->delete();
+        $currency->delete();
 
-            return $this->successResponse($currency, 200);
-        } catch (\Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
-        }
+        return $this->successResponse($currency);
     }
 }

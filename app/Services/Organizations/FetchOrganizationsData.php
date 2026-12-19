@@ -70,6 +70,9 @@ class FetchOrganizationsData
                 $organizations = Cache::remember('published_organizations', 3, function () use ($orgsQuery) {
                     return $orgsQuery->get();
                 });
+
+                // The full list is not paginated, so it goes out as a plain list.
+                return $this->successResponse($organizations, 200);
             }
 
             return $this->paginationResponse($organizations, 200);

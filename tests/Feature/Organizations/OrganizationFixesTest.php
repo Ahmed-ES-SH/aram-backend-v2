@@ -62,3 +62,10 @@ it('keeps the other language when a privacy policy point is updated', function (
 
     expect($point->fresh()->only('content_en', 'content_ar'))->toBe(['content_en' => 'New English', 'content_ar' => 'عربي']);
 });
+
+it('lists organizations for the admin picker without a search', function () {
+    Organization::factory()->create(['status' => 'published']);
+
+    actingAsAccount(User::factory()->create(['role' => 'admin']))->getJson('/api/dashboard/organizations-with-selected-data')
+        ->assertOk()->assertJsonCount(1, 'data');
+});

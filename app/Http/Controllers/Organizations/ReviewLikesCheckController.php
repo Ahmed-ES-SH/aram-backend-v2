@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Organizations;
 
 use App\Http\Controllers\Controller;
+use App\Models\Organization;
 use App\Models\OrganizationReview;
 use App\Models\ReviewLikesCheck;
 use App\Support\Auth\AccountAccess;
@@ -10,7 +11,64 @@ use Illuminate\Http\Request;
 
 class ReviewLikesCheckController extends Controller
 {
-    public function store(Request $request)
+    /**
+     * Like a review as the signed-in user.
+     *
+     * Only user accounts can like reviews, once each.
+     */
+    public function store(Request $request, OrganizationReview $review)
+    {
+        return $this->like($request, $review);
+    }
+
+    /**
+     * Deprecated shape of store(): the review comes in the body.
+     */
+    public function storeLegacy(Request $request)
+    {
+        $request->validate([
+            'organization_id' => 'required|exists:organizations,id',
+            'review_id' => 'required|exists:organization_reviews,id',
+        ]);
+
+        return $this->like($request, OrganizationReview::findOrFail($request->review_id));
+    }
+
+    /**
+     * List the ids of an organization's reviews that a user liked.
+     *
+     * @unauthenticated
+     */
+    public function likedByUser(Organization $organization, int $userId)
+    {
+        $reviewIds = ReviewLikesCheck::where('organization_id', $organization->id)
+            ->where('user_id', $userId)
+            ->pluck('review_id');
+
+        return response()->json(['data' => $reviewIds], 200);
+    }
+
+    /**
+     * Remove the signed-in user's like from a review.
+     */
+    public function destroy(Request $request, OrganizationReview $review)
+    {
+        return $this->unlike($review, $request->user()->id);
+    }
+
+    /**
+     * Deprecated shape of destroy(): the user comes in the address and must be the caller.
+     */
+    public function destroyLegacy(Request $request, int $reviewId, int $userId)
+    {
+        if (! AccountAccess::owns($request->user(), 'user', $userId)) {
+            return response()->json(['message' => 'You can only remove your own reaction.'], 403);
+        }
+
+        return $this->unlike(OrganizationReview::findOrFail($reviewId), $userId);
+    }
+
+    private function like(Request $request, OrganizationReview $review)
     {
         $user = $request->user();
 
@@ -18,93 +76,34 @@ class ReviewLikesCheckController extends Controller
             return response()->json(['message' => 'Only user accounts can react to reviews.'], 403);
         }
 
-        try {
-            $request->validate([
-                'organization_id' => 'required|exists:organizations,id',
-                'review_id' => 'required|exists:organization_reviews,id',
-            ]);
-
-            // تحقق مما إذا كان المستخدم قد تفاعل مع المراجعة من قبل
-            $existingReaction = ReviewLikesCheck::where('user_id', $user->id)
-                ->where('review_id', $request->review_id)
-                ->first();
-
-            if ($existingReaction) {
-                // إذا كان هناك تفاعل سابق، إرجاع رسالة تفيد بذلك
-                return response()->json([
-                    'message' => 'User has already reacted to this review.',
-                ]);
-            }
-
-            // إذا لم يكن قد تفاعل مسبقًا، يتم حفظ التفاعل الجديد
-            $check = new ReviewLikesCheck;
-            $check->user_id = $user->id;
-            $check->review_id = $request->review_id;
-            $check->organization_id = $request->organization_id;
-            $check->save();
-
-            $review = OrganizationReview::findOrFail($request->review_id);
-            $review->like_counts += 1;
-            $review->save();
-
-            return response()->json([
-                'data' => $check,
-                'message' => 'User reacted successfully.',
-            ], 201);
-        } catch (\Exception $e) {
-            return response()->json(['message' => $e->getMessage()], 500);
+        if (ReviewLikesCheck::where('user_id', $user->id)->where('review_id', $review->id)->exists()) {
+            return response()->json(['message' => 'User has already reacted to this review.']);
         }
+
+        // The organization comes from the review, so a like is always stored under the right one.
+        $like = new ReviewLikesCheck;
+        $like->user_id = $user->id;
+        $like->review_id = $review->id;
+        $like->organization_id = $review->organization_id;
+        $like->save();
+        $review->increment('like_counts');
+
+        return response()->json(['data' => $like, 'message' => 'User reacted successfully.'], 201);
     }
 
-    public function GetReviewsForUser($orgId, $userId)
+    private function unlike(OrganizationReview $review, int $userId)
     {
-        try {
-            $reviews = ReviewLikesCheck::where('organization_id', $orgId)
-                ->where('user_id', $userId)
-                ->pluck('review_id'); // يجلب المعرّفات فقط كمصفوفة
+        $like = ReviewLikesCheck::where('review_id', $review->id)->where('user_id', $userId)->first();
 
-            return response()->json(['data' => $reviews], 200); // إرجاع البيانات كمصفوفة مباشرة
-        } catch (\Exception $e) {
-            return response()->json([
-                'message' => $e->getMessage(),
-            ], 500);
-        }
-    }
-
-    /**
-     * Remove the specified resource from storage.
-     */
-    public function destroy(Request $request, $reviewId, $userId)
-    {
-        if (! AccountAccess::owns($request->user(), 'user', $userId)) {
-            return response()->json(['message' => 'You can only remove your own reaction.'], 403);
+        if (! $like) {
+            return response()->json(['message' => 'No reaction found to remove.'], 404);
         }
 
-        try {
-            // تحقق من وجود التفاعل الخاص بالمراجعة والمستخدم
-            $check = ReviewLikesCheck::where('review_id', $reviewId)
-                ->where('user_id', $userId) // تأكد من معرّف المستخدم
-                ->first();
-
-            // إذا لم يوجد تفاعل، أعد رسالة خطأ
-            if (! $check) {
-                return response()->json(['message' => 'No reaction found to remove.'], 404);
-            }
-
-            // ابحث عن المراجعة وحدث العداد
-            $review = OrganizationReview::findOrFail($reviewId);
-            if ($review->like_counts > 0) {
-                $review->like_counts -= 1;
-                $review->save();
-            }
-
-            // احذف التفاعل من جدول التفاعلات
-            $check->delete();
-
-            // إرجاع رسالة نجاح
-            return response()->json(['message' => 'User successfully removed their reaction.']);
-        } catch (\Exception $e) {
-            return response()->json(['message' => 'An error occurred: '.$e->getMessage()], 500);
+        if ($review->like_counts > 0) {
+            $review->decrement('like_counts');
         }
+        $like->delete();
+
+        return response()->json(['message' => 'User successfully removed their reaction.']);
     }
 }

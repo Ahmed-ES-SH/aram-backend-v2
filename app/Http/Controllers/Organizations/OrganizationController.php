@@ -21,137 +21,169 @@ class OrganizationController extends Controller
 {
     use ApiResponse;
 
-    protected $createOrganizationService;
-
-    protected $updateOrganizationService;
-
-    protected $fetchOrganizationService;
-
-    protected $deleteOrganizationService;
-
     public function __construct(
-        CreateOrganizationService $createOrganizationService,
-        UpdateOrganizationService $updateOrganizationService,
-        FetchOrganizationsData $fetchOrganizationService,
-        DeleteOrganizationService $deleteOrganizationService
-    ) {
-        $this->createOrganizationService = $createOrganizationService;
-        $this->updateOrganizationService = $updateOrganizationService;
-        $this->fetchOrganizationService = $fetchOrganizationService;
-        $this->deleteOrganizationService = $deleteOrganizationService;
-    }
+        private CreateOrganizationService $creator,
+        private UpdateOrganizationService $updater,
+        private FetchOrganizationsData $fetcher,
+        private DeleteOrganizationService $deleter,
+    ) {}
 
-    // ===============================
-    // Case 1: Get total organizations count
-    // ===============================
-    public function organizationsCount()
+    /**
+     * List published organizations, 12 a page.
+     *
+     * Filters: query (text search), rating and number_of_reservations (minimums), categories and
+     * sub_categories (comma-separated ids), time (open at that time), open_time with close_time (open
+     * within that range). Answers 404 with no body when nothing matches.
+     *
+     * @unauthenticated
+     */
+    public function publicIndex(Request $request)
     {
-        $count = Organization::count();
-
-        return $this->successResponse($count, 200);
+        return $this->fetcher->publishedOrganizations($request);
     }
 
-    // ===============================
-    // Case 2: Get all organization IDs
-    // ===============================
-    public function getOrganizationsIds()
+    /**
+     * List the ten best-rated published organizations.
+     *
+     * @unauthenticated
+     */
+    public function top()
     {
-        $users = Organization::pluck('id');
-
-        return $this->successResponse($users, 200);
+        return $this->fetcher->TopTenPublicOrganizations();
     }
 
-    // ===============================
-    // Case 3: Get public organization IDs
-    // ===============================
-    public function getPublicOrganizationsIds()
+    /**
+     * List published, active organizations in their display order.
+     *
+     * limit sets how many, 12 by default and at most 100.
+     *
+     * @unauthenticated
+     */
+    public function active(Request $request)
     {
-        return $this->fetchOrganizationService->getPublicOrganizationsIds();
+        $request->validate(['limit' => 'nullable|integer|min:1|max:100']);
+
+        return $this->fetcher->activeOrganizations($request);
     }
 
-    // ===============================
-    // Case 4: Get organization with selected fields
-    // ===============================
-    public function organizationWithSelectedData(Request $request)
+    /**
+     * List published organizations with a few fields each, 20 a page, for pickers.
+     *
+     * query searches by name. Answers 404 with no body when nothing matches.
+     *
+     * @unauthenticated
+     */
+    public function publicOptions(Request $request)
     {
-        return $this->fetchOrganizationService->organizationWithSelectedData($request);
+        return $this->fetcher->publishedOrganizationswithSelectedData($request);
     }
 
-    // ===============================
-    // Case 5: Get list of organizations
-    // ===============================
-    public function index(Request $request)
+    /**
+     * List the ids of all published organizations.
+     *
+     * @unauthenticated
+     */
+    public function publicIds()
     {
-        return $this->fetchOrganizationService->index($request);
+        return $this->fetcher->getPublicOrganizationsIds();
     }
 
-    // ===============================
-    // Case 6: Get active organizations
-    // ===============================
-    public function activeOrganizations(Request $request)
+    /**
+     * Count all organizations.
+     *
+     * @unauthenticated
+     */
+    public function count()
     {
-        return $this->fetchOrganizationService->activeOrganizations($request);
+        return $this->successResponse(Organization::count(), 200);
     }
 
-    // ===============================
-    // Case 7: Get published organizations with selected fields
-    // ===============================
-    public function publishedOrganizationswithSelectedData(Request $request)
+    /**
+     * List the ids of organizations that have no working hours set.
+     *
+     * @unauthenticated
+     */
+    public function withoutWorkingHours()
     {
-        return $this->fetchOrganizationService->publishedOrganizationswithSelectedData($request);
+        $ids = Organization::whereNull('open_at')->whereNull('close_at')->pluck('id')->all();
+
+        return $this->successResponse($ids, 200);
     }
 
-    // ===============================
-    // Case 8: Get top 10 public organizations
-    // ===============================
-    public function TopTenPublicOrganizations()
+    /**
+     * List the map location of every published organization.
+     *
+     * category_id keeps only the organizations in that category.
+     *
+     * @unauthenticated
+     */
+    public function locations(Request $request)
     {
-        return $this->fetchOrganizationService->TopTenPublicOrganizations();
+        return $this->fetcher->getLocations($request);
     }
 
-    // ===============================
-    // Case 9: Get published organizations
-    // ===============================
-    public function publishedOrganizations(Request $request)
+    /**
+     * Show one organization with its categories, sub-categories, keywords and benefits.
+     *
+     * `category` holds its first category.
+     *
+     * @unauthenticated
+     */
+    public function show(Organization $organization)
     {
-        return $this->fetchOrganizationService->publishedOrganizations($request);
+        $organization->load(['subCategories', 'categories', 'keywords', 'benefits']);
+        $organization->setAttribute('category', $organization->categories->first());
+
+        return $this->successResponse($organization, 200);
     }
 
-    // ===============================
-    // Case 10: Store new organization
-    // ===============================
-    public function store(StoreOrganizationRequest $request)
+    /**
+     * List an organization's categories.
+     *
+     * @unauthenticated
+     */
+    public function categories(Organization $organization)
+    {
+        return $this->successResponse($organization->categories()->get(['categories.id', 'title_en', 'title_ar', 'icon_name']), 200);
+    }
+
+    /**
+     * Show an organization's working hours and booking price.
+     *
+     * @unauthenticated
+     */
+    public function workingHours(Organization $organization)
+    {
+        return $this->successResponse($organization->only('open_at', 'close_at', 'confirmation_price', 'confirmation_status'), 200);
+    }
+
+    /**
+     * Sign up a new organization together with its first offer.
+     *
+     * @unauthenticated
+     */
+    public function signUp(StoreOrganizationWithOfferRequest $request)
     {
         try {
-            $organization = $this->createOrganizationService->store($request);
-
-            return $this->successResponse($organization, 201);
-        } catch (Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
-        }
-    }
-
-    // ===============================
-    // Case 11: Store organization with offer
-    // ===============================
-    public function storeOrganizationWithOffer(StoreOrganizationWithOfferRequest $request)
-    {
-        try {
-            $createData = $this->createOrganizationService->storeOrganizationWithOffer($request);
+            $created = $this->creator->storeOrganizationWithOffer($request);
 
             return $this->successResponse([
-                'organization' => $createData['organization'],
-                'offer' => $createData['offer'],
+                'organization' => $created['organization'],
+                'offer' => $created['offer'],
             ], 201);
         } catch (Exception $e) {
             return $this->errorResponse($e->getMessage(), 500);
         }
     }
 
-    // ===============================
-    // Case 12: Validate unique email
-    // ===============================
-    public function validateEmail(Request $request)
+    /**
+     * Check that an email is free for a new organization.
+     *
+     * Answers 422 when a user or an organization already uses it.
+     *
+     * @unauthenticated
+     */
+    public function checkEmail(Request $request)
     {
         $request->validate([
             'email' => 'required|email|unique:organizations,email|unique:users,email',
@@ -160,107 +192,101 @@ class OrganizationController extends Controller
         return $this->successResponse([], 200);
     }
 
-    // ===============================
-    // Case 13: Get organization's working hours
-    // ===============================
-    public function getOrgTimeWork($id)
+    /**
+     * Update an organization.
+     *
+     * Send as multipart/form-data with _method=PUT when it carries files. The organization itself or an
+     * admin may update it; only an admin may change its status, rating and other admin fields.
+     */
+    public function update(UpdateOrganizationRequest $request, Organization $organization)
     {
-        return $this->fetchOrganizationService->getOrgTimeWork($id);
+        return $this->successResponse($this->updater->updateOrganization($request, $organization->id), 200);
     }
 
-    // ===============================
-    // Case 14: Show single organization details
-    // ===============================
-    public function show($id)
+    /**
+     * Check the signed-in organization's password.
+     *
+     * Answers 401 when it does not match.
+     */
+    public function checkPassword(Request $request, Organization $organization)
+    {
+        if (! AccountAccess::owns($request->user(), 'organization', $organization->id)) {
+            return $this->errorResponse('You are not allowed to do this.', 403);
+        }
+
+        $request->validate(['password' => 'required|string']);
+
+        if (! Hash::check($request->password, $organization->password)) {
+            return $this->errorResponse('Incorrect Password', 401);
+        }
+
+        return $this->successResponse(['Message' => 'Password is Correct'], 200);
+    }
+
+    /**
+     * Delete an organization with its images.
+     *
+     * The organization itself or an admin may delete it.
+     */
+    public function destroy(Request $request, Organization $organization)
+    {
+        if (! AccountAccess::canManage($request->user(), 'organization', $organization->id)) {
+            return $this->errorResponse('You are not allowed to do this.', 403);
+        }
+
+        return $this->deleter->destroy($organization->id);
+    }
+
+    /**
+     * List all organizations with their relations, 12 a page, for the admin screen.
+     *
+     * Filters: query, status, rating, number_of_reservations, active and categories (comma-separated ids).
+     * Answers 404 with no body when nothing matches.
+     */
+    public function index(Request $request)
+    {
+        return $this->fetcher->index($request);
+    }
+
+    /**
+     * Create an organization from the admin screen.
+     */
+    public function store(StoreOrganizationRequest $request)
     {
         try {
-            $organization = Organization::with(['subCategories', 'categories', 'keywords', 'benefits'])->findOrFail($id);
-            $category = $organization->categories->first();
-            $organization['category'] = $category;
-
-            if (is_string($organization->location)) {
-                $organization->location = json_decode($organization->location);
-            }
-
-            return $this->successResponse($organization, 200);
+            return $this->successResponse($this->creator->store($request), 201);
         } catch (Exception $e) {
             return $this->errorResponse($e->getMessage(), 500);
         }
     }
 
-    // ===============================
-    // Case 15: Update organization
-    // ===============================
-    public function update(UpdateOrganizationRequest $request, $id)
+    /**
+     * List organizations for the admin table, 25 a page, newest first.
+     *
+     * query searches by name.
+     */
+    public function table(Request $request)
     {
-        $organization = $this->updateOrganizationService->updateOrganization($request, $id);
+        $request->validate(['query' => 'nullable|string|max:255']);
 
-        return $this->successResponse($organization, 200);
+        return $this->fetcher->OrganizationsForSelectionTable($request->input('query'));
     }
 
-    // ===============================
-    // Case 16: Delete organization
-    // ===============================
-    public function destroy(Request $request, $id)
+    /**
+     * List the ids of all organizations.
+     */
+    public function ids()
     {
-        if (! AccountAccess::canManage($request->user(), 'organization', $id)) {
-            return $this->errorResponse('You are not allowed to do this.', 403);
-        }
-
-        return $this->deleteOrganizationService->destroy($id);
+        return $this->successResponse(Organization::pluck('id'), 200);
     }
 
-    public function getAllOrgsWithoutTimes()
+    /**
+     * List published organizations with their name and logo, for admin pickers.
+     *
+     * Without query it returns them all; with query it searches by name, 20 a page.
+     */
+    public function options(Request $request)
     {
-        $orgs = Organization::where('open_at', null)->where('close_at', null)->pluck('id')->toArray();
-
-        return $this->successResponse($orgs, 200);
-    }
-
-    // ===============================
-    // Case 17: Check organization password
-    // ===============================
-    public function checkOrgPassword(Request $request, $id)
-    {
-        if (! AccountAccess::owns($request->user(), 'organization', $id)) {
-            return $this->errorResponse('You are not allowed to do this.', 403);
-        }
-
-        $request->validate([
-            'password' => 'required|string',
-        ]);
-
-        try {
-            $org = Organization::findOrFail($id);
-
-            if (Hash::check($request->password, $org->password)) {
-                return $this->successResponse(['Message' => 'Password is Correct'], 200);
-            } else {
-                return $this->errorResponse('Incorrect Password', 401);
-            }
-        } catch (Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
-        }
-    }
-
-    // ===============================
-    // Case 18: Get organization locations
-    // ===============================
-    public function getLocations(Request $request)
-    {
-        return $this->fetchOrganizationService->getLocations($request);
-    }
-
-    // ===============================
-    // Case 18: Get OrganizationsForSelectionTable
-    // ===============================
-    public function OrganizationsForSelectionTable()
-    {
-        return $this->fetchOrganizationService->OrganizationsForSelectionTable();
-    }
-
-    public function categoriesForOrg(Organization $organization)
-    {
-        return $this->successResponse($organization->categories()->get(['categories.id', 'title_en', 'title_ar', 'icon_name']), 200);
+        return $this->fetcher->organizationWithSelectedData($request);
     }
 }

@@ -2,10 +2,10 @@
 
 namespace App\Http\Requests\Organizations;
 
+use App\Http\Requests\BaseFormRequest;
 use App\Support\Auth\AccountAccess;
-use Illuminate\Foundation\Http\FormRequest;
 
-class UpdateOrganizationRequest extends FormRequest
+class UpdateOrganizationRequest extends BaseFormRequest
 {
     /** Fields only an admin may change. */
     private const ADMIN_ONLY = [
@@ -18,7 +18,9 @@ class UpdateOrganizationRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        return AccountAccess::canManage($this->user(), 'organization', $this->route('id'));
+        $organization = $this->route('organization');
+
+        return AccountAccess::canManage($this->user(), 'organization', (int) ($organization->id ?? $organization));
     }
 
     /**

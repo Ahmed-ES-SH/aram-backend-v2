@@ -2,10 +2,10 @@
 
 namespace App\Http\Requests\Organizations;
 
+use App\Http\Requests\BaseFormRequest;
 use App\Support\Auth\AccountAccess;
-use Illuminate\Foundation\Http\FormRequest;
 
-class StoreOrganizationReview extends FormRequest
+class StoreOrganizationReview extends BaseFormRequest
 {
     /**
      * Determine if the user is authorized to make this request.

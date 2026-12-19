@@ -2,9 +2,9 @@
 
 namespace App\Http\Requests\Organizations;
 
-use Illuminate\Foundation\Http\FormRequest;
+use App\Http\Requests\BaseFormRequest;
 
-class StoreOrganizationWithOfferRequest extends FormRequest
+class StoreOrganizationWithOfferRequest extends BaseFormRequest
 {
     /**
      * Determine if the user is authorized to make this request.

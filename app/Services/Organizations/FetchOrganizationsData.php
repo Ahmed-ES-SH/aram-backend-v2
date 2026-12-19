@@ -15,7 +15,6 @@ class FetchOrganizationsData
     public function OrganizationsForSelectionTable($query = null)
     {
         try {
-
             $orgsQuery = Organization::query();
 
             if ($query) {
@@ -385,20 +384,6 @@ class FetchOrganizationsData
             });
 
             return $this->paginationResponse($orgs, 200);
-        } catch (Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
-        }
-    }
-
-    // ===============================
-    // Case 6: Get organization time work
-    // ===============================
-    public function getOrgTimeWork($id)
-    {
-        try {
-            $org = Organization::select('open_at', 'close_at', 'confirmation_price', 'confirmation_status')->findOrFail($id);
-
-            return $this->successResponse($org, 200);
         } catch (Exception $e) {
             return $this->errorResponse($e->getMessage(), 500);
         }

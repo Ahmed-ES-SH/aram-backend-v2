@@ -19,8 +19,14 @@ class AppointmentController extends Controller
 {
     use ApiResponse;
 
-    // available times for users to show the times he can selected
-    public function getAvailableTimes(Request $request, Organization $organization)
+    /**
+     * List the free time slots of an organization on one day.
+     *
+     * date is Y-m-d, today by default; interval is the slot length in minutes, 30 by default.
+     *
+     * @unauthenticated
+     */
+    public function availableTimes(Request $request, Organization $organization)
     {
         $this->validateSlotQuery($request);
 
@@ -76,7 +82,14 @@ class AppointmentController extends Controller
         }
     }
 
-    public function getAllTimes(Request $request, Organization $organization)
+    /**
+     * List every time slot of an organization on one day, each marked booked or available.
+     *
+     * date is Y-m-d, today by default; interval is the slot length in minutes, 30 by default.
+     *
+     * @unauthenticated
+     */
+    public function allTimes(Request $request, Organization $organization)
     {
         $this->validateSlotQuery($request);
 
@@ -164,15 +177,17 @@ class AppointmentController extends Controller
         }
     }
 
-    public function getAllAppointments(Request $request, Organization $organization)
+    /**
+     * List an organization's booked times, grouped by day.
+     *
+     * Each time has its status. Answers 404 with no body when there are none.
+     *
+     * @unauthenticated
+     */
+    public function calendar(Organization $organization)
     {
         try {
-            // التحقق من أن المركز (organization) تم تحديده
             $organizationId = $organization->id;
-
-            if (! $organizationId) {
-                return $this->errorResponse('organization_id is required', 400);
-            }
 
             // جلب جميع المواعيد الخاصة بالمركز المحدد
             $appointments = Appointment::where('organization_id', $organizationId)
@@ -207,6 +222,11 @@ class AppointmentController extends Controller
         }
     }
 
+    /**
+     * List an account's appointments, newest first, 10 a page.
+     *
+     * Only the account itself or an admin may read them. Filters: status and date (Y-m-d).
+     */
     public function index(Request $request, string $type, int $id)
     {
         try {
@@ -249,6 +269,9 @@ class AppointmentController extends Controller
         }
     }
 
+    /**
+     * Book an appointment with an organization for the signed-in user.
+     */
     public function store(Request $request, Organization $organization, AppointmentService $appointmentService)
     {
         try {
@@ -275,7 +298,12 @@ class AppointmentController extends Controller
         }
     }
 
-    public function cancelAppointmentsByOwner(Request $request, Organization $organization)
+    /**
+     * Block times in an organization's calendar, so users cannot book them.
+     *
+     * appointments is a list of {start_time, end_time}. Only the organization itself may do this.
+     */
+    public function blockTimes(Request $request, Organization $organization)
     {
         if (! AccountAccess::owns($request->user(), 'organization', $organization->id)) {
             return $this->forbidden();
@@ -350,6 +378,11 @@ class AppointmentController extends Controller
         }
     }
 
+    /**
+     * Confirm or reject a pending appointment as the organization.
+     *
+     * The user gets a notification and an email.
+     */
     public function respond(Request $request, Organization $organization, Appointment $appointment, AppointmentResponseService $service)
     {
         if (! AccountAccess::owns($request->user(), 'organization', $organization->id)) {
@@ -365,15 +398,53 @@ class AppointmentController extends Controller
         return $this->successResponse($result['appointment'], 200);
     }
 
-    public function cancel(Request $request, CancelAppointmentService $appointmentService)
+    /**
+     * Cancel an appointment as the user or the organization in it.
+     */
+    public function cancel(Request $request, Appointment $appointment, CancelAppointmentService $appointmentService)
+    {
+        return $this->cancelById($request, $appointment->id, $appointmentService);
+    }
+
+    /**
+     * Deprecated shape of cancel(): the appointment id comes in the body.
+     */
+    public function cancelLegacy(Request $request, CancelAppointmentService $appointmentService)
     {
         $validated = $request->validate([
             'appointment_id' => 'required|exists:appointments,id',
         ]);
 
+        return $this->cancelById($request, (int) $validated['appointment_id'], $appointmentService);
+    }
+
+    /**
+     * Delete a past appointment as the user or the organization in it.
+     *
+     * Pending and confirmed appointments must be cancelled first.
+     */
+    public function destroy(Request $request, Appointment $appointment)
+    {
+        return $this->deleteAppointment($request, $appointment);
+    }
+
+    /**
+     * Deprecated shape of destroy(): the appointment id comes in the body.
+     */
+    public function destroyLegacy(Request $request)
+    {
+        $validated = $request->validate([
+            'appointment_id' => 'required|exists:appointments,id',
+        ]);
+
+        return $this->deleteAppointment($request, Appointment::findOrFail($validated['appointment_id']));
+    }
+
+    private function cancelById(Request $request, int $appointmentId, CancelAppointmentService $appointmentService)
+    {
         $account = $request->user();
         $result = $appointmentService->cancelAppointment([
-            'appointment_id' => $validated['appointment_id'],
+            'appointment_id' => $appointmentId,
             'cancler_id' => $account->id,
             'cancler_type' => AccountAccess::type($account),
         ]);
@@ -385,16 +456,9 @@ class AppointmentController extends Controller
         return $this->errorResponse($result['message'], 403);
     }
 
-    public function destroy(Request $request)
+    private function deleteAppointment(Request $request, Appointment $appointment)
     {
         try {
-            // ✅ Validate incoming data
-            $validated = $request->validate([
-                'appointment_id' => 'required|exists:appointments,id',
-            ]);
-
-            $appointment = Appointment::findOrFail($validated['appointment_id']);
-
             if (! $this->isParty($request->user(), $appointment)) {
                 return $this->forbidden();
             }

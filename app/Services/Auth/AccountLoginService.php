@@ -5,6 +5,7 @@ namespace App\Services\Auth;
 use App\Models\Notification;
 use App\Models\Organization;
 use App\Models\User;
+use App\Support\Auth\AccountAccess;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Hash;
 
@@ -76,7 +77,7 @@ class AccountLoginService
      */
     public static function accountType(User|Organization $account): string
     {
-        return $account instanceof Organization ? 'organization' : 'user';
+        return (string) AccountAccess::type($account);
     }
 
     private function findAccount(string $login): User|Organization|null

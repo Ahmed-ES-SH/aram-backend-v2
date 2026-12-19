@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Content;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Content\StoreSubCategoryRequest;
+use App\Http\Requests\Content\UpdateActiveStateRequest;
 use App\Http\Requests\Content\UpdateSubCategoryRequest;
 use App\Models\SubCategory;
 use App\Services\Media\ImageService;
@@ -190,19 +191,11 @@ class SubCategoryController extends Controller
      *
      * Admin only. Send `is_active`.
      */
-    public function updateState($id, Request $request)
+    public function updateState($id, UpdateActiveStateRequest $request)
     {
         $category = SubCategory::findOrFail($id);
+        $category->update(['is_active' => $request->boolean('is_active')]);
 
-        // Get the new value of is_active from the request
-        $is_active = $request->is_active;
-
-        // Update using correct array syntax
-        $category->update([
-            'is_active' => $is_active,
-        ]);
-
-        // Return the fresh updated model
         return $this->successResponse($category->fresh(), 200);
     }
 

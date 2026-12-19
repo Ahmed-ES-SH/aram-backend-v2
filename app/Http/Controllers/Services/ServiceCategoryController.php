@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Services;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Content\StoreCategoryRequest;
+use App\Http\Requests\Content\UpdateActiveStateRequest;
 use App\Http\Requests\Content\UpdateCategoryRequest;
 use App\Models\ServiceCategory;
 use App\Services\Media\ImageService;
@@ -167,26 +168,12 @@ class ServiceCategoryController extends Controller
      *
      * Admin only. Send `is_active`.
      */
-    public function updateState($id, Request $request)
+    public function updateState($id, UpdateActiveStateRequest $request)
     {
-        try {
-            $category = ServiceCategory::findOrFail($id);
+        $category = ServiceCategory::findOrFail($id);
+        $category->update(['is_active' => $request->boolean('is_active')]);
 
-            // Get the new value of is_active from the request
-            $is_active = $request->is_active;
-
-            // Update using correct array syntax
-            $category->update([
-                'is_active' => $is_active,
-            ]);
-
-            $category->fresh();
-
-            // Return the fresh updated model
-            return $this->successResponse($category, 200);
-        } catch (\Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
-        }
+        return $this->successResponse($category->fresh(), 200);
     }
 
     /**

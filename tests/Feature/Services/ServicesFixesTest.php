@@ -1,9 +1,11 @@
 <?php
 
+use App\Models\PendingServiceOrderFile;
 use App\Models\ServiceCategory;
 use App\Models\ServicePageContactMessage;
 use App\Models\ServiceTracking;
 use App\Models\User;
+use Illuminate\Support\Facades\File;
 
 /*
  * Regression tests for the Services bugs fixed in Phase 9.
@@ -58,4 +60,20 @@ it('applies the date filter to the per-service tracking counts', function () {
         ->assertOk()
         ->assertJsonPath('data.total', 0)
         ->assertJsonCount(0, 'data.by_service');
+});
+
+it('removes the file from disk when a pending upload is deleted', function () {
+    $user = User::factory()->create();
+    $order = orderWithTracking($user);
+    File::ensureDirectoryExists(public_path('uploads/temp-files'));
+    File::put(public_path('uploads/temp-files/regression_test.pdf'), 'x');
+    $pending = PendingServiceOrderFile::forceCreate([
+        'uuid' => 'regression-uuid', 'disk' => 'public_path', 'service_order_id' => $order->id,
+        'file_path' => 'http://localhost/uploads/temp-files/regression_test.pdf', 'original_name' => 'a.pdf',
+        'mime_type' => 'application/pdf', 'size' => 1, 'expires_at' => now()->addHour(),
+    ]);
+
+    actingAsAccount($user)->deleteJson("/api/uploads/temp/{$pending->uuid}")->assertOk();
+
+    expect(File::exists(public_path('uploads/temp-files/regression_test.pdf')))->toBeFalse();
 });

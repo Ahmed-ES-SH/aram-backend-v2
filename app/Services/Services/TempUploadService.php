@@ -133,7 +133,8 @@ class TempUploadService
         }
 
         // Delete physical file
-        $filePath = public_path($pendingFile->file_path);
+        // file_path holds the public URL; the file sits under public/ at the URL's path.
+        $filePath = public_path(ltrim((string) parse_url($pendingFile->file_path, PHP_URL_PATH), '/'));
         if (File::exists($filePath)) {
             File::delete($filePath);
         }

@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Billing;
 
 use App\Http\Requests\BaseFormRequest;
+use Illuminate\Validation\Rule;
 
 class UpdateCurrencyRequest extends BaseFormRequest
 {
@@ -23,7 +24,7 @@ class UpdateCurrencyRequest extends BaseFormRequest
     {
         return [
             'name' => 'sometimes|required|string|max:255',
-            'code' => 'sometimes|required|string|max:10',
+            'code' => ['sometimes', 'required', 'string', 'max:10', Rule::unique('currencies', 'code')->ignore($this->route('currencyId'))],
             'symbol' => 'sometimes|required|string|max:10',
             'exchange_rate' => 'sometimes|required|numeric|min:0',
             'is_default' => 'nullable|boolean',

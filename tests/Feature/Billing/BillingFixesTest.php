@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Currency;
 use App\Models\User;
 use App\Models\Wallet;
 
@@ -23,4 +24,13 @@ it('answers 422, not 500, when releasing more than the pending balance', functio
 
 it('answers 404, not 500, for a currency that does not exist', function () {
     actingAsAccount(User::factory()->create(['role' => 'admin']))->getJson('/api/dashboard/currencies/999')->assertNotFound();
+});
+
+it('refuses to rename a currency code to one that is already taken', function () {
+    Currency::create(['name' => 'US Dollar', 'code' => 'USD', 'symbol' => '$', 'exchange_rate' => 1]);
+    $euro = Currency::create(['name' => 'Euro', 'code' => 'EUR', 'symbol' => '€', 'exchange_rate' => 0.9]);
+    $admin = actingAsAccount(User::factory()->create(['role' => 'admin']));
+
+    $admin->postJson("/api/dashboard/update-currency/{$euro->id}", ['code' => 'USD'])->assertStatus(422);
+    $admin->postJson("/api/dashboard/update-currency/{$euro->id}", ['code' => 'EUR', 'name' => 'Euro'])->assertOk();
 });

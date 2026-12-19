@@ -5,7 +5,9 @@ namespace App\Http\Controllers\Billing;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Billing\StoreWithdrawRequest;
 use App\Models\Transaction;
+use App\Models\Wallet;
 use App\Models\WithdrawRequest;
+use App\Support\Auth\AccountAccess;
 use App\Support\Http\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -27,11 +29,13 @@ class WithdrawRequestController extends Controller
     public function index(Request $request): JsonResponse
     {
         $withdrawRequests = WithdrawRequest::query()
-            ->with('user')
+            ->with(['user', 'organization'])
             ->when($request->filled('status'), fn ($query) => $query->where('status', $request->input('status')))
             ->when($request->filled('user_id'), fn ($query) => $query->where('user_id', $request->input('user_id')))
             ->latest()
             ->paginate(20);
+
+        $withdrawRequests->getCollection()->each->useAccountAsUser();
 
         return response()->json($withdrawRequests);
     }
@@ -46,13 +50,14 @@ class WithdrawRequestController extends Controller
     {
         $account = $request->user();
         $amount = (float) $request->validated('amount');
-        $wallet = $account->wallet;
 
-        if (! $wallet || $wallet->available_balance < $amount) {
-            return response()->json(['message' => 'Insufficient balance'], 422);
-        }
+        $data = DB::transaction(function () use ($request, $account, $amount) {
+            $wallet = Wallet::lockedFor((string) AccountAccess::type($account), (int) $account->id);
 
-        $data = DB::transaction(function () use ($wallet, $request, $account, $amount) {
+            if ($wallet->available_balance < $amount) {
+                return null;
+            }
+
             $wallet->decrement('available_balance', $amount);
 
             $withdrawRequest = WithdrawRequest::create([
@@ -82,6 +87,10 @@ class WithdrawRequestController extends Controller
             return ['transaction' => $transaction, 'withdrawRequest' => $withdrawRequest];
         });
 
+        if ($data === null) {
+            return response()->json(['message' => 'Insufficient balance'], 422);
+        }
+
         return $this->successResponse($data, 200, 'Withdrawal request submitted successfully.');
     }
 
@@ -92,7 +101,7 @@ class WithdrawRequestController extends Controller
      */
     public function show(WithdrawRequest $withdrawRequest): JsonResponse
     {
-        return response()->json($withdrawRequest->load('user'));
+        return response()->json($withdrawRequest->load(['user', 'organization'])->useAccountAsUser());
     }
 
     /**
@@ -132,7 +141,8 @@ class WithdrawRequestController extends Controller
                 'note' => $request->input('note'),
             ]);
 
-            $withdrawRequest->user->wallet->increment('available_balance', $withdrawRequest->amount);
+            Wallet::lockedFor($withdrawRequest->account_type, (int) $withdrawRequest->user_id)
+                ->increment('available_balance', $withdrawRequest->amount);
             $this->transactionOf($withdrawRequest)?->update(['status' => 'failed']);
         });
 

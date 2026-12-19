@@ -10,6 +10,7 @@ use App\Models\Organization;
 use App\Models\Transaction;
 use App\Models\User;
 use App\Models\Wallet;
+use App\Support\Auth\AccountAccess;
 use App\Support\Http\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
@@ -32,10 +33,7 @@ class WalletController extends Controller
     {
         [$type, $accountId] = $request->account();
 
-        $wallet = Wallet::firstOrCreate(
-            ['user_id' => $accountId, 'account_type' => $type],
-            ['available_balance' => 0, 'pending_balance' => 0],
-        );
+        $wallet = Wallet::forAccount($type, $accountId);
 
         $wallet['total_balance'] = $wallet->available_balance + $wallet->pending_balance;
 
@@ -105,7 +103,7 @@ class WalletController extends Controller
     private function applyDeposit(User|Organization $account, float $amount): JsonResponse
     {
         DB::transaction(function () use ($account, $amount) {
-            $this->walletOf($account)->increment('available_balance', $amount);
+            $this->lockedWalletOf($account)->increment('available_balance', $amount);
 
             $this->record($account, $amount, 'deposit', 'completed', 'Simulated deposit', ['method' => 'manual']);
         });
@@ -116,7 +114,7 @@ class WalletController extends Controller
     private function applyAddPending(User|Organization $account, float $amount): JsonResponse
     {
         DB::transaction(function () use ($account, $amount) {
-            $this->walletOf($account)->increment('pending_balance', $amount);
+            $this->lockedWalletOf($account)->increment('pending_balance', $amount);
 
             $this->record($account, $amount, 'sale', 'pending', 'Service sale - pending earnings');
         });
@@ -126,28 +124,28 @@ class WalletController extends Controller
 
     private function applyRelease(User|Organization $account, float $amount): JsonResponse
     {
-        $wallet = $account->wallet;
+        $released = DB::transaction(function () use ($account, $amount) {
+            $wallet = $this->lockedWalletOf($account);
 
-        if (! $wallet || $wallet->pending_balance < $amount) {
-            return response()->json(['message' => 'Not enough pending balance.'], 422);
-        }
+            if ($wallet->pending_balance < $amount) {
+                return false;
+            }
 
-        DB::transaction(function () use ($account, $wallet, $amount) {
             $wallet->decrement('pending_balance', $amount);
             $wallet->increment('available_balance', $amount);
-
             $this->record($account, $amount, 'transfer', 'completed', 'Released from pending to available');
+
+            return true;
         });
 
-        return response()->json(['message' => 'Pending balance released']);
+        return $released
+            ? response()->json(['message' => 'Pending balance released'])
+            : response()->json(['message' => 'Not enough pending balance.'], 422);
     }
 
-    private function walletOf(User|Organization $account): Wallet
+    private function lockedWalletOf(User|Organization $account): Wallet
     {
-        return $account->wallet ?? $account->wallet()->create([
-            'available_balance' => 0,
-            'pending_balance' => 0,
-        ]);
+        return Wallet::lockedFor((string) AccountAccess::type($account), (int) $account->id);
     }
 
     /**

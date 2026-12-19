@@ -25,6 +25,22 @@ class WithdrawRequest extends Model
         return $this->belongsTo(User::class);
     }
 
+    public function organization()
+    {
+        return $this->belongsTo(Organization::class, 'user_id');
+    }
+
+    /**
+     * Put the account that made the request under the `user` key, whatever its type, so an
+     * organization's request never shows the user that shares its id.
+     */
+    public function useAccountAsUser(): self
+    {
+        $account = $this->account_type === 'organization' ? $this->organization : $this->user;
+
+        return $this->setRelation('user', $account)->unsetRelation('organization');
+    }
+
     public function transaction()
     {
         return $this->hasOne(Transaction::class, function ($q) {

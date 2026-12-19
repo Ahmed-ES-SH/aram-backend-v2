@@ -11,45 +11,51 @@ class MemberController extends Controller
 {
     use ApiResponse;
 
+    /**
+     * List newsletter members, filtered by email with `query`.
+     *
+     * Admin only. 20 per page; answers 404 when there are none.
+     */
     public function index(Request $request)
     {
-        try {
-            $request->validate([
-                'query' => 'nullable|string',
-            ]);
+        $request->validate([
+            'query' => 'nullable|string',
+        ]);
 
-            $members = Member::query();
+        $members = Member::query();
 
-            if ($request->filled('query')) {
-                $search = $request->input('query');
-                $members->where('email', 'LIKE', "%{$search}%");
-            }
-
-            $members = $members->paginate(20);
-
-            if ($members->isEmpty()) {
-                return $this->noContentResponse();
-            }
-
-            return $this->paginationResponse($members, 200);
-        } catch (\Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
+        if ($request->filled('query')) {
+            $search = $request->input('query');
+            $members->where('email', 'LIKE', "%{$search}%");
         }
-    }
 
-    public function getMembersEmails()
-    {
-        try {
-            $membersEmails = Member::pluck('email')->toArray();
+        $members = $members->paginate(20);
 
-            return $this->successResponse($membersEmails, 200);
-        } catch (\Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
+        if ($members->isEmpty()) {
+            return $this->noContentResponse();
         }
+
+        return $this->paginationResponse($members, 200);
     }
 
     /**
-     * اشتراك في النشرة البريدية
+     * List every newsletter member's email.
+     *
+     * Admin only.
+     */
+    public function getMembersEmails()
+    {
+        $membersEmails = Member::pluck('email')->toArray();
+
+        return $this->successResponse($membersEmails, 200);
+    }
+
+    /**
+     * Subscribe an email to the newsletter.
+     *
+     * Answers 422 when the email is already subscribed.
+     *
+     * @unauthenticated
      */
     public function subscribe(Request $request)
     {
@@ -62,15 +68,16 @@ class MemberController extends Controller
         return response()->json(['message' => 'Subscription successful!'], 201);
     }
 
+    /**
+     * Remove a newsletter member.
+     *
+     * Admin only.
+     */
     public function unsubscribe($id)
     {
-        try {
-            $member = Member::findOrFail($id);
-            $member->delete();
+        $member = Member::findOrFail($id);
+        $member->delete();
 
-            return $this->successResponse([], 200, 'Member Deleted Successfully');
-        } catch (\Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
-        }
+        return $this->successResponse([], 200, 'Member Deleted Successfully');
     }
 }

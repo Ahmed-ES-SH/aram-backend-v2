@@ -7,7 +7,6 @@ use App\Http\Requests\Content\StoreSubCategoryRequest;
 use App\Http\Requests\Content\UpdateSubCategoryRequest;
 use App\Models\SubCategory;
 use App\Services\Media\ImageService;
-use App\Support\Helpers\TextNormalizer;
 use App\Support\Http\ApiResponse;
 use Illuminate\Http\Request;
 
@@ -23,194 +22,202 @@ class SubCategoryController extends Controller
     }
 
     /**
-     * Display a listing of the resource.
+     * List sub-categories with their parent, newest first.
+     *
+     * 30 per page; answers 404 when there are none.
+     *
+     * @unauthenticated
      */
     public function index()
     {
-        try {
-            $Categories = SubCategory::orderBy('created_at', 'desc')->with('parent')->paginate(30);
-            if ($Categories->total() === 0) {
-                return $this->noContentResponse();
-            }
-
-            return $this->paginationResponse($Categories, 200);
-        } catch (\Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
+        $Categories = SubCategory::orderBy('created_at', 'desc')->with('parent')->paginate(30);
+        if ($Categories->total() === 0) {
+            return $this->noContentResponse();
         }
-    }
 
-    public function getSubCategoriesByParent(Request $request)
-    {
-        try {
-            $request->validate([
-                'parent_id' => 'required|exists:categories,id',
-                'query' => 'nullable|string|max:255',
-            ]);
-
-            $categories = SubCategory::with('parent:id,image,title_en')->withCount('organizations')->where('parent_id', $request->parent_id);
-
-            if (! empty($request->query('query'))) {
-                $query = $request->query('query', ''); // default string
-
-                // ✅ Normalize Arabic search term
-                $normalizedQuery = TextNormalizer::normalizeArabic($query);
-
-                // ✅ SQL normalize for Arabic column
-                $normalizedSql = TextNormalizer::sqlNormalizeColumn('title_ar');
-
-                // ✅ Fulltext search
-                $categories->where(function ($q) use ($normalizedQuery, $normalizedSql, $query) {
-                    $q->whereRaw('MATCH(title_en) AGAINST (? IN BOOLEAN MODE)', [$query])
-                        ->orWhereRaw("MATCH($normalizedSql) AGAINST (? IN BOOLEAN MODE)", [$normalizedQuery]);
-                });
-            }
-
-            $categories = $categories->orderBy('created_at', 'desc')->paginate(12);
-
-            if ($categories->total() === 0) {
-                return $this->noContentResponse();
-            }
-
-            return $this->paginationResponse($categories, 200);
-        } catch (\Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
-        }
-    }
-
-    public function activeSubCategories(Request $request)
-    {
-        try {
-
-            $state = $request->state;
-
-            $Categories = SubCategory::orderBy('created_at', 'desc')->where('is_active', $state)->paginate(30);
-            if ($Categories->total() === 0) {
-                return $this->noContentResponse();
-            }
-
-            return $this->paginationResponse($Categories, 200);
-        } catch (\Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
-        }
-    }
-
-    public function publicSubCategories()
-    {
-        try {
-            $Categories = SubCategory::orderBy('created_at', 'desc')->where('is_active', true)->paginate(15);
-            if ($Categories->isEmpty()) {
-                return $this->noContentResponse();
-            }
-
-            return $this->paginationResponse($Categories, 200);
-        } catch (\Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
-        }
-    }
-
-    public function AllSubCategories()
-    {
-        try {
-            $Categories = SubCategory::orderBy('created_at', 'desc')->get();
-            if ($Categories->isEmpty()) {
-                return $this->noContentResponse();
-            }
-
-            return $this->successResponse($Categories, 200);
-        } catch (\Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
-        }
+        return $this->paginationResponse($Categories, 200);
     }
 
     /**
-     * Store a newly created resource in storage.
+     * List one category's sub-categories.
+     *
+     * Send `parent_id`, and `query` to filter by title. 12 per page; answers 404 when there are none.
+     *
+     * @unauthenticated
+     */
+    public function getSubCategoriesByParent(Request $request)
+    {
+        $request->validate([
+            'parent_id' => 'required|exists:categories,id',
+            'query' => 'nullable|string|max:255',
+        ]);
+
+        $categories = SubCategory::with('parent:id,image,title_en')->withCount('organizations')->where('parent_id', $request->parent_id);
+
+        if (filled($request->query('query'))) {
+            $categories->whereTitleLike((string) $request->query('query'));
+        }
+
+        $categories = $categories->orderBy('created_at', 'desc')->paginate(12);
+
+        if ($categories->total() === 0) {
+            return $this->noContentResponse();
+        }
+
+        return $this->paginationResponse($categories, 200);
+    }
+
+    /**
+     * Search sub-categories by Arabic or English title.
+     *
+     * Admin only. Send `query`. 30 per page.
+     */
+    public function search(Request $request)
+    {
+        $query = $request->input('query');
+
+        if (! $query) {
+            return $this->errorResponse(['message' => 'يرجى إدخال كلمة البحث.'], 422);
+        }
+
+        $results = SubCategory::with('parent')->whereTitleLike($query)->paginate(30);
+
+        return $this->paginationResponse($results, 200);
+    }
+
+    /**
+     * List sub-categories by state.
+     *
+     * Admin only. Send `state` (1 or 0). 30 per page; answers 404 when there are none.
+     */
+    public function activeSubCategories(Request $request)
+    {
+        $state = $request->state;
+
+        $Categories = SubCategory::orderBy('created_at', 'desc')->where('is_active', $state)->paginate(30);
+        if ($Categories->total() === 0) {
+            return $this->noContentResponse();
+        }
+
+        return $this->paginationResponse($Categories, 200);
+    }
+
+    /**
+     * List active sub-categories, 15 per page.
+     *
+     * Answers 404 when there are none.
+     *
+     * @unauthenticated
+     */
+    public function publicSubCategories()
+    {
+        $Categories = SubCategory::orderBy('created_at', 'desc')->where('is_active', true)->paginate(15);
+        if ($Categories->isEmpty()) {
+            return $this->noContentResponse();
+        }
+
+        return $this->paginationResponse($Categories, 200);
+    }
+
+    /**
+     * List every sub-category, newest first.
+     *
+     * Answers 404 when there are none.
+     *
+     * @unauthenticated
+     */
+    public function AllSubCategories()
+    {
+        $Categories = SubCategory::orderBy('created_at', 'desc')->get();
+        if ($Categories->isEmpty()) {
+            return $this->noContentResponse();
+        }
+
+        return $this->successResponse($Categories, 200);
+    }
+
+    /**
+     * Add a sub-category.
+     *
+     * Admin only.
      */
     public function store(StoreSubCategoryRequest $request)
     {
-        try {
-            $data = $request->validated();
-            $category = new SubCategory;
-            $category->fill($data);
-            if ($request->has('image')) {
-                $this->imageservice->ImageUploaderwithvariable($request, $category, 'images/subcategories', 'image');
-            }
-
-            return $this->successResponse($category, 201);
-        } catch (\Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
+        $data = $request->validated();
+        $category = new SubCategory;
+        $category->fill($data);
+        if ($request->has('image')) {
+            $this->imageservice->ImageUploaderwithvariable($request, $category, 'images/subcategories', 'image');
         }
+
+        return $this->successResponse($category, 201);
     }
 
     /**
-     * Display the specified resource.
+     * Show one sub-category.
+     *
+     * Admin only.
      */
     public function show($id)
     {
         $category = SubCategory::findOrFail($id);
 
         return $this->successResponse($category, 200);
-        try {
-        } catch (\Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
-        }
     }
 
     /**
-     * Update the specified resource in storage.
+     * Update a sub-category.
+     *
+     * Admin only.
      */
     public function update($id, UpdateSubCategoryRequest $request)
     {
-        try {
-            $category = SubCategory::findOrFail($id);
-            $data = $request->validated();
-            $category->update($data);
-            if ($request->has('image')) {
-                $this->imageservice->ImageUploaderwithvariable($request, $category, 'images/subcategories');
-            }
-
-            return $this->successResponse($category->fresh(), 200);
-        } catch (\Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
+        $category = SubCategory::findOrFail($id);
+        $data = $request->validated();
+        $category->update($data);
+        if ($request->has('image')) {
+            $this->imageservice->ImageUploaderwithvariable($request, $category, 'images/subcategories');
         }
-    }
 
-    public function updateState($id, Request $request)
-    {
-        try {
-            $category = SubCategory::findOrFail($id);
-
-            // Get the new value of is_active from the request
-            $is_active = $request->is_active;
-
-            // Update using correct array syntax
-            $category->update([
-                'is_active' => $is_active,
-            ]);
-
-            // Return the fresh updated model
-            return $this->successResponse($category->fresh(), 200);
-        } catch (\Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
-        }
+        return $this->successResponse($category->fresh(), 200);
     }
 
     /**
-     * Remove the specified resource from storage.
+     * Turn a sub-category on or off.
+     *
+     * Admin only. Send `is_active`.
+     */
+    public function updateState($id, Request $request)
+    {
+        $category = SubCategory::findOrFail($id);
+
+        // Get the new value of is_active from the request
+        $is_active = $request->is_active;
+
+        // Update using correct array syntax
+        $category->update([
+            'is_active' => $is_active,
+        ]);
+
+        // Return the fresh updated model
+        return $this->successResponse($category->fresh(), 200);
+    }
+
+    /**
+     * Delete a sub-category and its image.
+     *
+     * Admin only.
      */
     public function destroy($id)
     {
-        try {
-            $Category = SubCategory::findOrFail($id);
+        $Category = SubCategory::findOrFail($id);
 
-            if ($Category->image) {
-                $this->imageservice->deleteOldImage($Category, 'images/subcategories');
-            }
-
-            $Category->delete();
-
-            return $this->successResponse($Category, 200);
-        } catch (\Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
+        if ($Category->image) {
+            $this->imageservice->deleteOldImage($Category, 'images/subcategories');
         }
+
+        $Category->delete();
+
+        return $this->successResponse($Category, 200);
     }
 }

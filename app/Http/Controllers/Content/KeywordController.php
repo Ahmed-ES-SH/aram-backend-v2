@@ -6,72 +6,80 @@ use App\Http\Controllers\Controller;
 use App\Models\Keyword;
 use App\Support\Helpers\TextNormalizer;
 use App\Support\Http\ApiResponse;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class KeywordController extends Controller
 {
     use ApiResponse;
 
+    /**
+     * List keywords, filtered by `query` when given.
+     *
+     * Arabic letter variants match each other.
+     *
+     * @unauthenticated
+     */
     public function index(Request $request)
     {
-        try {
-            $query = $request->get('query');
+        $query = $request->get('query');
 
-            // ✅ إذا تم إرسال query → بحث
-            if (! empty($query)) {
-                // Normalize the input query
-                $normalizedQuery = TextNormalizer::normalizeArabic($query);
+        // ✅ إذا تم إرسال query → بحث
+        if (! empty($query)) {
+            // Normalize the input query
+            $normalizedQuery = TextNormalizer::normalizeArabic($query);
 
-                // ✅ SQL normalization expressions for columns
-                $normalizedTitle = "LOWER(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(title, 'ة', 'ه'), 'ى', 'ي'), 'أ', 'ا'), 'إ', 'ا'), 'آ', 'ا'), 'ؤ', 'و'))";
+            // ✅ SQL normalization expressions for columns
+            $normalizedTitle = "LOWER(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(title, 'ة', 'ه'), 'ى', 'ي'), 'أ', 'ا'), 'إ', 'ا'), 'آ', 'ا'), 'ؤ', 'و'))";
 
-                $keywords = Keyword::whereRaw("$normalizedTitle LIKE ?", ['%'.$normalizedQuery.'%'])->get();
-
-                return $this->successResponse($keywords, 200);
-            }
-
-            // ✅ إذا لم يتم إرسال query → رجع كل النتائج
-            $keywords = Keyword::all();
+            $keywords = Keyword::whereRaw("$normalizedTitle LIKE ?", ['%'.$normalizedQuery.'%'])->get();
 
             return $this->successResponse($keywords, 200);
-        } catch (\Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
         }
+
+        // ✅ إذا لم يتم إرسال query → رجع كل النتائج
+        $keywords = Keyword::all();
+
+        return $this->successResponse($keywords, 200);
     }
 
     /**
-     * Store a newly created resource in storage.
+     * Add a keyword.
+     *
+     * Admin only. Titles are unique.
      */
     public function store(Request $request)
     {
-        try {
-            $request->validate([
-                'title' => 'required|string|max:255|unique:keywords,title',
-            ]);
+        $request->validate([
+            'title' => 'required|string|max:255|unique:keywords,title',
+        ]);
 
-            $keyword = Keyword::create($request->only('title'));
+        $keyword = Keyword::create($request->only('title'));
 
-            return $this->successResponse($keyword, 201);
-        } catch (\Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
-        }
+        return $this->successResponse($keyword, 201);
     }
 
     /**
-     * Remove the specified resource from storage.
+     * Delete a keyword.
+     *
+     * Admin only.
      */
-    public function destroy(Request $request)
+    public function destroy(Keyword $keyword): JsonResponse
     {
-        try {
-            $request->validate([
-                'keyword_id' => 'required|exists:keywords,id',
-            ]);
+        $keyword->delete();
 
-            Keyword::findOrFail($request->keyword_id)->delete();
+        return $this->successResponse(null, 200, 'The keyword deleted successfully');
+    }
 
-            return $this->successResponse(null, 200, 'The keyword deleted successfully');
-        } catch (\Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
-        }
+    /**
+     * Delete a keyword named in the body (old URL).
+     *
+     * @deprecated Use DELETE /api/dashboard/keywords/{keyword}.
+     */
+    public function destroyLegacy(Request $request): JsonResponse
+    {
+        $request->validate(['keyword_id' => 'required|exists:keywords,id']);
+
+        return $this->destroy(Keyword::findOrFail($request->input('keyword_id')));
     }
 }

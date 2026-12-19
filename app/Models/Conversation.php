@@ -103,12 +103,6 @@ class Conversation extends Model
         return $this->hasOne(Message::class)->latestOfMany(); // Laravel 8+
     }
 
-    public function unreadMessages()
-    {
-        return $this->hasMany(Message::class, 'conversation_id')
-            ->where('is_read', false);
-    }
-
     // ✅ تصحيح علاقة الحظر
     public function block()
     {

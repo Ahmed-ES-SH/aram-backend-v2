@@ -1,5 +1,5 @@
-# Production containers for the API. All three run the image built from ./Dockerfile.
-# Setup, first run, deploys and the Reverb switch: docs/DEPLOYMENT.md.
+# Production containers for the API. app, queue, reverb and scheduler run the image built
+# from ./Dockerfile; redis is the cache store. Setup, first run and deploys: docs/DEPLOYMENT.md.
 
 x-laravel: &laravel
   image: aram-backend:latest
@@ -13,11 +13,13 @@ x-laravel: &laravel
     - ./public/videos:/var/www/html/public/videos
     - ./public/uploads:/var/www/html/public/uploads
     - ./public/attachments:/var/www/html/public/attachments
+  depends_on:
+    - redis
 
 services:
   app:
     <<: *laravel
-    # Built once here; queue and reverb run the same image.
+    # Built once here; queue, reverb and scheduler run the same image.
     build: .
     # Nginx on the host passes PHP requests here (docker/nginx/aram.conf).
     ports:
@@ -39,6 +41,25 @@ services:
       - "127.0.0.1:8080:8080"
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/up"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  # Checks routes/console.php's schedule every minute and runs what is due (expired
+  # subscriptions and cards, hourly).
+  scheduler:
+    <<: *laravel
+    user: www-data
+    command: php artisan schedule:work
+
+  # Cache store. Reached only over the Docker network (REDIS_HOST=redis); no port on the host.
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    # Cache data can be rebuilt, so nothing is written to disk.
+    command: redis-server --save "" --appendonly no
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
       interval: 30s
       timeout: 5s
       retries: 3

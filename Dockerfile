@@ -22,6 +22,12 @@ RUN apk add --no-cache \
         intl \
         opcache
 
+# phpredis, for the Redis cache store (CACHE_STORE=redis on the server)
+RUN apk add --no-cache --virtual .build-deps $PHPIZE_DEPS \
+    && pecl install redis \
+    && docker-php-ext-enable redis \
+    && apk del .build-deps
+
 # Install Composer
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 
@@ -36,6 +42,11 @@ RUN composer install --no-dev --optimize-autoloader --no-interaction
 
 # Permissions
 RUN chown -R www-data:www-data storage bootstrap/cache
+
+# Every container caches config, routes and events from its .env before it starts its command.
+COPY docker/entrypoint.sh /usr/local/bin/aram-entrypoint
+RUN chmod +x /usr/local/bin/aram-entrypoint
+ENTRYPOINT ["aram-entrypoint"]
 
 # Expose FPM port
 EXPOSE 9000

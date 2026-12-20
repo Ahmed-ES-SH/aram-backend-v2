@@ -73,7 +73,7 @@ class SlideSeeder extends Seeder
 
         foreach ($slides as $index => $slide) {
             // Direct public URL (no Storage facade)
-            $imageUrl = env('BACK_END_URL').'/images/slides'.'/slide-'.($index + 1).'.png';
+            $imageUrl = config('app.backend_url').'/images/slides'.'/slide-'.($index + 1).'.png';
 
             $slide = Slide::create([
                 'title' => $slide['title'],

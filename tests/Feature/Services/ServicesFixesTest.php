@@ -5,6 +5,7 @@ use App\Models\ServiceCategory;
 use App\Models\ServicePageContactMessage;
 use App\Models\ServiceTracking;
 use App\Models\User;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\File;
 
 /*
@@ -76,4 +77,20 @@ it('removes the file from disk when a pending upload is deleted', function () {
     actingAsAccount($user)->deleteJson("/api/uploads/temp/{$pending->uuid}")->assertOk();
 
     expect(File::exists(public_path('uploads/temp-files/regression_test.pdf')))->toBeFalse();
+});
+
+// Regression: the URL came from env('BACK_END_URL'), which is null once the config is cached.
+it('builds the temp upload URL from the configured backend URL', function () {
+    config(['app.backend_url' => 'https://api.example.test']);
+    $user = User::factory()->create();
+    $order = orderWithTracking($user);
+
+    actingAsAccount($user)->post('/api/uploads/temp', [
+        'service_order_id' => $order->id, 'file' => UploadedFile::fake()->create('brief.pdf', 10, 'application/pdf'),
+    ], ['Accept' => 'application/json'])->assertSuccessful();
+
+    $pending = PendingServiceOrderFile::sole();
+    File::delete(public_path(parse_url($pending->file_path, PHP_URL_PATH)));
+
+    expect($pending->file_path)->toStartWith('https://api.example.test/uploads/');
 });

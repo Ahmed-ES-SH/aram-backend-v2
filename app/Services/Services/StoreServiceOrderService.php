@@ -84,7 +84,7 @@ class StoreServiceOrderService
                 ServiceTrackingFile::create([
                     'service_tracking_id' => $serviceTracking->id,
                     'file_type' => $isImage ? 'design_file' : 'attachment',
-                    'path' => env('BACK_END_URL').'/'.$fullPath,
+                    'path' => config('app.backend_url').'/'.$fullPath,
                     'original_name' => $file->getClientOriginalName(),
                     'mime_type' => $mimeType,
                     'size' => filesize($absolutePath),

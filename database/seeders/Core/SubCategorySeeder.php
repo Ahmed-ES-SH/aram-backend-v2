@@ -20,7 +20,7 @@ class SubCategorySeeder extends Seeder
 
         $categoriesIds = DB::table('categories')->pluck('id')->toArray();
 
-        $urlimage = env('BACK_END_URL');
+        $urlimage = config('app.backend_url');
         $path = 'images/subcategories';
         $fullpath = public_path($path);
 

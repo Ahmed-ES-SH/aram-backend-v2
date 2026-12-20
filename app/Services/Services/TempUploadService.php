@@ -79,7 +79,7 @@ class TempUploadService
         $pendingFile = PendingServiceOrderFile::create([
             'disk' => 'public_path',
             'service_order_id' => $orderId,
-            'file_path' => env('BACK_END_URL').'/'.$relativePath.'/'.$filename,
+            'file_path' => config('app.backend_url').'/'.$relativePath.'/'.$filename,
             'original_name' => $originalName,
             'mime_type' => $mimeType,
             'size' => $size,

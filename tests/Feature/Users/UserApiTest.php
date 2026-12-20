@@ -76,7 +76,7 @@ it('mails a verification link to the new URL and verifies with it', function () 
     $this->postJson('/api/email-verification', ['email' => $user->email])->assertOk();
 
     $url = null;
-    Mail::assertSent(VerifyEmail::class, function (VerifyEmail $mail) use (&$url) {
+    Mail::assertQueued(VerifyEmail::class, function (VerifyEmail $mail) use (&$url) {
         $url = $mail->url;
 
         return true;

@@ -159,7 +159,7 @@ class CardsTableSeeder extends Seeder
 
             $randomImage = $this->randomImageName($imagesArray);
             // الصورة الرئيسية (الأولى فقط)
-            $mainImageUrl = env('BACK_END_URL').'/'.$relativePath.'/'.$randomImage;
+            $mainImageUrl = config('app.backend_url').'/'.$relativePath.'/'.$randomImage;
             $priceBefore = rand(50, 200);
             $priceAfter = rand(20, $priceBefore - 5);
 

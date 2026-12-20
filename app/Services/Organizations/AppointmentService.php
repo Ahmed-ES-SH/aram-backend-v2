@@ -2,6 +2,7 @@
 
 namespace App\Services\Organizations;
 
+use App\Mail\AppointmentRequestedMail;
 use App\Models\Appointment;
 use App\Models\Organization;
 use App\Models\User;
@@ -94,15 +95,10 @@ class AppointmentService
 
                 $this->notificationService->sendNotification($notificationData, User::find($validated['user_id']));
 
-                // 4.3 Send email (inside try to avoid rollback on mail error)
+                // 4.3 Queue the email; the try keeps a failure to queue it from rolling back the booking.
                 try {
-                    Mail::send('emails.new_appointment', [
-                        'organization' => $organization,
-                        'appointment' => $appointment,
-                    ], function ($message) use ($organization) {
-                        $message->to($organization->email, $organization->title)
-                            ->subject('New Appointment Request');
-                    });
+                    Mail::to($organization->email, $organization->title)
+                        ->send(new AppointmentRequestedMail($organization, $appointment));
                 } catch (Exception $e) {
                     Log::error('Email sending failed: '.$e->getMessage());
                 }

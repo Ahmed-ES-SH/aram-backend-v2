@@ -102,7 +102,7 @@ it('mails a reset code and stores it for the email', function () {
 
     $this->postJson('/api/auth/password/reset-code', ['email' => $user->email])->assertOk();
 
-    Mail::assertSent(SendOTPCode::class);
+    Mail::assertQueued(SendOTPCode::class);
     expect(DB::table('password_reset_tokens')->where('email', $user->email)->value('token'))
         ->toMatch('/^\d{5}$/');
 });

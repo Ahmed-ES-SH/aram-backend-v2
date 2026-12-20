@@ -18,7 +18,7 @@ class CardCategorySeeder extends Seeder
         DB::statement('SET FOREIGN_KEY_CHECKS = 0;');
         // DB::table('categories')->truncate();
 
-        $urlimage = env('BACK_END_URL');
+        $urlimage = config('app.backend_url');
         $path = 'images/categories';
         $fullpath = public_path($path);
 

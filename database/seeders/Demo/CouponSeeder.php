@@ -146,7 +146,7 @@ class CouponSeeder extends Seeder
 
         foreach ($coupons as $couponData) {
             $randomImage = $this->randomImageName($imagesArray);
-            $mainImageUrl = env('BACK_END_URL').'/'.$relativePath.'/'.$randomImage;
+            $mainImageUrl = config('app.backend_url').'/'.$relativePath.'/'.$randomImage;
 
             $coupon = Coupon::create([
                 'code' => $couponData['code'].'_'.strtoupper(Str::random(5)),

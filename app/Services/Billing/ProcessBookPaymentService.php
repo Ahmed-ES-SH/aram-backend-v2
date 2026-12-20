@@ -2,6 +2,7 @@
 
 namespace App\Services\Billing;
 
+use App\Mail\AppointmentRequestedMail;
 use App\Models\Appointment;
 use App\Models\Invoice;
 use App\Models\Organization;
@@ -69,13 +70,8 @@ class ProcessBookPaymentService
 
             $this->notificationService->sendNotification($notificationData, User::find($book['userId']));
 
-            Mail::send('emails.new_appointment', [
-                'organization' => $organization,
-                'appointment' => $appointment,
-            ], function ($message) use ($organization) {
-                $message->to($organization->email, $organization->title)
-                    ->subject('New Appointment Request');
-            });
+            Mail::to($organization->email, $organization->title)
+                ->send(new AppointmentRequestedMail($organization, $appointment));
 
             Transaction::create([
                 'user_id' => $book['userId'],

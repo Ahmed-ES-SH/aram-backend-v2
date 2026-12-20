@@ -2,6 +2,7 @@
 
 namespace App\Services\Organizations;
 
+use App\Mail\AppointmentResponseMail;
 use App\Models\Appointment;
 use App\Models\Organization;
 use App\Models\User;
@@ -105,17 +106,8 @@ class AppointmentResponseService
                 // 4.3 Send email to user
                 if ($user && $user->email) {
                     try {
-                        Mail::send('emails.appointment_response', [
-                            'organization' => $organization,
-                            'appointment' => $appointment,
-                            'status' => $validated['status'],
-                        ], function ($message) use ($user, $validated) {
-                            $subject = $validated['status'] === 'confirmed'
-                                ? 'Your Appointment Has Been Confirmed'
-                                : 'Your Appointment Has Been Rejected';
-
-                            $message->to($user->email, $user->name)->subject($subject);
-                        });
+                        Mail::to($user->email, $user->name)
+                            ->send(new AppointmentResponseMail($organization, $appointment, $validated['status']));
                     } catch (Exception $e) {
                         Log::error('Email sending failed (Appointment Response): '.$e->getMessage());
                         Log::error($e->getTraceAsString());

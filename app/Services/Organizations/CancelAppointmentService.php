@@ -2,6 +2,7 @@
 
 namespace App\Services\Organizations;
 
+use App\Mail\AppointmentCancelledMail;
 use App\Models\Appointment;
 use App\Models\Organization;
 use App\Models\User;
@@ -66,16 +67,8 @@ class CancelAppointmentService
 
                 $this->notificationService->sendNotification($notificationData, $user);
 
-                Mail::send('emails.cancel_appointment', [
-                    'organization' => $organization,
-                    'user' => $user,
-                    'appointment' => $appointment,
-                    'recipient_type' => 'organization',
-                ], function ($message) use ($organization) {
-                    // إرسال إلى المستخدم والمركز معًا
-                    $message->to([$organization->email])
-                        ->subject('إلغاء الحجز - منصة آرام الخليج المحدودة');
-                });
+                Mail::to($organization->email)
+                    ->send(new AppointmentCancelledMail($organization, $user, $appointment, 'organization'));
             } else {
                 $organization = Organization::find($appointment->organization_id);
                 $user = User::find($appointment->user_id);
@@ -90,16 +83,8 @@ class CancelAppointmentService
 
                 $this->notificationService->sendNotification($notificationData, $organization);
 
-                Mail::send('emails.cancel_appointment', [
-                    'organization' => $organization,
-                    'user' => $user,
-                    'appointment' => $appointment,
-                    'recipient_type' => 'user',
-                ], function ($message) use ($user) {
-                    // إرسال إلى المستخدم والمركز معًا
-                    $message->to([$user->email])
-                        ->subject('إلغاء الحجز - منصة آرام الخليج المحدودة');
-                });
+                Mail::to($user->email)
+                    ->send(new AppointmentCancelledMail($organization, $user, $appointment, 'user'));
             }
 
             DB::commit();

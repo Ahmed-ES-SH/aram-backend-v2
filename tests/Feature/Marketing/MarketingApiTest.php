@@ -183,7 +183,7 @@ it('creates, updates and sends a newsletter', function () {
     apiAdmin()->postJson("/api/dashboard/newsletters/{$id}/send", ['emails' => json_encode(['a@example.com', 'b@example.com'])])->assertOk();
     apiAdmin()->postJson("/api/dashboard/newsletters/{$id}/send", ['emails' => ['not-an-email']])->assertUnprocessable();
 
-    Mail::assertSent(NewsletterMail::class, 2);
+    Mail::assertQueued(NewsletterMail::class, 2);
     apiAdmin()->deleteJson("/api/dashboard/newsletters/{$id}")->assertOk();
     expect(Newsletter::count())->toBe(0);
 });

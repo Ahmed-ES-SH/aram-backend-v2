@@ -88,6 +88,8 @@ Then payments moved from Thawani to Stripe, as described in the coding rules, an
 
 Then the API was cleaned up one domain at a time (unused and duplicated code, Form Requests, REST URLs, comments, API docs), one PR per phase; the phases are in [docs/CLEANUP_PLAN.md](docs/CLEANUP_PLAN.md). Every route now has a REST URL, admin routes live under `/api/dashboard`, and the API docs are at `/docs/api`. The old URLs (283 of them) are still served as deprecated aliases that point to their successor. Remove them in one PR once the frontend calls only the new URLs; keep the old email verification link until sent emails no longer use it.
 
+The next round, one phase per domain for performance, caching, security, table structure and multi-device sessions, is planned in [docs/PERFORMANCE_SECURITY_PLAN.md](docs/PERFORMANCE_SECURITY_PLAN.md).
+
 Domains: Auth, Users, Organizations, Cards, Billing, Marketing, Services, Blog, Messaging, Content, Admin. `app/Models` stays flat, because model class names are stored in polymorphic columns such as `personal_access_tokens.tokenable_type`.
 
 ## Known issues

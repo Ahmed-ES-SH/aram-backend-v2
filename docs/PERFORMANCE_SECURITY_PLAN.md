@@ -2,7 +2,7 @@
 
 This plan follows the domain cleanup in [CLEANUP_PLAN.md](CLEANUP_PLAN.md). The cleanup made every domain readable and RESTful; this round makes each domain fast, cached, safe and correctly modelled, and lets one account stay signed in on several devices at once.
 
-Each domain is one phase, one branch and one PR. The next phase starts only after the owner has reviewed the previous one. Phase 0 is shared groundwork (Redis, the scheduler, queued mail, cache and test helpers) that every domain phase relies on, so it goes first.
+Each domain is one phase, one branch and one PR. The next phase starts only after the owner has reviewed the previous one. Phase 0 is shared groundwork (Redis, the scheduler, queued mail) that every domain phase relies on, so it goes first.
 
 Findings were read from the code on `main` at `15e0246`. Query counts come from a local run that called every non-deprecated `GET /api` route once as an admin on a database filled by `DatabaseSeeder` (173 routes, highest count 16 queries). The cleanup phases already removed most N+1 queries, so the remaining performance work is about indexes, search, caching and writes, not query counts.
 
@@ -37,8 +37,8 @@ Another reading is **one person switching between their user account and an orga
 2. **Indexes match real queries.** Each new index names the query it serves in the PR.
 3. **Account ownership goes through one pattern.** Many tables store an owner as `user_id` + `account_type` (or `user_type`, `owner_type`) with the values `user` and `organization`. These are already the morph map aliases set in `AppServiceProvider::boot`, so each model gets a `morphTo` relation on the existing columns (`morphTo('account', 'account_type', 'user_id')`) instead of two `belongsTo` relations that ignore the type. Columns are renamed only where the owner agrees (see [Decisions](#decisions-for-the-owner)).
 4. **Counters and balances change with atomic SQL.** `increment()`/`decrement()` or a row lock, never read, add, save.
-5. **Cache through one helper.** Phase 0 adds the store and a tag convention; domains cache read-mostly public data and flush their tag from model events. Nothing per-user is cached under a shared key.
-6. **Tests.** Every fix gets a Pest feature test. New protected routes get a case in `tests/Feature/Security`. Performance fixes get a query-count test (Phase 0 adds the helper). Migrations are checked with `migrate:fresh` and a full `migrate:rollback`.
+5. **Cache through one helper.** Phase 0 adds the Redis store; the first phase that caches adds the helper and its tag convention; domains cache read-mostly public data and flush their tag from model events. Nothing per-user is cached under a shared key.
+6. **Tests.** Every fix gets a Pest feature test. New protected routes get a case in `tests/Feature/Security`. Performance fixes get a query-count test (the first phase that needs one adds the helper). Migrations are checked with `migrate:fresh` and a full `migrate:rollback`.
 7. **Guards.** clean-code-guard, test-guard and docs-guard on the whole diff, with results in the PR.
 8. **Frontend impact is listed in the PR.** Any change to a response shape or a new required field is listed so the frontend can follow. No frontend code is touched from this repo.
 
@@ -46,7 +46,7 @@ Another reading is **one person switching between their user account and an orga
 
 | Order | Phase | Why here |
 | --- | --- | --- |
-| 1 | 0 Foundation | Redis, the scheduler and the test helpers that later phases use. |
+| 1 | 0 Foundation | Redis, the scheduler and queued mail that later phases use. |
 | 2 | 1 Auth and sessions | Your multi-session ask, and token security that every other domain depends on. |
 | 3 | 3 Billing | Money: wallet locking and double refunds. |
 | 4 | 4 Marketing | Coupon limits and promoter relations feed Billing. |
@@ -61,6 +61,8 @@ Another reading is **one person switching between their user account and an orga
 
 ## Phase 0: Foundation
 
+**Status:** in review (PR #40).
+
 **Findings**
 
 - The cache store is the database (`CACHE_STORE=database` in `.env.example`), and so are the rate limiters that use it. The app caches almost nothing: three `Cache::` users in `app/` (`FetchOrganizationsData`, `ChatService`, `ConversationService`), and `ServicePage` forgets keys (`service_page_{slug}_ar`) that nothing writes.
@@ -71,18 +73,18 @@ Another reading is **one person switching between their user account and an orga
 
 **Changes**
 
-- Add a `redis` service to `docker-compose.yml`; set `CACHE_STORE=redis` and `REDIS_*` in `.env.example`. Keep `QUEUE_CONNECTION=database` unless you want Redis queues too (decision below).
+- Add a `redis` service to `docker-compose.yml` and the phpredis extension to the image; the server sets `CACHE_STORE=redis` (local development keeps `database`). Keep `QUEUE_CONNECTION=database` unless you want Redis queues too (decision below).
 - Add a `scheduler` service running `php artisan schedule:work`.
-- Move the remaining `env()` calls into `config/`, then run `php artisan optimize` in the deploy steps in `docs/DEPLOYMENT.md`.
-- Queue every mailable (`ShouldQueue`) and set `after_commit` to `true` for the queue connections.
-- Add `App\Support\Cache\CacheKeys` (tag names and TTLs in one place) and a `FlushesCacheTags` model trait that flushes a model's tags on `saved` and `deleted`.
-- Tests: add `expectQueryCount()` to `tests/Pest.php` for query-count assertions.
+- Read `BACK_END_URL` through `config('app.backend_url')` instead of `env()`, then cache config, routes and events when each container starts (`docker/entrypoint.sh`).
+- Queue every mailable (`ShouldQueue`, with mailables for the three appointment emails that were sent from inline views) and set `after_commit` to `true` for the queue connections.
+- Send mail through Resend's SMTP service (owner's choice, 2026-12-20), configured in `docs/DEPLOYMENT.md`; no new package.
+- The cache helper (tag names, TTLs, a flush-on-save trait) and an `expectQueryCount()` test helper land with the first phase that uses them, so neither ships without a caller.
 
 **Migrations:** none.
 
-**Risks:** Redis becomes a required service on the VPS. Queued mail needs the `queue` container running (it already runs for broadcasts).
+**Risks:** Redis becomes a required service on the VPS. Queued mail needs the `queue` container running (it already runs for broadcasts). Resend's free plan sends at most 100 emails a day, which a large newsletter can use up.
 
-**Tests:** cache helper unit tests; a test that each mailable is queued; `php artisan optimize` runs in CI-style check without errors.
+**Tests:** an architecture test that every class in `App\Mail` is queued; the three appointment emails are queued to the right recipient; uploaded file URLs start with `config('app.backend_url')`.
 
 ## Phase 1: Auth and sessions
 

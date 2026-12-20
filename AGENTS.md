@@ -9,7 +9,8 @@ Read this file at the start of every session. It holds what an agent needs to wo
 - Auth: Laravel Sanctum API tokens, plus Google sign-in through Socialite.
 - Search: SQL queries (`LIKE` and fulltext indexes, with `TextNormalizer` for Arabic letter variants). There is no search engine package.
 - Realtime: Laravel broadcasting. The chat and notification events in `app/Events/Messaging` are queued on the `broadcasts` queue and sent after the database transaction commits, to Laravel Reverb, our own WebSocket server (`BROADCAST_CONNECTION=reverb`; history in [docs/REVERB_PLAN.md](docs/REVERB_PLAN.md)). Who may join each private channel is in `routes/channels.php`; clients sign subscriptions at `POST /api/broadcasting/auth` with their Sanctum token.
-- Production: Docker on a VPS. `docker-compose.yml` runs the `app` (php-fpm), `queue` and `reverb` containers from the one `Dockerfile`; Nginx on the host sits in front. See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+- Production: Docker on a VPS. `docker-compose.yml` runs the `app` (php-fpm), `queue`, `reverb` and `scheduler` containers from the one `Dockerfile`, plus `redis` as the cache store; Nginx on the host sits in front. See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+- Mail: every mailable implements `ShouldQueue`, so the `queue` container sends it. Production sends through Resend's SMTP service. Queued jobs dispatched inside a database transaction wait for the commit (`after_commit` in `config/queue.php`).
 - Backups: `spatie/laravel-backup`, written to the `google` disk.
 - Payments: Stripe Checkout. `CheckoutService` prices the cart on the server and opens a session through `StripeGateway`; `POST /api/stripe/webhook` queues `FulfillInvoiceJob`. See the Stripe section of the coding rules.
 - Route middleware aliases (in `bootstrap/app.php`): `checkAdmin` for admin routes and `check.api.key` for API-key routes. API routes are split by domain in `routes/api/{domain}.php`; `routes/api.php` only requires them. Each file holds its public routes, then its `auth:sanctum` group, then its admin group. Laravel matches routes in registration order: when a new route can match the same URL as an existing one (a fixed segment where the other has a `{param}`), register the fixed one first.
@@ -97,6 +98,5 @@ Domains: Auth, Users, Organizations, Cards, Billing, Marketing, Services, Blog, 
 Check each against the code before relying on it. Remove an item here in the PR that fixes it.
 
 - TLS: `AppServiceProvider` sets `verify => false` for the Google Drive client.
-- `env()` is called outside `config/` in 10 files under `app/` and `database/seeders/`.
 - Seeders that need an image pick a random file from a `public/images/*` folder through `Database\Seeders\Concerns\PicksSeedImage`. On a fresh clone those folders are empty, so seeded URLs point to `missing.png`. Copy `public/images` from the server for real images.
 - `Demo/UsersSeeder` creates users, some with admin roles, all with the password `asd`. `DatabaseSeeder` skips Demo in production; keep it that way.

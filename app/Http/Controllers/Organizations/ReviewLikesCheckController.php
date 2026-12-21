@@ -59,6 +59,8 @@ class ReviewLikesCheckController extends Controller
 
     /**
      * Remove the signed-in user's like from a review.
+     *
+     * Only user accounts can call it.
      */
     public function destroy(Request $request, OrganizationReview $review)
     {

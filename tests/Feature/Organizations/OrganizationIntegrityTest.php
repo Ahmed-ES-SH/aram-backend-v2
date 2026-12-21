@@ -69,7 +69,7 @@ it('frees a slot once its booking is cancelled', function () {
     expect($slots())->not->toContain('11:00');
 });
 
-it('does not let an admin or the organization set its rating directly', function () {
+it('ignores a rating the organization sends with its own unchanged email', function () {
     $organization = Organization::factory()->create();
 
     actingAsAccount($organization)->putJson("/api/organizations/{$organization->id}", [

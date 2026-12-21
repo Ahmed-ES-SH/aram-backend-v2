@@ -275,6 +275,8 @@ class AppointmentController extends Controller
 
     /**
      * Book an appointment with an organization for the signed-in user.
+     *
+     * Answers 409 when the time overlaps a pending or confirmed booking.
      */
     public function store(Request $request, Organization $organization, AppointmentService $appointmentService)
     {

@@ -8,6 +8,7 @@ use App\Http\Requests\Content\StoreCategoryRequest;
 use App\Http\Requests\Content\UpdateCategoryRequest;
 use App\Models\ArticleCategory;
 use App\Services\Media\ImageService;
+use App\Support\Cache\VersionedCache;
 use App\Support\Helpers\TextNormalizer;
 use App\Support\Http\ApiResponse;
 use Illuminate\Database\Eloquent\Collection;
@@ -22,6 +23,9 @@ class ArticleCategoryController extends Controller
     use ApiResponse;
 
     private const IMAGE_FOLDER = 'images/articleCategories';
+
+    /** Every write to a category drops the cache. */
+    private const PUBLIC_CACHE_SECONDS = 600;
 
     public function __construct(private readonly ImageService $images) {}
 
@@ -48,7 +52,8 @@ class ArticleCategoryController extends Controller
      */
     public function publicCategories(): JsonResponse
     {
-        return $this->listOrNoContent(ArticleCategory::latest()->limit(10)->get());
+        return $this->listOrNoContent(VersionedCache::remember(ArticleCategory::BLOG_CACHE, 'categories:newest', self::PUBLIC_CACHE_SECONDS,
+            fn () => ArticleCategory::latest()->limit(10)->get()));
     }
 
     /**
@@ -58,7 +63,8 @@ class ArticleCategoryController extends Controller
      */
     public function all(): JsonResponse
     {
-        return $this->listOrNoContent(ArticleCategory::latest()->get());
+        return $this->listOrNoContent(VersionedCache::remember(ArticleCategory::BLOG_CACHE, 'categories:all', self::PUBLIC_CACHE_SECONDS,
+            fn () => ArticleCategory::latest()->get()));
     }
 
     /**

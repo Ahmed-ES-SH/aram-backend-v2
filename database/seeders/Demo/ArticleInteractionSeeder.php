@@ -44,7 +44,7 @@ class ArticleInteractionSeeder extends Seeder
                     'dislikes' => $dislikes,
                     'loves' => $loves,
                     'laughters' => $laughters,
-                    'totalReactions' => $totalReactions,
+                    'total_reactions' => $totalReactions,
                 ];
             }
         }

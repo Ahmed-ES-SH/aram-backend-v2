@@ -13,7 +13,7 @@ Read this file at the start of every session. It holds what an agent needs to wo
 - Mail: every mailable implements `ShouldQueue`, so the `queue` container sends it. Production sends through Resend's SMTP service. Queued jobs dispatched inside a database transaction wait for the commit (`after_commit` in `config/queue.php`).
 - Backups: `spatie/laravel-backup`, written to the `google` disk.
 - Payments: Stripe Checkout. `CheckoutService` prices the cart on the server and opens a session through `StripeGateway`; `POST /api/stripe/webhook` queues `FulfillInvoiceJob`. See the Stripe section of the coding rules.
-- Route middleware aliases (in `bootstrap/app.php`): `checkAdmin` for admin routes and `check.api.key` for API-key routes. API routes are split by domain in `routes/api/{domain}.php`; `routes/api.php` only requires them. Each file holds its public routes, then its `auth:sanctum` group, then its admin group. Laravel matches routes in registration order: when a new route can match the same URL as an existing one (a fixed segment where the other has a `{param}`), register the fixed one first.
+- Route middleware aliases (in `bootstrap/app.php`): `checkAdmin` for admin routes, `check.api.key` for API-key routes, and `user.account` for routes whose data is keyed by `users.id` (organization tokens get 403). API routes are split by domain in `routes/api/{domain}.php`; `routes/api.php` only requires them. Each file holds its public routes, then its `auth:sanctum` group, then its admin group. Laravel matches routes in registration order: when a new route can match the same URL as an existing one (a fixed segment where the other has a `{param}`), register the fixed one first.
 
 ## Working rules for agents
 

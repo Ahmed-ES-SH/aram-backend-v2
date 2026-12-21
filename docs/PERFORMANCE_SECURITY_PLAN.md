@@ -129,6 +129,14 @@ Another reading is **one person switching between their user account and an orga
 
 ## Phase 2: Users
 
+**Status:** in review (PR #44, built on PR #43). Built as planned, except:
+
+- Search is unchanged. A fulltext index matches whole words and word starts, so a search for part of a phone number or the middle of a name would stop matching; the owner decides whether that trade is worth the speed.
+- `users.account_type` stays: `Transaction` and `WithdrawRequest` rows are still written from it.
+- `User::coupons()` is removed instead of fixed, because nothing called it.
+- Todos are also limited to user accounts, for the same reason as family links.
+- Found while building: the verification token was not hidden when a user or organization was serialized, so any signed-in account could read another user's token from `/api/users/{id}`. Both models now hide it.
+
 **Findings**
 
 - `GET /api/users/{id}` returns any user's full profile (email, phone, birth date, location) to any signed-in account (`UserController::show`).

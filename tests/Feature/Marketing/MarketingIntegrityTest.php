@@ -8,6 +8,7 @@ use App\Models\Promoter;
 use App\Models\PromoterRatio;
 use App\Models\PromotionActivity;
 use App\Models\User;
+use App\Services\Auth\EmailVerificationTokenService;
 use App\Services\Marketing\CouponUsageService;
 
 /*
@@ -99,8 +100,8 @@ it('credits a referral sign-up to the promoter account and activates it when the
     expect($activity)->promoter_id->toBe($promoterAccount->id)->member_id->toBe($member->id)->member_type->toBe('user')
         ->and($promoter->id)->not->toBe($promoterAccount->id);
 
-    $member->forceFill(['email_verification_token' => 'token-1'])->save();
-    $this->get("/api/email-verification/{$member->id}?token=token-1&account_type=user")->assertRedirect();
+    $token = app(EmailVerificationTokenService::class)->issue($member);
+    $this->get("/api/email-verification/{$member->id}?token={$token}&account_type=user")->assertRedirect();
 
     expect($activity->fresh()->is_active)->toBeTruthy();
 });

@@ -188,6 +188,13 @@ Another reading is **one person switching between their user account and an orga
 
 ## Phase 4: Marketing
 
+**Status:** in review (PR #43, built on PR #42). Built as planned, except:
+
+- Activities keep `promoter_id` as the account id and get a composite foreign key on (`promoter_type`, `promoter_id`) instead of pointing at `promoters.id`, so no activity query changes. The migration restores the ids that referral sign-ups stored wrongly (from each row's referral code) and stops if any row still matches no promoter.
+- The promoter ratio is not cached yet: it is one row read by primary key, and the cache helper comes with the first phase that needs it.
+- Promoter search keeps the `REPLACE()` pattern until Phase 2 adds the `search_text` column pattern.
+- Found while building: referral sign-ups (`ReferralSignupService`) stored `promoters.id` as the promoter and no member, so the activity named the wrong promoter and never turned active when the member verified their email.
+
 **Findings**
 
 - `promoters.promoter_id` is unique on its own, so a user and an organization with the same id cannot both be promoters; `promotion_activities.promoter_id` is a foreign key to that column (not to `promoters.id`).

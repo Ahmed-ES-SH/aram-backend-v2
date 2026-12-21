@@ -2,12 +2,15 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\FlushesCardCache;
 use App\Support\Helpers\TextNormalizer;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
 class Card extends Model
 {
+    use FlushesCardCache;
+
     protected $fillable = [
         'title',
         'description',
@@ -35,6 +38,11 @@ class Card extends Model
     public function benefits()
     {
         return $this->hasMany(CardBenefit::class);
+    }
+
+    public function ownedCards()
+    {
+        return $this->hasMany(OwnedCard::class);
     }
 
     /**

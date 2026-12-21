@@ -9,6 +9,7 @@ use App\Http\Requests\Cards\StoreCardRequest;
 use App\Http\Requests\Cards\UpdateCardRequest;
 use App\Models\Card;
 use App\Services\Media\ImageService;
+use App\Support\Cache\VersionedCache;
 use App\Support\Http\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
@@ -21,6 +22,9 @@ class CardController extends Controller
     use ApiResponse;
 
     private const IMAGE_FOLDER = 'images/cards';
+
+    /** Every write to a card, category, benefit or keyword drops the cache. */
+    private const PUBLIC_CACHE_SECONDS = 600;
 
     public function __construct(private readonly ImageService $images) {}
 
@@ -82,12 +86,12 @@ class CardController extends Controller
      */
     public function featured(): JsonResponse
     {
-        $cards = Card::where('active', true)
+        $cards = VersionedCache::remember(Card::CARDS_CACHE, 'featured', self::PUBLIC_CACHE_SECONDS, fn () => Card::where('active', true)
             ->with(['keywords:id,title', 'benefits'])
             ->orderBy('order')
             ->latest()
             ->take(8)
-            ->get();
+            ->get());
 
         return $this->successResponse($cards, 200);
     }
@@ -160,10 +164,14 @@ class CardController extends Controller
     /**
      * Delete a card with its image, benefits and keyword links.
      *
-     * The database also deletes every bought copy of the card, because owned_cards cascades.
+     * Answers 409 once anyone has bought the card: deactivate it instead.
      */
     public function destroy(Card $card): JsonResponse
     {
+        if ($card->ownedCards()->exists()) {
+            return $this->errorResponse('This card has been bought, so it can only be deactivated.', 409);
+        }
+
         DB::transaction(function () use ($card) {
             $card->benefits()->delete();
             $card->keywords()->detach();

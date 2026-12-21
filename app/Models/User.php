@@ -54,6 +54,7 @@ class User extends Authenticatable
     protected $hidden = [
         'password',
         'remember_token',
+        'email_verification_token',
     ];
 
     /**
@@ -65,6 +66,7 @@ class User extends Authenticatable
     {
         return [
             'email_verified_at' => 'datetime',
+            'email_verification_expires_at' => 'datetime',
             'last_login_at' => 'datetime',
             'last_seen_at' => 'datetime',
             'password' => 'hashed',
@@ -104,12 +106,6 @@ class User extends Authenticatable
     {
         return $this->hasMany(Message::class, 'receiver_id')
             ->where('receiver_type', 'user');
-    }
-
-    public function coupons()
-    {
-        return $this->belongsToMany(Coupon::class, 'coupon_user')
-            ->withTimestamps();
     }
 
     public function appointments()

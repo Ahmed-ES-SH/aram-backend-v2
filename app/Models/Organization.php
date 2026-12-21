@@ -49,12 +49,15 @@ class Organization extends Model
     protected $hidden = [
         'password',
         'remember_token',
+        'email_verification_token',
     ];
 
     protected $casts = [
         'location' => 'array', // Laravel will always return it as array
         'last_login_at' => 'datetime',
         'last_seen_at' => 'datetime',
+        'email_verified_at' => 'datetime',
+        'email_verification_expires_at' => 'datetime',
     ];
 
     public function subCategories()

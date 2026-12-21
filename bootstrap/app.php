@@ -3,6 +3,7 @@
 use App\Http\Middleware\CheckAdmin;
 use App\Http\Middleware\CheckApiKey;
 use App\Http\Middleware\DeprecatedRoute;
+use App\Http\Middleware\EnsureUserAccount;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -32,6 +33,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'checkAdmin' => CheckAdmin::class,
             'check.api.key' => CheckApiKey::class,
+            'user.account' => EnsureUserAccount::class,
             DeprecatedRoute::ALIAS => DeprecatedRoute::class,
         ]);
 

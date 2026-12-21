@@ -30,7 +30,7 @@ class WithdrawRequestController extends Controller
     public function index(Request $request): JsonResponse
     {
         $withdrawRequests = WithdrawRequest::query()
-            ->with(['user', 'organization'])
+            ->with('account')
             ->when($request->filled('status'), fn ($query) => $query->where('status', $request->input('status')))
             ->when($request->filled('user_id'), fn ($query) => $query->where('user_id', $request->input('user_id')))
             ->latest()
@@ -102,7 +102,7 @@ class WithdrawRequestController extends Controller
      */
     public function show(WithdrawRequest $withdrawRequest): JsonResponse
     {
-        return response()->json($withdrawRequest->load(['user', 'organization'])->useAccountAsUser());
+        return response()->json($withdrawRequest->load('account')->useAccountAsUser());
     }
 
     /**

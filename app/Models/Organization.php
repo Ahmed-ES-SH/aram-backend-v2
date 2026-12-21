@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphOne;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\DB;
 use Laravel\Sanctum\HasApiTokens;
 
 class Organization extends Model
@@ -33,7 +34,6 @@ class Organization extends Model
         'email_verified',
         'email_verified_at',
         'email_verification_token',
-        'rating',
         'status',
         'order',
         'image',
@@ -78,6 +78,22 @@ class Organization extends Model
             'organization_id',           // FK in pivot
             'category_id'             // FK in pivot
         );
+    }
+
+    /**
+     * Recounts `rating` (the average stars, two decimals) and `reviews_count` from the
+     * organization's reviews in one statement, so two reviews saved at once both count.
+     */
+    public static function refreshReviewTotals(int $organizationId): void
+    {
+        $reviews = fn (string $aggregate) => DB::raw(
+            "(SELECT {$aggregate} FROM organization_reviews WHERE organization_reviews.organization_id = organizations.id)"
+        );
+
+        static::query()->toBase()->where('id', $organizationId)->update([
+            'rating' => $reviews('COALESCE(ROUND(AVG(stars), 2), 0)'),
+            'reviews_count' => $reviews('COUNT(*)'),
+        ]);
     }
 
     public function promoter(): MorphOne

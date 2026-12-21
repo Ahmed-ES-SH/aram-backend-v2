@@ -10,7 +10,7 @@ class UpdateOrganizationRequest extends BaseFormRequest
     /** Fields only an admin may change. */
     private const ADMIN_ONLY = [
         'email_verified', 'email_verification_token', 'verification_code', 'active',
-        'status', 'rating', 'number_of_reservations', 'order', 'account_type',
+        'status', 'number_of_reservations', 'order', 'account_type',
     ];
 
     /**
@@ -30,7 +30,8 @@ class UpdateOrganizationRequest extends BaseFormRequest
      */
     public function rules(): array
     {
-        $orgId = $this->route('id'); // لو بتستخدم route model binding
+        $organization = $this->route('organization');
+        $orgId = (int) ($organization->id ?? $organization);
 
         $rules = [
             'email' => 'sometimes|required|email|max:255|unique:organizations,email,'.$orgId,
@@ -54,7 +55,6 @@ class UpdateOrganizationRequest extends BaseFormRequest
             'email_verification_token' => 'nullable|string',
             'active' => 'boolean',
             'status' => 'in:published,not_published,under_review',
-            'rating' => 'numeric|min:0|max:5',
             'number_of_reservations' => 'integer|min:0',
             'order' => 'integer|min:1|unique:organizations,order,'.$orgId,
             'is_signed' => 'boolean',

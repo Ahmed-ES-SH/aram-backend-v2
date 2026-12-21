@@ -18,6 +18,20 @@ class OrganizationReview extends Model
         'organization_id',
     ];
 
+    /**
+     * The organization's rating and review count follow its reviews.
+     */
+    protected static function booted(): void
+    {
+        static::created(fn (self $review) => Organization::refreshReviewTotals($review->organization_id));
+        static::deleted(fn (self $review) => Organization::refreshReviewTotals($review->organization_id));
+        static::updated(function (self $review) {
+            if ($review->wasChanged('stars')) {
+                Organization::refreshReviewTotals($review->organization_id);
+            }
+        });
+    }
+
     public function user()
     {
         return $this->belongsTo(User::class);

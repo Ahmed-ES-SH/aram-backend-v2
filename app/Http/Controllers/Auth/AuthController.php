@@ -16,6 +16,7 @@ use App\Services\Marketing\PromoterStatsService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Laravel\Socialite\Facades\Socialite;
 
 class AuthController extends Controller
@@ -56,6 +57,9 @@ class AuthController extends Controller
                 ['email' => $googleUser->getEmail()],
                 [
                     'name' => $googleUser->getName(),
+                    // users.password is required. Nobody knows this one; the user can set
+                    // their own later with a reset code.
+                    'password' => Str::random(40),
                     'social_id' => $googleUser->getId(),
                     'social_type' => 'google',
                     'image' => $googleUser->getAvatar(),

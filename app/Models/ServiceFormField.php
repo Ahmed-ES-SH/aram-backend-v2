@@ -2,12 +2,15 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\FlushesServicePageCache;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class ServiceFormField extends Model
 {
+    use FlushesServicePageCache;
+
     protected $fillable = [
         'service_form_id',
         'field_key',

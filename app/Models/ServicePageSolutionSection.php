@@ -2,12 +2,15 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\FlushesServicePageCache;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class ServicePageSolutionSection extends Model
 {
+    use FlushesServicePageCache;
+
     protected $fillable = [
         'service_page_id',
         'title_ar',

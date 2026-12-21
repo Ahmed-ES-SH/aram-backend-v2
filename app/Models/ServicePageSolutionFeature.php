@@ -2,11 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\FlushesServicePageCache;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class ServicePageSolutionFeature extends Model
 {
+    use FlushesServicePageCache;
+
     protected $fillable = [
         'solution_section_id',
         'feature_key',

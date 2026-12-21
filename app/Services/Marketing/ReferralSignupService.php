@@ -40,7 +40,9 @@ class ReferralSignupService
 
         PromotionActivity::create([
             'promoter_type' => $promoter->promoter_type,
-            'promoter_id' => $promoter->id,
+            'promoter_id' => $promoter->promoter_id,
+            'member_id' => $user->id,
+            'member_type' => 'user',
             'activity_type' => 'signup',
             'device_type' => $deviceType,
             'commission_amount' => $ratios->signup_ratio,

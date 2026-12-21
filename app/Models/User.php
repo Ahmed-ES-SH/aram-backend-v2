@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Models\Concerns\HasDeviceSessions;
 use App\Support\Helpers\TextNormalizer;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\MorphOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
@@ -83,9 +84,9 @@ class User extends Authenticatable
         });
     }
 
-    public function promoter()
+    public function promoter(): MorphOne
     {
-        return $this->hasOne(Promoter::class, 'promoter_id');
+        return $this->morphOne(Promoter::class, 'promoter', 'promoter_type', 'promoter_id');
     }
 
     public function messages()
@@ -148,8 +149,6 @@ class User extends Authenticatable
 
     public function scopeFilterNonPromoters($query)
     {
-        return $query->whereDoesntHave('promoter', function ($q) {
-            $q->where('promoter_type', 'user');
-        });
+        return $query->whereDoesntHave('promoter');
     }
 }

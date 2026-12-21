@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\MorphTo;
 
 class PromotionActivity extends Model
 {
@@ -30,9 +31,12 @@ class PromotionActivity extends Model
     /**
      * Relation to promoter
      */
-    public function promoter()
+    /**
+     * The user or organization credited with this activity.
+     */
+    public function promoter(): MorphTo
     {
-        return $this->belongsTo(User::class, 'promoter_id');
+        return $this->morphTo('promoter', 'promoter_type', 'promoter_id');
     }
 
     public function userMember()

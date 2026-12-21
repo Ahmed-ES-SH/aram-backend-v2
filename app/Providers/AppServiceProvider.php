@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Events\SubscriptionExpired;
 use App\Listeners\SendSubscriptionExpiredNotification;
+use App\Models\PersonalAccessToken;
 use App\Services\Billing\Contracts\PaymentGateway;
 use App\Services\Billing\StripeGateway;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -13,6 +14,7 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\ServiceProvider;
+use Laravel\Sanctum\Sanctum;
 use League\Flysystem\Filesystem;
 use Masbug\Flysystem\GoogleDriveAdapter;
 use Stripe\StripeClient;
@@ -28,6 +30,8 @@ class AppServiceProvider extends ServiceProvider
             'api_key' => config('services.stripe.secret'),
         ]));
         $this->app->bind(PaymentGateway::class, StripeGateway::class);
+
+        Sanctum::usePersonalAccessTokenModel(PersonalAccessToken::class);
     }
 
     public function boot()
@@ -67,6 +71,9 @@ class AppServiceProvider extends ServiceProvider
         ]);
 
         // Public newsletter sign-ups, so a script can't fill the members list.
+        // The one-time code has no account in the request to key on, so the limit is per IP.
+        RateLimiter::for('google-exchange', fn (Request $request) => Limit::perMinute(10)->by('google-exchange-ip:'.$request->ip()));
+
         RateLimiter::for('newsletter', fn (Request $request) => Limit::perMinute(5)->by('newsletter-ip:'.$request->ip()));
 
         RateLimiter::for('one-time-codes', fn (Request $request) => [

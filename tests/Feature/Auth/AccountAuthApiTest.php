@@ -6,6 +6,7 @@ use App\Models\Promoter;
 use App\Models\PromotionActivity;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 
 /*
@@ -96,20 +97,21 @@ it('signs out by revoking only the token in use', function () {
     expect($user->tokens()->pluck('name')->all())->toBe(['other-device']);
 });
 
-it('mails a reset code and stores it for the email', function () {
+it('mails a 5-digit reset code and stores only its hash', function () {
     Mail::fake();
     $user = User::factory()->create();
 
     $this->postJson('/api/auth/password/reset-code', ['email' => $user->email])->assertOk();
 
-    Mail::assertQueued(SendOTPCode::class);
-    expect(DB::table('password_reset_tokens')->where('email', $user->email)->value('token'))
-        ->toMatch('/^\d{5}$/');
+    $stored = DB::table('password_reset_tokens')->where('email', $user->email)->value('token');
+    Mail::assertQueued(SendOTPCode::class, fn (SendOTPCode $mail) => preg_match('/^\d{5}$/', $mail->otp) === 1
+        && $stored !== $mail->otp
+        && Hash::check($mail->otp, $stored));
 });
 
 it('accepts a fresh code at the verify endpoint', function () {
     $user = User::factory()->create();
-    DB::table('password_reset_tokens')->insert(['email' => $user->email, 'token' => '12345', 'created_at' => now()]);
+    DB::table('password_reset_tokens')->insert(['email' => $user->email, 'token' => Hash::make('12345'), 'created_at' => now()]);
 
     $this->postJson('/api/auth/password/reset-code/verify', ['email' => $user->email, 'otp' => '12345'])
         ->assertOk();

@@ -122,4 +122,22 @@ return [
 
     'password_timeout' => env('AUTH_PASSWORD_TIMEOUT', 10800),
 
+    /*
+    |--------------------------------------------------------------------------
+    | Signed-in Devices
+    |--------------------------------------------------------------------------
+    |
+    | Each Sanctum token is one signed-in device. A token stops working after
+    | `idle_days` without a request, and `max_days` after it was issued however
+    | often it is used. An account keeps at most `max_devices` tokens; signing in
+    | on one more device signs out the device used least recently.
+    |
+    */
+
+    'sessions' => [
+        'idle_days' => (int) env('AUTH_SESSION_IDLE_DAYS', 30),
+        'max_days' => (int) env('AUTH_SESSION_MAX_DAYS', 90),
+        'max_devices' => (int) env('AUTH_SESSION_MAX_DEVICES', 10),
+    ],
+
 ];

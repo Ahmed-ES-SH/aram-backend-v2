@@ -47,7 +47,8 @@ return [
     |
     */
 
-    'expiration' => null,
+    // The hard limit on a session's length; the idle limit is each token's expires_at.
+    'expiration' => (int) env('AUTH_SESSION_MAX_DAYS', 90) * 24 * 60,
 
     /*
     |--------------------------------------------------------------------------

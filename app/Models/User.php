@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasDeviceSessions;
 use App\Support\Helpers\TextNormalizer;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -11,7 +12,10 @@ use Laravel\Sanctum\HasApiTokens;
 class User extends Authenticatable
 {
     /** @use HasFactory<\Database\Factories\UserFactory> */
-    use HasApiTokens, HasFactory, Notifiable;
+    use HasApiTokens, HasDeviceSessions, HasFactory, Notifiable;
+
+    /** The only `status` that may sign in; `inactive` and `banned` may not. */
+    public const ACTIVE_STATUS = 'active';
 
     /**
      * The attributes that are mass assignable.
@@ -60,9 +64,23 @@ class User extends Authenticatable
     {
         return [
             'email_verified_at' => 'datetime',
+            'last_login_at' => 'datetime',
+            'last_seen_at' => 'datetime',
             'password' => 'hashed',
             'location' => 'array',
         ];
+    }
+
+    /**
+     * A banned or inactive user may not stay signed in on any device.
+     */
+    protected static function booted(): void
+    {
+        static::updated(function (self $user) {
+            if ($user->wasChanged('status') && $user->status !== self::ACTIVE_STATUS) {
+                $user->signOutEverywhere();
+            }
+        });
     }
 
     public function promoter()

@@ -6,6 +6,7 @@ use App\Mail\SendOTPCode;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 
 /**
@@ -27,7 +28,8 @@ class PasswordResetCodeService
 
         DB::table('password_reset_tokens')->updateOrInsert(
             ['email' => $email],
-            ['token' => $code, 'created_at' => Carbon::now()],
+            // Stored hashed, like a password, so a database leak does not reveal live codes.
+            ['token' => Hash::make($code), 'created_at' => Carbon::now()],
         );
 
         Mail::to($email)->send(new SendOTPCode($code));
@@ -35,12 +37,9 @@ class PasswordResetCodeService
 
     public function status(string $email, string $code): PasswordResetCodeStatus
     {
-        $record = DB::table('password_reset_tokens')
-            ->where('email', $email)
-            ->where('token', $code)
-            ->first();
+        $record = DB::table('password_reset_tokens')->where('email', $email)->first();
 
-        if ($record === null) {
+        if ($record === null || ! Hash::check($code, $record->token)) {
             return PasswordResetCodeStatus::Invalid;
         }
 
@@ -50,7 +49,8 @@ class PasswordResetCodeService
     }
 
     /**
-     * Sets the new password and deletes the code so it cannot be used again.
+     * Sets the new password and deletes the code so it cannot be used again. The new
+     * password signs the user out on every device (HasDeviceSessions).
      * Returns false, and changes nothing, when the code is wrong or expired.
      */
     public function resetPassword(string $email, string $code, string $password): bool

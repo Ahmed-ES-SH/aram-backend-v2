@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasDeviceSessions;
 use App\Support\Helpers\TextNormalizer;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -10,7 +11,7 @@ use Laravel\Sanctum\HasApiTokens;
 
 class Organization extends Model
 {
-    use HasApiTokens, HasFactory, Notifiable;
+    use HasApiTokens, HasDeviceSessions, HasFactory, Notifiable;
 
     protected $fillable = [
         'email',
@@ -51,6 +52,8 @@ class Organization extends Model
 
     protected $casts = [
         'location' => 'array', // Laravel will always return it as array
+        'last_login_at' => 'datetime',
+        'last_seen_at' => 'datetime',
     ];
 
     public function subCategories()

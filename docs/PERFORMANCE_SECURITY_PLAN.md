@@ -156,6 +156,13 @@ Another reading is **one person switching between their user account and an orga
 
 ## Phase 3: Billing
 
+**Status:** in review (PR #42, built on PR #41). Built as planned, except:
+
+- The `orders` table and `ServiceTracking::order()` stay: dropping a table deletes data, so it waits for the owner's word.
+- `provisional_data` gets indexes instead of moving into the invoice, so checkout and fulfillment are unchanged.
+- No index on `invoices (owner_type, owner_id, status)`: no query reads invoices by owner yet.
+- `User::wallet()` and `Organization::wallet()` are removed instead of rewritten, because nothing called them.
+
 **Findings**
 
 - `wallets`, `transactions` and `withdraw_requests` have no index on `(account_type, user_id)`. `Wallet::lockedFor` locks with `lockForUpdate()` after a lookup on those columns; without an index InnoDB scans and locks far more rows than one wallet, so wallet writes for different accounts wait on each other.

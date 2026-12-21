@@ -15,9 +15,12 @@ use Illuminate\Support\Facades\DB;
 
 class CouponUsageService
 {
+    public function __construct(private readonly CouponValidationService $validation) {}
+
     /**
      * Apply the coupon benefit and record usage.
-     * This method handles the Transaction.
+     * This method handles the Transaction. It checks the coupon's limits itself, with the
+     * coupon row locked, so two requests for the last free use cannot both get it.
      *
      * @param  array  $data  Additional data needed for usage (e.g. card_id)
      * @return array Result data
@@ -27,6 +30,8 @@ class CouponUsageService
     public function apply(User $user, Coupon $coupon, ?int $distributingOrgId = null, array $data = []): array
     {
         return DB::transaction(function () use ($user, $coupon, $distributingOrgId, $data) {
+            $coupon = Coupon::whereKey($coupon->getKey())->lockForUpdate()->firstOrFail();
+            $this->validation->validate($coupon, $distributingOrgId);
 
             // Handle specific benefit types
             if ($coupon->benefit_type === 'free_card') {

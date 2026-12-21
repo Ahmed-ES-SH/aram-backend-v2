@@ -7,6 +7,7 @@ use App\Http\Requests\Billing\StoreWithdrawRequest;
 use App\Models\Transaction;
 use App\Models\Wallet;
 use App\Models\WithdrawRequest;
+use App\Services\Billing\WithdrawRequestService;
 use App\Support\Auth\AccountAccess;
 use App\Support\Http\ApiResponse;
 use Illuminate\Http\JsonResponse;
@@ -109,16 +110,11 @@ class WithdrawRequestController extends Controller
      *
      * Admin only. Marks its transaction completed. Answers 422 when it was already handled.
      */
-    public function approve(WithdrawRequest $withdrawRequest): JsonResponse
+    public function approve(WithdrawRequest $withdrawRequest, WithdrawRequestService $decisions): JsonResponse
     {
-        if ($withdrawRequest->status !== 'pending') {
+        if (! $decisions->approve($withdrawRequest)) {
             return $this->alreadyProcessed();
         }
-
-        DB::transaction(function () use ($withdrawRequest) {
-            $withdrawRequest->update(['status' => 'approved']);
-            $this->transactionOf($withdrawRequest)?->update(['status' => 'completed']);
-        });
 
         return response()->json(['message' => 'Withdrawal request approved successfully.']);
     }
@@ -129,31 +125,13 @@ class WithdrawRequestController extends Controller
      * Admin only. Returns the amount to the wallet and marks its transaction failed. An
      * optional `note` is saved for the account. Answers 422 when it was already handled.
      */
-    public function reject(Request $request, WithdrawRequest $withdrawRequest): JsonResponse
+    public function reject(Request $request, WithdrawRequest $withdrawRequest, WithdrawRequestService $decisions): JsonResponse
     {
-        if ($withdrawRequest->status !== 'pending') {
+        if (! $decisions->reject($withdrawRequest, $request->input('note'))) {
             return $this->alreadyProcessed();
         }
 
-        DB::transaction(function () use ($withdrawRequest, $request) {
-            $withdrawRequest->update([
-                'status' => 'rejected',
-                'note' => $request->input('note'),
-            ]);
-
-            Wallet::lockedFor($withdrawRequest->account_type, (int) $withdrawRequest->user_id)
-                ->increment('available_balance', $withdrawRequest->amount);
-            $this->transactionOf($withdrawRequest)?->update(['status' => 'failed']);
-        });
-
         return response()->json(['message' => 'Withdrawal request rejected and amount returned.']);
-    }
-
-    private function transactionOf(WithdrawRequest $withdrawRequest): ?Transaction
-    {
-        return Transaction::where('source_type', 'withdraw_requests')
-            ->where('source_id', $withdrawRequest->id)
-            ->first();
     }
 
     private function alreadyProcessed(): JsonResponse

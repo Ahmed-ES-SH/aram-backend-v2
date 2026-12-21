@@ -99,7 +99,7 @@ class ServicePageController extends Controller
     {
         $servicePage = ServicePage::where('id', $id)
             ->where('status', 'active')
-            ->with($this->servicePageService->getEagerLoadRelations())
+            ->with($this->servicePageService->getPublicRelations())
             ->first();
 
         if (! $servicePage) {

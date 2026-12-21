@@ -244,9 +244,17 @@ class ServicePageService
     }
 
     /**
-     * Get eager load relations array
+     * Everything the dashboard edits, including the messages visitors sent about the page.
      */
     public function getEagerLoadRelations(): array
+    {
+        return [...$this->getPublicRelations(), 'contactMessages'];
+    }
+
+    /**
+     * What the public page shows. Visitor messages stay out: they hold names, emails and phones.
+     */
+    public function getPublicRelations(): array
     {
         return [
             'heroSection',
@@ -257,7 +265,6 @@ class ServicePageService
             'testimonials' => fn ($q) => $q->orderBy('order'),
             'ctaSection',
             'category',
-            'contactMessages',
         ];
     }
 

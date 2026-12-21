@@ -291,6 +291,15 @@ Another reading is **one person switching between their user account and an orga
 
 ## Phase 7: Cards
 
+**Status:** in review (PR #47, built on PR #46). Built as planned, except:
+
+- The generator is `App\Services\Cards\OwnedCardIssuer`. It makes up to 5 tries, each in its own savepoint, and then rethrows the duplicate key error.
+- Deleting a bought card, or a category that holds one, answers 409. Soft deletes were not added: `cards.active` already hides a card.
+- `price_before_discount` is now nullable, which matches what the API already accepts.
+- Only the featured cards and the public category list are cached. They are the home-page lists, and their queries take no free input. The paged card list is not cached. Every write to a card, category, benefit or keyword flushes the cache.
+- No `morphTo` on owned cards: the one list of them already filters by both owner columns and loads the owner by type.
+- The owned card indexes are `(owner_type, owner_id)` for that list and `(status, expiry_date)` for the daily expiry job. Neither query filters by status together with the owner.
+
 **Findings**
 
 - `owned_cards.cvv` is an `integer`, so a generated CVV such as `007` is stored as `7` (`CouponUsageService` pads it to three digits first).

@@ -258,14 +258,14 @@ Models stay flat in `app/Models` with no subfolders, because their class names a
 - List endpoints always `paginate()`. Never return `->get()` on an unbounded table.
 - Read a client's page size with `App\Support\Http\PerPage::from()`, which keeps `per_page` between 1 and 100.
 - Put reusable query conditions in local scopes (`scopeActive`), not in Controllers.
-- Cache public, read-mostly data with `App\Support\Cache\VersionedCache::remember()` under one group per page or list, and call `VersionedCache::flush()` for that group from the events of every model the cached data shows (see `App\Models\Concerns\FlushesServicePageCache`). Bulk queries fire no model events, so code that uses them flushes the group itself. Never cache data for one account under a shared key.
+- Cache public, read-mostly data with `App\Support\Cache\VersionedCache::remember()` under one group per page or list, and call `VersionedCache::flush()` for that group from the events of every model the cached data shows (a small trait per group on top of `App\Models\Concerns\FlushesCacheGroup`, such as `FlushesCardCache`). Bulk queries fire no model events, so code that uses them flushes the group itself. Never cache data for one account under a shared key.
 
 **Migrations:**
 
 - File name format is `YYYY_MM_DD_HHMMSS_{action}_{table}.php`, zero-padded, so files sort in the right order.
 - Never edit a migration that has already run in production. Add a new one.
 - Every migration has a working `down()`.
-- Foreign keys use `foreignId()->constrained()` with an explicit `cascadeOnDelete()` or `nullOnDelete()`.
+- Foreign keys use `foreignId()->constrained()` with an explicit `cascadeOnDelete()`, `nullOnDelete()` or `restrictOnDelete()`. Use `restrictOnDelete()` where a cascade would delete something a customer paid for, such as `owned_cards.card_id`, and answer the delete with 409.
 - `php artisan migrate:fresh` must pass on an empty database before any PR is merged.
 
 **Seeders:** two folders only. `database/seeders/Core` holds data the app needs to run (roles, settings, categories). `database/seeders/Demo` holds sample data for local work and is never run in production. Large static data lives in `database/data/`.

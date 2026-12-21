@@ -15,13 +15,16 @@ class VerifyEmail extends Mailable implements ShouldQueue
 
     public $url;
 
-    public function __construct($user)
+    /**
+     * @param  string  $token  the plain token from EmailVerificationTokenService::issue(); only its hash is stored
+     */
+    public function __construct($user, string $token)
     {
         $this->user = $user;
         // account_type tells the link whether to look up a user or an organization.
         $this->url = route('email-verification.verify', [
             'id' => $user->id,
-            'token' => $user->email_verification_token,
+            'token' => $token,
             'account_type' => $user->account_type,
         ]);
     }

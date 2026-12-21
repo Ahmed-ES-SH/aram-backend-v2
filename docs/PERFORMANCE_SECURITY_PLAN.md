@@ -324,6 +324,14 @@ Another reading is **one person switching between their user account and an orga
 
 ## Phase 8: Messaging
 
+**Status:** in review (PR #48, built on PR #47). Built as planned, except:
+
+- The new columns are `blocker_type`/`blocker_id` and `blocked_type`/`blocked_id`, with one block per side per conversation. Existing rows take each side's type from the conversation's participants. Where both participants share the id, the side stays a user, as the old foreign keys said. Duplicate rows are dropped, keeping the newest.
+- The blocked side is always the other participant, so `blocked_user` is optional and, when sent, must be that participant's id (422 otherwise).
+- Found while building: a block was stored but never checked, so both sides could keep sending messages. `POST /api/messages` now answers 403 in a conversation where either side has blocked the other, and the conversation shows `blocked.by_me` and `blocked.by_other`.
+- Participants keep `is_signed` and gain `is_online` (seen in the last 5 minutes) and `last_seen_at`, so the frontend can move over before `is_signed` goes. A Reverb presence channel is left as a decision.
+- The messages index replaces `(receiver_type, receiver_id)` with `(receiver_type, receiver_id, is_read)`. That is the same prefix with `is_read` added, so the unread counts read only the index.
+
 **Findings**
 
 - `ConversationService::blockUser` checks participation by id only (`participant_one_id`/`participant_two_id`, no type), and `conversation_blocks.blocked_by` and `blocked_user` are foreign keys to `users`, so organizations cannot block or be blocked correctly.

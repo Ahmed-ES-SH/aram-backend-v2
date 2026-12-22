@@ -55,7 +55,7 @@ A security review of aram-backend-v2, one domain at a time. This file is updated
 | USERS-3 | Users | Medium | confirmed | A family request reveals a user's phone and birth date before they accept |
 | USERS-4 | Users | Low | confirmed | The same ID number can register many accounts |
 | BILL-1 | Billing | Medium | likely | A paid booking skips every check on the chosen time |
-| BILL-2 | Billing | Medium | likely | Checkout stores up to 10 files of any type per call, with no rate limit and no cleanup |
+| BILL-2 | Billing | Medium | fixed (Phase 2) | Checkout stores up to 10 files of any type per call, with no rate limit and no cleanup |
 | BILL-3 | Billing | Low | needs_validation | A promoter can use their own referral code on their own purchases |
 | MKT-1 | Marketing | Medium | confirmed | Anyone can earn a promoter visit commissions by sending requests from new IP addresses |
 | MKT-2 | Marketing | Low | likely | Organizations get a server error when they use a coupon |
@@ -65,15 +65,15 @@ A security review of aram-backend-v2, one domain at a time. This file is updated
 | ORG-3 | Organizations | Low | confirmed | The public organization profile shows sign-in data and internal fields |
 | ORG-4 | Organizations | Low | needs_validation | Organizations can publish their own offers as active |
 | SVC-1 | Services | Medium | confirmed | Any account can rewrite any promoter activity, and its commission, through a service order |
-| SVC-2 | Services | Medium | likely | Files sent through service forms keep an HTML or SVG extension and are served from the API domain |
-| SVC-3 | Services | Medium | likely | Service orders are free to create, unlimited, and accept any file type |
+| SVC-2 | Services | Medium | fixed (Phase 2) | Files sent through service forms keep an HTML or SVG extension and are served from the API domain |
+| SVC-3 | Services | Medium | fixed (Phase 2) | Service orders are free to create, unlimited, and accept any file type |
 | SVC-4 | Services | Low | likely | The public service contact form has no rate limit and alerts every admin each time |
 | CARD-1 | Cards | Low | likely | A card that is switched off can still be read by its id |
 | MSG-1 | Messaging | Low | likely | Any account can open a conversation with anyone and then send them notifications with any text, even after being blocked |
 | MSG-2 | Messaging | Low | likely | The public contact form has no rate limit |
 | BLOG-1 | Blog | Low | likely | Users can comment on draft and archived articles, and anyone can read those comments |
 | CONT-1 | Content | Low | likely | Anyone can sign any email up for the newsletter, and members cannot unsubscribe themselves |
-| ADM-1 | Uploads | Medium | confirmed | SVG uploads keep their extension and are served from the API domain |
+| ADM-1 | Uploads | Medium | fixed (Phase 2) | SVG uploads keep their extension and are served from the API domain |
 | ADM-2 | Config | Low | likely | Error answers include internal exception messages, and the deploy guide does not switch debug off |
 | ADM-3 | Admin | Low | likely | Every admin can change or delete any other admin, including super admins |
 | ADM-4 | Config | Informational | likely | The CORS settings allow localhost with credentials and cover only one path |

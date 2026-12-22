@@ -355,8 +355,10 @@ app/Models/StripeEvent.php
 
 - Use `Storage::disk()` only. No `public_path()` or `move()` for uploads.
 - Private files (contracts, service tracking files) go to a private disk and are served with `temporaryUrl()` or a signed route.
-- Store files with `hashName()`, never the original client file name.
-- Older code still saves into `public/` with `move()`. Until it moves to `Storage`, it names files with `App\Support\Helpers\UploadExtension::for()`, which reads the extension from the file's content and never gives one a server can run.
+- Validate every uploaded file with a rule from `App\Support\Helpers\UploadRules` (`image()`, `document()`, `video()`), or a stricter `mimes` list. Never accept a bare `file`.
+- Name stored files `UploadExtension::safeBaseName($file).'_'.uniqid().'.'.UploadExtension::for($file)`. `UploadExtension::for()` keeps only image, document, audio and video extensions and saves anything else as `.bin`. Do not use `store()` or `hashName()`, which keep whatever extension Laravel guesses, such as `.svg` or `.html`.
+- Older code still saves into `public/` with `move()`, named the same way, until it moves to `Storage`.
+- Files uploaded for a service order go through `PendingOrderFileStore`: private until the order is paid or its tracking starts, then `publish()` moves them to the public folder.
 - Save relative paths in the database, never full URLs. Build URLs at response time.
 - No uploads, backups or `.sql` dumps are ever committed to git.
 

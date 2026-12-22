@@ -19,7 +19,7 @@ A security review of aram-backend-v2, one domain at a time. This file is updated
 | Domain | Status | Findings |
 | --- | --- | --- |
 | Auth and sessions | Done | 1 high, 2 medium, 2 low, 1 informational |
-| Users | To do | |
+| Users | Done | 3 medium, 1 low |
 | Billing | To do | |
 | Marketing | To do | |
 | Organizations | To do | |
@@ -40,6 +40,10 @@ A security review of aram-backend-v2, one domain at a time. This file is updated
 | AUTH-4 | Auth | Low | likely | Google sign-in is not tied to the browser that started it |
 | AUTH-5 | Auth | Informational | likely | Sign-up and the reset form reveal which emails are registered |
 | AUTH-6 | Auth | Low | likely | A password reset leaves every signed-in device signed in |
+| USERS-1 | Users | Medium | confirmed | Any signed-in account can list every user's email and phone |
+| USERS-2 | Users | Medium | confirmed | Changing the email keeps it marked verified and needs no password |
+| USERS-3 | Users | Medium | confirmed | A family request reveals a user's phone and birth date before they accept |
+| USERS-4 | Users | Low | confirmed | The same ID number can register many accounts |
 
 ---
 
@@ -115,3 +119,59 @@ A security review of aram-backend-v2, one domain at a time. This file is updated
 - Logout deletes the current token. The Google code is single use under a lock (fixed in PR #52).
 - Passwords are hashed by the model casts, and banned or inactive accounts cannot sign in or redeem a Google code.
 - A password change from the profile revokes the account's other tokens (Phase 1). The reset flow does not (AUTH-6).
+
+---
+
+## Users
+
+**Files read:** `routes/api/users.php`, `app/Http/Controllers/Users/UserController.php`, `EmailVerificationController.php`, `FamilyMemberController.php`, `TodoController.php`, every request in `app/Http/Requests/Users/`, `app/Services/Auth/EmailVerificationTokenService.php`, and `app/Models/User.php`.
+
+### USERS-1: Any signed-in account can list every user's email and phone
+
+- **Severity:** medium. **Verdict:** confirmed.
+- **Trace:** `GET /api/users/lookup` (and the old `/api/users-for-center`) sits under `auth:sanctum` only. `SearchUsersRequest::authorize()` returns true. `UserController::usersForCenter` returns `id, name, email, image, phone` for every user with the `user` role whose name, email or phone matches `LIKE %query%`. The query is not escaped, so `%` or `@` matches everyone.
+- **Attack:** any user or organization signs in, calls `/api/users/lookup?query=%25`, and pages through the email and phone number of every user on the platform.
+- **Proof:** a local test signed in as an ordinary user and got all users back, with their emails, from `?query=%`.
+- **Fix:**
+  - Allow this route only to the accounts that need it. The name says centers, so organizations (and admins) only, for example with a form request `authorize()` that checks the account type.
+  - Escape `%` and `_` in the search term, and ask for at least 3 characters.
+  - Return the phone and email only on an exact match, or not at all, if the picker only needs a name and picture.
+
+### USERS-2: Changing the email keeps it marked verified and needs no password
+
+- **Severity:** medium. **Verdict:** confirmed.
+- **Trace:** `PUT /api/users/{id}` with `UpdateUserRequest` accepts `email` and `password` from the user themselves without the current password. `UserController::update` saves them and never clears `email_verified_at`.
+- **Attack:**
+  - Anyone holding a stolen token (a shared device, a leaked token) can set a new email and password, take the account over for good, and receive its reset codes.
+  - The new email shows as verified though nobody proved they own it. That also undoes the obvious fix for AUTH-1: an attacker could set their email to a victim's unused address and look verified when the victim later signs in with Google.
+- **Proof:** a local test changed a verified user's email and password with no current password; the email stayed verified.
+- **Fix:**
+  - Ask for `current_password` when the email or password changes (the `checkPassword` endpoint already exists for this).
+  - When the email changes, clear `email_verified_at` and send a new verification link, or keep the change pending until the new address is confirmed.
+  - Send a notice to the old address when the email changes.
+
+### USERS-3: A family request reveals a user's phone and birth date before they accept
+
+- **Severity:** medium. **Verdict:** confirmed.
+- **Trace:** `POST /api/family-members` takes any `family_member_id`. `FamilyMemberController::store` creates a pending link and returns it with `member:id,name,image,birth_date,phone,gender` loaded. `index` returns the same columns for pending links in both directions.
+- **Attack:** any user sends requests to user ids one after another and collects each person's phone and birth date, without the other person ever accepting. Each request also sends the target a notification, and there is no rate limit, so it can be used to spam people.
+- **Proof:** a local test sent one request and found the target's phone and birth date in the response.
+- **Fix:**
+  - Show only `id, name, image` while a link is pending, and the full profile only once it is accepted.
+  - Add a rate limit on sending requests, for example 10 an hour per user.
+
+### USERS-4: The same ID number can register many accounts
+
+- **Severity:** low. **Verdict:** confirmed.
+- **Trace:** `StoreUserRequest` checks `id_number` with `unique:users,id_number`, but `UserController::store` saves it with `Hash::make`. A bcrypt hash is different every time, so the unique check compares the plain number with hashes and never matches.
+- **Impact:** a person can open many accounts with one national ID, which matters if the ID is meant to limit offers, cards or referrals to one per person. Referral credit (see Marketing) could be farmed this way.
+- **Fix:** store a keyed hash that is the same every time, such as `hash_hmac('sha256', $idNumber, config('app.key'))`, in a column with a unique index, and check uniqueness against that value.
+
+### Checked and sound
+
+- Sign-up cannot set `role` unless an admin sends it, and only admins can change `role` and `status`.
+- `GET /api/users/{id}` gives other accounts only `id, name, image`. Password checks are limited to the account itself.
+- Email verification tokens are random, stored as a hash, compared in constant time and expire after 48 hours.
+- Todos are scoped to their owner on every route. Family links can only be accepted or rejected by the person they were sent to, and deleted by either side.
+- **Note for later domains:** `password`, `remember_token` and `email_verification_token` are hidden on the user model, but `id_number` (a hash), `social_id` and `email_verification_expires_at` are not. Any route that returns a whole user model to someone else would leak them; later domains check for this.
+

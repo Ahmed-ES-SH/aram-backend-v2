@@ -29,16 +29,16 @@ it('keeps the total reaction count in step with the reactions', function () {
 
     actingAsAccount($user)->postJson('/api/add-article-interaction', $body + ['interaction_type' => 'like'])
         ->assertSuccessful();
-    expect(ArticleInteractions::sole()->only('likes', 'totalReactions'))->toBe(['likes' => 1, 'totalReactions' => 1]);
+    expect(ArticleInteractions::sole()->only('likes', 'total_reactions'))->toBe(['likes' => 1, 'total_reactions' => 1]);
 
     // Changing the reaction moves the count between types; the total stays the same.
     actingAsAccount($user)->putJson("/api/articles/{$article->id}/reaction", ['interaction_type' => 'love'])
         ->assertOk();
-    expect(ArticleInteractions::sole()->only('likes', 'loves', 'totalReactions'))
-        ->toBe(['likes' => 0, 'loves' => 1, 'totalReactions' => 1]);
+    expect(ArticleInteractions::sole()->only('likes', 'loves', 'total_reactions'))
+        ->toBe(['likes' => 0, 'loves' => 1, 'total_reactions' => 1]);
 
     actingAsAccount($user)->deleteJson("/api/articles/{$article->id}/reaction")->assertOk();
-    expect(ArticleInteractions::sole()->only('loves', 'totalReactions'))->toBe(['loves' => 0, 'totalReactions' => 0]);
+    expect(ArticleInteractions::sole()->only('loves', 'total_reactions'))->toBe(['loves' => 0, 'total_reactions' => 0]);
 });
 
 it('reads, sets and removes the caller\'s reaction at the new URLs', function () {

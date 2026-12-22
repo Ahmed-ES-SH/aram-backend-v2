@@ -9,8 +9,10 @@ use App\Http\Requests\Blog\UpdateArticleCommentRequest;
 use App\Models\ArticleComment;
 use App\Support\Auth\AccountAccess;
 use App\Support\Http\ApiResponse;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Comments on articles and likes on comments. All of it needs a signed-in account.
@@ -70,17 +72,18 @@ class ArticleCommentController extends Controller
             return $this->errorResponse('Only user accounts can like comments.', 403);
         }
 
-        $userId = $request->user()->id;
-
-        if ($comment->likes()->where('user_id', $userId)->exists()) {
+        try {
+            // The unique key on (user_id, comment_id) also stops a second like sent at the same moment.
+            DB::transaction(function () use ($comment, $request) {
+                $comment->likes()->attach($request->user()->id);
+                $comment->increment('likes_count');
+            });
+        } catch (UniqueConstraintViolationException) {
             return $this->errorResponse([
                 'ar' => 'لقد سجلت إعجابك بهذا التعليق من قبل.',
                 'en' => 'You have already liked this comment.',
             ], 400);
         }
-
-        $comment->likes()->attach($userId);
-        $comment->increment('likes_count');
 
         return $this->successResponse([
             'ar' => 'تم تسجيل إعجابك بالتعليق.',
@@ -97,17 +100,21 @@ class ArticleCommentController extends Controller
             return $this->errorResponse('Only user accounts can like comments.', 403);
         }
 
-        $userId = $request->user()->id;
+        $removed = DB::transaction(function () use ($comment, $request) {
+            $detached = $comment->likes()->detach($request->user()->id);
+            if ($detached) {
+                $comment->decrement('likes_count');
+            }
 
-        if (! $comment->likes()->where('user_id', $userId)->exists()) {
+            return $detached > 0;
+        });
+
+        if (! $removed) {
             return $this->errorResponse([
                 'ar' => 'لم تسجل إعجابك بهذا التعليق من قبل.',
                 'en' => 'You have not liked this comment before.',
             ], 400);
         }
-
-        $comment->likes()->detach($userId);
-        $comment->decrement('likes_count');
 
         return $this->successResponse([
             'ar' => 'تم إلغاء إعجابك بالتعليق.',

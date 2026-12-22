@@ -62,7 +62,7 @@ class ArticleReactionService
                 $reaction->update(['interaction_type' => $type]);
             } else {
                 UserArticleInteraction::create(['user_id' => $userId, 'article_id' => $articleId, 'interaction_type' => $type]);
-                $counts->increment('totalReactions');
+                $counts->increment('total_reactions');
             }
             $counts->increment(self::COLUMNS[$type]);
 
@@ -87,7 +87,7 @@ class ArticleReactionService
 
             // Counts rows are made with the first reaction, so this only guards hand-edited data.
             $counts?->decrement(self::COLUMNS[$reaction->interaction_type]);
-            $counts?->decrement('totalReactions');
+            $counts?->decrement('total_reactions');
             $reaction->delete();
 
             return true;

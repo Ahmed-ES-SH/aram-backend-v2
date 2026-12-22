@@ -352,6 +352,15 @@ Another reading is **one person switching between their user account and an orga
 
 ## Phase 9: Blog
 
+**Status:** in review (PR #49, built on PR #48). Built as planned, except:
+
+- `App\Services\Blog\ArticleViewCounter` counts a view only on a published article, once an hour per account or, for guests, per IP. It increments in SQL, so a view doesn't change `updated_at` or drop the list caches.
+- Comment likes rely on the new unique key inside a transaction instead of `insertOrIgnore`, so a second like still answers 400 as before. Unlike decrements only when a row was removed. Article reactions already lock their counts row, so they keep their code and gain only the unique keys.
+- `article_interactions.article_id` is unique too: two first reactions at once could make two counts rows. The migration keeps the oldest and recounts every counter from the reactions that remain.
+- `ArticleInteractions::toArray()` adds `totalReactions` next to `total_reactions` until the frontend reads the new name.
+- Cached for 5 minutes: the top, latest and random articles. Cached for 10 minutes: the public and full category lists. Writes to articles, categories and tags drop the cache. View counts and author edits show once an entry expires.
+- Articles gain `(status, created_at)` and `(status, views)` indexes.
+
 **Findings**
 
 - `articles.views` is sorted on (`ArticleController`, three lists) but nothing ever increments it, so "most viewed" is creation order.

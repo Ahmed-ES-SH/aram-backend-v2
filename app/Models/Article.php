@@ -2,12 +2,15 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\FlushesBlogCache;
 use App\Support\Helpers\TextNormalizer;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
 class Article extends Model
 {
+    use FlushesBlogCache;
+
     protected $fillable = [
         'title_en',
         'title_ar',

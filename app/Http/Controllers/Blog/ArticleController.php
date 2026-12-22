@@ -10,8 +10,10 @@ use App\Http\Requests\Blog\SearchArticlesRequest;
 use App\Http\Requests\Blog\StoreArticleRequest;
 use App\Http\Requests\Blog\UpdateArticleRequest;
 use App\Models\Article;
+use App\Services\Blog\ArticleViewCounter;
 use App\Services\Media\ImageService;
 use App\Support\Auth\AccountAccess;
+use App\Support\Cache\VersionedCache;
 use App\Support\Http\ApiResponse;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
@@ -32,7 +34,13 @@ class ArticleController extends Controller
     /** What the paged lists load with each article. */
     private const LIST_RELATIONS = ['author:id,name,image', 'category', 'tags:id,tag'];
 
-    public function __construct(private readonly ImageService $images) {}
+    /** Writes to articles, categories and tags drop the cache; views and author edits show within this time. */
+    private const PUBLIC_CACHE_SECONDS = 300;
+
+    public function __construct(
+        private readonly ImageService $images,
+        private readonly ArticleViewCounter $viewCounter,
+    ) {}
 
     /**
      * List every article for the admin screens, 20 per page, newest first.
@@ -52,7 +60,7 @@ class ArticleController extends Controller
             ->when($filters['to_date'] ?? null, fn ($q, $date) => $q->whereDate('created_at', '<=', $date))
             ->when($filters['search'] ?? null, fn ($q, $term) => $q->search($term))
             ->latest()
-            ->with(['author:id,name,image', 'category', 'interactions:id,article_id,totalReactions'])
+            ->with(['author:id,name,image', 'category', 'interactions:id,article_id,total_reactions'])
             ->withCount('comments', 'tags')
             ->paginate(20);
 
@@ -67,7 +75,7 @@ class ArticleController extends Controller
         $articles = Article::search($request->validated('search_content'))
             ->orderByDesc('views')
             ->withCount('comments', 'tags')
-            ->with(['author:id,name,image', 'category:id,title_en,title_ar', 'interactions:id,article_id,totalReactions'])
+            ->with(['author:id,name,image', 'category:id,title_en,title_ar', 'interactions:id,article_id,total_reactions'])
             ->paginate(20);
 
         return $this->pageOrNoContent($articles);
@@ -83,7 +91,7 @@ class ArticleController extends Controller
         $articles = Article::published()
             ->search($request->validated('search_content'))
             ->orderByDesc('views')
-            ->with(['author:id,name,image', 'category:id,title_en,title_ar', 'interactions:id,article_id,totalReactions'])
+            ->with(['author:id,name,image', 'category:id,title_en,title_ar', 'interactions:id,article_id,total_reactions'])
             ->withCount('comments')
             ->paginate(20);
 
@@ -97,11 +105,11 @@ class ArticleController extends Controller
      */
     public function top(): JsonResponse
     {
-        $articles = Article::published()
+        $articles = VersionedCache::remember(Article::BLOG_CACHE, 'top', self::PUBLIC_CACHE_SECONDS, fn () => Article::published()
             ->orderByDesc('views')
             ->with(['author:id,name,image', 'category:id,title_en,title_ar,image', 'tags:id,tag'])
             ->limit(10)
-            ->get();
+            ->get());
 
         return $this->listOrNoContent($articles);
     }
@@ -113,12 +121,12 @@ class ArticleController extends Controller
      */
     public function latest(): JsonResponse
     {
-        $articles = Article::published()
+        $articles = VersionedCache::remember(Article::BLOG_CACHE, 'latest', self::PUBLIC_CACHE_SECONDS, fn () => Article::published()
             ->with(self::LIST_RELATIONS)
             ->withCount('tags')
             ->latest()
             ->limit(3)
-            ->get();
+            ->get());
 
         return $this->listOrNoContent($articles);
     }
@@ -133,11 +141,11 @@ class ArticleController extends Controller
      */
     public function random(): JsonResponse
     {
-        $articles = Article::published()
+        $articles = VersionedCache::remember(Article::BLOG_CACHE, 'random', self::PUBLIC_CACHE_SECONDS, fn () => Article::published()
             ->with(['category', 'tags', 'author'])
             ->withCount('tags')
             ->limit(8)
-            ->get();
+            ->get());
 
         return $this->successResponse($articles, 200);
     }
@@ -217,6 +225,10 @@ class ArticleController extends Controller
     {
         if (! $this->canSee($request, $article->status)) {
             return $this->errorResponse('Article not found.', 404);
+        }
+
+        if ($article->status === 'published') {
+            $this->viewCounter->record($article, $request);
         }
 
         return $this->successResponse($article->load(['category', 'tags', 'author', 'interactions']), 200);

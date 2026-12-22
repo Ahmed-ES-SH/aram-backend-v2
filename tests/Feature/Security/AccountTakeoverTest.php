@@ -154,3 +154,51 @@ describe('USERS-2 and ORG-2: changing the email or password', function () {
             ->assertUnprocessable()->assertJsonValidationErrorFor('password');
     });
 });
+
+describe('AUTH-3: login identifiers shared by a user and an organization', function () {
+    it('refuses a user sign-up with an email an organization uses', function () {
+        Organization::factory()->create(['email' => 'org@example.com']);
+
+        $this->postJson('/api/users', userSignUp(['email' => 'org@example.com']))
+            ->assertUnprocessable()->assertJsonValidationErrorFor('email');
+    });
+
+    it('refuses a user sign-up with a phone an organization uses', function () {
+        Organization::factory()->create(['phone_number' => '0501234567']);
+
+        $this->postJson('/api/users', userSignUp(['phone' => '0501234567']))
+            ->assertUnprocessable()->assertJsonValidationErrorFor('phone');
+    });
+
+    it('refuses an organization phone that a user already has', function () {
+        User::factory()->create(['phone' => '0507654321']);
+        $organization = Organization::factory()->create();
+
+        actingAsAccount($organization)->putJson("/api/organizations/{$organization->id}", ['phone_number' => '0507654321'])
+            ->assertUnprocessable()->assertJsonValidationErrorFor('phone_number');
+    });
+
+    it('lets the organization sign in after the refused sign-up', function () {
+        Organization::factory()->create(['email' => 'org@example.com']);
+        $this->postJson('/api/users', userSignUp(['email' => 'org@example.com']))->assertUnprocessable();
+
+        $this->postJson('/api/auth/login', ['login' => 'org@example.com', 'password' => 'password'])->assertOk();
+    });
+});
+
+/**
+ * @param  array<string, string>  $overrides
+ * @return array<string, string>
+ */
+function userSignUp(array $overrides = []): array
+{
+    return [
+        'name' => 'New Person',
+        'email' => 'person@example.com',
+        'password' => 'long-enough-1',
+        'phone' => '0509999999',
+        'gender' => 'male',
+        'birth_date' => '1990-01-01',
+        ...$overrides,
+    ];
+}

@@ -47,7 +47,7 @@ class UpdateOrganizationRequest extends BaseFormRequest
             'accaptable_message' => 'nullable|string',
             'unaccaptable_message' => 'nullable|string',
             'location' => 'nullable|json',
-            'phone_number' => 'sometimes|required|string|max:20',
+            'phone_number' => 'sometimes|required|string|max:20|unique:users,phone',
             'confirmation_price' => 'nullable|numeric',
             'confirmation_status' => 'nullable|boolean',
             'open_at' => 'nullable|string',

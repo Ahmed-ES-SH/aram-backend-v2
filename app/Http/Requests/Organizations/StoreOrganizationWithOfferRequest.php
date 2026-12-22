@@ -27,7 +27,7 @@ class StoreOrganizationWithOfferRequest extends BaseFormRequest
             'password' => 'required|string|min:8',
             'title' => 'required|string',
             'description' => 'required|string',
-            'phone_number' => 'required|string',
+            'phone_number' => 'required|string|unique:users,phone',
             'open_at' => 'required|date_format:H:i',
             'close_at' => 'required|date_format:H:i',
             'confirmation_price' => 'required|numeric|min:0',

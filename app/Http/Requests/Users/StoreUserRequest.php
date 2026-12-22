@@ -26,7 +26,7 @@ class StoreUserRequest extends BaseFormRequest
             'id_number' => 'nullable|unique:users,id_number',
             'name' => 'required|unique:users,name',
             'email' => 'required|email|unique:users,email',
-            'password' => 'required|string',
+            'password' => 'required|string|min:8',
             'image' => 'nullable|file|image|max:4096',
             'phone' => 'required|string|regex:/^[0-9]{10,15}$/',
             'country' => 'nullable|string',

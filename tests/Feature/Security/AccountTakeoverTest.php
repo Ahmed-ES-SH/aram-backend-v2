@@ -3,6 +3,7 @@
 use App\Models\Organization;
 use App\Models\User;
 use App\Services\Auth\GoogleAccountResolver;
+use Illuminate\Support\Facades\Mail;
 use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\User as GoogleUser;
 
@@ -69,5 +70,87 @@ describe('AUTH-1: Google sign-in and existing accounts', function () {
         googleCallbackFor('g-same', 'old-address@example.com');
 
         expect(User::count())->toBe(1)->and($user->fresh()->email)->toBe('renamed@example.com');
+    });
+});
+
+describe('USERS-2 and ORG-2: changing the email or password', function () {
+    beforeEach(fn () => Mail::fake());
+
+    it('asks a user for the current password before changing the email', function () {
+        $user = User::factory()->create(['email_verified_at' => now()]);
+
+        actingAsAccount($user)->putJson("/api/users/{$user->id}", ['email' => 'new@example.com'])
+            ->assertUnprocessable()->assertJsonValidationErrorFor('current_password');
+        actingAsAccount($user)->putJson("/api/users/{$user->id}", ['email' => 'new@example.com', 'current_password' => 'wrong'])
+            ->assertUnprocessable()->assertJsonValidationErrorFor('current_password');
+
+        expect($user->fresh()->email)->not->toBe('new@example.com');
+    });
+
+    it('asks a user for the current password before changing the password', function () {
+        $user = User::factory()->create();
+
+        actingAsAccount($user)->putJson("/api/users/{$user->id}", ['password' => 'a-new-password'])
+            ->assertUnprocessable()->assertJsonValidationErrorFor('current_password');
+    });
+
+    it('changes the email with the right password and asks to verify it again', function () {
+        $user = User::factory()->create(['email' => 'old@example.com', 'email_verified_at' => now()]);
+
+        actingAsAccount($user)->putJson("/api/users/{$user->id}", ['email' => 'new@example.com', 'current_password' => 'password'])
+            ->assertOk();
+
+        expect($user->fresh())->email->toBe('new@example.com')->email_verified_at->toBeNull();
+        Mail::assertQueued(App\Mail\VerifyEmail::class, fn ($mail) => $mail->hasTo('new@example.com'));
+        Mail::assertQueued(App\Mail\EmailChangedNotice::class, fn ($mail) => $mail->hasTo('old@example.com'));
+    });
+
+    it('does not ask an admin for the password of another account', function () {
+        $user = User::factory()->create();
+        $admin = User::factory()->create(['role' => 'admin']);
+
+        actingAsAccount($admin)->putJson("/api/users/{$user->id}", ['email' => 'set-by-admin@example.com'])->assertOk();
+
+        expect($user->fresh()->email)->toBe('set-by-admin@example.com');
+    });
+
+    it('leaves other profile changes without a password', function () {
+        $user = User::factory()->create();
+
+        actingAsAccount($user)->putJson("/api/users/{$user->id}", ['country' => 'Oman'])->assertOk();
+    });
+
+    it('asks an organization for its current password and resets verification', function () {
+        $organization = Organization::factory()->create(['email' => 'org-old@example.com', 'email_verified_at' => now()]);
+
+        actingAsAccount($organization)->putJson("/api/organizations/{$organization->id}", ['email' => 'org-new@example.com'])
+            ->assertUnprocessable()->assertJsonValidationErrorFor('current_password');
+
+        actingAsAccount($organization)->putJson("/api/organizations/{$organization->id}", ['email' => 'org-new@example.com', 'current_password' => 'password'])
+            ->assertOk();
+
+        expect($organization->fresh())->email->toBe('org-new@example.com')->email_verified_at->toBeNull();
+    });
+
+    it('lets an organization send its unchanged email without a password', function () {
+        $organization = Organization::factory()->create(['email' => 'same@example.com']);
+
+        actingAsAccount($organization)->putJson("/api/organizations/{$organization->id}", ['email' => 'same@example.com', 'title' => 'New title'])
+            ->assertOk();
+    });
+
+    it('refuses an organization email that a user already has', function () {
+        User::factory()->create(['email' => 'taken@example.com']);
+        $organization = Organization::factory()->create();
+
+        actingAsAccount($organization)->putJson("/api/organizations/{$organization->id}", ['email' => 'taken@example.com', 'current_password' => 'password'])
+            ->assertUnprocessable()->assertJsonValidationErrorFor('email');
+    });
+
+    it('refuses passwords shorter than 8 characters', function () {
+        $user = User::factory()->create();
+
+        actingAsAccount($user)->putJson("/api/users/{$user->id}", ['password' => 'short', 'current_password' => 'password'])
+            ->assertUnprocessable()->assertJsonValidationErrorFor('password');
     });
 });

@@ -177,7 +177,7 @@ it('keeps the current device and signs out the others when the user changes thei
     $laptop = signInOn($user, 'Laptop');
 
     app('auth')->forgetGuards();
-    $this->withToken($laptop)->postJson("/api/users/{$user->id}", ['_method' => 'PUT', 'password' => 'new-password-1'])
+    $this->withToken($laptop)->postJson("/api/users/{$user->id}", ['_method' => 'PUT', 'password' => 'new-password-1', 'current_password' => 'password'])
         ->assertOk();
 
     expect([requestStatusWith($phone), requestStatusWith($laptop)])->toBe([401, 200]);

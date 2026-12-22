@@ -26,6 +26,8 @@ class UpdateOrganizationService
         // تحديث كلمة المرور بعد التحقق من وجودها
         if ($request->filled('password')) {
             $data['password'] = Hash::make($request->password);
+        } else {
+            unset($data['password']);
         }
 
         // Decode location if sent as JSON string

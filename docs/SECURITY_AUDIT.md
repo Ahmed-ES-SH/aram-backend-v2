@@ -22,7 +22,7 @@ A security review of aram-backend-v2, one domain at a time. This file is updated
 | Users | Done | 3 medium, 1 low |
 | Billing | Done | 2 medium, 1 low |
 | Marketing | Done | 1 medium, 2 low |
-| Organizations | To do | |
+| Organizations | Done | 2 medium, 2 low |
 | Services | To do | |
 | Cards | To do | |
 | Messaging | To do | |
@@ -50,6 +50,10 @@ A security review of aram-backend-v2, one domain at a time. This file is updated
 | MKT-1 | Marketing | Medium | confirmed | Anyone can earn a promoter visit commissions by sending requests from new IP addresses |
 | MKT-2 | Marketing | Low | likely | Organizations get a server error when they use a coupon |
 | MKT-3 | Marketing | Low | likely | The signed-in visit counter adds one on every call |
+| ORG-1 | Organizations | Medium | confirmed | One user can post unlimited reviews for any organization without a booking |
+| ORG-2 | Organizations | Medium | confirmed | An organization's email and password change without its current password, and the new email stays verified |
+| ORG-3 | Organizations | Low | confirmed | The public organization profile shows sign-in data and internal fields |
+| ORG-4 | Organizations | Low | needs_validation | Organizations can publish their own offers as active |
 
 ---
 
@@ -269,4 +273,52 @@ A security review of aram-backend-v2, one domain at a time. This file is updated
 - Only an organization that holds a coupon can pass it on. Coupon recipients and their emails are shown to admins only.
 - A promoter profile and its activities can be read only by the promoter or an admin. All coupon, newsletter, ratio and promoter management is admin only.
 - **Related:** cheap sign-ups (USERS-4) and a sign-up commission that becomes active once an email is verified make sign-up commissions easy to farm too, if they are paid out.
+
+---
+
+## Organizations
+
+**Files read:** `routes/api/organizations.php`, `OrganizationController`, `AppointmentController`, `OfferController`, `OrganizationReviewController`, `ReviewLikesCheckController`, the organization requests used by public and signed-in routes, `CreateOrganizationService`, `UpdateOrganizationService`, `AppointmentResponseService`, `CancelAppointmentService`, the organization fetch service, and `app/Models/Organization.php`.
+
+### ORG-1: One user can post unlimited reviews for any organization without a booking
+
+- **Severity:** medium. **Verdict:** confirmed.
+- **Trace:** `POST /api/organization-reviews` checks only that the caller is a user (`StoreOrganizationReview::authorize`). `OrganizationReviewController::store` saves every review. The `organization_reviews` table has no unique key on `(user_id, organization_id)`, and nothing checks that the user ever booked with the organization. Each review updates the organization's `rating` and `reviews_count`, which decide the "top" lists.
+- **Attack:** one account posts dozens of five-star reviews for its own organization, or one-star reviews for a competitor. With cheap sign-ups (USERS-4) it can be spread across many accounts.
+- **Proof:** a local test posted five reviews from one user for one organization; all five were saved and counted.
+- **Fix:**
+  - Allow one review per user per organization: a unique index on `(user_id, organization_id)`, and update instead of insert when one exists.
+  - Optionally, allow reviews only from users with a past confirmed or completed appointment at that organization.
+  - Add a rate limit on posting reviews.
+
+### ORG-2: An organization's email and password change without its current password, and the new email stays verified
+
+- **Severity:** medium. **Verdict:** confirmed.
+- **Trace:** `PUT /api/organizations/{id}` with `UpdateOrganizationRequest` accepts `email` and `password` from the organization itself, with no current password. `UpdateOrganizationService` saves them and leaves `email_verified_at` as it was. The new email is checked for uniqueness only among organizations, not users.
+- **Impact:** the same as USERS-2. A stolen token is enough to take the account over for good, and the new address shows as verified though nobody proved they own it. Choosing a user's email as the new address also locks the organization out of its own login (AUTH-3).
+- **Proof:** a local test changed a verified organization's email and password with no current password; the email stayed verified.
+- **Fix:** ask for `current_password` for email and password changes, clear `email_verified_at` and send a new link when the email changes, check the email against `users` too, and send a notice to the old address. Sign-up allows passwords of 3 characters (`min:3`); raise this to at least 8 for both account types.
+
+### ORG-3: The public organization profile shows sign-in data and internal fields
+
+- **Severity:** low. **Verdict:** confirmed.
+- **Trace:** `GET /api/organizations/{id}` (`OrganizationController::show`) returns the whole model to guests. The model hides only `password`, `remember_token` and `email_verification_token`.
+- **Impact:** anyone can read `failed_attempts`, `last_login_at` and `last_seen_at` (when the organization signs in and whether someone is trying to guess its password), plus internal columns such as `verification_code`, `user_id`, `coupon_id`, `usage_limit` and `current_usage`.
+- **Proof:** a local test read `failed_attempts` and `last_login_at` from the public profile as a guest.
+- **Fix:** return a resource with an explicit list of public fields, and add the sign-in fields to `$hidden` on both account models. The unused `verification_code` column can be dropped.
+
+### ORG-4: Organizations can publish their own offers as active
+
+- **Severity:** low. **Verdict:** needs_validation (depends on whether admins must approve offers).
+- **Trace:** `StoreOfferRequest` lets an organization send `status` (`waiting`, `active` or `expired`), and `OfferController::store` saves it. Admins have their own route to change an offer's status, which suggests review was intended. `GET /api/organizations/{id}/offers/all` also shows any signed-in account every offer of an organization, including waiting and expired ones.
+- **Fix:** if offers need approval, ignore `status` from organizations and always start at `waiting`; limit the `all` list to the organization itself and admins.
+
+### Checked and sound
+
+- An organization can respond only to its own appointments (the service checks that the appointment belongs to it). Cancelling and deleting are limited to the user or organization in the appointment.
+- An account's appointment list is limited to the account itself or an admin. Blocking times is limited to the organization.
+- Profile updates, deletes and password checks are limited to the organization (or an admin for updates and deletes), and status, order and verification fields are admin only.
+- Sign-up checks the email against both users and organizations, and saves only validated fields.
+- A review can be deleted only by its author or an admin, and likes are unique per user and review. The list of liked reviews is shown only to the user themselves.
+- The public booked-times calendar shows times and statuses only, no user details.
 

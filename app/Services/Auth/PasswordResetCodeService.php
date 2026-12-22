@@ -28,8 +28,16 @@ class PasswordResetCodeService
     /**
      * Stores a new code for the email, replacing any earlier one, and mails it.
      */
+    /**
+     * Mails a new code when a user has this email, and does nothing otherwise. The caller
+     * answers the same either way.
+     */
     public function send(string $email): void
     {
+        if (! User::where('email', $email)->exists()) {
+            return;
+        }
+
         $code = $this->generate();
 
         DB::table('password_reset_tokens')->updateOrInsert(

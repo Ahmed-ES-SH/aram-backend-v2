@@ -53,10 +53,18 @@ it('stops repeated guesses after five tries a minute', function (string $uri, ar
     'login' => ['/api/login', ['login' => 'nobody@example.com']],
 ]);
 
-// Regression: the send-code endpoint caught its own ValidationException and
-// answered 500 with the validation message instead of 422.
-it('answers 422 when asked to send a code for an unknown email', function () {
-    $this->postJson('/api/send-otp', ['email' => 'nobody@example.com'])
+it('answers an unknown email exactly like a known one and sends nothing (AUTH-5)', function () {
+    Mail::fake();
+    $known = $this->postJson('/api/auth/password/reset-code', ['email' => User::factory()->create()->email]);
+    $unknown = $this->postJson('/api/auth/password/reset-code', ['email' => 'nobody@example.com']);
+
+    expect($unknown->status())->toBe(200)->and($unknown->json())->toBe($known->json());
+    Mail::assertQueuedCount(1);
+    expect(DB::table('password_reset_tokens')->where('email', 'nobody@example.com')->exists())->toBeFalse();
+});
+
+it('still answers 422 for a malformed email', function () {
+    $this->postJson('/api/auth/password/reset-code', ['email' => 'not-an-email'])
         ->assertUnprocessable()
         ->assertJsonValidationErrors('email');
 });

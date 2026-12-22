@@ -21,6 +21,15 @@ class OrganizationController extends Controller
 {
     use ApiResponse;
 
+    /**
+     * Sign-in activity and internal columns that only the organization itself and admins see.
+     */
+    private const PRIVATE_PROFILE_FIELDS = [
+        'failed_attempts', 'last_login_at', 'last_seen_at', 'is_signed',
+        'email_verified', 'email_verified_at', 'email_verification_expires_at',
+        'user_id', 'coupon_id', 'usage_limit', 'current_usage', 'account_type',
+    ];
+
     public function __construct(
         private CreateOrganizationService $creator,
         private UpdateOrganizationService $updater,
@@ -133,12 +142,18 @@ class OrganizationController extends Controller
     public function show(Organization $organization)
     {
         $viewer = auth('sanctum')->user();
-        if ($organization->status !== 'published' && ! ($viewer && AccountAccess::canManage($viewer, 'organization', $organization->id))) {
+        $managesIt = $viewer && AccountAccess::canManage($viewer, 'organization', $organization->id);
+
+        if ($organization->status !== 'published' && ! $managesIt) {
             return $this->errorResponse('Organization not found.', 404);
         }
 
         $organization->load(['subCategories', 'categories', 'keywords', 'benefits']);
         $organization->setAttribute('category', $organization->categories->first());
+
+        if (! $managesIt) {
+            $organization->makeHidden(self::PRIVATE_PROFILE_FIELDS);
+        }
 
         return $this->successResponse($organization, 200);
     }

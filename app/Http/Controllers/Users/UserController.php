@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Users;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Users\CheckUserPasswordRequest;
 use App\Http\Requests\Users\ListUserOptionsRequest;
+use App\Http\Requests\Users\LookupUsersRequest;
 use App\Http\Requests\Users\SearchUsersRequest;
 use App\Http\Requests\Users\StoreUserRequest;
 use App\Http\Requests\Users\UpdateUserRequest;
@@ -13,6 +14,7 @@ use App\Models\User;
 use App\Services\Marketing\ReferralSignupService;
 use App\Services\Media\ImageService;
 use App\Support\Auth\AccountAccess;
+use App\Support\Auth\IdNumberHash;
 use App\Support\Http\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -47,18 +49,28 @@ class UserController extends Controller
     /**
      * Find users for a center.
      *
-     * Searches accounts with the `user` role by name, email or phone, 20 per page.
+     * Organizations and admins only. Searches accounts with the `user` role by name, email or
+     * phone (at least 3 characters), 20 per page. A user's email and phone are included only
+     * when the query is exactly that email or phone, so the list cannot be used to collect them.
      */
-    public function usersForCenter(SearchUsersRequest $request): JsonResponse
+    public function usersForCenter(LookupUsersRequest $request): JsonResponse
     {
+        $query = trim($request->validated('query'));
+
         $users = User::where('role', 'user')
             ->select('id', 'name', 'email', 'image', 'phone')
-            ->searchNormalized(trim($request->validated('query')))
+            ->searchNormalized($query)
             ->paginate(20);
 
         if ($users->isEmpty()) {
             return $this->noContentResponse();
         }
+
+        $users->getCollection()->each(function (User $user) use ($query) {
+            if (strcasecmp((string) $user->email, $query) !== 0 && (string) $user->phone !== $query) {
+                $user->makeHidden(['email', 'phone']);
+            }
+        });
 
         return $this->paginationResponse($users, 200);
     }
@@ -108,6 +120,7 @@ class UserController extends Controller
         $data['password'] = Hash::make($data['password']);
 
         if ($request->filled('id_number')) {
+            $data['id_number_hash'] = IdNumberHash::of((string) $request->id_number);
             $data['id_number'] = Hash::make($request->id_number);
         }
 

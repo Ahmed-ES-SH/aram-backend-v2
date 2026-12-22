@@ -26,6 +26,7 @@ class User extends Authenticatable
      */
     protected $fillable = [
         'id_number',
+        'id_number_hash',
         'name',
         'email',
         'password',
@@ -56,6 +57,7 @@ class User extends Authenticatable
         'password',
         'remember_token',
         'email_verification_token',
+        'id_number_hash',
     ];
 
     /**
@@ -129,7 +131,8 @@ class User extends Authenticatable
             return $query;
         }
 
-        $normalizedQuery = TextNormalizer::normalizeArabic($term);
+        // % and _ would match anything in LIKE, so they are searched for as plain characters.
+        $normalizedQuery = addcslashes(TextNormalizer::normalizeArabic($term), '\\%_');
 
         $normalizedName = "LOWER(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(name, 'ة', 'ه'), 'ى', 'ي'), 'أ', 'ا'), 'إ', 'ا'), 'آ', 'ا'), 'ؤ', 'و'))";
         $normalizedEmail = "LOWER(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(email, 'ة', 'ه'), 'ى', 'ي'), 'أ', 'ا'), 'إ', 'ا'), 'آ', 'ا'), 'ؤ', 'و'))";

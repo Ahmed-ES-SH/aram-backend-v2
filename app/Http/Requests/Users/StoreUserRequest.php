@@ -3,7 +3,9 @@
 namespace App\Http\Requests\Users;
 
 use App\Http\Requests\BaseFormRequest;
+use App\Models\User;
 use App\Support\Auth\AccountAccess;
+use App\Support\Auth\IdNumberHash;
 
 class StoreUserRequest extends BaseFormRequest
 {
@@ -23,7 +25,16 @@ class StoreUserRequest extends BaseFormRequest
     public function rules(): array
     {
         return [
-            'id_number' => 'nullable|unique:users,id_number',
+            'id_number' => [
+                'nullable',
+                'string',
+                'max:50',
+                function (string $attribute, mixed $value, \Closure $fail): void {
+                    if (User::where('id_number_hash', IdNumberHash::of((string) $value))->exists()) {
+                        $fail('This ID number is already registered.');
+                    }
+                },
+            ],
             'name' => 'required|unique:users,name',
             // Login looks up users before organizations, so an email or phone that an
             // organization uses would lock that organization out of its own login.

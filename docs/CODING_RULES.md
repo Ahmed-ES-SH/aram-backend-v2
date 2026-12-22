@@ -347,6 +347,9 @@ app/Models/StripeEvent.php
 - Login looks up users before organizations by email or phone, so a new or changed email or phone is checked against both `users` and `organizations`.
 - Google sign-in goes through `GoogleAccountResolver`, which never joins an existing account whose email is not verified.
 - Passwords are at least 8 characters, on every route that sets one.
+- A response that another account or a guest can read lists or hides fields on purpose: email, phone, birth date, sign-in activity (`failed_attempts`, `last_login_at`, `last_seen_at`) and internal ids stay with the account itself and admins.
+- `LIKE` searches escape `%` and `_` in the search term.
+- A unique check on a value stored hashed uses a fixed keyed hash (`App\Support\Auth\IdNumberHash`), never bcrypt, which differs every time.
 - Every way to make a booking calls `AppointmentService::whyUnbookable()` (working hours, booked and blocked times), and checks again after locking the organization's row before it saves.
 - Commissions and referrals are recorded by the server from a `ref_code`, never from an activity id or amount sent by a client. Visit routes use the `promoter-visits` limiter, and an IPv6 visitor is counted by its /64 network (`App\Support\Http\VisitorAddress`).
 - Use `lockForUpdate()` inside a transaction for anything that changes money, stock or a status that must change once.

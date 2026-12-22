@@ -17,7 +17,8 @@ class SendPasswordResetCodeRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'email' => ['required', 'email', 'exists:users,email'],
+            // No exists rule: the answer must not tell anyone whether an email is registered.
+            'email' => ['required', 'email'],
         ];
     }
 }

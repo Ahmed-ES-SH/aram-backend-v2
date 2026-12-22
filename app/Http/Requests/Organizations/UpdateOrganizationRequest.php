@@ -14,7 +14,7 @@ class UpdateOrganizationRequest extends BaseFormRequest
 
     /** Fields only an admin may change. */
     private const ADMIN_ONLY = [
-        'email_verified', 'email_verification_token', 'verification_code', 'active',
+        'email_verified', 'email_verification_token', 'active',
         'status', 'number_of_reservations', 'order', 'account_type',
     ];
 
@@ -56,7 +56,6 @@ class UpdateOrganizationRequest extends BaseFormRequest
             'url' => 'nullable|url',
             'image' => 'nullable|'.UploadRules::image(),
             'logo' => 'nullable|'.UploadRules::image(),
-            'verification_code' => 'nullable|string',
             'email_verified' => 'boolean',
             'email_verification_token' => 'nullable|string',
             'active' => 'boolean',

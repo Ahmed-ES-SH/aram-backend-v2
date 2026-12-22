@@ -78,7 +78,8 @@ class PromotionActivitySeeder extends Seeder
 
                 $common = [
                     'promoter_type' => $promoter->promoter_type,
-                    'promoter_id' => $promoter->id, // Use actual promoter ID
+                    // Activities point at the promoter's account, as promotion_activities' key to promoters says.
+                    'promoter_id' => $promoter->promoter_id,
                     'activity_type' => $activityType,
                     'ip_address' => fake()->ipv4(),
                     'country' => fake()->country(),

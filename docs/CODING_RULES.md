@@ -342,7 +342,7 @@ app/Models/StripeEvent.php
 
 - Never disable TLS verification (`verify => false`). Set explicit `timeout()` and `retry()` on every outgoing HTTP call.
 - Every model action is authorized through a Policy or `AccountAccess`.
-- Sign-in and one-time-code routes use the `login` and `one-time-codes` rate limiters from `AppServiceProvider`.
+- Sign-in and one-time-code routes use the rate limiters from `AppServiceProvider`: `login` for a login, `one-time-codes` for codes sent by email, and `google-exchange` for the one-time code that finishes a Google sign-in, which is limited by IP because the request names no account.
 - Use `lockForUpdate()` inside a transaction for anything that changes money, stock or a status that must change once.
 - Never build SQL with string concatenation. Use the query builder or bindings.
 - Hash passwords with `Hash::make()`, and never log passwords, tokens or card data.

@@ -10,6 +10,7 @@ use App\Models\ServiceForm;
 use App\Models\ServicePage;
 use App\Models\WebsiteVideo;
 use App\Services\Services\ServicePageService;
+use App\Support\Cache\VersionedCache;
 use App\Support\Http\ApiResponse;
 use App\Support\Http\PerPage;
 use Exception;
@@ -20,6 +21,12 @@ use Illuminate\Support\Str;
 class ServicePageController extends Controller
 {
     use ApiResponse;
+
+    /** Public pages and lists change only when an admin edits them, and every edit drops the cache. */
+    private const PUBLIC_CACHE_SECONDS = 600;
+
+    /** The query parameters that change the public list, and so its cache key. */
+    private const PUBLIC_LIST_FILTERS = ['category_id', 'type', 'min_price', 'max_price', 'is_active'];
 
     protected ServicePageService $servicePageService;
 
@@ -79,8 +86,17 @@ class ServicePageController extends Controller
             // Order by
             $query->orderBy('order');
 
-            $servicePages = $query->get()
-                ->map(fn ($page) => $this->formatCardData($page, $locale));
+            $listCards = fn () => $query->get()->map(fn ($page) => $this->formatCardData($page, $locale))->all();
+
+            // Searches are left uncached: free text would fill the cache with one-off keys.
+            if ($request->filled('search')) {
+                $servicePages = $listCards();
+            } else {
+                $filters = $request->only(self::PUBLIC_LIST_FILTERS);
+                ksort($filters);
+                $servicePages = VersionedCache::remember(ServicePage::SERVICE_PAGES_CACHE,
+                    'list:'.$locale.':'.md5(json_encode($filters)), self::PUBLIC_CACHE_SECONDS, $listCards);
+            }
 
             return $this->successResponse($servicePages);
         } catch (Exception $e) {
@@ -91,31 +107,43 @@ class ServicePageController extends Controller
     /**
      * Show one active service page with its sections, form and video.
      *
-     * Answers 404 for a page that is missing or not active.
+     * Answers 404 for a page that is missing or not active. Served from a cache that any edit to the page drops.
      *
      * @unauthenticated
      */
-    public function show(int $id): JsonResponse|ServicePageResource
+    public function show(Request $request, int $id): JsonResponse
     {
-        $servicePage = ServicePage::where('id', $id)
-            ->where('status', 'active')
-            ->with($this->servicePageService->getEagerLoadRelations())
-            ->first();
+        $page = VersionedCache::remember(ServicePage::SERVICE_PAGES_CACHE, "page:{$id}:".$this->getLocale($request),
+            self::PUBLIC_CACHE_SECONDS, fn () => $this->resolvePublicPage($request, $id));
 
-        if (! $servicePage) {
+        if (! $page) {
             return $this->notFoundResponse('Service page not found');
         }
 
-        $form = ServiceForm::where('service_page_id', $servicePage->id)->with('fields')->first();
+        return response()->json(['data' => $page]);
+    }
 
+    /**
+     * The public page as the resource shapes it, or null when it is missing or not active.
+     */
+    private function resolvePublicPage(Request $request, int $id): ?array
+    {
+        $servicePage = ServicePage::where('id', $id)
+            ->where('status', 'active')
+            ->with($this->servicePageService->getPublicRelations())
+            ->first();
+
+        if (! $servicePage) {
+            return null;
+        }
+
+        $form = ServiceForm::where('service_page_id', $servicePage->id)->with('fields')->first();
         $service_video = WebsiteVideo::where('video_id', $this->formatTitle($servicePage->slug))->first();
 
-        // Use setRelation to ensure the resource can access it via $this->video or $this->whenLoaded('video')
         $servicePage->setRelation('video', $service_video);
-
         $servicePage->setRelation('form', $form);
 
-        return new ServicePageResource($servicePage);
+        return (new ServicePageResource($servicePage))->resolve($request);
     }
 
     // =========================================================================

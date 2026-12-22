@@ -15,6 +15,7 @@ use App\Models\ServicePageSolutionSection;
 use App\Models\ServicePageStat;
 use App\Models\ServicePageTestimonial;
 use App\Services\Media\ImageService;
+use App\Support\Cache\VersionedCache;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -113,6 +114,9 @@ class ServicePageService
     public function update(ServicePage $servicePage, array $data, Request $request): ServicePage
     {
         return DB::transaction(function () use ($servicePage, $data, $request) {
+            // Some sections are replaced with bulk deletes, which fire no model events.
+            VersionedCache::flush(ServicePage::SERVICE_PAGES_CACHE);
+
             // Update main service page
             $servicePage->update([
                 'slug' => $data['slug'] ?? $servicePage->slug,
@@ -193,7 +197,6 @@ class ServicePageService
                 $this->updateTestimonials($servicePage, $data['testimonials']);
             }
             if (isset($data['cta_section'])) {
-                Log::info('all_data', $data);
                 $this->updateCtaSection($servicePage, $data['cta_section']);
             }
 
@@ -244,9 +247,17 @@ class ServicePageService
     }
 
     /**
-     * Get eager load relations array
+     * Everything the dashboard edits, including the messages visitors sent about the page.
      */
     public function getEagerLoadRelations(): array
+    {
+        return [...$this->getPublicRelations(), 'contactMessages'];
+    }
+
+    /**
+     * What the public page shows. Visitor messages stay out: they hold names, emails and phones.
+     */
+    public function getPublicRelations(): array
     {
         return [
             'heroSection',
@@ -257,7 +268,6 @@ class ServicePageService
             'testimonials' => fn ($q) => $q->orderBy('order'),
             'ctaSection',
             'category',
-            'contactMessages',
         ];
     }
 

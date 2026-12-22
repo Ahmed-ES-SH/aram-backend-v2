@@ -33,7 +33,7 @@ class ServicePageResource extends JsonResource
             'payment_type' => $this->payment_type,
             'price_before_discount' => $this->price_before_discount,
             'whatsapp_number' => $this->whatsapp_number ?? null,
-            'messages' => $this->contactMessages,
+            'messages' => $this->whenLoaded('contactMessages'),
         ];
     }
 

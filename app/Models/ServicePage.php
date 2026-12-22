@@ -2,15 +2,17 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\FlushesServicePageCache;
 use App\Support\Helpers\TextNormalizer;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
-use Illuminate\Support\Facades\Cache;
 
 class ServicePage extends Model
 {
+    use FlushesServicePageCache;
+
     protected $fillable = [
         'slug',
         'is_active',
@@ -30,19 +32,6 @@ class ServicePage extends Model
         'price' => 'decimal:2',
         'price_before_discount' => 'decimal:2',
     ];
-
-    protected static function booted(): void
-    {
-        static::saved(function (ServicePage $page) {
-            Cache::forget("service_page_{$page->slug}_ar");
-            Cache::forget("service_page_{$page->slug}_en");
-        });
-
-        static::deleted(function (ServicePage $page) {
-            Cache::forget("service_page_{$page->slug}_ar");
-            Cache::forget("service_page_{$page->slug}_en");
-        });
-    }
 
     // ========== SERVICE PAGE SECTIONS ==========
 

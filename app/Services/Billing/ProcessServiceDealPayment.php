@@ -62,9 +62,7 @@ class ProcessServiceDealPayment
                     'subscription_end_time' => $service->type === 'one_time' ? null : now()->addDays(30),
                 ]);
 
-                $service->update([
-                    'orders_count' => $service->orders_count + 1,
-                ]);
+                $service->increment('orders_count');
 
                 $invoice->update([
                     'status' => 'paid',

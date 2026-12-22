@@ -111,10 +111,7 @@ class ProcessServicePayment
                 ]);
 
                 // 8. orders count
-
-                $service->update([
-                    'orders_count' => $service->orders_count + 1,
-                ]);
+                $service->increment('orders_count');
 
                 // 10. Create transaction
 

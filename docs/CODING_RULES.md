@@ -258,6 +258,7 @@ Models stay flat in `app/Models` with no subfolders, because their class names a
 - List endpoints always `paginate()`. Never return `->get()` on an unbounded table.
 - Read a client's page size with `App\Support\Http\PerPage::from()`, which keeps `per_page` between 1 and 100.
 - Put reusable query conditions in local scopes (`scopeActive`), not in Controllers.
+- Cache public, read-mostly data with `App\Support\Cache\VersionedCache::remember()` under one group per page or list, and call `VersionedCache::flush()` for that group from the events of every model the cached data shows (see `App\Models\Concerns\FlushesServicePageCache`). Bulk queries fire no model events, so code that uses them flushes the group itself. Never cache data for one account under a shared key.
 
 **Migrations:**
 

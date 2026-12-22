@@ -261,6 +261,15 @@ Another reading is **one person switching between their user account and an orga
 
 ## Phase 6: Services
 
+**Status:** in review (PR #46, built on PR #45). Built as planned, except:
+
+- The cache helper is `App\Support\Cache\VersionedCache`. It keeps a version per group instead of cache tags, because the database cache store used in development has no tags. A flush writes a new version after the transaction commits, and old entries expire on their own.
+- Public page and list entries last 10 minutes. Every model the public page shows uses `FlushesServicePageCache`, and `ServicePageService::update` flushes too, because it replaces some sections with bulk deletes that fire no model events. Free-text searches are not cached.
+- The `service_orders` index is `(user_type, user_id, created_at)`, which matches the order list's sort, plus `(subscription_status, subscription_end_time)` for the hourly expiry job.
+- No `morphTo` on tracking and form submissions: the two controllers that load the owner already choose `user` or `organization` by type, and the response keys the frontend reads depend on that.
+- Search is unchanged, for the reason given in Phase 2.
+- Found while building: the public page `GET /api/service-pages/{id}` returned every message visitors had sent about the page, with names, emails and phones, under `messages`. Only the admin page returns them now.
+
 **Findings**
 
 - `service_pages.orders_count` is updated by read, add, save (`ProcessServicePayment`, `ProcessServiceDealPayment`).

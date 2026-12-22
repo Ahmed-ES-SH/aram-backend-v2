@@ -3,8 +3,6 @@
 namespace App\Services\Services;
 
 use App\Models\Invoice;
-use App\Models\PromoterRatio;
-use App\Models\PromotionActivity;
 use App\Models\ServiceOrder;
 use App\Models\ServiceTracking;
 use App\Models\ServiceTrackingFile;
@@ -29,18 +27,12 @@ class StoreServiceOrderService
     {
         $order = null;
 
-        $activityId = $data['activity_id'] ?? null;
-        $activity = $activityId
-            ? PromotionActivity::where('id', $activityId)->firstOrFail()
-            : null;
-
-        $ratios = PromoterRatio::find(1);
-
-        $files = $data['files'];
+        // A referral is recorded at checkout, from the order's ref_code, when the order is paid.
+        $files = $data['files'] ?? [];
 
         $decodedMetadata = is_string($data['metadata']) ? json_decode($data['metadata'], true) : $data['metadata'];
 
-        DB::transaction(function () use ($activity, &$order, $files, $data, $ratios, $decodedMetadata) {
+        DB::transaction(function () use (&$order, $files, $data, $decodedMetadata) {
 
             $order = ServiceOrder::create([
                 'service_page_id' => $data['service_id'],
@@ -96,21 +88,6 @@ class StoreServiceOrderService
             $order->update([
                 'payment_status' => 'pending',
             ]);
-
-            // Update activity
-            if ($activity) {
-                $ip = $decodedMetadata['ip_address'] ?? ($data['ip'] ? $data['ip'] : null);
-                $device = $decodedMetadata['device_type'] ?? ($data['device'] ? $data['device'] : null);
-
-                $activity->update([
-                    'is_active' => false,
-                    'commission_amount' => $ratios->purchase_ratio,
-                    'country' => $decodedMetadata['country'] ?? null,
-                    'ip_address' => $ip ?? null,
-                    'device_type' => $device ?? null,
-                    'activity_at' => now(),
-                ]);
-            }
 
             // Prepare notification data for afterCommit
             $adminsIds = User::where('role', 'admin')->pluck('id')->toArray();

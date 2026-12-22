@@ -30,7 +30,6 @@ class Organization extends Model
         'confirmation_status',
         'phone_number',
         'open_at',
-        'verification_code',
         'close_at',
         'url',
         'email_verified',

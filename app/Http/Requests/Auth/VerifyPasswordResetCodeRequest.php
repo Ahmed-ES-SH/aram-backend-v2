@@ -19,7 +19,7 @@ class VerifyPasswordResetCodeRequest extends FormRequest
     {
         return [
             'email' => ['required', 'email', 'exists:users,email'],
-            /** The 5-digit code from the email. */
+            /** The 6-digit code from the email. */
             'otp' => ['required', 'string', 'size:'.PasswordResetCodeService::LENGTH],
         ];
     }

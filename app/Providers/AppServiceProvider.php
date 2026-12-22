@@ -63,7 +63,7 @@ class AppServiceProvider extends ServiceProvider
 
     /**
      * Sign-in and one-time-code routes are throttled per account and per IP,
-     * so a 5-digit code can't be guessed by retrying.
+     * so a reset code can't be guessed by retrying.
      */
     private function configureRateLimiting(): void
     {
@@ -87,6 +87,9 @@ class AppServiceProvider extends ServiceProvider
             Limit::perMinute(10)->by('visit-ip:'.VisitorAddress::of((string) $request->ip())),
             Limit::perDay(500)->by('visit-code:'.mb_strtolower((string) $request->input('ref_code'))),
         ]);
+
+        // Each family request notifies its target, so one user can send only a few.
+        RateLimiter::for('family-requests', fn (Request $request) => Limit::perHour(10)->by('family:'.$request->user()?->getKey()));
 
         RateLimiter::for('newsletter', fn (Request $request) => Limit::perMinute(5)->by('newsletter-ip:'.$request->ip()));
 

@@ -131,7 +131,8 @@ class AuthController extends Controller
     /**
      * Send a password reset code.
      *
-     * Mails a 5-digit code to a registered user. A new request replaces the previous code.
+     * Mails a 6-digit code to a registered user. A new request replaces the previous code. The answer
+     * is the same whether or not the email is registered, so it cannot be used to find accounts.
      *
      * @unauthenticated
      */

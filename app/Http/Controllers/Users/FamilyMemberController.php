@@ -22,12 +22,19 @@ class FamilyMemberController extends Controller
 
     private const PROFILE_COLUMNS = 'id,name,image,birth_date,phone,gender';
 
+    /** All that either side sees of the other until a request is accepted. */
+    private const PENDING_COLUMNS = 'id,name,image';
+
+    /** Profile fields shown only once both sides have agreed to the link. */
+    private const PRIVATE_FIELDS = ['birth_date', 'phone', 'gender'];
+
     public function __construct(private readonly NotificationService $notifications) {}
 
     /**
      * List my family.
      *
-     * Every link where I am either side, whatever its status, with both users' profiles.
+     * Every link where I am either side, whatever its status. Both users' phone, birth date and
+     * gender are shown only on accepted links.
      */
     public function index(Request $request): JsonResponse
     {
@@ -36,7 +43,8 @@ class FamilyMemberController extends Controller
         $family = FamilyMember::with('member:'.self::PROFILE_COLUMNS, 'user:'.self::PROFILE_COLUMNS)
             ->where('user_id', $userId)
             ->orWhere('family_member_id', $userId)
-            ->get();
+            ->get()
+            ->each(fn (FamilyMember $link) => $this->hidePrivateFieldsUnlessAccepted($link));
 
         return $this->successResponse($family, 200);
     }
@@ -48,7 +56,7 @@ class FamilyMemberController extends Controller
      */
     public function pendingRequests(Request $request): JsonResponse
     {
-        $requests = FamilyMember::with('member:'.self::PROFILE_COLUMNS)
+        $requests = FamilyMember::with('member:'.self::PENDING_COLUMNS)
             ->where('family_member_id', $request->user()->id)
             ->where('status', 'pending')
             ->get();
@@ -105,7 +113,7 @@ class FamilyMemberController extends Controller
             return $family;
         });
 
-        $family->load(['user:'.self::PROFILE_COLUMNS, 'member:'.self::PROFILE_COLUMNS]);
+        $family->load(['user:'.self::PENDING_COLUMNS, 'member:'.self::PENDING_COLUMNS]);
 
         return $this->successResponse($family, 201);
     }
@@ -255,5 +263,15 @@ class FamilyMemberController extends Controller
             'sender_id' => $senderId,
             'sender_type' => 'user',
         ], $sender);
+    }
+
+    private function hidePrivateFieldsUnlessAccepted(FamilyMember $link): void
+    {
+        if ($link->status === 'accepted') {
+            return;
+        }
+
+        $link->user?->makeHidden(self::PRIVATE_FIELDS);
+        $link->member?->makeHidden(self::PRIVATE_FIELDS);
     }
 }

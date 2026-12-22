@@ -39,7 +39,6 @@ class StoreOrganizationRequest extends BaseFormRequest
             'url' => 'nullable|url',
             'image' => 'required|'.UploadRules::image(),
             'logo' => 'required|'.UploadRules::image(),
-            'verification_code' => 'nullable|string',
             'email_verified' => 'boolean',
             'email_verification_token' => 'nullable|string',
             'active' => 'nullable|boolean',

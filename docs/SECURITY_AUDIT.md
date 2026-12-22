@@ -27,7 +27,7 @@ A security review of aram-backend-v2, one domain at a time. This file is updated
 | Cards | Done | 1 low |
 | Messaging | Done | 2 low |
 | Blog | Done | 1 low |
-| Content | To do | |
+| Content | Done | 1 low |
 | Admin, config and uploads | To do | |
 
 ## Summary of findings
@@ -62,6 +62,7 @@ A security review of aram-backend-v2, one domain at a time. This file is updated
 | MSG-1 | Messaging | Low | likely | Any account can open a conversation with anyone and then send them notifications with any text, even after being blocked |
 | MSG-2 | Messaging | Low | likely | The public contact form has no rate limit |
 | BLOG-1 | Blog | Low | likely | Users can comment on draft and archived articles, and anyone can read those comments |
+| CONT-1 | Content | Low | likely | Anyone can sign any email up for the newsletter, and members cannot unsubscribe themselves |
 
 ---
 
@@ -448,4 +449,24 @@ A security review of aram-backend-v2, one domain at a time. This file is updated
 - Only users can comment and react, and only the author can edit a comment (fixed in PR #52).
 - Reaction counts change under a row lock, one reaction per user and article.
 - All article and category management is admin only.
+
+---
+
+## Content
+
+**Files read:** `routes/api/content.php`, `MemberController`, `HomePageController`, `SlideController`, `VariableDataController`, `AboutController`, `CachePublicResponse`, and `resources/views/emails/newsletter.blade.php`.
+
+### CONT-1: Anyone can sign any email up for the newsletter, and members cannot unsubscribe themselves
+
+- **Severity:** low. **Verdict:** likely.
+- **Trace:** `POST /api/members` saves any email straight away (`MemberController::subscribe`), with no confirmation mail. The only way to leave is the admin route `DELETE /api/dashboard/members/{id}`; the newsletter mail has no unsubscribe link.
+- **Impact:** a person can be signed up without asking and then has no way to stop the mails, which hurts the sender's reputation with mail providers (including the Resend free plan) and goes against common anti-spam rules.
+- **Fix:** send a confirmation link and add members only after it is opened, and put a signed unsubscribe link (`URL::signedRoute`) in every newsletter mail.
+
+### Checked and sound
+
+- Every public Content route only reads, apart from the newsletter sign-up, which is rate limited.
+- Public lists show active slides, approved FAQs and active categories only. The public response cache never stores a signed-in reply and skips unknown query parameters (fixed in PR #52).
+- The newsletter mail escapes its text before adding line breaks.
+- All content editing is admin only.
 

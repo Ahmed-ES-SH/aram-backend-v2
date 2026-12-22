@@ -26,7 +26,6 @@ class StoreServiceOrderRequest extends FormRequest
             'files' => 'nullable|array|max:'.UploadRules::MAX_ORDER_FILES,
             'files.*' => UploadRules::document(),
             'service_id' => 'required|exists:service_pages,id',
-            'activity_id' => 'nullable|exists:promotion_activities,id',
             'invoice_type' => 'nullable|string',
             'metadata' => 'required|array',
         ];

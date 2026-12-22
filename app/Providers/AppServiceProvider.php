@@ -8,6 +8,7 @@ use App\Models\PersonalAccessToken;
 use App\Services\Billing\Contracts\PaymentGateway;
 use App\Services\Billing\StripeGateway;
 use App\Support\Auth\AccountAccess;
+use App\Support\Http\VisitorAddress;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\Request;
@@ -80,6 +81,12 @@ class AppServiceProvider extends ServiceProvider
 
         // New orders, checkouts and their uploads, per account: each one stores files and may open a Stripe session.
         RateLimiter::for('orders', fn (Request $request) => Limit::perMinute(10)->by('orders:'.AccountAccess::type($request->user()).':'.$request->user()?->getKey()));
+
+        // Visits pay promoters a commission, so one visitor and one referral code are both capped.
+        RateLimiter::for('promoter-visits', fn (Request $request) => [
+            Limit::perMinute(10)->by('visit-ip:'.VisitorAddress::of((string) $request->ip())),
+            Limit::perDay(500)->by('visit-code:'.mb_strtolower((string) $request->input('ref_code'))),
+        ]);
 
         RateLimiter::for('newsletter', fn (Request $request) => Limit::perMinute(5)->by('newsletter-ip:'.$request->ip()));
 

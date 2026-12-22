@@ -80,7 +80,7 @@ it('charges a booking at the organization\'s confirmation price', function () {
     actingAsAccount(User::factory()->create());
 
     $this->postJson('/api/payment/create-session', [
-        'data_type' => 'book', 'organization_id' => $organization->id, 'start_time' => now()->addDay()->toDateTimeString(),
+        'data_type' => 'book', 'organization_id' => $organization->id, 'start_time' => now()->addDay()->setTime(10, 0)->toDateTimeString(),
     ])->assertCreated();
 
     expect($this->stripe->lastParams()['line_items'][0]['price_data']['unit_amount'])->toBe(7000);
@@ -92,7 +92,7 @@ it('does not let an organization account pay for a booking', function () {
     actingAsAccount(Organization::factory()->create());
 
     $this->postJson('/api/payment/create-session', [
-        'data_type' => 'book', 'organization_id' => $organization->id, 'start_time' => now()->addDay()->toDateTimeString(),
+        'data_type' => 'book', 'organization_id' => $organization->id, 'start_time' => now()->addDay()->setTime(10, 0)->toDateTimeString(),
     ])->assertForbidden();
 });
 
@@ -172,3 +172,25 @@ it('no longer fulfills an invoice from a client callback', function () {
 
     $this->postJson('/api/payment/callback', ['invoice_number' => 'inv-1'])->assertNotFound();
 });
+
+it('refuses a paid booking for a time that cannot be booked (BILL-1)', function (string $time, bool $blocked) {
+    $organization = Organization::factory()->create();
+    $organization->forceFill(['booking_status' => true, 'confirmation_price' => '7.00'])->save();
+    $start = now()->addDay()->setTimeFromTimeString($time);
+    if ($blocked) {
+        App\Models\Appointment::factory()->create([
+            'organization_id' => $organization->id, 'user_id' => null, 'status' => 'cancelled_by_org',
+            'start_time' => $start, 'end_time' => $start->copy()->addHour(),
+        ]);
+    }
+    actingAsAccount(User::factory()->create());
+
+    $this->postJson('/api/payment/create-session', [
+        'data_type' => 'book', 'organization_id' => $organization->id, 'start_time' => $start->toDateTimeString(),
+    ])->assertUnprocessable()->assertJsonValidationErrorFor('start_time');
+
+    expect($this->stripe->requests)->toBeEmpty()->and(Invoice::count())->toBe(0);
+})->with([
+    'outside working hours' => ['20:00', false],
+    'blocked by the organization' => ['11:00', true],
+]);

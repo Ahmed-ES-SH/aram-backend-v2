@@ -111,6 +111,8 @@ The fixes are grouped by risk, not by domain, so the most dangerous problems are
 
 ## Phase 3: Money and commissions
 
+**Status:** In review (branch `fix/security-phase-3-money`). SVC-1, MKT-3 and BILL-1 are fixed. MKT-1 is fixed in part: visits are rate limited and counted once per visitor, but whether a bare visit still pays a commission waits for decision 4. BILL-3 waits for decision 5, so self-referral is unchanged. `/api/promoters/track-visit` was kept, with the same repeat check and limit as the public route, so the frontend needs no change.
+
 **Findings:** SVC-1, MKT-1, MKT-3, BILL-1, BILL-3.
 
 **Changes**

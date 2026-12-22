@@ -11,7 +11,9 @@ use App\Models\Transaction;
 use App\Models\User;
 use App\Models\Wallet;
 use App\Services\Messaging\NotificationService;
+use App\Services\Organizations\AppointmentService;
 use App\Support\Http\ApiResponse;
+use Carbon\Carbon;
 use Exception;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -23,9 +25,23 @@ class ProcessBookPaymentService
 
     protected $notificationService;
 
-    public function __construct(NotificationService $notificationService)
+    public function __construct(NotificationService $notificationService, private readonly AppointmentService $appointments)
     {
         $this->notificationService = $notificationService;
+    }
+
+    /**
+     * The payment arrived but the booking can't be made. The money is not delivered as a
+     * booking; the invoice waits for an admin to refund it.
+     */
+    private function holdForRefund(Invoice $invoice, ProvisionalData $provisionalData): void
+    {
+        $invoice->update(['status' => Invoice::STATUS_REFUND_DUE, 'payment_date' => now()]);
+        $provisionalData->delete();
+
+        Log::critical('A paid booking could not be made because its time was taken; refund it.', [
+            'invoice' => $invoice->invoice_number,
+        ]);
     }
 
     public function processBookPayment($data)
@@ -45,10 +61,24 @@ class ProcessBookPaymentService
             // نفعل المعاملة لحماية الترحيل لو فشل شيء
             DB::beginTransaction();
 
+            // The time was free at checkout; check again under a lock, because someone else
+            // may have booked it while this buyer was paying.
+            Organization::whereKey($organization->id)->lockForUpdate()->first();
+            $start = Carbon::parse($book['formatDate']);
+            $end = $start->copy()->addMinutes(AppointmentService::DEFAULT_MINUTES);
+
+            if ($this->appointments->whyUnbookable($organization, $start, $end) !== null) {
+                $this->holdForRefund($invoice, $provisionalData);
+                DB::commit();
+
+                return $this->errorResponse('The booked time was taken during payment; the invoice is held for a refund.', 409);
+            }
+
             $appointment = Appointment::create([
                 'user_id' => $book['userId'],
                 'organization_id' => $book['orgId'],
-                'start_time' => $book['formatDate'],
+                'start_time' => $start,
+                'end_time' => $end,
                 'price' => $book['price'],
                 'user_notes' => $book['notes'],
                 'status' => 'pending',

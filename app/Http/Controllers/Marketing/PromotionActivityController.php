@@ -12,6 +12,7 @@ use App\Services\Marketing\PromoterReportService;
 use App\Services\Marketing\PromotionService;
 use App\Support\Auth\AccountAccess;
 use App\Support\Http\ApiResponse;
+use App\Support\Http\VisitorAddress;
 use Illuminate\Http\Request;
 
 class PromotionActivityController extends Controller
@@ -113,7 +114,7 @@ class PromotionActivityController extends Controller
             return $this->errorResponse('Promoter is disabled', 403);
         }
 
-        $ip = (string) $request->getClientIp();
+        $ip = VisitorAddress::of((string) $request->getClientIp());
 
         if ($request->validated('activity_type') === 'visit' && $this->promotions->visitedRecently($promoter, $ip)) {
             return $this->errorResponse('IP already exists', 403);

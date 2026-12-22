@@ -6,6 +6,12 @@ use Illuminate\Database\Eloquent\Model;
 
 class Invoice extends Model
 {
+    /** Paid, but what was bought could not be delivered (a booked time was taken); an admin refunds it. */
+    public const STATUS_REFUND_DUE = 'refund_due';
+
+    /** Statuses after which a payment needs no more handling. */
+    public const SETTLED_STATUSES = ['paid', self::STATUS_REFUND_DUE];
+
     protected $fillable = [
         'invoice_number',
         'total_invoice',

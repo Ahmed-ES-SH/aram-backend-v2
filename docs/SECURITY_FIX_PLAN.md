@@ -1,6 +1,6 @@
 # Security fix plan
 
-This plan fixes the 33 findings in [SECURITY_AUDIT.md](SECURITY_AUDIT.md). The audit stays as the record of what was found; this file says in which order to fix it.
+This plan fixes the 32 findings in [SECURITY_AUDIT.md](SECURITY_AUDIT.md). The audit stays as the record of what was found; this file says in which order to fix it.
 
 The fixes are grouped by risk, not by domain, so the most dangerous problems are closed first. Each phase is one branch and one PR, and the next phase starts only after the owner has reviewed the previous one. Finding IDs (for example AUTH-1) point to the audit, which has the full trace for each one.
 
@@ -29,7 +29,7 @@ The fixes are grouped by risk, not by domain, so the most dangerous problems are
 
 | Phase | Findings | Why here |
 | --- | --- | --- |
-| 1 Account takeover | AUTH-1, AUTH-2, AUTH-3, AUTH-6, USERS-2, ORG-2 | The only high finding, and the ways to take over or lock out an account. |
+| 1 Account takeover | AUTH-1, AUTH-2, AUTH-3, USERS-2, ORG-2 | The only high finding, and the ways to take over or lock out an account. |
 | 2 Uploads | ADM-1, SVC-2, BILL-2, SVC-3 | Scripts that run on the API domain, and disk filling. One shared upload rule fixes all four. |
 | 3 Money and commissions | SVC-1, MKT-1, MKT-3, BILL-1, BILL-3 | Commissions set from the request, and paid bookings that skip the time checks. |
 | 4 Personal data | USERS-1, USERS-3, ORG-3, AUTH-5, USERS-4 | Emails, phones, birth dates and sign-in data shown to the wrong people. |
@@ -38,7 +38,7 @@ The fixes are grouped by risk, not by domain, so the most dangerous problems are
 
 ## Phase 1: Account takeover
 
-**Findings:** AUTH-1 (high), AUTH-2, AUTH-3, AUTH-6, USERS-2, ORG-2.
+**Findings:** AUTH-1 (high), AUTH-2, AUTH-3, USERS-2, ORG-2.
 
 **Changes**
 
@@ -51,10 +51,9 @@ The fixes are grouped by risk, not by domain, so the most dangerous problems are
   - When the email changes, clear `email_verified_at` (and `email_verified` on organizations), send a new verification link, and send a notice to the old address.
   - Check a new organization email against `users` as well as `organizations`.
   - Raise the minimum password length to 8 for sign-up and changes, for both account types.
-- **Password reset (AUTH-2, AUTH-6):**
+- **Password reset (AUTH-2):**
   - Use 6-digit codes, store a wrong-try count with each code, and delete the code after 5 wrong tries.
   - Add a daily cap per email for sending and checking codes.
-  - After a successful reset, delete all of the account's tokens.
 - **Login identifiers shared across account types (AUTH-3):**
   - Check user sign-up against `organizations.email` and `organizations.phone_number`, and user profile changes the same way.
   - Check organization sign-up and changes against `users.phone`.
@@ -70,7 +69,7 @@ The fixes are grouped by risk, not by domain, so the most dangerous problems are
 - Reset codes become 6 digits.
 - Signing up with a phone number or email that an organization uses now returns 422.
 
-**Tests:** each audit proof for AUTH-1, AUTH-3, USERS-2 and ORG-2 as a failing-first test; a code is dead after 5 wrong tries; a reset signs out every device; Google refuses an unverified Google email.
+**Tests:** each audit proof for AUTH-1, AUTH-3, USERS-2 and ORG-2 as a failing-first test; a code is dead after 5 wrong tries; Google refuses an unverified Google email.
 
 **Risks:** existing accounts that share a phone number need cleaning before the unique index. Users who signed up but never verified their email can no longer join that account through Google until they verify.
 

@@ -18,7 +18,7 @@ A security review of aram-backend-v2, one domain at a time. This file is updated
 
 | Domain | Status | Findings |
 | --- | --- | --- |
-| Auth and sessions | Done | 1 high, 2 medium, 2 low, 1 informational |
+| Auth and sessions | Done | 1 high, 2 medium, 1 low, 1 informational (1 rejected) |
 | Users | Done | 3 medium, 1 low |
 | Billing | Done | 2 medium, 1 low |
 | Marketing | Done | 1 medium, 2 low |
@@ -32,7 +32,7 @@ A security review of aram-backend-v2, one domain at a time. This file is updated
 
 ## Where to start
 
-33 findings: 1 high, 14 medium, 16 low and 2 informational. These five give the most protection for the least work:
+32 findings: 1 high, 14 medium, 15 low and 2 informational. One more candidate, AUTH-6, was checked and rejected. These five give the most protection for the least work:
 
 1. **AUTH-1:** stop Google sign-in from joining an existing account unless its email is verified, together with USERS-2 and ORG-2 (clear the verified flag when an email changes, ask for the current password).
 2. **SVC-1 and MKT-1:** stop commissions being set from the request; drop `activity_id` and rate limit or stop paying for bare visits.
@@ -49,7 +49,7 @@ A security review of aram-backend-v2, one domain at a time. This file is updated
 | AUTH-3 | Auth | Medium | confirmed | A user account with an organization's email or phone blocks the organization from signing in |
 | AUTH-4 | Auth | Low | likely | Google sign-in is not tied to the browser that started it |
 | AUTH-5 | Auth | Informational | likely | Sign-up and the reset form reveal which emails are registered |
-| AUTH-6 | Auth | Low | likely | A password reset leaves every signed-in device signed in |
+| AUTH-6 | Auth | None | rejected | A password reset leaves every signed-in device signed in (not true; see the section) |
 | USERS-1 | Users | Medium | confirmed | Any signed-in account can list every user's email and phone |
 | USERS-2 | Users | Medium | confirmed | Changing the email keeps it marked verified and needs no password |
 | USERS-3 | Users | Medium | confirmed | A family request reveals a user's phone and birth date before they accept |
@@ -109,7 +109,6 @@ A security review of aram-backend-v2, one domain at a time. This file is updated
   - Use 6 digits or more.
   - Store a wrong-try count with the code, and delete the code after 5 wrong tries.
   - Add a daily cap per email for both sending and checking codes, for example 10 a day.
-  - Revoke the account's tokens after a successful reset (AUTH-6).
 
 ### AUTH-3: A user account with an organization's email or phone blocks the organization from signing in
 
@@ -140,10 +139,10 @@ A security review of aram-backend-v2, one domain at a time. This file is updated
 
 ### AUTH-6: A password reset leaves every signed-in device signed in
 
-- **Severity:** low. **Verdict:** likely.
-- **Trace:** `PasswordResetCodeService::resetPassword` updates the password and deletes the code, but leaves the account's tokens in place. A password change from the profile already revokes the other tokens (Phase 1).
-- **Impact:** a person who resets their password because someone else got into their account stays exposed. Whoever is already signed in keeps their token for up to 90 days.
-- **Fix:** after the new password is saved, delete the account's tokens (`$user->tokens()->delete()`), and say so in the reset success message.
+- **Severity:** none. **Verdict:** rejected.
+- **Why it was raised:** `PasswordResetCodeService::resetPassword` saves the new password without deleting tokens itself.
+- **Why it does not hold:** the `HasDeviceSessions` trait on both account models listens for any saved password change and deletes the account's other tokens. A reset has no signed-in caller, so it deletes them all. `tests/Feature/Auth/DeviceSessionsTest.php` already covers this ("signs out every device when the password is reset with a code").
+- **Fix:** none needed.
 
 ### Checked and sound
 
@@ -151,7 +150,7 @@ A security review of aram-backend-v2, one domain at a time. This file is updated
 - Tokens expire after 30 days unused or 90 days at most, and each account keeps at most 10 devices.
 - Logout deletes the current token. The Google code is single use under a lock (fixed in PR #52).
 - Passwords are hashed by the model casts, and banned or inactive accounts cannot sign in or redeem a Google code.
-- A password change from the profile revokes the account's other tokens (Phase 1). The reset flow does not (AUTH-6).
+- Any saved password change, from the profile or a reset code, signs out the account's other devices (`HasDeviceSessions`).
 
 ---
 

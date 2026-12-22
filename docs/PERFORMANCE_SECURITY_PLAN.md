@@ -383,6 +383,14 @@ Another reading is **one person switching between their user account and an orga
 
 ## Phase 10: Content
 
+**Status:** in review (PR #50, built on PR #49). Caching only. The schema changes wait on decisions 9 and 10 below, because each one changes what the admin screens send or read.
+
+- `App\Http\Middleware\CachePublicResponse` (`cache.public:{group},{seconds}`) caches the 200 JSON answer of every public content route for 10 minutes. The key is the URL and the language. A signed-in caller, by token or by session, skips the cache, because category lists show inactive rows to admins. Searches (`query`, `search`, `q`) skip it too.
+- Every content model uses `FlushesContentCache`. A model that feeds more than one cache uses more than one trait, because `VersionedCache::flushWhenWritten()` replaced the shared trait. For example, `WebsiteVideo` flushes both service pages and content.
+- The organization counts on category lists can lag by up to 10 minutes after an organization changes its categories, because those changes are pivot syncs in several services.
+- `/api/keywords` keeps its full list, cached, because paging it would change what the frontend receives.
+- Tests share one `queriesFor()` helper in `tests/Pest.php`.
+
 **Findings**
 
 - Public reference lists are read on most pages and never cached: categories, sub-categories, service categories, slides, footer links, FAQ, home page, about, policies, website videos, variable data.
@@ -435,3 +443,5 @@ Another reading is **one person switching between their user account and an orga
 6. Bought cards: block deleting the card, or soft delete cards?
 7. Policies and terms: merge the site and organization tables or keep them apart?
 8. Token lifetime defaults: 30 days idle, 90 days maximum, 10 devices per account?
+9. Content columns: replace `home_pages.column_N` and `variable_data.column_N` with named keys, and rename the misspelled columns (`thired_section_*`, `instgram_*`, `accaptable_message`)? Each needs the admin screens to send the new names, so the API would accept both names for a while.
+10. `/api/keywords`: page it or make it search-only? Today it returns every keyword, which the frontend may rely on.

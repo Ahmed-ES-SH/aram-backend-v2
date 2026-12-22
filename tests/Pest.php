@@ -47,6 +47,20 @@ function something()
 }
 
 /**
+ * How many database queries the callback runs.
+ */
+function queriesFor(callable $request): int
+{
+    Illuminate\Support\Facades\DB::flushQueryLog();
+    Illuminate\Support\Facades\DB::enableQueryLog();
+    $request();
+    $count = count(Illuminate\Support\Facades\DB::getQueryLog());
+    Illuminate\Support\Facades\DB::disableQueryLog();
+
+    return $count;
+}
+
+/**
  * Sign in with a real Sanctum token. Organizations aren't Authenticatable, so
  * Sanctum::actingAs() can't take them; a token works for both account types.
  */

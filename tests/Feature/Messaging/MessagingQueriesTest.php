@@ -5,7 +5,6 @@ use App\Models\Message;
 use App\Models\Notification;
 use App\Models\Organization;
 use App\Models\User;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 
 /*
@@ -28,17 +27,6 @@ function chatWithMessages(User $me, User|Organization $other, int $messages, int
     }
 
     return $conversation;
-}
-
-function queriesFor(callable $request): int
-{
-    DB::flushQueryLog();
-    DB::enableQueryLog();
-    $request();
-    $count = count(DB::getQueryLog());
-    DB::disableQueryLog();
-
-    return $count;
 }
 
 it('lists conversations with the same number of queries however many there are', function () {

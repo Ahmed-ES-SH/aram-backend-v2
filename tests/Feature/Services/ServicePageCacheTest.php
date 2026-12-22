@@ -3,18 +3,6 @@
 use App\Models\ServicePageContactMessage;
 use App\Models\ServicePageGalleryImage;
 use App\Models\User;
-use Illuminate\Support\Facades\DB;
-
-function queriesDuring(Closure $request): int
-{
-    DB::flushQueryLog();
-    DB::enableQueryLog();
-    $request();
-    $count = count(DB::getQueryLog());
-    DB::disableQueryLog();
-
-    return $count;
-}
 
 it('keeps visitor messages off the public service page and shows them to admins', function () {
     $page = servicePage();
@@ -36,7 +24,7 @@ it('answers a repeated public page request from the cache with no queries', func
 
     $first = $this->getJson($path)->assertOk()->json();
 
-    expect(queriesDuring(fn () => expect($this->getJson($path)->assertOk()->json())->toBe($first)))->toBe(0);
+    expect(queriesFor(fn () => expect($this->getJson($path)->assertOk()->json())->toBe($first)))->toBe(0);
 })->with(['page' => '/api/service-pages/{id}', 'list' => '/api/service-pages']);
 
 it('shows a section edit on the next request', function () {

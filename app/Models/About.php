@@ -2,10 +2,13 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\FlushesContentCache;
 use Illuminate\Database\Eloquent\Model;
 
 class About extends Model
 {
+    use FlushesContentCache;
+
     protected $fillable = [
         //  first section
         'first_section_image',

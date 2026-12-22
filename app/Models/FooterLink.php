@@ -2,10 +2,13 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\FlushesContentCache;
 use Illuminate\Database\Eloquent\Model;
 
 class FooterLink extends Model
 {
+    use FlushesContentCache;
+
     protected $fillable = [
         'list_id',
         'link_title_en',

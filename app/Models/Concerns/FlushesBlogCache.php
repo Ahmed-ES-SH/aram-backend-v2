@@ -2,17 +2,17 @@
 
 namespace App\Models\Concerns;
 
+use App\Support\Cache\VersionedCache;
+
 /**
  * For every model that the public blog lists show: any write drops their cache.
  */
 trait FlushesBlogCache
 {
-    use FlushesCacheGroup;
-
     public const BLOG_CACHE = 'blog';
 
-    protected static function cacheGroup(): string
+    protected static function bootFlushesBlogCache(): void
     {
-        return self::BLOG_CACHE;
+        VersionedCache::flushWhenWritten(static::class, self::BLOG_CACHE);
     }
 }

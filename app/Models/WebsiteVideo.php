@@ -2,12 +2,13 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\FlushesContentCache;
 use App\Models\Concerns\FlushesServicePageCache;
 use Illuminate\Database\Eloquent\Model;
 
 class WebsiteVideo extends Model
 {
-    use FlushesServicePageCache;
+    use FlushesContentCache, FlushesServicePageCache;
 
     protected $fillable = [
         'video_id',

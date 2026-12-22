@@ -20,7 +20,7 @@ A security review of aram-backend-v2, one domain at a time. This file is updated
 | --- | --- | --- |
 | Auth and sessions | Done | 1 high, 2 medium, 2 low, 1 informational |
 | Users | Done | 3 medium, 1 low |
-| Billing | To do | |
+| Billing | Done | 2 medium, 1 low |
 | Marketing | To do | |
 | Organizations | To do | |
 | Services | To do | |
@@ -44,6 +44,9 @@ A security review of aram-backend-v2, one domain at a time. This file is updated
 | USERS-2 | Users | Medium | confirmed | Changing the email keeps it marked verified and needs no password |
 | USERS-3 | Users | Medium | confirmed | A family request reveals a user's phone and birth date before they accept |
 | USERS-4 | Users | Low | confirmed | The same ID number can register many accounts |
+| BILL-1 | Billing | Medium | likely | A paid booking skips every check on the chosen time |
+| BILL-2 | Billing | Medium | likely | Checkout stores up to 10 files of any type per call, with no rate limit and no cleanup |
+| BILL-3 | Billing | Low | needs_validation | A promoter can use their own referral code on their own purchases |
 
 ---
 
@@ -174,4 +177,51 @@ A security review of aram-backend-v2, one domain at a time. This file is updated
 - Email verification tokens are random, stored as a hash, compared in constant time and expire after 48 hours.
 - Todos are scoped to their owner on every route. Family links can only be accepted or rejected by the person they were sent to, and deleted by either side.
 - **Note for later domains:** `password`, `remember_token` and `email_verification_token` are hidden on the user model, but `id_number` (a hash), `social_id` and `email_verification_expires_at` are not. Any route that returns a whole user model to someone else would leak them; later domains check for this.
+
+---
+
+## Billing
+
+**Files read:** `routes/api/billing.php`, every controller in `app/Http/Controllers/Billing/`, every request in `app/Http/Requests/Billing/`, `CheckoutService`, `Checkout/CartBuilder`, `PendingOrderFileStore`, `ProcessBookPaymentService`, `ProcessCardsPaymentService`, `WithdrawRequestService`, `WalletService`, `app/Jobs/Billing/FulfillInvoiceJob.php`, `app/Support/Helpers/UploadExtension.php`, and `app/Models/Wallet.php`.
+
+### BILL-1: A paid booking skips every check on the chosen time
+
+- **Severity:** medium. **Verdict:** likely.
+- **Trace:**
+  1. `POST /api/payment/create-session` with `data_type=book` validates only `start_time` as `date|after:now` (`CreateCheckoutRequest`).
+  2. `CartBuilder::booking` checks that the organization takes paid bookings, and nothing about the time.
+  3. After payment, `ProcessBookPaymentService::processBookPayment` calls `Appointment::create` with that time directly.
+  The free booking route goes through `slotIsTaken`, working hours and blocked times (fixed in PR #52); this path uses none of them.
+- **Impact:** a user can pay for a time that is already booked, blocked by the organization, or outside its working hours, and the booking is created anyway. The organization then has two people at once or a booking on a day it closed, and the money is already in its pending balance.
+- **Fix:** run the same time checks as the free booking flow in `CartBuilder::booking`, before the Stripe session is created, and again in `ProcessBookPaymentService` under a lock. If the time was taken while the user paid, mark the invoice for refund instead of creating the booking.
+
+### BILL-2: Checkout stores up to 10 files of any type per call, with no rate limit and no cleanup
+
+- **Severity:** medium. **Verdict:** likely.
+- **Trace:**
+  1. `POST /api/payment/create-session` has no `throttle` middleware. `CreateCheckoutRequest` allows `files` (up to 10) with only `file|max:5096`, so any file type up to about 5 MB each.
+  2. `CheckoutService::createServiceOrder` passes them to `PendingOrderFileStore::store`, which moves them into `public/uploads/service-tracking` before payment, under the client's own file name plus a unique suffix.
+  3. Each row gets `expires_at` one day later, but no scheduled command deletes expired files or unpaid orders.
+  4. Each call also creates an invoice, a service order and a Stripe Checkout session.
+- **Impact:** any signed-in account can upload about 50 MB per request without paying, as often as it likes, until the disk is full. The files are public in the web root. Executable extensions are renamed to `.bin`, but types such as SVG are kept, which is covered in the uploads part of this audit.
+- **Fix:**
+  - Add a rate limit to the checkout route, for example 10 a minute per account.
+  - Allow only the file types orders need (`mimes:pdf,jpg,png,docx` or similar).
+  - Keep pending files in private storage (`storage/app`) until the payment succeeds.
+  - Add a scheduled command that deletes expired pending files, unpaid service orders and old `provisional_data` rows.
+
+### BILL-3: A promoter can use their own referral code on their own purchases
+
+- **Severity:** low. **Verdict:** needs_validation (depends on the business rule).
+- **Trace:** `CartBuilder::withReferralDiscount` applies the discount of any active promoter's code, and `PromotionService::recordPurchase` logs a purchase commission for that promoter. Neither checks that the payer is not the promoter.
+- **Impact:** a promoter gets their discount on everything they buy and also earns a purchase commission on it.
+- **Fix:** if self-referral is not allowed, skip the discount and the commission when the promoter's account is the payer.
+
+### Checked and sound
+
+- The Stripe webhook verifies the signature, and the Stripe library refuses to verify when `STRIPE_WEBHOOK_SECRET` is empty, so events cannot be forged when the secret is missing. Each event is handled once.
+- Fulfillment runs only when the paid amount and currency match the invoice exactly, under a row lock, so a payment cannot be delivered twice or for less.
+- Prices come from the database, never from the request. Paying for a deal order is limited to the order's owner, and booking payments to user accounts.
+- Withdrawals lock the wallet and check the balance in the same transaction, so two requests at once cannot spend the same money. Approving or rejecting locks the request, so it is handled once.
+- A wallet, its transactions and an invoice's status can be read only by their owner or an admin. All balance changes by hand are admin only.
 

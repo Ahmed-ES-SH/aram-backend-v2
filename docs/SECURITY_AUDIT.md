@@ -26,7 +26,7 @@ A security review of aram-backend-v2, one domain at a time. This file is updated
 | Services | Done | 3 medium, 1 low |
 | Cards | Done | 1 low |
 | Messaging | Done | 2 low |
-| Blog | To do | |
+| Blog | Done | 1 low |
 | Content | To do | |
 | Admin, config and uploads | To do | |
 
@@ -61,6 +61,7 @@ A security review of aram-backend-v2, one domain at a time. This file is updated
 | CARD-1 | Cards | Low | likely | A card that is switched off can still be read by its id |
 | MSG-1 | Messaging | Low | likely | Any account can open a conversation with anyone and then send them notifications with any text, even after being blocked |
 | MSG-2 | Messaging | Low | likely | The public contact form has no rate limit |
+| BLOG-1 | Blog | Low | likely | Users can comment on draft and archived articles, and anyone can read those comments |
 
 ---
 
@@ -427,4 +428,24 @@ A security review of aram-backend-v2, one domain at a time. This file is updated
 - Message attachments are limited to a short list of file types and go through the shared upload code.
 - Notifications can be read only by their account or an admin. Bulk notifications and admin SMS are admin only.
 - The internal SMS route compares its API key in constant time and refuses every request when no key is set.
+
+---
+
+## Blog
+
+**Files read:** `routes/api/blog.php`, `ArticleController`, `ArticleCommentController`, `ArticleInteractionsController`, their requests, and `ArticleReactionService`.
+
+### BLOG-1: Users can comment on draft and archived articles, and anyone can read those comments
+
+- **Severity:** low. **Verdict:** likely.
+- **Trace:** `StoreArticleComment` checks only that `article_id` exists, and `ArticleCommentController::index` lists the comments of any article id, so a draft's comments are public while the draft itself is not (`ArticleController::canSee`). `parent_id` is checked only for existence, so a reply can point at a comment on another article.
+- **Impact:** the titles of unpublished work can leak through comment threads, and replies can show up under the wrong article.
+- **Fix:** accept and list comments only for published articles (admins excepted), and require `parent_id` to belong to the same article.
+
+### Checked and sound
+
+- Drafts and archived articles, by id or by status, are visible to admins only. Public lists show published articles only, and authors are shown with their name and picture only (fixed in PR #52).
+- Only users can comment and react, and only the author can edit a comment (fixed in PR #52).
+- Reaction counts change under a row lock, one reaction per user and article.
+- All article and category management is admin only.
 

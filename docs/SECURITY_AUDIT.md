@@ -23,7 +23,7 @@ A security review of aram-backend-v2, one domain at a time. This file is updated
 | Billing | Done | 2 medium, 1 low |
 | Marketing | Done | 1 medium, 2 low |
 | Organizations | Done | 2 medium, 2 low |
-| Services | To do | |
+| Services | Done | 3 medium, 1 low |
 | Cards | To do | |
 | Messaging | To do | |
 | Blog | To do | |
@@ -54,6 +54,10 @@ A security review of aram-backend-v2, one domain at a time. This file is updated
 | ORG-2 | Organizations | Medium | confirmed | An organization's email and password change without its current password, and the new email stays verified |
 | ORG-3 | Organizations | Low | confirmed | The public organization profile shows sign-in data and internal fields |
 | ORG-4 | Organizations | Low | needs_validation | Organizations can publish their own offers as active |
+| SVC-1 | Services | Medium | confirmed | Any account can rewrite any promoter activity, and its commission, through a service order |
+| SVC-2 | Services | Medium | likely | Files sent through service forms keep an HTML or SVG extension and are served from the API domain |
+| SVC-3 | Services | Medium | likely | Service orders are free to create, unlimited, and accept any file type |
+| SVC-4 | Services | Low | likely | The public service contact form has no rate limit and alerts every admin each time |
 
 ---
 
@@ -321,4 +325,51 @@ A security review of aram-backend-v2, one domain at a time. This file is updated
 - Sign-up checks the email against both users and organizations, and saves only validated fields.
 - A review can be deleted only by its author or an admin, and likes are unique per user and review. The list of liked reviews is shown only to the user themselves.
 - The public booked-times calendar shows times and statuses only, no user details.
+
+---
+
+## Services
+
+**Files read:** `routes/api/services.php`, `ServiceOrderController`, `ServiceTrackingController`, `ServiceFormSubmissionController`, `TempUploadController`, `ServicePageController`, `ServicePageContactMessageController`, their requests, `StoreServiceOrderService`, `TempUploadService`, `app/Models/ServiceFormField.php`, `PromoterStatsService`, and `docker/nginx/aram.conf`.
+
+### SVC-1: Any account can rewrite any promoter activity, and its commission, through a service order
+
+- **Severity:** medium. **Verdict:** confirmed.
+- **Trace:**
+  1. `POST /api/service-orders` accepts `activity_id` with only `exists:promotion_activities,id` (`StoreServiceOrderRequest`).
+  2. `StoreServiceOrderService::store` loads that activity and updates it: `commission_amount` becomes the purchase ratio, `is_active` becomes false, and `country`, `ip_address` and `device_type` come from the request's `metadata`.
+  3. Nothing checks that the activity belongs to the caller or to this order. `PromoterStatsService` adds up `commission_amount` for earnings whether the activity is active or not.
+- **Attack:** a promoter collects cheap visit activities (MKT-1), then sends a free service order for each one, turning every visit commission into a purchase commission. Anyone can also overwrite another promoter's activities and their IP and country, which corrupts the reports.
+- **Proof:** a local test had an unrelated user send a service order with another promoter's activity id. The activity's commission changed from the visit ratio to the purchase ratio, and its IP became the value the user sent.
+- **Fix:** drop `activity_id` from the request. Record the referral on the server from the order's own `ref_code`, the way checkout does (`PromotionService::recordPurchase`), and credit the commission only when the order is paid.
+
+### SVC-2: Files sent through service forms keep an HTML or SVG extension and are served from the API domain
+
+- **Severity:** medium. **Verdict:** likely.
+- **Trace:** `POST /api/service-forms/{form}/submissions` saves `file_upload` and `image_upload` fields with `$file->store('form_submissions/{id}', 'public')`. Laravel names the file after the extension it guesses from the content, so an HTML page is saved as `.html` (proved locally with `hashName()`). `ServiceFormField::getValidationRules` adds only `file`, plus `mimes` when an admin set them on the field. These uploads skip `UploadExtension`, which the rest of the code uses for exactly this reason. The `public` disk is served from `/storage` on the API domain.
+- **Impact:** a user uploads an HTML or SVG file with a script, then sends the link (on the API's own domain) to an admin or another user. The script runs on that domain. The nginx sample config returns 404 for any `.php` other than `index.php`, so a `.php` upload does not run there; a server set up differently would run it.
+- **Fix:**
+  - Name these files with `UploadExtension::for($file)` like every other upload, and add `svg`, `xml`, `xhtml` and `svgz` to its list of extensions saved as `.bin`.
+  - Give file fields a default list of allowed types when the admin sets none.
+  - Serve user uploads with `Content-Disposition: attachment` and `X-Content-Type-Options: nosniff`, or from a separate domain.
+
+### SVC-3: Service orders are free to create, unlimited, and accept any file type
+
+- **Severity:** medium. **Verdict:** likely.
+- **Trace:** `POST /api/service-orders` has no rate limit. `StoreServiceOrderRequest` allows any number of files of any type up to about 5 MB each (`files.*` is `file|max:5096`). `StoreServiceOrderService` writes them to `public/uploads/service-tracking` and sends a notification to every admin for each order. Sending no files makes the request fail with 500 (`foreach` on null), a separate bug.
+- **Impact:** the same disk-filling risk as BILL-2, plus a stream of admin notifications. Executable extensions are renamed, but SVG is kept (SVC-2).
+- **Fix:** add a rate limit, a limit on the number of files and an allow list of types (as `TempUploadService` already has), keep files in private storage, and treat a missing `files` field as an empty list.
+
+### SVC-4: The public service contact form has no rate limit and alerts every admin each time
+
+- **Severity:** low. **Verdict:** likely.
+- **Trace:** `POST /api/service-messages` needs no sign-in, has no `throttle` middleware, and creates a notification for each admin. The request also accepts `status` from the sender.
+- **Fix:** add a rate limit (the `newsletter` limiter is a good model), drop `status` from the public request, and consider a CAPTCHA if spam starts.
+
+### Checked and sound
+
+- A service order, its tracking, its files and form submissions can be read only by their owner or an admin, including the lookups by order and invoice.
+- Only the owner can cancel their own tracking. All status, phase and admin changes are admin only.
+- Temporary uploads check the file type against an allow list, are tied to the caller's own order, and can be deleted only by that order's owner.
+- Public service pages show only active pages.
 

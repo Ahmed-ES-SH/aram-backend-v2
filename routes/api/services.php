@@ -39,7 +39,7 @@ Route::controller(ServiceCategoryController::class)->group(function () use ($dep
 
 Route::middleware('auth:sanctum')->group(function () use ($deprecated) {
     Route::controller(ServiceOrderController::class)->prefix('service-orders')->name('service-orders.')->group(function () {
-        Route::post('/', 'StoreServiceOrder')->name('store');
+        Route::post('/', 'StoreServiceOrder')->middleware('throttle:orders')->name('store');
         Route::get('/mine', 'userServiceOrders')->name('mine');
         Route::get('/{serviceOrder}', 'show')->whereNumber('serviceOrder')->name('show');
     });
@@ -60,13 +60,13 @@ Route::middleware('auth:sanctum')->group(function () use ($deprecated) {
     });
 
     Route::controller(TempUploadController::class)->prefix('uploads/temp')->name('uploads.temp.')->group(function () {
-        Route::post('/', 'upload')->name('store');
+        Route::post('/', 'upload')->middleware('throttle:orders')->name('store');
         Route::delete('/{uuid}', 'destroy')->name('destroy');
     });
 
     // Deprecated aliases, kept while the frontend moves to the URLs above.
     Route::controller(ServiceOrderController::class)->group(function () use ($deprecated) {
-        Route::post('/store-service-order', 'StoreServiceOrder')->middleware($deprecated('service-orders'));
+        Route::post('/store-service-order', 'StoreServiceOrder')->middleware(['throttle:orders', $deprecated('service-orders')]);
         Route::get('/user-service-orders', 'userServiceOrders')->middleware($deprecated('service-orders/mine'));
         Route::get('/user-service-orders/{serviceOrder}', 'show')->middleware($deprecated('service-orders/{serviceOrder}'));
     });

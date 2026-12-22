@@ -4,6 +4,7 @@ namespace App\Http\Requests\Billing;
 
 use App\Models\ServiceOrder;
 use App\Support\Auth\AccountAccess;
+use App\Support\Helpers\UploadRules;
 use Illuminate\Foundation\Http\FormRequest;
 
 /**
@@ -43,8 +44,8 @@ class CreateCheckoutRequest extends FormRequest
             'notes' => 'nullable|string|max:1000',
             'service_id' => 'required_if:data_type,service|integer|exists:service_pages,id',
             'service_metadata' => 'nullable|array',
-            'files' => 'nullable|array|max:10',
-            'files.*' => 'file|max:5096',
+            'files' => 'nullable|array|max:'.UploadRules::MAX_ORDER_FILES,
+            'files.*' => UploadRules::document(),
             'order_id' => 'required_if:data_type,deal_service|integer|exists:service_orders,id',
             'ref_code' => 'nullable|string|exists:promoters,referral_code',
             'country' => 'nullable|string|max:100',

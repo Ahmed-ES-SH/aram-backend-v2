@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\FlushesServicePageCache;
+use App\Support\Helpers\UploadRules;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -205,6 +206,9 @@ class ServiceFormField extends Model
                     $rules[] = 'mimes:'.implode(',', array_map(function ($mime) {
                         return explode('/', $mime)[1] ?? $mime;
                     }, $config['mime_types']));
+                } else {
+                    // Without a list from the admin, accept the usual documents and images only.
+                    $rules[] = 'mimes:'.($this->field_type === 'image_upload' ? UploadRules::IMAGE_MIMES : UploadRules::DOCUMENT_MIMES);
                 }
                 if ($this->field_type === 'image_upload') {
                     $rules[] = 'image';

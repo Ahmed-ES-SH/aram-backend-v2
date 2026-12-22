@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Services;
 
+use App\Support\Helpers\UploadRules;
 use Illuminate\Foundation\Http\FormRequest;
 
 class StoreServiceOrderRequest extends FormRequest
@@ -22,8 +23,8 @@ class StoreServiceOrderRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'files' => 'nullable',
-            'files.*' => 'nullable|file|max:5096',
+            'files' => 'nullable|array|max:'.UploadRules::MAX_ORDER_FILES,
+            'files.*' => UploadRules::document(),
             'service_id' => 'required|exists:service_pages,id',
             'activity_id' => 'nullable|exists:promotion_activities,id',
             'invoice_type' => 'nullable|string',

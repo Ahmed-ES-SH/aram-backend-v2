@@ -20,7 +20,7 @@ Route::get('/currencies', [CurrencyController::class, 'index'])->name('currencie
 Route::post('/stripe/webhook', StripeWebhookController::class)->name('stripe.webhook');
 
 Route::middleware('auth:sanctum')->group(function () use ($deprecated) {
-    Route::post('/payment/create-session', [CheckoutController::class, 'store'])->name('payment.sessions.store');
+    Route::post('/payment/create-session', [CheckoutController::class, 'store'])->middleware('throttle:orders')->name('payment.sessions.store');
     Route::get('/payment/invoices/{invoiceNumber}/status', [CheckoutController::class, 'status'])->name('payment.invoices.status');
 
     Route::get('/wallet', [WalletController::class, 'show'])->name('wallet.show');

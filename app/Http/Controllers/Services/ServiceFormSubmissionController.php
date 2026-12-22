@@ -7,6 +7,7 @@ use App\Models\ServiceForm;
 use App\Models\ServiceFormSubmission;
 use App\Models\ServiceFormSubmissionValue;
 use App\Support\Auth\AccountAccess;
+use App\Support\Helpers\UploadExtension;
 use App\Support\Http\ApiResponse;
 use App\Support\Http\PerPage;
 use Exception;
@@ -88,7 +89,11 @@ class ServiceFormSubmissionController extends Controller
                     if (in_array($field->field_type, ['file_upload', 'image_upload'])) {
                         if ($request->hasFile("fields.{$field->field_key}")) {
                             $file = $request->file("fields.{$field->field_key}");
-                            $path = $file->store('form_submissions/'.$submission->id, 'public');
+                            $path = $file->storeAs(
+                                'form_submissions/'.$submission->id,
+                                UploadExtension::safeBaseName($file).'_'.uniqid().'.'.UploadExtension::for($file),
+                                'public'
+                            );
                             $value = $path;
                         }
                     }

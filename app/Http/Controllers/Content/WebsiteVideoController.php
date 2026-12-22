@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Content;
 use App\Http\Controllers\Controller;
 use App\Models\WebsiteVideo;
 use App\Services\Media\ImageService;
+use App\Support\Helpers\UploadRules;
 use App\Support\Http\ApiResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -71,7 +72,7 @@ class WebsiteVideoController extends Controller
         $validated = $request->validate([
             'video_id' => 'nullable|string',
             'video_image' => 'nullable|image|max:5120',
-            'video' => 'nullable|file|max:40960',
+            'video' => 'nullable|'.UploadRules::video(),
             'video_url' => 'nullable|string|url',
             'aspect_ratio' => 'nullable|string',
             'video_type' => 'nullable|in:file,youtube',
@@ -106,7 +107,7 @@ class WebsiteVideoController extends Controller
                 $videoFile = $request->file('video');
 
                 $filename =
-                    pathinfo($videoFile->getClientOriginalName(), PATHINFO_FILENAME)
+                    \App\Support\Helpers\UploadExtension::safeBaseName($videoFile)
                     .'_'.uniqid()
                     .'.'.\App\Support\Helpers\UploadExtension::for($videoFile);
 

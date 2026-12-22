@@ -92,7 +92,7 @@ class ProcessServicePayment
                     ServiceTrackingFile::create([
                         'service_tracking_id' => $serviceTracking->id,
                         'file_type' => $isImage ? 'design_file' : 'attachment',
-                        'path' => $file->file_path,
+                        'path' => app(PendingOrderFileStore::class)->publish($file),
                         'original_name' => $file->original_name,
                         'mime_type' => $file->mime_type,
                         'size' => $file->size,

@@ -53,6 +53,10 @@ docker compose exec app php artisan migrate --force
 
 Then add the two server blocks from `docker/nginx/aram.conf` to the host's Nginx, with your domains and certificate paths, and reload it.
 
+The API block runs no PHP file other than `index.php`, and sends `X-Content-Type-Options: nosniff` and a `Content-Security-Policy` with `sandbox` for `/images`, `/uploads`, `/videos` and `/storage`, so an uploaded file is only ever displayed or downloaded. Keep both rules if you change the config.
+
+Files uploaded for a service order stay in `storage/app/private/pending-uploads` until the order is paid or an admin starts its tracking. The scheduler runs `uploads:prune-pending` daily to delete the ones that never went ahead, a week after they expire.
+
 ## Each deploy
 
 ```bash

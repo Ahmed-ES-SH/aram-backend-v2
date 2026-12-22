@@ -80,7 +80,7 @@ it('removes the file from disk when a pending upload is deleted', function () {
 });
 
 // Regression: the URL came from env('BACK_END_URL'), which is null once the config is cached.
-it('builds the temp upload URL from the configured backend URL', function () {
+it('builds the URL of a published upload from the configured backend URL', function () {
     config(['app.backend_url' => 'https://api.example.test']);
     $user = User::factory()->create();
     $order = orderWithTracking($user);
@@ -89,8 +89,8 @@ it('builds the temp upload URL from the configured backend URL', function () {
         'service_order_id' => $order->id, 'file' => UploadedFile::fake()->create('brief.pdf', 10, 'application/pdf'),
     ], ['Accept' => 'application/json'])->assertSuccessful();
 
-    $pending = PendingServiceOrderFile::sole();
-    File::delete(public_path(parse_url($pending->file_path, PHP_URL_PATH)));
+    $url = app(App\Services\Billing\PendingOrderFileStore::class)->publish(PendingServiceOrderFile::sole());
+    File::delete(public_path(parse_url($url, PHP_URL_PATH)));
 
-    expect($pending->file_path)->toStartWith('https://api.example.test/uploads/');
+    expect($url)->toStartWith('https://api.example.test/uploads/');
 });

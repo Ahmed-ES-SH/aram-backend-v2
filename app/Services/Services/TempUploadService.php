@@ -3,9 +3,9 @@
 namespace App\Services\Services;
 
 use App\Models\PendingServiceOrderFile;
+use App\Services\Billing\PendingOrderFileStore;
 use App\Support\Auth\AccountAccess;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\File;
 
 class TempUploadService
@@ -31,62 +31,15 @@ class TempUploadService
     ];
 
     /**
-     * Hours until temp file expires.
-     */
-    public const TEMP_EXPIRES_HOURS = 24;
-
-    /**
-     * Upload directory relative to public path.
-     */
-    public const UPLOAD_DIR = 'uploads/temp-files';
-
-    /**
      * Upload a single file to temporary storage.
      *
      * @throws \Exception
      */
     public function upload(UploadedFile $file, $orderId): PendingServiceOrderFile
     {
-        // Validate file
         $this->validateFile($file);
 
-        // Get current user info
-        $user = Auth::user();
-
-        // Prepare upload directory
-        $relativePath = self::UPLOAD_DIR;
-        $absolutePath = public_path($relativePath);
-
-        if (! is_dir($absolutePath)) {
-            mkdir($absolutePath, 0755, true);
-        }
-
-        // Extract file metadata BEFORE moving
-        $originalName = $file->getClientOriginalName();
-        $extension = \App\Support\Helpers\UploadExtension::for($file);
-        $mimeType = $file->getMimeType();
-        $size = $file->getSize();
-
-        // Generate safe unique filename
-        $safeName = pathinfo($originalName, PATHINFO_FILENAME);
-        $safeName = preg_replace('/[^A-Za-z0-9_\-]/', '_', $safeName);
-        $filename = $safeName.'_'.uniqid().'.'.$extension;
-
-        // Move file to public path
-        $file->move($absolutePath, $filename);
-
-        // Create database record
-        $pendingFile = PendingServiceOrderFile::create([
-            'disk' => 'public_path',
-            'service_order_id' => $orderId,
-            'file_path' => config('app.backend_url').'/'.$relativePath.'/'.$filename,
-            'original_name' => $originalName,
-            'mime_type' => $mimeType,
-            'size' => $size,
-            'expires_at' => now()->addHours(self::TEMP_EXPIRES_HOURS),
-        ]);
-
-        return $pendingFile;
+        return app(PendingOrderFileStore::class)->storeOne($file, (int) $orderId);
     }
 
     /**
@@ -136,14 +89,8 @@ class TempUploadService
             return false;
         }
 
-        // Delete physical file
-        // file_path holds the public URL; the file sits under public/ at the URL's path.
-        $filePath = public_path(ltrim((string) parse_url($pendingFile->file_path, PHP_URL_PATH), '/'));
-        if (File::exists($filePath)) {
-            File::delete($filePath);
-        }
+        app(PendingOrderFileStore::class)->discard($pendingFile);
 
-        // Delete database record
         $pendingFile->delete();
 
         return true;

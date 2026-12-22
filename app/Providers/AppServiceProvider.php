@@ -7,6 +7,7 @@ use App\Listeners\SendSubscriptionExpiredNotification;
 use App\Models\PersonalAccessToken;
 use App\Services\Billing\Contracts\PaymentGateway;
 use App\Services\Billing\StripeGateway;
+use App\Support\Auth\AccountAccess;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\Request;
@@ -76,6 +77,9 @@ class AppServiceProvider extends ServiceProvider
 
         // Generous for a person at the dashboard; it caps what a stolen admin token can pull.
         RateLimiter::for('admin', fn (Request $request) => Limit::perMinute(300)->by('admin:'.$request->user()?->getKey()));
+
+        // New orders, checkouts and their uploads, per account: each one stores files and may open a Stripe session.
+        RateLimiter::for('orders', fn (Request $request) => Limit::perMinute(10)->by('orders:'.AccountAccess::type($request->user()).':'.$request->user()?->getKey()));
 
         RateLimiter::for('newsletter', fn (Request $request) => Limit::perMinute(5)->by('newsletter-ip:'.$request->ip()));
 

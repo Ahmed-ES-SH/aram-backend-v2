@@ -12,6 +12,7 @@ use App\Models\ServicePage;
 use App\Models\ServiceTracking;
 use App\Models\ServiceTrackingFile;
 use App\Models\User;
+use App\Services\Billing\PendingOrderFileStore;
 use App\Services\Messaging\NotificationService;
 use App\Services\Services\TempUploadService;
 use App\Support\Auth\AccountAccess;
@@ -127,7 +128,7 @@ class ServiceTrackingController extends Controller
                     ServiceTrackingFile::create([
                         'service_tracking_id' => $tracking->id,
                         'disk' => 'public_path',
-                        'path' => $file->file_path,
+                        'path' => app(PendingOrderFileStore::class)->publish($file),
                         'file_type' => $fileType,
                         'original_name' => $file->original_name,
                         'mime_type' => $file->mime_type,

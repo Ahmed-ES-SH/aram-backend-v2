@@ -103,15 +103,8 @@ class Conversation extends Model
         return $this->hasOne(Message::class)->latestOfMany(); // Laravel 8+
     }
 
-    // ✅ تصحيح علاقة الحظر
-    public function block()
+    public function blocks()
     {
-        return $this->hasOne(ConversationBlock::class, 'conversation_id');
-    }
-
-    // ✅ تحسين دالة التحقق من الحظر وإرجاع بيانات الحظر
-    public function getIsBlockedAttribute()
-    {
-        return $this->block()->exists() ? $this->block : null;
+        return $this->hasMany(ConversationBlock::class);
     }
 }

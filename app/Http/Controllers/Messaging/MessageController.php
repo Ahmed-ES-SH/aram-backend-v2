@@ -22,15 +22,21 @@ class MessageController extends Controller
      * Send a message in a conversation the caller is part of.
      *
      * Send as multipart/form-data when it has an attachment. The message goes out live to the conversation.
+     * Answers 403 once either side has blocked the other.
      */
     public function store(StoreMessageRequest $request)
     {
         $data = $request->validated();
         $account = $request->user();
 
-        $receiver = Conversation::find($data['conversation_id'])?->otherParticipant($account);
+        $conversation = Conversation::find($data['conversation_id']);
+        $receiver = $conversation?->otherParticipant($account);
         if (! $receiver) {
             return $this->notParticipant();
+        }
+
+        if ($conversation->blocks()->exists()) {
+            return $this->errorResponse('This conversation is blocked.', 403);
         }
 
         $response = $this->chat->sendMessage([

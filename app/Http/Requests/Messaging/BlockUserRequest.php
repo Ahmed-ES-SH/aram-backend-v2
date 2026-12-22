@@ -17,7 +17,7 @@ class BlockUserRequest extends BaseFormRequest
     public function rules(): array
     {
         return [
-            'blocked_user' => 'required|integer|exists:users,id',
+            'blocked_user' => 'nullable|integer',
         ];
     }
 }

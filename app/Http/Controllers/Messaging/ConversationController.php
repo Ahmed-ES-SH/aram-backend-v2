@@ -134,35 +134,54 @@ class ConversationController extends Controller
     }
 
     /**
-     * Block a user in a conversation the caller is part of.
+     * Block the other side of a conversation the caller is part of: a user or an organization.
+     *
+     * blocked_user is optional; when sent it must be the other participant's id.
      */
     public function block(BlockUserRequest $request, Conversation $conversation)
     {
-        if (! $conversation->hasParticipant($request->user())) {
-            return $this->notParticipant();
+        if ($refusal = $this->refuseBlockRequest($request, $conversation)) {
+            return $refusal;
         }
 
         return $this->run(function () use ($request, $conversation) {
-            $this->conversations->blockUser($request->user()->id, $conversation->id, $request->blocked_user);
+            $this->conversations->block($conversation, $request->user());
 
             return $this->successResponse('User has been blocked successfully', 200);
         });
     }
 
     /**
-     * Unblock a user the caller blocked in a conversation.
+     * Lift the caller's block in a conversation.
+     *
+     * blocked_user is optional; when sent it must be the other participant's id.
      */
     public function unblock(BlockUserRequest $request, Conversation $conversation)
     {
-        if (! $conversation->hasParticipant($request->user())) {
-            return $this->notParticipant();
+        if ($refusal = $this->refuseBlockRequest($request, $conversation)) {
+            return $refusal;
         }
 
         return $this->run(function () use ($request, $conversation) {
-            $this->conversations->unblockUser($request->user()->id, $conversation->id, $request->blocked_user);
+            $this->conversations->unblock($conversation, $request->user());
 
             return $this->successResponse('User has been unblocked successfully', 200);
         });
+    }
+
+    private function refuseBlockRequest(BlockUserRequest $request, Conversation $conversation)
+    {
+        $other = $conversation->otherParticipant($request->user());
+
+        if (! $other) {
+            return $this->notParticipant();
+        }
+
+        if ($request->filled('blocked_user') && (int) $request->blocked_user !== $other['id']) {
+            return $this->errorResponse('blocked_user must be the other participant of this conversation.', 422);
+        }
+
+        return null;
     }
 
     private function showFor(int $conversationId, int $participantId, string $participantType)

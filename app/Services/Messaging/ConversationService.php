@@ -7,11 +7,17 @@ use App\Models\ConversationBlock;
 use App\Models\Message;
 use App\Models\Organization;
 use App\Models\User;
+use App\Support\Auth\AccountAccess;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Cache;
 
 class ConversationService
 {
     public const MESSAGES_PER_PAGE = 50;
+
+    /** A participant seen within this many minutes shows as online. Tokens record activity once a minute. */
+    private const ONLINE_MINUTES = 5;
 
     protected $typeMap = [
         'user' => User::class,
@@ -109,9 +115,17 @@ class ConversationService
 
         $page = $this->messagesPage($conversation->id);
 
+        $blocks = $conversation->blocks;
+        $byMe = fn (ConversationBlock $block) => $block->blocker_id == $participantId
+            && $block->blocker_type === array_search($modelType, $this->typeMap, true);
+
         return [
             'id' => $conversation->id,
             'participant' => $participantData,
+            'blocked' => [
+                'by_me' => $blocks->contains($byMe),
+                'by_other' => $blocks->reject($byMe)->isNotEmpty(),
+            ],
             'messages' => $page['messages'],
             'has_more_messages' => $page['has_more'],
         ];
@@ -295,47 +309,36 @@ class ConversationService
         Cache::forget("participant:{$accountType}:{$userId}:active_conversation");
     }
 
-    public function blockUser($userId, $conversationId, $blockedUserId)
+    /**
+     * Block the other side of a conversation. The caller must be a participant.
+     */
+    public function block(Conversation $conversation, Model $account): void
     {
-        // Check if user is participant
-        $conversation = Conversation::where('id', $conversationId)
-            ->where(function ($query) use ($userId) {
-                $query->where('participant_one_id', $userId)
-                    ->orWhere('participant_two_id', $userId);
-            })->first();
+        $other = $conversation->otherParticipant($account);
 
-        if (! $conversation) {
-            throw new \Exception('Conversation not found or unauthorized', 403);
-        }
-
-        $existingBlock = ConversationBlock::where('conversation_id', $conversationId)
-            ->where('blocked_by', $userId)
-            ->where('blocked_user', $blockedUserId)
-            ->first();
-
-        if ($existingBlock) {
+        try {
+            ConversationBlock::create([
+                'conversation_id' => $conversation->id,
+                'blocker_type' => AccountAccess::type($account),
+                'blocker_id' => $account->getKey(),
+                'blocked_type' => $other['type'],
+                'blocked_id' => $other['id'],
+            ]);
+        } catch (UniqueConstraintViolationException) {
             throw new \Exception('User is already blocked', 400);
         }
-
-        ConversationBlock::create([
-            'conversation_id' => $conversationId,
-            'blocked_by' => $userId,
-            'blocked_user' => $blockedUserId,
-        ]);
     }
 
-    public function unblockUser($userId, $conversationId, $blockedUserId)
+    /**
+     * Lift the caller's block in a conversation.
+     */
+    public function unblock(Conversation $conversation, Model $account): void
     {
-        $block = ConversationBlock::where('conversation_id', $conversationId)
-            ->where('blocked_by', $userId)
-            ->where('blocked_user', $blockedUserId)
-            ->first();
+        $deleted = ConversationBlock::where('conversation_id', $conversation->id)->blockedBy($account)->delete();
 
-        if (! $block) {
+        if (! $deleted) {
             throw new \Exception('No block record found', 404);
         }
-
-        $block->delete();
     }
 
     protected function formatParticipant($participant)
@@ -344,19 +347,25 @@ class ConversationService
             return null;
         }
 
+        $presence = [
+            'is_signed' => $participant->is_signed,
+            'is_online' => $participant->last_seen_at?->gt(now()->subMinutes(self::ONLINE_MINUTES)) ?? false,
+            'last_seen_at' => $participant->last_seen_at,
+        ];
+
         if ($participant instanceof User) {
             return [
                 'id' => $participant->id,
                 'name' => $participant->name,
                 'image' => $participant->image,
-                'is_signed' => $participant->is_signed,
+                ...$presence,
             ];
         } elseif ($participant instanceof Organization) {
             return [
                 'id' => $participant->id,
                 'title' => $participant->title,
                 'logo' => $participant->logo,
-                'is_signed' => $participant->is_signed,
+                ...$presence,
             ];
         }
 

@@ -208,7 +208,7 @@ it('counts failed sign-ins and clears them on success', function () {
 });
 
 it('redirects from Google with a one-time code instead of a token', function () {
-    $googleUser = (new GoogleUser)->map(['id' => 'g-1', 'name' => 'Mona', 'email' => 'mona@example.com', 'avatar' => null]);
+    $googleUser = (new GoogleUser)->setRaw(['email_verified' => true])->map(['id' => 'g-1', 'name' => 'Mona', 'email' => 'mona@example.com', 'avatar' => null]);
     Socialite::shouldReceive('driver->stateless->user')->andReturn($googleUser);
 
     $location = $this->get('/api/auth/google/callback')->assertRedirect()->headers->get('Location');

@@ -47,7 +47,7 @@ it('lists only active sub-categories inside the public category list', function 
 
 it('limits newsletter sign-ups to five a minute from one address', function () {
     foreach (range(1, 5) as $i) {
-        $this->postJson('/api/members', ['email' => "user{$i}@example.com"])->assertCreated();
+        $this->postJson('/api/members', ['email' => "user{$i}@example.com"])->assertAccepted();
     }
 
     $this->postJson('/api/members', ['email' => 'user6@example.com'])->assertStatus(429);

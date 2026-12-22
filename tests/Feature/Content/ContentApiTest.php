@@ -23,8 +23,8 @@ it('serves the public Content reads at their REST paths', function (string $uri)
 })->with(['/api/categories/all', '/api/categories/with-sub-categories', '/api/faqs', '/api/footer-lists', '/api/keywords', '/api/user-policies', '/api/user-terms']);
 
 it('subscribes an email at the new and the old URL', function () {
-    $this->postJson('/api/members', ['email' => 'a@example.com'])->assertCreated();
-    $this->postJson('/api/subscribe', ['email' => 'b@example.com'])->assertCreated()->assertHeader('Deprecation', 'true');
+    $this->postJson('/api/members', ['email' => 'a@example.com'])->assertAccepted();
+    $this->postJson('/api/subscribe', ['email' => 'b@example.com'])->assertAccepted()->assertHeader('Deprecation', 'true');
 
     expect(Member::count())->toBe(2);
 });

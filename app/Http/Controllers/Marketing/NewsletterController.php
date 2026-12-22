@@ -7,6 +7,7 @@ use App\Http\Requests\Marketing\SendNewsletterRequest;
 use App\Http\Requests\Marketing\StoreNewsletterRequest;
 use App\Http\Requests\Marketing\UpdateNewsletterRequest;
 use App\Mail\NewsletterMail;
+use App\Models\Member;
 use App\Models\Newsletter;
 use App\Services\Media\ImageService;
 use App\Support\Http\ApiResponse;
@@ -74,14 +75,25 @@ class NewsletterController extends Controller
 
     /**
      * Email a newsletter to a list of addresses.
+     *
+     * Only addresses of confirmed members get it; the answer counts the ones sent and skipped.
      */
     public function send(SendNewsletterRequest $request, Newsletter $newsletter)
     {
-        foreach ($request->validated('emails') as $email) {
-            Mail::to($email)->send(new NewsletterMail($newsletter));
+        $emails = array_unique($request->validated('emails'));
+
+        // Only confirmed members get newsletters, each with their own unsubscribe link.
+        $members = Member::confirmed()->whereIn('email', $emails)->get();
+
+        foreach ($members as $member) {
+            Mail::to($member->email)->send(new NewsletterMail($newsletter, $member->unsubscribeUrl()));
         }
 
-        return response()->json(['message' => 'Newsletter sent successfully']);
+        return response()->json([
+            'message' => 'Newsletter sent successfully',
+            'sent' => $members->count(),
+            'skipped' => count($emails) - $members->count(),
+        ]);
     }
 
     private function uploadImages(StoreNewsletterRequest $request, Newsletter $newsletter): void

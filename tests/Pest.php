@@ -105,3 +105,14 @@ function orderWithTracking(App\Models\User $owner): App\Models\ServiceOrder
 
     return $order;
 }
+
+/**
+ * A conversation between two users.
+ */
+function chatBetween(App\Models\User $one, App\Models\User $two): App\Models\Conversation
+{
+    return App\Models\Conversation::create([
+        'participant_one_type' => App\Models\User::class, 'participant_one_id' => $one->id,
+        'participant_two_type' => App\Models\User::class, 'participant_two_id' => $two->id,
+    ]);
+}

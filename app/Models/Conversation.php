@@ -60,9 +60,9 @@ class Conversation extends Model
     }
 
     /**
-     * Whether an account has a conversation with the account of the given short type and id.
+     * Whether an account shares an unblocked conversation with the account of the given short type and id.
      */
-    public static function existsBetween(mixed $account, string $otherType, int $otherId): bool
+    public static function openBetween(mixed $account, string $otherType, int $otherId): bool
     {
         $mine = [AccountAccess::type($account), $account::class];
         $theirs = [$otherType, $otherType === 'organization' ? Organization::class : User::class];
@@ -72,8 +72,10 @@ class Conversation extends Model
             ->whereIn("participant_{$b}_type", $bTypes)->whereIn("participant_{$b}_id", $bId);
 
         return static::query()
-            ->where(fn ($q) => $pair($q, 'one', 'two', $mine, [$account->id], $theirs, [$otherId]))
-            ->orWhere(fn ($q) => $pair($q, 'one', 'two', $theirs, [$otherId], $mine, [$account->id]))
+            ->where(fn ($q) => $q
+                ->where(fn ($q) => $pair($q, 'one', 'two', $mine, [$account->id], $theirs, [$otherId]))
+                ->orWhere(fn ($q) => $pair($q, 'one', 'two', $theirs, [$otherId], $mine, [$account->id])))
+            ->whereDoesntHave('blocks')
             ->exists();
     }
 

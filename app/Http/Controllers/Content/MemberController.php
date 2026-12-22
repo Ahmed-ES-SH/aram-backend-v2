@@ -3,9 +3,12 @@
 namespace App\Http\Controllers\Content;
 
 use App\Http\Controllers\Controller;
+use App\Mail\NewsletterConfirmation;
 use App\Models\Member;
 use App\Support\Http\ApiResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Mail;
 
 class MemberController extends Controller
 {
@@ -39,13 +42,13 @@ class MemberController extends Controller
     }
 
     /**
-     * List every newsletter member's email.
+     * List every confirmed newsletter member's email.
      *
      * Admin only.
      */
     public function getMembersEmails()
     {
-        $membersEmails = Member::pluck('email')->toArray();
+        $membersEmails = Member::confirmed()->pluck('email')->toArray();
 
         return $this->successResponse($membersEmails, 200);
     }
@@ -53,19 +56,63 @@ class MemberController extends Controller
     /**
      * Subscribe an email to the newsletter.
      *
-     * Answers 422 when the email is already subscribed. Five sign-ups a minute per IP address.
+     * Sends a confirmation link to the address; the member gets newsletters only after opening
+     * it. The answer is the same whether or not the address was already subscribed. Five
+     * sign-ups a minute per IP address and three a day per address.
      *
      * @unauthenticated
      */
     public function subscribe(Request $request)
     {
-        $request->validate([
-            'email' => 'required|email|unique:members,email',
+        $data = $request->validate([
+            'email' => 'required|email|max:255',
         ]);
 
-        Member::create(['email' => $request->email]);
+        $member = Member::firstOrCreate(['email' => $data['email']]);
 
-        return response()->json(['message' => 'Subscription successful!'], 201);
+        if ($member->confirmed_at === null) {
+            Mail::to($member->email)->send(new NewsletterConfirmation($member->confirmUrl()));
+        }
+
+        return response()->json(['message' => 'Check your email to confirm your subscription.'], 202);
+    }
+
+    /**
+     * Confirm a newsletter sign-up from the link in the confirmation email.
+     *
+     * The link is signed and expires after 7 days. Redirects to the frontend.
+     *
+     * @unauthenticated
+     */
+    public function confirm(Member $member): RedirectResponse
+    {
+        if ($member->confirmed_at === null) {
+            $member->forceFill(['confirmed_at' => now()])->save();
+        }
+
+        return $this->toFrontend('confirmed');
+    }
+
+    /**
+     * Unsubscribe from the link in a newsletter, or by a mail app's one-click unsubscribe.
+     *
+     * The link is signed and does not expire. Redirects to the frontend.
+     *
+     * @unauthenticated
+     */
+    public function unsubscribeByLink(Member $member): RedirectResponse
+    {
+        $member->delete();
+
+        return $this->toFrontend('unsubscribed');
+    }
+
+    /**
+     * The frontend home page, told what happened with `?newsletter=`.
+     */
+    private function toFrontend(string $newsletterState): RedirectResponse
+    {
+        return redirect()->away(rtrim((string) config('app.frontend_url'), '/').'/?newsletter='.$newsletterState);
     }
 
     /**

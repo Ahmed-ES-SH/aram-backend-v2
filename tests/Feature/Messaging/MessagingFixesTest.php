@@ -11,14 +11,6 @@ use Illuminate\Support\Facades\Event;
  * Regression tests for bugs fixed in the Messaging cleanup.
  */
 
-function chatBetween(User $one, User $two): Conversation
-{
-    return Conversation::create([
-        'participant_one_type' => User::class, 'participant_one_id' => $one->id,
-        'participant_two_type' => User::class, 'participant_two_id' => $two->id,
-    ]);
-}
-
 it('deletes the message named in the address', function () {
     [$sender, $receiver] = User::factory()->count(2)->create();
     $message = Message::create([

@@ -27,13 +27,14 @@ class OrganizationReviewSeeder extends Seeder
         $reviews = [];
 
         foreach ($organizationIds as $orgId) {
-            for ($i = 0; $i < 10; $i++) {
+            // One review per user and organization (unique index).
+            foreach ($faker->randomElements($userIds, min(10, count($userIds))) as $userId) {
                 $reviews[] = [
                     'stars' => $faker->numberBetween(1, 5),
                     'head_line' => $faker->sentence(6),
                     'content' => $faker->paragraph(3),
                     'like_counts' => $faker->optional()->numberBetween(0, 100) ?? 0,
-                    'user_id' => $faker->randomElement($userIds),
+                    'user_id' => $userId,
                     'organization_id' => $orgId,
                     'created_at' => now(),
                     'updated_at' => now(),

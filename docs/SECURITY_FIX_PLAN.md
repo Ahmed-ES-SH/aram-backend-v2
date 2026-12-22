@@ -142,7 +142,7 @@ The fixes are grouped by risk, not by domain, so the most dangerous problems are
 
 ## Phase 4: Personal data
 
-**Status:** In review (branch `fix/security-phase-4-personal-data`). The user lookup is for organizations and admins (decision 6, the safer choice). The models' `$hidden` lists were left as they are, because admins and the account itself still read those fields; the public organization profile hides them instead. `id_number_hash` is also hidden from every response.
+**Status:** Done (PR #57). The user lookup is for organizations and admins (decision 6, the safer choice). The models' `$hidden` lists were left as they are, because admins and the account itself still read those fields; the public organization profile hides them instead. `id_number_hash` is also hidden from every response.
 
 **Findings:** USERS-1, USERS-3, ORG-3, AUTH-5, USERS-4.
 
@@ -173,6 +173,8 @@ The fixes are grouped by risk, not by domain, so the most dangerous problems are
 **Risks:** if the frontend reads any field removed from the public organization profile, that screen needs updating. Duplicate ID numbers that already exist are not found.
 
 ## Phase 5: Rate limits and spam
+
+**Status:** In review (branch `fix/security-phase-5-spam`). One review per user and organization is enough (decision 7, the less strict choice): reviews do not need a past appointment. New members confirm by email (decision 10, the suggested choice); members who signed up before this change count as confirmed. A newsletter goes only to confirmed members among the addresses the admin sends it to, and the answer counts the ones skipped. Limits: 10 reviews an hour per account, 20 notifications a minute per account, 3 public contact messages a minute and 20 a day per IP address, and 3 newsletter sign-ups a day per address.
 
 **Findings:** ORG-1, MSG-1, MSG-2, SVC-4, CONT-1.
 

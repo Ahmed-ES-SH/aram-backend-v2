@@ -20,7 +20,7 @@ $deprecated = fn (string $successor): string => DeprecatedRoute::ALIAS.':/api/'.
 Route::get('/service-pages', [ServicePageController::class, 'index'])->name('service-pages.index');
 Route::get('/service-pages/{id}', [ServicePageController::class, 'show'])->whereNumber('id')->name('service-pages.show');
 Route::get('/service-pages/{slug}/form', [ServiceFormController::class, 'getFormSchema'])->name('service-pages.form');
-Route::post('/service-messages', [ServicePageContactMessageController::class, 'store'])->name('service-messages.store');
+Route::post('/service-messages', [ServicePageContactMessageController::class, 'store'])->middleware('throttle:contact-forms')->name('service-messages.store');
 
 Route::controller(ServiceCategoryController::class)->prefix('service-categories')->name('service-categories.')->group(function () {
     Route::get('/', 'index')->name('index');
@@ -29,7 +29,7 @@ Route::controller(ServiceCategoryController::class)->prefix('service-categories'
 });
 
 // Deprecated public aliases, kept while the frontend moves to the URLs above.
-Route::post('/add-service-message', [ServicePageContactMessageController::class, 'store'])->middleware($deprecated('service-messages'));
+Route::post('/add-service-message', [ServicePageContactMessageController::class, 'store'])->middleware(['throttle:contact-forms', $deprecated('service-messages')]);
 Route::get('/service/{slug}/form', [ServiceFormController::class, 'getFormSchema'])->middleware($deprecated('service-pages/{slug}/form'));
 Route::controller(ServiceCategoryController::class)->group(function () use ($deprecated) {
     Route::get('/public-service-categories', 'publicCategories')->middleware($deprecated('service-categories/featured'));

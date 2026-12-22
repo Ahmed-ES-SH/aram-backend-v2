@@ -76,7 +76,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::delete('/organization-reviews/{review}/likes', [ReviewLikesCheckController::class, 'destroy'])->whereNumber('review')->middleware('user.account')->name('organization-reviews.likes.destroy');
 });
 
-Route::middleware(['auth:sanctum', 'checkAdmin'])->prefix('dashboard')->name('dashboard.')->group(function () {
+Route::middleware(['auth:sanctum', 'checkAdmin', 'throttle:admin'])->prefix('dashboard')->name('dashboard.')->group(function () {
     Route::controller(OrganizationController::class)->prefix('organizations')->name('organizations.')->group(function () {
         Route::get('/', 'index')->name('index');
         Route::post('/', 'store')->name('store');
@@ -154,7 +154,7 @@ Route::middleware('auth:sanctum')->group(function () use ($deprecated) {
     Route::get('/get-offer/{offer}', [OfferController::class, 'show'])->whereNumber('offer')->middleware($deprecated('offers/{offer}'));
 });
 
-Route::middleware(['auth:sanctum', 'checkAdmin'])->group(function () use ($deprecated) {
+Route::middleware(['auth:sanctum', 'checkAdmin', 'throttle:admin'])->group(function () use ($deprecated) {
     Route::controller(OrganizationController::class)->group(function () use ($deprecated) {
         Route::post('/add-organization', 'store')->middleware($deprecated('dashboard/organizations'));
         Route::get('/dashboard/organizations-table', 'table')->middleware($deprecated('dashboard/organizations/table'));

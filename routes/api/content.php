@@ -92,7 +92,7 @@ Route::get('/get-cooperation-file', [AboutController::class, 'getcooperation_pdf
 Route::get('/approvedQuestions', [QuestionAnswerController::class, 'approvedQuestions'])->middleware($deprecated('faqs'));
 Route::post('/subscribe', [MemberController::class, 'subscribe'])->middleware(['throttle:newsletter', $deprecated('members')]);
 
-Route::middleware(['auth:sanctum', 'checkAdmin'])->prefix('dashboard')->name('dashboard.')->group(function () {
+Route::middleware(['auth:sanctum', 'checkAdmin', 'throttle:admin'])->prefix('dashboard')->name('dashboard.')->group(function () {
     Route::put('/variable-data', [VariableDataController::class, 'updateVariablesData'])->name('variable-data.update');
     Route::put('/website-videos', [WebsiteVideoController::class, 'updateVideo'])->name('website-videos.update');
     Route::put('/home-sections/{id}', [HomePageController::class, 'updateSection'])->whereNumber('id')->name('home-sections.update');
@@ -164,7 +164,7 @@ Route::middleware(['auth:sanctum', 'checkAdmin'])->prefix('dashboard')->name('da
 });
 
 // Deprecated admin aliases, kept while the frontend moves to the /dashboard URLs above.
-Route::middleware(['auth:sanctum', 'checkAdmin'])->group(function () use ($deprecated) {
+Route::middleware(['auth:sanctum', 'checkAdmin', 'throttle:admin'])->group(function () use ($deprecated) {
     Route::post('/update-variable-data', [VariableDataController::class, 'updateVariablesData'])->middleware($deprecated('dashboard/variable-data'));
     Route::post('/update-video', [WebsiteVideoController::class, 'updateVideo'])->middleware($deprecated('dashboard/website-videos'));
     Route::post('/update-section/{id}', [HomePageController::class, 'updateSection'])->middleware($deprecated('dashboard/home-sections/{id}'));

@@ -43,7 +43,7 @@ Route::middleware('auth:sanctum')->group(function () {
     });
 });
 
-Route::middleware(['auth:sanctum', 'checkAdmin'])->prefix('dashboard')->name('dashboard.')->group(function () {
+Route::middleware(['auth:sanctum', 'checkAdmin', 'throttle:admin'])->prefix('dashboard')->name('dashboard.')->group(function () {
     Route::post('/sms', [SMSController::class, 'send'])->name('sms.send');
     Route::post('/notifications/bulk', [NotificationController::class, 'sendBulk'])->name('notifications.bulk');
 
@@ -85,7 +85,7 @@ Route::middleware('auth:sanctum')->group(function () use ($deprecated) {
     });
 });
 
-Route::middleware(['auth:sanctum', 'checkAdmin'])->group(function () use ($deprecated) {
+Route::middleware(['auth:sanctum', 'checkAdmin', 'throttle:admin'])->group(function () use ($deprecated) {
     Route::post('/send-multiple-notification', [NotificationController::class, 'sendBulk'])->middleware($deprecated('dashboard/notifications/bulk'));
 
     Route::controller(ContactMessageController::class)->group(function () use ($deprecated) {

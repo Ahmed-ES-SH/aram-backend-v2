@@ -24,7 +24,7 @@ Route::get('/owned-cards', [OwnedCardController::class, 'index'])
     ->middleware('auth:sanctum')
     ->name('owned-cards.index');
 
-Route::middleware(['auth:sanctum', 'checkAdmin'])->prefix('dashboard')->name('dashboard.')->group(function () {
+Route::middleware(['auth:sanctum', 'checkAdmin', 'throttle:admin'])->prefix('dashboard')->name('dashboard.')->group(function () {
     Route::controller(CardController::class)->prefix('cards')->name('cards.')->group(function () {
         Route::get('/', 'index')->name('index');
         Route::post('/', 'store')->name('store');
@@ -63,7 +63,7 @@ Route::controller(CardCategoryController::class)->group(function () use ($deprec
 Route::get('/cards-account', [OwnedCardController::class, 'index'])
     ->middleware(['auth:sanctum', $deprecated('owned-cards')]);
 
-Route::middleware(['auth:sanctum', 'checkAdmin'])->group(function () use ($deprecated) {
+Route::middleware(['auth:sanctum', 'checkAdmin', 'throttle:admin'])->group(function () use ($deprecated) {
     Route::controller(CardController::class)->prefix('dashboard')->group(function () use ($deprecated) {
         Route::post('/add-card', 'store')->middleware($deprecated('dashboard/cards'));
         Route::post('/update-card/{card}', 'update')->middleware($deprecated('dashboard/cards/{card}'));

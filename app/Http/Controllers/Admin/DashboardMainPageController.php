@@ -10,19 +10,44 @@ use App\Models\Promoter;
 use App\Models\ServicePage;
 use App\Models\User;
 use App\Support\Http\ApiResponse;
+use App\Support\Locations\OmanCities;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 
 class DashboardMainPageController extends Controller
 {
     use ApiResponse;
 
+    /** Dashboard numbers may lag this long; nothing flushes them. */
+    private const CACHE_SECONDS = 300;
+
+    private const CHART_COLORS = ['#FF5733', '#33C1FF', '#8D33FF', '#33FF8A', '#FF33A8', '#FFC133'];
+
     /**
      * Count users, organizations, promoters, services, offers and coupons.
      *
-     * Admin only.
+     * Admin only. Cached for 5 minutes.
      */
     public function getStats()
+    {
+        return $this->successResponse(Cache::remember('admin:stats', self::CACHE_SECONDS, fn () => $this->stats()), 200);
+    }
+
+    /**
+     * Show the dashboard charts: this year's sign-ups per month, orders per service and organizations per city.
+     *
+     * Admin only. Cached for 5 minutes.
+     */
+    public function getChartsData()
+    {
+        return $this->successResponse(Cache::remember('admin:charts', self::CACHE_SECONDS, fn () => $this->charts()), 200);
+    }
+
+    /**
+     * @return array<string, int>
+     */
+    private function stats(): array
     {
         $usersCount = User::count();
         $organizationsCount = Organization::count();
@@ -31,7 +56,7 @@ class DashboardMainPageController extends Controller
         $offersCount = Offer::count();
         $couponsCount = Coupon::count();
 
-        $data = [
+        return [
             'usersCount' => $usersCount,
             'organizationsCount' => $organizationsCount,
             'promotersCount' => $promotersCount,
@@ -39,16 +64,12 @@ class DashboardMainPageController extends Controller
             'offersCount' => $offersCount,
             'couponsCount' => $couponsCount,
         ];
-
-        return $this->successResponse($data, 200);
     }
 
     /**
-     * Show the dashboard charts: this year's sign-ups per month, orders per service and organizations per city.
-     *
-     * Admin only.
+     * @return array{users: list<array{month: string, users: int}>, services: mixed, organizations: list<array>}
      */
-    public function getChartsData()
+    private function charts(): array
     {
         // Arabic months in correct order
         $months = [
@@ -93,127 +114,33 @@ class DashboardMainPageController extends Controller
             ];
         });
 
-        $finalData = [
+        return [
             'users' => $usersData,
-            'services' => $servicesData,
+            'services' => $servicesData->all(),
             'organizations' => $this->getCentersDistribution(),
         ];
-
-        return $this->successResponse($finalData, 200);
-    }
-
-    private function getCentersDistribution()
-    {
-        // Fetch all centers with their location
-        $centers = Organization::select('location')->get();
-
-        // List of Omani cities with coordinates (Arabic names)
-        $cities = [
-            'مسقط' => ['lat' => 23.5880, 'lng' => 58.3829],
-            'صلالة' => ['lat' => 17.0194, 'lng' => 54.0897],
-            'صحار' => ['lat' => 24.3500, 'lng' => 56.7090],
-            'نزوى' => ['lat' => 22.9333, 'lng' => 57.5333],
-            'صور' => ['lat' => 22.5667, 'lng' => 59.5289],
-            'عبري' => ['lat' => 23.2250, 'lng' => 56.5156],
-            'بركاء' => ['lat' => 23.7074, 'lng' => 57.8920],
-            'الرستاق' => ['lat' => 23.3908, 'lng' => 57.4244],
-            'خصب' => ['lat' => 26.1900, 'lng' => 56.2436],
-            'البريمي' => ['lat' => 24.2500, 'lng' => 55.7990],
-            'بدبد' => ['lat' => 23.4050, 'lng' => 58.1270],
-            'آدم' => ['lat' => 22.3790, 'lng' => 57.5270],
-            'هيما' => ['lat' => 19.9980, 'lng' => 56.2750],
-            'مصيرة' => ['lat' => 20.6750, 'lng' => 58.8900],
-            'جعلان بني بو علي' => ['lat' => 22.0360, 'lng' => 59.3300],
-            'شناص' => ['lat' => 24.7426, 'lng' => 56.4653],
-            'لوى' => ['lat' => 24.5600, 'lng' => 56.5600],
-            'محضة' => ['lat' => 24.3480, 'lng' => 55.9730],
-        ];
-
-        // Counter for each city
-        $cityCount = array_fill_keys(array_keys($cities), 0);
-
-        foreach ($centers as $center) {
-            $location = $this->decodeLocation($center->location);
-
-            if (! $location || ! isset($location['coordinates'])) {
-                continue;
-            }
-
-            $lat = $location['coordinates']['lat'];
-            $lng = $location['coordinates']['lng'];
-
-            // Find closest city
-            $closestCity = null;
-            $closestDistance = PHP_INT_MAX;
-
-            foreach ($cities as $cityName => $coords) {
-                $distance = $this->distance($lat, $lng, $coords['lat'], $coords['lng']);
-                if ($distance < $closestDistance) {
-                    $closestDistance = $distance;
-                    $closestCity = $cityName;
-                }
-            }
-
-            if ($closestCity) {
-                $cityCount[$closestCity]++;
-            }
-        }
-
-        // Colors list
-        $colors = ['#FF5733', '#33C1FF', '#8D33FF', '#33FF8A', '#FF33A8', '#FFC133'];
-
-        // Format final output
-        $formatted = [];
-        $index = 0;
-
-        foreach ($cityCount as $city => $count) {
-            if ($count == 0) {
-                continue;
-            }
-
-            $formatted[] = [
-                'name' => $city,
-                'value' => $count,
-                'color' => $colors[$index % count($colors)],
-            ];
-            $index++;
-        }
-
-        return array_values($formatted);
     }
 
     /**
-     * Decode JSON location
+     * Organizations per city, in the chart's city order, leaving out cities with none.
+     *
+     * @return list<array{name: string, value: int, color: string}>
      */
-
-    /**
-     * Haversine distance formula
-     */
-    private function distance($lat1, $lon1, $lat2, $lon2)
+    private function getCentersDistribution(): array
     {
-        $earthRadius = 6371; // in KM
+        $counts = Organization::whereNotNull('city')->groupBy('city')->selectRaw('city, COUNT(*) as total')->pluck('total', 'city');
 
-        $dLat = deg2rad($lat2 - $lat1);
-        $dLon = deg2rad($lon2 - $lon1);
-
-        $a = sin($dLat / 2) * sin($dLat / 2) +
-            cos(deg2rad($lat1)) * cos(deg2rad($lat2)) *
-            sin($dLon / 2) * sin($dLon / 2);
-
-        $c = 2 * atan2(sqrt($a), sqrt(1 - $a));
-
-        return $earthRadius * $c;
-    }
-
-    private function decodeLocation($location)
-    {
-        if (is_string($location)) {
-            $decoded = json_decode($location, true);
-            if (json_last_error() === JSON_ERROR_NONE) {
-                $location = $decoded;
+        $chart = [];
+        foreach (OmanCities::names() as $city) {
+            if (! empty($counts[$city])) {
+                $chart[] = [
+                    'name' => $city,
+                    'value' => (int) $counts[$city],
+                    'color' => self::CHART_COLORS[count($chart) % count(self::CHART_COLORS)],
+                ];
             }
         }
 
-        return $location;
+        return $chart;
     }
 }

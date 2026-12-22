@@ -416,6 +416,13 @@ Another reading is **one person switching between their user account and an orga
 
 ## Phase 11: Admin
 
+**Status:** in review (PR #51, built on PR #50). Built as planned, except:
+
+- The stored field is `organizations.city`. An `Organization` saving event sets it whenever `location` changes, and the migration fills it for existing rows. Some rows hold their location JSON encoded twice, and `App\Support\Locations\OmanCities::nearestTo()` reads both forms. On the seeded probe database the chart gives the same cities and counts as before.
+- The stats and the charts are cached for 5 minutes with a plain key. Nothing flushes them, because they read from every domain.
+- Every admin route group has `throttle:admin`: 300 requests a minute per admin.
+- Final check: `EXPLAIN` on the seeded database shows the new indexes in use for the public organization list, unread counts, owned cards and an account's service orders. On tables of a few rows (articles, transactions), MySQL scans instead, as expected at that size. No `GET` route answers with a 500 caused by the code. The one 500 in the probe is the invoice status route, and only because no Stripe key is set locally. In development the probe counts cache and rate-limit reads as queries, because the cache store there is the database. In production it is Redis.
+
 **Findings**
 
 - Dashboard numbers and charts are computed live on each request (`DashboardMainPageController`); `getCentersDistribution()` loads the `location` of every organization to count them in PHP.

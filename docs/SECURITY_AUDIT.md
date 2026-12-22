@@ -48,12 +48,12 @@ A security review of aram-backend-v2, one domain at a time. This file is updated
 | AUTH-2 | Auth | Medium | fixed (Phase 1) | Password reset code can be guessed over time |
 | AUTH-3 | Auth | Medium | fixed (Phase 1) | A user account with an organization's email or phone blocks the organization from signing in |
 | AUTH-4 | Auth | Low | likely | Google sign-in is not tied to the browser that started it |
-| AUTH-5 | Auth | Informational | likely | Sign-up and the reset form reveal which emails are registered |
+| AUTH-5 | Auth | Informational | fixed (Phase 4) | Sign-up and the reset form reveal which emails are registered |
 | AUTH-6 | Auth | None | rejected | A password reset leaves every signed-in device signed in (not true; see the section) |
-| USERS-1 | Users | Medium | confirmed | Any signed-in account can list every user's email and phone |
+| USERS-1 | Users | Medium | fixed (Phase 4) | Any signed-in account can list every user's email and phone |
 | USERS-2 | Users | Medium | fixed (Phase 1) | Changing the email keeps it marked verified and needs no password |
-| USERS-3 | Users | Medium | confirmed | A family request reveals a user's phone and birth date before they accept |
-| USERS-4 | Users | Low | confirmed | The same ID number can register many accounts |
+| USERS-3 | Users | Medium | fixed (Phase 4) | A family request reveals a user's phone and birth date before they accept |
+| USERS-4 | Users | Low | fixed (Phase 4) | The same ID number can register many accounts |
 | BILL-1 | Billing | Medium | fixed (Phase 3) | A paid booking skips every check on the chosen time |
 | BILL-2 | Billing | Medium | fixed (Phase 2) | Checkout stores up to 10 files of any type per call, with no rate limit and no cleanup |
 | BILL-3 | Billing | Low | needs_validation | A promoter can use their own referral code on their own purchases |
@@ -62,7 +62,7 @@ A security review of aram-backend-v2, one domain at a time. This file is updated
 | MKT-3 | Marketing | Low | fixed (Phase 3) | The signed-in visit counter adds one on every call |
 | ORG-1 | Organizations | Medium | confirmed | One user can post unlimited reviews for any organization without a booking |
 | ORG-2 | Organizations | Medium | fixed (Phase 1) | An organization's email and password change without its current password, and the new email stays verified |
-| ORG-3 | Organizations | Low | confirmed | The public organization profile shows sign-in data and internal fields |
+| ORG-3 | Organizations | Low | fixed (Phase 4) | The public organization profile shows sign-in data and internal fields |
 | ORG-4 | Organizations | Low | needs_validation | Organizations can publish their own offers as active |
 | SVC-1 | Services | Medium | fixed (Phase 3) | Any account can rewrite any promoter activity, and its commission, through a service order |
 | SVC-2 | Services | Medium | fixed (Phase 2) | Files sent through service forms keep an HTML or SVG extension and are served from the API domain |

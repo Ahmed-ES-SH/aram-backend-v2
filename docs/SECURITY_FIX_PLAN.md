@@ -77,7 +77,7 @@ The fixes are grouped by risk, not by domain, so the most dangerous problems are
 
 ## Phase 2: Uploads
 
-**Status:** In review (branch `fix/security-phase-2-uploads`). SVG is refused everywhere (decision 3, the safer choice). The cleanup command deletes expired pending files only: unpaid service orders and `provisional_data` rows are kept, because deal orders wait unpaid for an admin's price and a late Stripe payment still needs its row. Files are refused by type rather than renamed; anything that gets past a route's rule is saved as `.bin`.
+**Status:** Done (PR #55). SVG is refused everywhere (decision 3, the safer choice). The cleanup command deletes expired pending files only: unpaid service orders and `provisional_data` rows are kept, because deal orders wait unpaid for an admin's price and a late Stripe payment still needs its row. Files are refused by type rather than renamed; anything that gets past a route's rule is saved as `.bin`.
 
 **Findings:** ADM-1, SVC-2, BILL-2, SVC-3.
 
@@ -111,7 +111,7 @@ The fixes are grouped by risk, not by domain, so the most dangerous problems are
 
 ## Phase 3: Money and commissions
 
-**Status:** In review (branch `fix/security-phase-3-money`). SVC-1, MKT-3 and BILL-1 are fixed. MKT-1 is fixed in part: visits are rate limited and counted once per visitor, but whether a bare visit still pays a commission waits for decision 4. BILL-3 waits for decision 5, so self-referral is unchanged. `/api/promoters/track-visit` was kept, with the same repeat check and limit as the public route, so the frontend needs no change.
+**Status:** Done (PR #56). SVC-1, MKT-3 and BILL-1 are fixed. MKT-1 is fixed in part: visits are rate limited and counted once per visitor, but whether a bare visit still pays a commission waits for decision 4. BILL-3 waits for decision 5, so self-referral is unchanged. `/api/promoters/track-visit` was kept, with the same repeat check and limit as the public route, so the frontend needs no change.
 
 **Findings:** SVC-1, MKT-1, MKT-3, BILL-1, BILL-3.
 
@@ -141,6 +141,8 @@ The fixes are grouped by risk, not by domain, so the most dangerous problems are
 **Risks:** promoter earnings shown today may include commissions set through SVC-1 and MKT-1; they are not recalculated unless you ask.
 
 ## Phase 4: Personal data
+
+**Status:** In review (branch `fix/security-phase-4-personal-data`). The user lookup is for organizations and admins (decision 6, the safer choice). The models' `$hidden` lists were left as they are, because admins and the account itself still read those fields; the public organization profile hides them instead. `id_number_hash` is also hidden from every response.
 
 **Findings:** USERS-1, USERS-3, ORG-3, AUTH-5, USERS-4.
 

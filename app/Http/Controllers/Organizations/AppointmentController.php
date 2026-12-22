@@ -48,8 +48,10 @@ class AppointmentController extends Controller
             $end = Carbon::parse("$date $closeAt");
 
             // Fetch booked times
+            $dayStart = Carbon::parse($date)->startOfDay();
             $bookedAppointments = Appointment::where('organization_id', $organization->id)
-                ->whereDate('start_time', $date)
+                ->whereIn('status', ['pending', 'confirmed'])
+                ->whereBetween('start_time', [$dayStart, $dayStart->copy()->endOfDay()])
                 ->get(['start_time', 'end_time']);
 
             $available = [];
@@ -253,8 +255,10 @@ class AppointmentController extends Controller
                 $query->where('status', $request->get('status'));
             }
 
-            if ($request->has('date')) {
-                $query->whereDate('start_time', $request->get('date'));
+            if ($request->filled('date')) {
+                $request->validate(['date' => 'date_format:Y-m-d']);
+                $dayStart = Carbon::parse($request->get('date'))->startOfDay();
+                $query->whereBetween('start_time', [$dayStart, $dayStart->copy()->endOfDay()]);
             }
 
             // Sorting and pagination
@@ -271,6 +275,8 @@ class AppointmentController extends Controller
 
     /**
      * Book an appointment with an organization for the signed-in user.
+     *
+     * Answers 409 when the time overlaps a pending or confirmed booking.
      */
     public function store(Request $request, Organization $organization, AppointmentService $appointmentService)
     {

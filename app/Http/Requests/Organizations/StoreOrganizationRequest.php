@@ -43,7 +43,6 @@ class StoreOrganizationRequest extends BaseFormRequest
             'email_verification_token' => 'nullable|string',
             'active' => 'nullable|boolean',
             'status' => 'in:published,not_published,under_review',
-            'rating' => 'numeric|min:0|max:5',
             'number_of_reservations' => 'integer|min:0',
             'is_signed' => 'boolean',
             'order' => 'integer|min:1',

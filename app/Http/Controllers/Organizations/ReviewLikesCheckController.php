@@ -7,7 +7,9 @@ use App\Models\Organization;
 use App\Models\OrganizationReview;
 use App\Models\ReviewLikesCheck;
 use App\Support\Auth\AccountAccess;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class ReviewLikesCheckController extends Controller
 {
@@ -57,6 +59,8 @@ class ReviewLikesCheckController extends Controller
 
     /**
      * Remove the signed-in user's like from a review.
+     *
+     * Only user accounts can call it.
      */
     public function destroy(Request $request, OrganizationReview $review)
     {
@@ -83,33 +87,41 @@ class ReviewLikesCheckController extends Controller
             return response()->json(['message' => 'Only user accounts can react to reviews.'], 403);
         }
 
-        if (ReviewLikesCheck::where('user_id', $user->id)->where('review_id', $review->id)->exists()) {
+        try {
+            // The unique key on (user_id, review_id) stops a second like sent at the same moment.
+            $like = DB::transaction(function () use ($user, $review) {
+                // The organization comes from the review, so a like is always stored under the right one.
+                $like = new ReviewLikesCheck;
+                $like->user_id = $user->id;
+                $like->review_id = $review->id;
+                $like->organization_id = $review->organization_id;
+                $like->save();
+                $review->increment('like_counts');
+
+                return $like;
+            });
+        } catch (UniqueConstraintViolationException) {
             return response()->json(['message' => 'User has already reacted to this review.']);
         }
-
-        // The organization comes from the review, so a like is always stored under the right one.
-        $like = new ReviewLikesCheck;
-        $like->user_id = $user->id;
-        $like->review_id = $review->id;
-        $like->organization_id = $review->organization_id;
-        $like->save();
-        $review->increment('like_counts');
 
         return response()->json(['data' => $like, 'message' => 'User reacted successfully.'], 201);
     }
 
     private function unlike(OrganizationReview $review, int $userId)
     {
-        $like = ReviewLikesCheck::where('review_id', $review->id)->where('user_id', $userId)->first();
+        $removed = DB::transaction(function () use ($review, $userId) {
+            $deleted = ReviewLikesCheck::where('review_id', $review->id)->where('user_id', $userId)->delete();
 
-        if (! $like) {
+            if ($deleted) {
+                OrganizationReview::whereKey($review->id)->where('like_counts', '>', 0)->decrement('like_counts');
+            }
+
+            return $deleted > 0;
+        });
+
+        if (! $removed) {
             return response()->json(['message' => 'No reaction found to remove.'], 404);
         }
-
-        if ($review->like_counts > 0) {
-            $review->decrement('like_counts');
-        }
-        $like->delete();
 
         return response()->json(['message' => 'User successfully removed their reaction.']);
     }

@@ -72,7 +72,21 @@ class AppointmentService
             // ✅ 4. Begin Transaction
             return DB::transaction(function () use ($validated, $organization, $start, $end) {
 
-                // 4.1 Create appointment
+                // 4.1 Lock the organization so two requests can't book the same slot at once.
+                Organization::whereKey($organization->id)->lockForUpdate()->first();
+
+                if ($this->slotIsTaken($organization->id, $start, $end)) {
+                    return [
+                        'success' => false,
+                        'code' => 409,
+                        'errors' => [
+                            'ar' => 'هذا الموعد محجوز بالفعل.',
+                            'en' => 'This time slot is already booked.',
+                        ],
+                    ];
+                }
+
+                // 4.2 Create appointment
                 $appointment = Appointment::create([
                     'user_id' => $validated['user_id'],
                     'organization_id' => $organization->id,
@@ -84,7 +98,7 @@ class AppointmentService
                     'user_notes' => $validated['user_notes'] ?? null,
                 ]);
 
-                // 4.2 Send internal notification (inside transaction)
+                // 4.3 Send internal notification (inside transaction)
                 $notificationData = [
                     'sender_type' => 'user',
                     'sender_id' => $validated['user_id'],
@@ -95,7 +109,7 @@ class AppointmentService
 
                 $this->notificationService->sendNotification($notificationData, User::find($validated['user_id']));
 
-                // 4.3 Queue the email; the try keeps a failure to queue it from rolling back the booking.
+                // 4.4 Queue the email; the try keeps a failure to queue it from rolling back the booking.
                 try {
                     Mail::to($organization->email, $organization->title)
                         ->send(new AppointmentRequestedMail($organization, $appointment));
@@ -117,9 +131,27 @@ class AppointmentService
                 'errors' => [
                     'ar' => 'حدث خطأ أثناء إنشاء الحجز.',
                     'en' => 'An error occurred while creating the appointment.',
-                    'debug' => $e->getMessage(),
                 ],
             ];
         }
+    }
+
+    /**
+     * Whether a pending or confirmed appointment overlaps the given time range.
+     */
+    private function slotIsTaken(int $organizationId, Carbon $start, Carbon $end): bool
+    {
+        return Appointment::where('organization_id', $organizationId)
+            ->whereIn('status', ['pending', 'confirmed'])
+            ->where('start_time', '<', $end)
+            ->where(function ($query) use ($start) {
+                // Older rows may lack end_time; bookings default to 30 minutes.
+                $query->where('end_time', '>', $start)
+                    ->orWhere(function ($query) use ($start) {
+                        $query->whereNull('end_time')
+                            ->where('start_time', '>', $start->copy()->subMinutes(30));
+                    });
+            })
+            ->exists();
     }
 }

@@ -227,6 +227,14 @@ Another reading is **one person switching between their user account and an orga
 
 ## Phase 5: Organizations
 
+**Status:** in review (PR #45, built on PR #44). Built as planned, except:
+
+- The migration recalculates `rating` and `reviews_count` once, so no separate command is needed. `rating` is no longer accepted from the create and update requests, for admins too, because it now follows the reviews.
+- List caching, trimmed list resources and fulltext search are left for a later pass: caching needs the cache helper, which no phase has added yet, and search has the same trade as Phase 2.
+- No index on `offers (status, end_date)`: no scheduled job filters offers by those columns, and the admin filter matches date ranges an index can't serve.
+- No unique key on reviews: one review per user per organization is still an open decision.
+- Found while building: the free-slot list counted cancelled and rejected bookings as taken, a failed booking returned the exception text to the caller, and the unlike route took an organization token as if it were the user with the same id. All three are fixed.
+
 **Findings**
 
 - `organizations.rating` is never recalculated from reviews (only an admin can set it, `UpdateOrganizationRequest`), but public lists filter and sort by it (`FetchOrganizationsData`).

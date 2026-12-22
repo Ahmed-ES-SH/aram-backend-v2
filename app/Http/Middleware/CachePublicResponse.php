@@ -12,14 +12,24 @@ use Symfony\Component\HttpFoundation\Response;
  * Caches a public GET answer for guests, by URL and language, in one VersionedCache group.
  *
  * Use: `cache.public:{group},{seconds}`. Signed-in callers skip the cache, by token or
- * by session, because some lists show more to admins. Free-text searches skip it too, so one-off keys don't fill it.
+ * by session, because some lists show more to admins. A request with a parameter the routes
+ * don't read, such as a free-text search, skips it too, so one-off keys can't fill it.
  * Only 200 answers are kept.
  */
 class CachePublicResponse
 {
     public const ALIAS = 'cache.public';
 
-    private const SEARCH_PARAMETERS = ['query', 'search', 'q'];
+    /**
+     * The query parameters the cached routes read. Any other parameter skips the cache, so
+     * made-up parameters can't each add an entry. Free-text search parameters are not here.
+     */
+    private const CACHEABLE_PARAMETERS = [
+        'page', 'id', 'limit', 'limit_number', 'main_page', 'video_id', 'parent_id', 'is_active', 'state', 'keyword_id',
+    ];
+
+    /** Longer values are not cached, for the same reason. */
+    private const MAX_VALUE_LENGTH = 40;
 
     public function handle(Request $request, Closure $next, string $group, string $seconds = '600'): Response
     {
@@ -47,8 +57,17 @@ class CachePublicResponse
 
     private function isCacheable(Request $request): bool
     {
-        return $request->isMethod('GET')
-            && ! $request->hasAny(self::SEARCH_PARAMETERS)
-            && $request->user('sanctum') === null;
+        if (! $request->isMethod('GET') || $request->user('sanctum') !== null) {
+            return false;
+        }
+
+        foreach ($request->query() as $name => $value) {
+            if (! in_array($name, self::CACHEABLE_PARAMETERS, true)
+                || ! is_scalar($value) || strlen((string) $value) > self::MAX_VALUE_LENGTH) {
+                return false;
+            }
+        }
+
+        return true;
     }
 }

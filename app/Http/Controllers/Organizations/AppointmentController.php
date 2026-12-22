@@ -50,7 +50,7 @@ class AppointmentController extends Controller
             // Fetch booked times
             $dayStart = Carbon::parse($date)->startOfDay();
             $bookedAppointments = Appointment::where('organization_id', $organization->id)
-                ->whereIn('status', ['pending', 'confirmed'])
+                ->holdingTheirTime()
                 ->whereBetween('start_time', [$dayStart, $dayStart->copy()->endOfDay()])
                 ->get(['start_time', 'end_time']);
 
@@ -113,7 +113,9 @@ class AppointmentController extends Controller
             $end = Carbon::parse("$date $closeAt");
 
             // جلب المواعيد التي قد تتداخل مع نافذة العمل
+            // Same rule as the booking check: cancelled and rejected bookings free their slot.
             $bookedAppointments = Appointment::where('organization_id', $organization->id)
+                ->holdingTheirTime()
                 ->where('start_time', '<', $end) // يبدأ قبل نهاية العمل
                 ->where(function ($q) use ($start) {
                     // وينتهي بعد بداية العمل أو ليس له end_time
@@ -231,6 +233,9 @@ class AppointmentController extends Controller
      */
     public function index(Request $request, string $type, int $id)
     {
+        // Before the try block, whose catch would turn a validation error into a 500.
+        $request->validate(['date' => 'nullable|date_format:Y-m-d']);
+
         try {
             // Validate type
             if (! in_array($type, ['user', 'organization'])) {
@@ -256,7 +261,6 @@ class AppointmentController extends Controller
             }
 
             if ($request->filled('date')) {
-                $request->validate(['date' => 'date_format:Y-m-d']);
                 $dayStart = Carbon::parse($request->get('date'))->startOfDay();
                 $query->whereBetween('start_time', [$dayStart, $dayStart->copy()->endOfDay()]);
             }
@@ -276,7 +280,7 @@ class AppointmentController extends Controller
     /**
      * Book an appointment with an organization for the signed-in user.
      *
-     * Answers 409 when the time overlaps a pending or confirmed booking.
+     * Answers 409 when the time overlaps a pending or confirmed booking or a time the organization blocked.
      */
     public function store(Request $request, Organization $organization, AppointmentService $appointmentService)
     {

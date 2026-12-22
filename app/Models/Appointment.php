@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
@@ -23,6 +24,16 @@ class Appointment extends Model
         'rejected_at',
         'cancelled_at',
     ];
+
+    /**
+     * Rows that hold their time: pending or confirmed bookings, and the times an organization
+     * blocked, which blockTimes stores as cancelled_by_org rows with no user.
+     */
+    public function scopeHoldingTheirTime(Builder $query): Builder
+    {
+        return $query->where(fn (Builder $q) => $q->whereIn('status', ['pending', 'confirmed'])
+            ->orWhere(fn (Builder $q) => $q->where('status', 'cancelled_by_org')->whereNull('user_id')));
+    }
 
     public function user()
     {

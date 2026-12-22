@@ -385,7 +385,7 @@ Another reading is **one person switching between their user account and an orga
 
 **Status:** in review (PR #50, built on PR #49). Caching only. The schema changes wait on decisions 9 and 10 below, because each one changes what the admin screens send or read.
 
-- `App\Http\Middleware\CachePublicResponse` (`cache.public:{group},{seconds}`) caches the 200 JSON answer of every public content route for 10 minutes. The key is the URL and the language. A signed-in caller, by token or by session, skips the cache, because category lists show inactive rows to admins. Searches (`query`, `search`, `q`) skip it too.
+- `App\Http\Middleware\CachePublicResponse` (`cache.public:{group},{seconds}`) caches the 200 JSON answer of every public content route for 10 minutes. The key is the URL and the language. A signed-in caller, by token or by session, skips the cache, because category lists show inactive rows to admins. A request with any parameter the routes don't read, such as a free-text search, or with a value over 40 characters, skips it too (changed after the code review of 2026-12-22, with a 256 MB cap on Redis).
 - Every content model uses `FlushesContentCache`. A model that feeds more than one cache uses more than one trait, because `VersionedCache::flushWhenWritten()` replaced the shared trait. For example, `WebsiteVideo` flushes both service pages and content.
 - The organization counts on category lists can lag by up to 10 minutes after an organization changes its categories, because those changes are pivot syncs in several services.
 - `/api/keywords` keeps its full list, cached, because paging it would change what the frontend receives.

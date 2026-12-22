@@ -56,8 +56,10 @@ services:
   redis:
     image: redis:7-alpine
     restart: unless-stopped
-    # Cache data can be rebuilt, so nothing is written to disk.
-    command: redis-server --save "" --appendonly no
+    # Cache data can be rebuilt, so nothing is written to disk. The memory cap keeps a flood
+    # of cache entries from filling the server: past it, Redis evicts the least recently used
+    # entries that have an expiry, and never the cache group versions, which have none.
+    command: redis-server --save "" --appendonly no --maxmemory 256mb --maxmemory-policy volatile-lru
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 30s

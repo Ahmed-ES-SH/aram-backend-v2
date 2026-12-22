@@ -8,6 +8,8 @@ use App\Mail\VerifyEmail;
 use App\Models\Organization;
 use App\Models\PromotionActivity;
 use App\Models\User;
+use App\Services\Auth\EmailVerificationTokenService;
+use App\Support\Auth\AccountAccess;
 use App\Support\Http\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -29,7 +31,7 @@ class EmailVerificationController extends Controller
      *
      * @unauthenticated
      */
-    public function send(SendEmailVerificationRequest $request): JsonResponse
+    public function send(SendEmailVerificationRequest $request, EmailVerificationTokenService $tokens): JsonResponse
     {
         $email = $request->validated('email');
         $account = User::where('email', $email)->first() ?? Organization::where('email', $email)->first();
@@ -42,10 +44,7 @@ class EmailVerificationController extends Controller
             return response()->json(['message' => 'تم تفعيل الحساب مسبقًا.'], 400);
         }
 
-        $account->email_verification_token = sha1(time());
-        $account->save();
-
-        Mail::to($account->email)->send(new VerifyEmail($account));
+        Mail::to($account->email)->send(new VerifyEmail($account, $tokens->issue($account)));
 
         return response()->json(['message' => 'Email Send Successfully'], 200);
     }
@@ -54,11 +53,12 @@ class EmailVerificationController extends Controller
      * Verify an email from the link.
      *
      * Opened from the email, with `token` and `account_type` (`user` or `organization`) in the
-     * query string. On success the browser is redirected to `{FRONTEND_URL}/login`.
+     * query string. A link works for 48 hours. On success the browser is redirected to
+     * `{FRONTEND_URL}/login`.
      *
      * @unauthenticated
      */
-    public function verify(Request $request, int $id): JsonResponse|RedirectResponse
+    public function verify(Request $request, int $id, EmailVerificationTokenService $tokens): JsonResponse|RedirectResponse
     {
         $accountType = $request->query('account_type');
         $account = $accountType === 'user' ? User::find($id) : Organization::find($id);
@@ -71,19 +71,17 @@ class EmailVerificationController extends Controller
             return response()->json(['message' => 'تم تفعيل الحساب مسبقًا.'], 400);
         }
 
-        if ($account->email_verification_token !== $request->query('token')) {
+        if (! $tokens->matches($account, (string) $request->query('token'))) {
             return response()->json(['message' => 'رمز التحقق غير صالح.'], 400);
         }
 
         // A referred signup only counts for the promoter once the new member verifies.
         PromotionActivity::where('member_id', $id)
-            ->where('member_type', $accountType)
+            ->where('member_type', AccountAccess::type($account))
             ->first()
             ?->update(['is_active' => '1']);
 
-        $account->email_verified_at = now();
-        $account->email_verification_token = null;
-        $account->save();
+        $tokens->markVerified($account);
 
         return redirect(config('app.frontend_url').'/login');
     }

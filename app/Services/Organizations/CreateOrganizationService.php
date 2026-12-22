@@ -8,6 +8,7 @@ use App\Models\Promoter;
 use App\Models\PromoterRatio;
 use App\Models\PromotionActivity;
 use App\Models\Referral;
+use App\Services\Auth\EmailVerificationTokenService;
 use App\Services\Media\ImageService;
 use App\Support\Http\ApiResponse;
 use Exception;
@@ -23,8 +24,10 @@ class CreateOrganizationService
 
     protected $imageservice;
 
-    public function __construct(ImageService $imageService)
-    {
+    public function __construct(
+        ImageService $imageService,
+        private readonly EmailVerificationTokenService $verificationTokens,
+    ) {
         $this->imageservice = $imageService;
     }
 
@@ -75,10 +78,6 @@ class CreateOrganizationService
                 $organizationData['order'] = Organization::generateUniqueOrder();
                 $organizationData['account_type'] = 'organization';
                 $organization = Organization::create($organizationData);
-
-                // Generate and assign a unique verification token
-                $organization->email_verification_token = sha1(time());
-                $organization->save();
 
                 // Handle Referral
                 if ($refCode) {
@@ -159,7 +158,7 @@ class CreateOrganizationService
 
                 // Send verification email (outside transaction concern - won't rollback)
                 try {
-                    Mail::to($organization->email)->send(new VerifyEmail($organization));
+                    Mail::to($organization->email)->send(new VerifyEmail($organization, $this->verificationTokens->issue($organization)));
                 } catch (Exception $e) {
                     Log::error('❌ Error sending organization verification email', ['error' => $e->getMessage()]);
                 }

@@ -26,7 +26,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/{id}/password/check', 'checkPassword')->whereNumber('id')->name('password.check');
     });
 
-    Route::controller(FamilyMemberController::class)->prefix('family-members')->name('family-members.')->group(function () {
+    Route::controller(FamilyMemberController::class)->middleware('user.account')->prefix('family-members')->name('family-members.')->group(function () {
         Route::get('/', 'index')->name('index');
         Route::get('/pending', 'pendingRequests')->name('pending');
         Route::post('/', 'store')->name('store');
@@ -35,7 +35,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::delete('/{id}', 'destroy')->whereNumber('id')->name('destroy');
     });
 
-    Route::controller(TodoController::class)->prefix('todos')->name('todos.')->group(function () {
+    Route::controller(TodoController::class)->middleware('user.account')->prefix('todos')->name('todos.')->group(function () {
         Route::get('/', 'index')->name('index');
         Route::post('/', 'store')->name('store');
         Route::get('/{id}', 'show')->whereNumber('id')->name('show');
@@ -72,7 +72,7 @@ Route::get('/verify-email/{id}', [EmailVerificationController::class, 'verify'])
     ->middleware($deprecated('email-verification/{id}'));
 
 Route::middleware('auth:sanctum')->group(function () use ($deprecated) {
-    Route::controller(FamilyMemberController::class)->group(function () use ($deprecated) {
+    Route::controller(FamilyMemberController::class)->middleware('user.account')->group(function () use ($deprecated) {
         Route::post('/add-family-member', 'store')->middleware($deprecated('family-members'));
         Route::post('/family/{id}/accept', 'accept')->whereNumber('id')->middleware($deprecated('family-members/{id}/accept'));
         Route::post('/family/{id}/reject', 'reject')->whereNumber('id')->middleware($deprecated('family-members/{id}/reject'));

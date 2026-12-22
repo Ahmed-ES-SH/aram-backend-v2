@@ -8,11 +8,14 @@ use App\Http\Requests\Users\ListUserOptionsRequest;
 use App\Http\Requests\Users\SearchUsersRequest;
 use App\Http\Requests\Users\StoreUserRequest;
 use App\Http\Requests\Users\UpdateUserRequest;
+use App\Http\Resources\Users\PublicUserResource;
 use App\Models\User;
 use App\Services\Marketing\ReferralSignupService;
 use App\Services\Media\ImageService;
+use App\Support\Auth\AccountAccess;
 use App\Support\Http\ApiResponse;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 
 class UserController extends Controller
@@ -123,10 +126,19 @@ class UserController extends Controller
 
     /**
      * Get a user.
+     *
+     * The user themselves and admins get the full profile. Any other signed-in account gets
+     * only `id`, `name` and `image`.
      */
-    public function show(int $id): JsonResponse
+    public function show(Request $request, int $id): JsonResponse
     {
-        return $this->successResponse($this->withDecodedLocation(User::findOrFail($id)), 200);
+        $user = User::findOrFail($id);
+
+        if (! AccountAccess::canManage($request->user(), 'user', $id)) {
+            return $this->successResponse(new PublicUserResource($user), 200);
+        }
+
+        return $this->successResponse($this->withDecodedLocation($user), 200);
     }
 
     /**

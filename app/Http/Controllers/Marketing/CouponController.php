@@ -16,7 +16,6 @@ use App\Services\Marketing\CouponAuthorizationService;
 use App\Services\Marketing\CouponFetchService;
 use App\Services\Marketing\CouponService;
 use App\Services\Marketing\CouponUsageService;
-use App\Services\Marketing\CouponValidationService;
 use App\Services\Media\ImageService;
 use App\Support\Auth\AccountAccess;
 use App\Support\Http\ApiResponse;
@@ -32,7 +31,6 @@ class CouponController extends Controller
     public function __construct(
         private CouponFetchService $fetch,
         private CouponService $coupons,
-        private CouponValidationService $validation,
         private CouponAuthorizationService $authorization,
         private CouponUsageService $usage,
         private ImageService $images,
@@ -94,7 +92,6 @@ class CouponController extends Controller
             $user = $request->user();
             // The organization that passed the coupon on to this user, if any.
             $distributingOrgId = $this->authorization->authorize($user, $coupon);
-            $this->validation->validate($coupon, $distributingOrgId);
             $result = $this->usage->apply($user, $coupon, $distributingOrgId, $request->validated());
         } catch (Exception $e) {
             // The coupon services report a refusal as an exception whose code is the HTTP status.

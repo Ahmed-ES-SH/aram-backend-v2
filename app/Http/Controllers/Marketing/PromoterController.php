@@ -32,8 +32,8 @@ class PromoterController extends Controller
      */
     public function index()
     {
-        $promoters = Promoter::whereHas('promoter', fn ($query) => $query->where('role', 'user'))
-            ->with('promoter:id,name,email,image,phone,role')
+        $promoters = Promoter::whereHasMorph('promoter', [User::class], fn ($query) => $query->where('role', 'user'))
+            ->withAccount()
             ->paginate(15);
 
         return $promoters->total() === 0 ? $this->noContentResponse() : $this->paginationResponse($promoters, 200);
@@ -46,7 +46,7 @@ class PromoterController extends Controller
      */
     public function search(SearchPromotersRequest $request)
     {
-        $promoters = Promoter::with('promoter:id,name,email,image,phone')
+        $promoters = Promoter::withAccount()
             ->searchInPromoterData($request->validated('query'))
             ->paginate(15);
 
@@ -56,7 +56,8 @@ class PromoterController extends Controller
     /**
      * Give a user or an organization a promoter profile.
      *
-     * Answers 409 when the account id already has one.
+     * Answers 409 when the account already has one. A user and an organization with the
+     * same id may each have one.
      */
     public function store(StorePromoterRequest $request)
     {
@@ -64,8 +65,7 @@ class PromoterController extends Controller
         $modelClass = $data['promoter_type'] === 'user' ? User::class : Organization::class;
         $modelClass::findOrFail($data['promoter_id']);
 
-        // promoters.promoter_id is unique across both account types.
-        if (Promoter::where('promoter_id', $data['promoter_id'])->exists()) {
+        if (Promoter::where('promoter_type', $data['promoter_type'])->where('promoter_id', $data['promoter_id'])->exists()) {
             return response()->json(['message' => 'This account already has a promoter profile.'], 409);
         }
 
@@ -87,7 +87,7 @@ class PromoterController extends Controller
             return $this->errorResponse('You can only view your own promoter profile.', 403);
         }
 
-        $promoter = Promoter::with('promoter:id,name,email,image,phone')
+        $promoter = Promoter::withAccount()
             ->where('promoter_id', $accountId)
             ->where('promoter_type', $type)
             ->firstOrFail();

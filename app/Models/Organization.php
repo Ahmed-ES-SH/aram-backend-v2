@@ -6,6 +6,7 @@ use App\Models\Concerns\HasDeviceSessions;
 use App\Support\Helpers\TextNormalizer;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\MorphOne;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
 
@@ -74,6 +75,11 @@ class Organization extends Model
             'organization_id',           // FK in pivot
             'category_id'             // FK in pivot
         );
+    }
+
+    public function promoter(): MorphOne
+    {
+        return $this->morphOne(Promoter::class, 'promoter', 'promoter_type', 'promoter_id');
     }
 
     public function offers()

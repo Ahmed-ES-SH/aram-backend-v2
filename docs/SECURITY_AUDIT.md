@@ -54,17 +54,17 @@ A security review of aram-backend-v2, one domain at a time. This file is updated
 | USERS-2 | Users | Medium | fixed (Phase 1) | Changing the email keeps it marked verified and needs no password |
 | USERS-3 | Users | Medium | confirmed | A family request reveals a user's phone and birth date before they accept |
 | USERS-4 | Users | Low | confirmed | The same ID number can register many accounts |
-| BILL-1 | Billing | Medium | likely | A paid booking skips every check on the chosen time |
+| BILL-1 | Billing | Medium | fixed (Phase 3) | A paid booking skips every check on the chosen time |
 | BILL-2 | Billing | Medium | fixed (Phase 2) | Checkout stores up to 10 files of any type per call, with no rate limit and no cleanup |
 | BILL-3 | Billing | Low | needs_validation | A promoter can use their own referral code on their own purchases |
-| MKT-1 | Marketing | Medium | confirmed | Anyone can earn a promoter visit commissions by sending requests from new IP addresses |
+| MKT-1 | Marketing | Medium | partly fixed (Phase 3) | Anyone can earn a promoter visit commissions by sending requests from new IP addresses |
 | MKT-2 | Marketing | Low | likely | Organizations get a server error when they use a coupon |
-| MKT-3 | Marketing | Low | likely | The signed-in visit counter adds one on every call |
+| MKT-3 | Marketing | Low | fixed (Phase 3) | The signed-in visit counter adds one on every call |
 | ORG-1 | Organizations | Medium | confirmed | One user can post unlimited reviews for any organization without a booking |
 | ORG-2 | Organizations | Medium | fixed (Phase 1) | An organization's email and password change without its current password, and the new email stays verified |
 | ORG-3 | Organizations | Low | confirmed | The public organization profile shows sign-in data and internal fields |
 | ORG-4 | Organizations | Low | needs_validation | Organizations can publish their own offers as active |
-| SVC-1 | Services | Medium | confirmed | Any account can rewrite any promoter activity, and its commission, through a service order |
+| SVC-1 | Services | Medium | fixed (Phase 3) | Any account can rewrite any promoter activity, and its commission, through a service order |
 | SVC-2 | Services | Medium | fixed (Phase 2) | Files sent through service forms keep an HTML or SVG extension and are served from the API domain |
 | SVC-3 | Services | Medium | fixed (Phase 2) | Service orders are free to create, unlimited, and accept any file type |
 | SVC-4 | Services | Low | likely | The public service contact form has no rate limit and alerts every admin each time |

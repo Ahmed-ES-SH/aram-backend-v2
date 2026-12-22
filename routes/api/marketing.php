@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Route;
 
 // Marketing domain: promoters and their referral activity, coupons, newsletters and commission ratios.
 
-Route::post('/promotion-activities', [PromotionActivityController::class, 'store'])->name('promotion-activities.store');
+Route::post('/promotion-activities', [PromotionActivityController::class, 'store'])->middleware('throttle:promoter-visits')->name('promotion-activities.store');
 
 Route::middleware('auth:sanctum')->group(function () {
     Route::controller(PromoterController::class)->prefix('promoters')->name('promoters.')->group(function () {
@@ -19,7 +19,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/{accountId}', 'show')->whereNumber('accountId')->name('show');
     });
 
-    Route::post('/promoters/track-visit', PromoterTrackingController::class)->name('promoters.track-visit');
+    Route::post('/promoters/track-visit', PromoterTrackingController::class)->middleware('throttle:promoter-visits')->name('promoters.track-visit');
     Route::get('/promoters/me/activities', [PromotionActivityController::class, 'mine'])->name('promoters.me.activities');
 
     Route::controller(CouponController::class)->prefix('coupons')->name('coupons.')->group(function () {
@@ -74,7 +74,7 @@ Route::middleware(['auth:sanctum', 'checkAdmin', 'throttle:admin'])->prefix('das
 
 $deprecated = fn (string $successor): string => DeprecatedRoute::ALIAS.':/api/'.$successor;
 
-Route::post('/promotion-visit', [PromotionActivityController::class, 'store'])->middleware($deprecated('promotion-activities'));
+Route::post('/promotion-visit', [PromotionActivityController::class, 'store'])->middleware(['throttle:promoter-visits', $deprecated('promotion-activities')]);
 
 Route::middleware('auth:sanctum')->group(function () use ($deprecated) {
     Route::get('/get-promoter/{accountId}', [PromoterController::class, 'show'])->middleware($deprecated('promoters/{accountId}'));

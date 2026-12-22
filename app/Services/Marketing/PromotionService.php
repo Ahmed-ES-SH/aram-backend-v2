@@ -104,6 +104,7 @@ class PromotionService
                 'promoter_type' => $promoter->promoter_type,
                 'promoter_id' => $promoter->promoter_id,
                 'activity_type' => 'visit',
+                'activity_at' => now(),
                 'metadata' => ['url' => $referer, 'user_agent' => $userAgent],
                 'ip_address' => $ip,
                 'device_type' => $this->deviceType($userAgent),

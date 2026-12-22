@@ -40,3 +40,40 @@ it('creates a service order without files', function () {
         'metadata' => json_encode(['slug' => 'logo-design', 'metadata' => []]),
     ])->assertCreated();
 });
+
+describe('MKT-1 and MKT-3: counting visits', function () {
+    it('counts one visit for a whole IPv6 /64 network', function () {
+        promoterVisit();
+
+        foreach (['2001:db8:1:2::1', '2001:db8:1:2:ffff::9'] as $address) {
+            $this->withServerVariables(['REMOTE_ADDR' => $address])
+                ->postJson('/api/promotion-activities', ['ref_code' => 'PROMO1', 'activity_type' => 'visit']);
+        }
+
+        expect(PromotionActivity::where('ip_address', '2001:db8:1:2::/64')->count())->toBe(1);
+    });
+
+    it('rate limits the public visit route per visitor', function () {
+        promoterVisit();
+
+        foreach (range(1, 10) as $i) {
+            $this->withServerVariables(['REMOTE_ADDR' => '10.0.0.1'])
+                ->postJson('/api/promotion-activities', ['ref_code' => 'PROMO1', 'activity_type' => 'visit']);
+        }
+
+        $this->withServerVariables(['REMOTE_ADDR' => '10.0.0.1'])
+            ->postJson('/api/promotion-activities', ['ref_code' => 'PROMO1', 'activity_type' => 'visit'])
+            ->assertTooManyRequests();
+    });
+
+    it('counts a signed-in visit once in two days', function () {
+        promoterVisit();
+        $visitor = User::factory()->create();
+
+        foreach (range(1, 3) as $i) {
+            actingAsAccount($visitor)->postJson('/api/promoters/track-visit', ['ref_code' => 'PROMO1'])->assertOk();
+        }
+
+        expect(DB::table('promoters')->where('referral_code', 'PROMO1')->value('total_visits'))->toBe(1);
+    });
+});

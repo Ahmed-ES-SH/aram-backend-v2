@@ -64,7 +64,7 @@ class ServicePageService
                 $storagePath = 'images/service-pages';
                 $imageFile = $request->file('hero_image');
 
-                $originalName = pathinfo($imageFile->getClientOriginalName(), PATHINFO_FILENAME);
+                $originalName = \App\Support\Helpers\UploadExtension::safeBaseName($imageFile);
                 $extension = \App\Support\Helpers\UploadExtension::for($imageFile);
                 $filename = $originalName.'_'.uniqid().'.'.$extension;
 
@@ -143,7 +143,7 @@ class ServicePageService
                     $storagePath = 'images/service-pages';
                     $imageFile = $request->file('hero_image');
 
-                    $originalName = pathinfo($imageFile->getClientOriginalName(), PATHINFO_FILENAME);
+                    $originalName = \App\Support\Helpers\UploadExtension::safeBaseName($imageFile);
                     $extension = \App\Support\Helpers\UploadExtension::for($imageFile);
                     $filename = $originalName.'_'.uniqid().'.'.$extension;
 
@@ -569,7 +569,7 @@ class ServicePageService
                     }
 
                     // Upload new file
-                    $originalName = pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME);
+                    $originalName = \App\Support\Helpers\UploadExtension::safeBaseName($file);
                     $extension = \App\Support\Helpers\UploadExtension::for($file);
                     $filename = $originalName.'_'.uniqid().'.'.$extension;
                     $file->move(public_path($storagePath), $filename);
@@ -582,7 +582,7 @@ class ServicePageService
             } else {
                 // --- CREATE NEW (no existing record found) ---
                 if ($file instanceof \Illuminate\Http\UploadedFile) {
-                    $originalName = pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME);
+                    $originalName = \App\Support\Helpers\UploadExtension::safeBaseName($file);
                     $extension = \App\Support\Helpers\UploadExtension::for($file);
                     $filename = $originalName.'_'.uniqid().'.'.$extension;
 

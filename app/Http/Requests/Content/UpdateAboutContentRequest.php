@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Content;
 
+use App\Support\Helpers\UploadRules;
 use Illuminate\Foundation\Http\FormRequest;
 
 class UpdateAboutContentRequest extends FormRequest
@@ -47,7 +48,7 @@ class UpdateAboutContentRequest extends FormRequest
             'main_video' => 'nullable',
             'link_video' => 'nullable',
             'cooperation_pdf' => 'nullable',
-            'logo' => 'nullable|file|max:5096',
+            'logo' => 'nullable|'.UploadRules::image(),
 
         ];
     }

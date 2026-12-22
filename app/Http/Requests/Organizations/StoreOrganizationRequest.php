@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Organizations;
 
 use App\Http\Requests\BaseFormRequest;
+use App\Support\Helpers\UploadRules;
 
 class StoreOrganizationRequest extends BaseFormRequest
 {
@@ -36,8 +37,8 @@ class StoreOrganizationRequest extends BaseFormRequest
             'open_at' => 'required|string',
             'close_at' => 'required|string',
             'url' => 'nullable|url',
-            'image' => 'required|file',
-            'logo' => 'required|file',
+            'image' => 'required|'.UploadRules::image(),
+            'logo' => 'required|'.UploadRules::image(),
             'verification_code' => 'nullable|string',
             'email_verified' => 'boolean',
             'email_verification_token' => 'nullable|string',

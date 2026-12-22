@@ -6,6 +6,7 @@ use App\Http\Requests\BaseFormRequest;
 use App\Http\Requests\Concerns\ConfirmsCurrentPassword;
 use App\Models\Organization;
 use App\Support\Auth\AccountAccess;
+use App\Support\Helpers\UploadRules;
 
 class UpdateOrganizationRequest extends BaseFormRequest
 {
@@ -53,8 +54,8 @@ class UpdateOrganizationRequest extends BaseFormRequest
             'open_at' => 'nullable|string',
             'close_at' => 'nullable|string',
             'url' => 'nullable|url',
-            'image' => 'nullable|file',
-            'logo' => 'nullable|file',
+            'image' => 'nullable|'.UploadRules::image(),
+            'logo' => 'nullable|'.UploadRules::image(),
             'verification_code' => 'nullable|string',
             'email_verified' => 'boolean',
             'email_verification_token' => 'nullable|string',

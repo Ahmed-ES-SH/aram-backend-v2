@@ -28,16 +28,16 @@ function uploadNamed(string $name, string $content): UploadedFile
     return new UploadedFile($path, $name, null, null, true);
 }
 
-it('saves a PHP file sent with a service order without a .php extension', function () {
+it('refuses a PHP file sent with a service order', function () {
     $owner = User::factory()->create();
 
     actingAsAccount($owner)->post('/api/service-orders', [
         'service_id' => servicePage()->id,
         'metadata' => json_encode(['slug' => 'logo-design', 'metadata' => []]),
         'files' => [uploadNamed('shell.php', "<?php echo 'x';")],
-    ], ['Accept' => 'application/json'])->assertCreated();
+    ], ['Accept' => 'application/json'])->assertUnprocessable();
 
-    expect(ServiceTrackingFile::sole()->path)->not->toEndWith('.php');
+    expect(ServiceTrackingFile::count())->toBe(0);
 });
 
 it('never gives an upload an extension a server can run', function (string $name, string $content) {

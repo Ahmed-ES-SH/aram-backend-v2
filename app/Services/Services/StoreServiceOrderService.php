@@ -175,7 +175,7 @@ class StoreServiceOrderService
 
     private function generateUniqueFilename(UploadedFile $file): string
     {
-        $originalName = pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME);
+        $originalName = \App\Support\Helpers\UploadExtension::safeBaseName($file);
         $extension = \App\Support\Helpers\UploadExtension::for($file);
 
         return $originalName.'_'.uniqid().'.'.$extension;

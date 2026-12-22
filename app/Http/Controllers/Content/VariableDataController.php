@@ -49,7 +49,7 @@ class VariableDataController extends Controller
                 $imageFile = $request->file($col);
 
                 // اسم فريد للملف
-                $originalName = pathinfo($imageFile->getClientOriginalName(), PATHINFO_FILENAME);
+                $originalName = \App\Support\Helpers\UploadExtension::safeBaseName($imageFile);
                 $extension = \App\Support\Helpers\UploadExtension::for($imageFile);
                 $filename = $originalName.'_'.uniqid().'.'.$extension;
 

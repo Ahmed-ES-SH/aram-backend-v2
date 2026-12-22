@@ -130,7 +130,7 @@ class CreateOrganizationService
                 if ($offerImageFile && $offerImageFile instanceof \Illuminate\Http\UploadedFile) {
 
                     // Generate unique filename
-                    $originalName = pathinfo($offerImageFile->getClientOriginalName(), PATHINFO_FILENAME);
+                    $originalName = \App\Support\Helpers\UploadExtension::safeBaseName($offerImageFile);
                     $extension = \App\Support\Helpers\UploadExtension::for($offerImageFile);
                     $filename = $originalName.'_'.uniqid().'.'.$extension;
 

@@ -6,19 +6,40 @@ use Illuminate\Http\UploadedFile;
 
 /**
  * The extension to save an upload under, read from the file's content and never from the name
- * the client sent. A client-chosen extension such as `.php` would let a public file run as code.
+ * the client sent.
+ *
+ * Only extensions on the allow list are kept. Anything else is saved as `.bin`, which a web
+ * server sends as a download, so a file that a browser would run (a script, an HTML page,
+ * an SVG with a script in it) never runs from our domain even when a route forgot to
+ * validate its type. Routes still refuse such files up front with the rules in UploadRules.
  */
 class UploadExtension
 {
     /**
-     * Extensions a web server may run as code; such files are saved as `.bin` instead.
+     * Images, documents, audio and video that browsers only display or download.
      */
-    private const EXECUTABLE = ['php', 'phtml', 'phar', 'php3', 'php4', 'php5', 'php7', 'php8', 'pht', 'phps', 'cgi', 'pl', 'py', 'sh', 'asp', 'aspx', 'jsp', 'html', 'htm', 'shtml'];
+    private const SAFE = [
+        'jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp',
+        'pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'txt', 'csv',
+        'mp3', 'm4a', 'wav', 'ogg', 'oga', 'weba',
+        'mp4', 'webm', 'mov', 'm4v',
+    ];
 
     public static function for(UploadedFile $file): string
     {
         $extension = strtolower((string) $file->guessExtension());
 
-        return $extension === '' || in_array($extension, self::EXECUTABLE, true) ? 'bin' : $extension;
+        return in_array($extension, self::SAFE, true) ? $extension : 'bin';
+    }
+
+    /**
+     * A client file name without its extension, reduced to letters, digits, `_` and `-`, so it is
+     * safe in a path and a URL. Empty names become `file`.
+     */
+    public static function safeBaseName(UploadedFile $file): string
+    {
+        $name = preg_replace('/[^A-Za-z0-9_\-]/', '_', pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME));
+
+        return substr((string) $name, 0, 80) ?: 'file';
     }
 }

@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Organizations;
 
 use App\Http\Requests\BaseFormRequest;
+use App\Support\Helpers\UploadRules;
 
 class StoreOrganizationWithOfferRequest extends BaseFormRequest
 {
@@ -33,8 +34,8 @@ class StoreOrganizationWithOfferRequest extends BaseFormRequest
             'confirmation_price' => 'required|numeric|min:0',
             'confirmation_status' => 'required|boolean',
             'booking_status' => 'required|boolean',
-            'image' => 'required|image',
-            'logo' => 'required|image',
+            'image' => 'required|'.UploadRules::image(),
+            'logo' => 'required|'.UploadRules::image(),
             'category_id' => 'nullable',
             'categories' => 'required|array',
             'categories.*' => 'integer|exists:categories,id',
@@ -53,7 +54,7 @@ class StoreOrganizationWithOfferRequest extends BaseFormRequest
             'offer.category_id' => 'required|integer|exists:categories,id',
             'offer.categories' => 'required|array',
             'offer.categories.*' => 'integer|exists:categories,id',
-            'offer.image' => 'required|file|max:5048',
+            'offer.image' => 'required|'.UploadRules::image(),
             'ref_code' => 'nullable|string',
         ];
     }

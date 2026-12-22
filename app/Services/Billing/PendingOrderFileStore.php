@@ -24,7 +24,7 @@ class PendingOrderFileStore
         }
 
         foreach ($files as $file) {
-            $filename = pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME).'_'.uniqid().'.'.\App\Support\Helpers\UploadExtension::for($file);
+            $filename = \App\Support\Helpers\UploadExtension::safeBaseName($file).'_'.uniqid().'.'.\App\Support\Helpers\UploadExtension::for($file);
             $fullPath = $storagePath.'/'.$filename;
             $file->move($storagePath, $filename);
 

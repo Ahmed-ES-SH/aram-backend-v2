@@ -25,7 +25,7 @@ A security review of aram-backend-v2, one domain at a time. This file is updated
 | Organizations | Done | 2 medium, 2 low |
 | Services | Done | 3 medium, 1 low |
 | Cards | Done | 1 low |
-| Messaging | To do | |
+| Messaging | Done | 2 low |
 | Blog | To do | |
 | Content | To do | |
 | Admin, config and uploads | To do | |
@@ -59,6 +59,8 @@ A security review of aram-backend-v2, one domain at a time. This file is updated
 | SVC-3 | Services | Medium | likely | Service orders are free to create, unlimited, and accept any file type |
 | SVC-4 | Services | Low | likely | The public service contact form has no rate limit and alerts every admin each time |
 | CARD-1 | Cards | Low | likely | A card that is switched off can still be read by its id |
+| MSG-1 | Messaging | Low | likely | Any account can open a conversation with anyone and then send them notifications with any text, even after being blocked |
+| MSG-2 | Messaging | Low | likely | The public contact form has no rate limit |
 
 ---
 
@@ -392,4 +394,37 @@ A security review of aram-backend-v2, one domain at a time. This file is updated
 - An account's owned cards can be read only by the account itself or an admin.
 - Cards are issued only after a payment that matches the invoice, or through a coupon the account was given, with the price taken from the database.
 - All card and category management is admin only.
+
+---
+
+## Messaging
+
+**Files read:** `routes/api/messaging.php`, `routes/channels.php`, `ConversationController`, `MessageController`, `NotificationController`, `ContactMessageController`, `SMSController`, their requests, `ConversationService`, `ChatService`, and `app/Http/Middleware/CheckApiKey.php`.
+
+### MSG-1: Any account can open a conversation with anyone and then send them notifications with any text, even after being blocked
+
+- **Severity:** low. **Verdict:** likely.
+- **Trace:**
+  1. `POST /api/conversations` lets the caller start a conversation with any account; the other participant's id is not even checked to exist (`StoreConversationRequest` has no `exists` rule).
+  2. `POST /api/notifications` (`SendNotificationRequest::authorize`) allows any account that shares a conversation with the recipient, with free text and no length or rate limit.
+  3. The check ignores blocks: `MessageController::store` refuses messages in a blocked conversation, but notifications still go through.
+- **Impact:** anyone can push notifications with their own wording (for example a fake "payment problem, open this link") to any user or organization, and keep doing so after being blocked.
+- **Fix:**
+  - Refuse notifications when the conversation is blocked, limit `content` (for example 500 characters) and add a rate limit.
+  - Consider letting only admins and the server send free-text notifications, and having user-to-user contact go through messages only.
+  - Add `exists` checks for both participants when a conversation is created.
+
+### MSG-2: The public contact form has no rate limit
+
+- **Severity:** low. **Verdict:** likely.
+- **Trace:** `POST /api/contact-messages` (and the old `/api/add-contact-message`) needs no sign-in and has no `throttle` middleware.
+- **Fix:** add the same kind of limit as the newsletter sign-up (5 a minute per IP), together with SVC-4.
+
+### Checked and sound
+
+- Private broadcast channels check that the listener is a participant of the conversation or the owner of the account, and accept digit-only ids.
+- Reading a conversation, its messages, and marking it read are limited to its participants. The sender of a message is always the caller and the receiver is always the other participant.
+- Message attachments are limited to a short list of file types and go through the shared upload code.
+- Notifications can be read only by their account or an admin. Bulk notifications and admin SMS are admin only.
+- The internal SMS route compares its API key in constant time and refuses every request when no key is set.
 

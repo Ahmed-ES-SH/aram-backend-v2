@@ -4,7 +4,7 @@ namespace App\Services\Auth;
 
 use App\Models\User;
 use Illuminate\Support\Str;
-use Laravel\Socialite\Contracts\User as GoogleUser;
+use Laravel\Socialite\AbstractUser as GoogleUser;
 
 /**
  * Finds or creates the user a Google sign-in belongs to.

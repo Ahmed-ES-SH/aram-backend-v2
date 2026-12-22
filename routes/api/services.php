@@ -87,7 +87,7 @@ Route::middleware('auth:sanctum')->group(function () use ($deprecated) {
     });
 });
 
-Route::middleware(['auth:sanctum', 'checkAdmin'])->prefix('dashboard')->name('dashboard.')->group(function () {
+Route::middleware(['auth:sanctum', 'checkAdmin', 'throttle:admin'])->prefix('dashboard')->name('dashboard.')->group(function () {
     Route::controller(ServiceOrderController::class)->prefix('service-orders')->name('service-orders.')->group(function () {
         Route::get('/', 'index')->name('index');
         Route::get('/options', 'getFilterOptions')->name('options');
@@ -161,7 +161,7 @@ Route::middleware(['auth:sanctum', 'checkAdmin'])->prefix('dashboard')->name('da
 });
 
 // Deprecated admin aliases, kept while the frontend moves to the /dashboard URLs above.
-Route::middleware(['auth:sanctum', 'checkAdmin'])->group(function () use ($deprecated) {
+Route::middleware(['auth:sanctum', 'checkAdmin', 'throttle:admin'])->group(function () use ($deprecated) {
     Route::controller(ServiceOrderController::class)->group(function () use ($deprecated) {
         Route::get('/get-service-orders-options', 'getFilterOptions')->middleware($deprecated('dashboard/service-orders/options'));
         Route::get('/all-service-orders', 'index')->middleware($deprecated('dashboard/service-orders'));

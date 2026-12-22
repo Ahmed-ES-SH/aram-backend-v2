@@ -30,7 +30,7 @@ Route::middleware('auth:sanctum')->group(function () {
     });
 });
 
-Route::middleware(['auth:sanctum', 'checkAdmin'])->prefix('dashboard')->name('dashboard.')->group(function () {
+Route::middleware(['auth:sanctum', 'checkAdmin', 'throttle:admin'])->prefix('dashboard')->name('dashboard.')->group(function () {
     Route::controller(NewsletterController::class)->prefix('newsletters')->name('newsletters.')->group(function () {
         Route::get('/', 'index')->name('index');
         Route::post('/', 'store')->name('store');
@@ -89,7 +89,7 @@ Route::middleware('auth:sanctum')->group(function () use ($deprecated) {
     });
 });
 
-Route::middleware(['auth:sanctum', 'checkAdmin'])->group(function () use ($deprecated) {
+Route::middleware(['auth:sanctum', 'checkAdmin', 'throttle:admin'])->group(function () use ($deprecated) {
     Route::controller(NewsletterController::class)->group(function () use ($deprecated) {
         Route::get('/newsletters', 'index')->middleware($deprecated('dashboard/newsletters'));
         Route::post('/newsletters', 'store')->middleware($deprecated('dashboard/newsletters'));

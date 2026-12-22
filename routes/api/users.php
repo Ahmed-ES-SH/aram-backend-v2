@@ -44,7 +44,7 @@ Route::middleware('auth:sanctum')->group(function () {
     });
 });
 
-Route::middleware(['auth:sanctum', 'checkAdmin'])
+Route::middleware(['auth:sanctum', 'checkAdmin', 'throttle:admin'])
     ->controller(UserController::class)
     ->prefix('dashboard/users')
     ->name('dashboard.users.')
@@ -86,7 +86,7 @@ Route::middleware('auth:sanctum')->group(function () use ($deprecated) {
     });
 });
 
-Route::middleware(['auth:sanctum', 'checkAdmin'])->controller(UserController::class)->group(function () use ($deprecated) {
+Route::middleware(['auth:sanctum', 'checkAdmin', 'throttle:admin'])->controller(UserController::class)->group(function () use ($deprecated) {
     Route::get('/users', 'index')->middleware($deprecated('dashboard/users'));
     Route::get('/users-with-selected-data', 'usersWithSelectedData')->middleware($deprecated('dashboard/users/options'));
     Route::get('/get-public-users-ids', 'getPublicUsersIds')->middleware($deprecated('dashboard/users/active-ids'));

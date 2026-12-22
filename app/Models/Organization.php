@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Concerns\HasDeviceSessions;
 use App\Support\Helpers\TextNormalizer;
+use App\Support\Locations\OmanCities;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphOne;
@@ -59,6 +60,16 @@ class Organization extends Model
         'email_verified_at' => 'datetime',
         'email_verification_expires_at' => 'datetime',
     ];
+
+    protected static function booted(): void
+    {
+        // The dashboard counts organizations per city, so the city follows the location.
+        static::saving(function (Organization $organization) {
+            if ($organization->isDirty('location')) {
+                $organization->city = OmanCities::nearestTo($organization->location);
+            }
+        });
+    }
 
     public function subCategories()
     {

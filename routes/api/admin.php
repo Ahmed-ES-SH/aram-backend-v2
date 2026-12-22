@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Route;
 
 $deprecated = fn (string $successor): string => DeprecatedRoute::ALIAS.':/api/'.$successor;
 
-Route::middleware(['auth:sanctum', 'checkAdmin'])->group(function () use ($deprecated) {
+Route::middleware(['auth:sanctum', 'checkAdmin', 'throttle:admin'])->group(function () use ($deprecated) {
     Route::controller(DashboardMainPageController::class)->prefix('dashboard')->name('dashboard.')->group(function () {
         Route::get('/stats', 'getStats')->name('stats');
         Route::get('/charts', 'getChartsData')->name('charts');

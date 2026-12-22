@@ -32,7 +32,7 @@ Route::middleware('auth:sanctum')->group(function () use ($deprecated) {
     Route::post('/wallet/withdraw', [WithdrawRequestController::class, 'store'])->middleware($deprecated('withdraw-requests'));
 });
 
-Route::middleware(['auth:sanctum', 'checkAdmin'])->prefix('dashboard')->name('dashboard.')->group(function () {
+Route::middleware(['auth:sanctum', 'checkAdmin', 'throttle:admin'])->prefix('dashboard')->name('dashboard.')->group(function () {
     Route::controller(WalletController::class)->prefix('wallets/{type}/{accountId}')->whereIn('type', ['user', 'organization'])
         ->whereNumber('accountId')->name('wallets.')->group(function () {
             Route::post('/deposit', 'deposit')->name('deposit');
@@ -56,7 +56,7 @@ Route::middleware(['auth:sanctum', 'checkAdmin'])->prefix('dashboard')->name('da
 });
 
 // Deprecated admin aliases, kept while the frontend moves to the /dashboard URLs above.
-Route::middleware(['auth:sanctum', 'checkAdmin'])->group(function () use ($deprecated) {
+Route::middleware(['auth:sanctum', 'checkAdmin', 'throttle:admin'])->group(function () use ($deprecated) {
     Route::post('/wallet/deposit', [WalletController::class, 'depositLegacy'])
         ->middleware($deprecated('dashboard/wallets/{type}/{accountId}/deposit'));
     Route::post('/wallet/add-pending', [WalletController::class, 'addPendingLegacy'])

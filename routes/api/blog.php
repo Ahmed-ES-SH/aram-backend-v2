@@ -47,7 +47,7 @@ Route::middleware('auth:sanctum')->group(function () {
     });
 });
 
-Route::middleware(['auth:sanctum', 'checkAdmin'])->prefix('dashboard')->name('dashboard.')->group(function () {
+Route::middleware(['auth:sanctum', 'checkAdmin', 'throttle:admin'])->prefix('dashboard')->name('dashboard.')->group(function () {
     Route::controller(ArticleController::class)->prefix('articles')->name('articles.')->group(function () {
         Route::get('/', 'index')->name('index');
         Route::get('/search', 'adminSearch')->name('search');
@@ -98,7 +98,7 @@ Route::middleware('auth:sanctum')->group(function () use ($deprecated) {
     });
 });
 
-Route::middleware(['auth:sanctum', 'checkAdmin'])->group(function () use ($deprecated) {
+Route::middleware(['auth:sanctum', 'checkAdmin', 'throttle:admin'])->group(function () use ($deprecated) {
     Route::controller(ArticleCategoryController::class)->group(function () use ($deprecated) {
         Route::post('/add-article-category', 'store')->middleware($deprecated('dashboard/article-categories'));
         Route::get('/article-category/{category}', 'show')->middleware($deprecated('dashboard/article-categories/{category}'));

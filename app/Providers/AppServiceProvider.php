@@ -74,6 +74,9 @@ class AppServiceProvider extends ServiceProvider
         // The one-time code has no account in the request to key on, so the limit is per IP.
         RateLimiter::for('google-exchange', fn (Request $request) => Limit::perMinute(10)->by('google-exchange-ip:'.$request->ip()));
 
+        // Generous for a person at the dashboard; it caps what a stolen admin token can pull.
+        RateLimiter::for('admin', fn (Request $request) => Limit::perMinute(300)->by('admin:'.$request->user()?->getKey()));
+
         RateLimiter::for('newsletter', fn (Request $request) => Limit::perMinute(5)->by('newsletter-ip:'.$request->ip()));
 
         RateLimiter::for('one-time-codes', fn (Request $request) => [

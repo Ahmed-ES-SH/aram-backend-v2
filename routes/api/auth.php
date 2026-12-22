@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Route;
 Route::controller(AuthController::class)->prefix('auth')->name('auth.')->group(function () {
     Route::post('/login', 'login')->middleware('throttle:login')->name('login');
 
-    Route::middleware('throttle:one-time-codes')->prefix('password')->name('password.')->group(function () {
+    Route::middleware(['throttle:one-time-codes', 'throttle:password-reset-daily'])->prefix('password')->name('password.')->group(function () {
         Route::post('/reset-code', 'sendOTP')->name('reset-code.send');
         Route::post('/reset-code/verify', 'verifyOTP')->name('reset-code.verify');
         Route::post('/reset', 'resetPassword')->name('reset');
@@ -42,7 +42,7 @@ $deprecated = fn (string $successor): string => DeprecatedRoute::ALIAS.':/api/au
 Route::controller(AuthController::class)->group(function () use ($deprecated) {
     Route::post('/login', 'login')->middleware(['throttle:login', $deprecated('login')]);
 
-    Route::middleware('throttle:one-time-codes')->group(function () use ($deprecated) {
+    Route::middleware(['throttle:one-time-codes', 'throttle:password-reset-daily'])->group(function () use ($deprecated) {
         Route::post('/send-otp', 'sendOTP')->middleware($deprecated('password/reset-code'));
         Route::post('/verify-otp', 'verifyOTP')->middleware($deprecated('password/reset-code/verify'));
         Route::post('/reset-password', 'resetPassword')->middleware($deprecated('password/reset'));

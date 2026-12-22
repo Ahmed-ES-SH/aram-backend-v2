@@ -186,10 +186,10 @@ it('keeps the current device and signs out the others when the user changes thei
 it('signs out every device when the password is reset with a code', function () {
     $user = User::factory()->create();
     $token = signInOn($user, 'Phone');
-    DB::table('password_reset_tokens')->insert(['email' => $user->email, 'token' => Hash::make('12345'), 'created_at' => now()]);
+    DB::table('password_reset_tokens')->insert(['email' => $user->email, 'token' => Hash::make('123456'), 'created_at' => now()]);
 
     app('auth')->forgetGuards();
-    $this->postJson('/api/auth/password/reset', ['email' => $user->email, 'otp' => '12345', 'password' => 'new-password-1'])
+    $this->postJson('/api/auth/password/reset', ['email' => $user->email, 'otp' => '123456', 'password' => 'new-password-1'])
         ->assertOk();
 
     expect(requestStatusWith($token))->toBe(401);

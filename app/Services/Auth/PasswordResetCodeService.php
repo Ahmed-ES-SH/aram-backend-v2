@@ -17,7 +17,13 @@ class PasswordResetCodeService
 {
     private const LIFETIME_MINUTES = 5;
 
-    private const LENGTH = 5;
+    public const LENGTH = 6;
+
+    /**
+     * Wrong guesses a code survives. The next wrong guess deletes it, so guessing has to
+     * start over with a new code.
+     */
+    private const MAX_ATTEMPTS = 5;
 
     /**
      * Stores a new code for the email, replacing any earlier one, and mails it.
@@ -29,7 +35,7 @@ class PasswordResetCodeService
         DB::table('password_reset_tokens')->updateOrInsert(
             ['email' => $email],
             // Stored hashed, like a password, so a database leak does not reveal live codes.
-            ['token' => Hash::make($code), 'created_at' => Carbon::now()],
+            ['token' => Hash::make($code), 'attempts' => 0, 'created_at' => Carbon::now()],
         );
 
         Mail::to($email)->send(new SendOTPCode($code));
@@ -39,7 +45,13 @@ class PasswordResetCodeService
     {
         $record = DB::table('password_reset_tokens')->where('email', $email)->first();
 
-        if ($record === null || ! Hash::check($code, $record->token)) {
+        if ($record === null) {
+            return PasswordResetCodeStatus::Invalid;
+        }
+
+        if (! Hash::check($code, $record->token)) {
+            $this->countWrongGuess($email, (int) $record->attempts);
+
             return PasswordResetCodeStatus::Invalid;
         }
 
@@ -65,6 +77,19 @@ class PasswordResetCodeService
         DB::table('password_reset_tokens')->where('email', $email)->delete();
 
         return true;
+    }
+
+    private function countWrongGuess(string $email, int $attemptsBefore): void
+    {
+        $codes = DB::table('password_reset_tokens')->where('email', $email);
+
+        if ($attemptsBefore + 1 >= self::MAX_ATTEMPTS) {
+            $codes->delete();
+
+            return;
+        }
+
+        $codes->increment('attempts');
     }
 
     private function generate(): string

@@ -142,7 +142,7 @@ class ArticleController extends Controller
     public function random(): JsonResponse
     {
         $articles = VersionedCache::remember(Article::BLOG_CACHE, 'random', self::PUBLIC_CACHE_SECONDS, fn () => Article::published()
-            ->with(['category', 'tags', 'author'])
+            ->with(['category', 'tags', 'author:id,name,image'])
             ->withCount('tags')
             ->limit(8)
             ->get());
@@ -231,7 +231,7 @@ class ArticleController extends Controller
             $this->viewCounter->record($article, $request);
         }
 
-        return $this->successResponse($article->load(['category', 'tags', 'author', 'interactions']), 200);
+        return $this->successResponse($article->load(['category', 'tags', 'author:id,name,image', 'interactions']), 200);
     }
 
     /**

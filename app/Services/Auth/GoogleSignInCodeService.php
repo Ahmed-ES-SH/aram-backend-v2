@@ -29,9 +29,13 @@ class GoogleSignInCodeService
      */
     public function redeem(string $code): ?User
     {
-        $userId = Cache::pull($this->cacheKey($code));
+        $key = $this->cacheKey($code);
 
-        return $userId === null ? null : User::find($userId);
+        // pull() reads and then deletes, so two requests at once could both read the code.
+        // The lock lets one of them in; the other finds the code gone or the lock taken.
+        $userId = Cache::lock("{$key}:redeem", self::LIFETIME_SECONDS)->get(fn () => Cache::pull($key));
+
+        return is_int($userId) || is_string($userId) ? User::find($userId) : null;
     }
 
     private function cacheKey(string $code): string

@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Blog;
 
 use App\Http\Requests\BaseFormRequest;
+use App\Support\Auth\AccountAccess;
 
 class UpdateArticleCommentRequest extends BaseFormRequest
 {
@@ -11,7 +12,8 @@ class UpdateArticleCommentRequest extends BaseFormRequest
      */
     public function authorize(): bool
     {
-        return $this->route('comment')->user_id === $this->user()->id;
+        // Comments belong to user accounts, so an organization with the same id is not the author.
+        return AccountAccess::owns($this->user(), 'user', $this->route('comment')->user_id);
     }
 
     /**

@@ -5,6 +5,8 @@ namespace App\Services\Marketing;
 use App\Models\Coupon;
 use App\Models\CouponOrganization;
 use App\Models\CouponUsage;
+use App\Models\CouponUser;
+use App\Models\User;
 use Exception;
 use Illuminate\Http\Response;
 
@@ -49,6 +51,19 @@ class CouponValidationService
         // If this coupon comes from an organization (distributed), we must check that organization's specific limit.
         if ($distributingOrgId) {
             $this->checkOrganizationLimit($coupon, $distributingOrgId);
+        }
+    }
+
+    /**
+     * Refuses a user who has used up their own allowance of the coupon. Call it with the
+     * coupon row locked, so two requests for the last use can't both pass.
+     */
+    public function checkUserLimit(Coupon $coupon, User $user): void
+    {
+        $assignment = CouponUser::where('coupon_id', $coupon->id)->where('user_id', $user->id)->first();
+
+        if ($assignment?->usage_limit !== null && $assignment->current_usage >= $assignment->usage_limit) {
+            throw new Exception('لقد استخدمت هذا الكوبون الحد الأقصى المسموح لك', Response::HTTP_BAD_REQUEST);
         }
     }
 

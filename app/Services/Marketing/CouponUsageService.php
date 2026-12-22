@@ -35,6 +35,7 @@ class CouponUsageService
         return DB::transaction(function () use ($user, $coupon, $distributingOrgId, $data) {
             $coupon = Coupon::whereKey($coupon->getKey())->lockForUpdate()->firstOrFail();
             $this->validation->validate($coupon, $distributingOrgId);
+            $this->validation->checkUserLimit($coupon, $user);
 
             // Handle specific benefit types
             if ($coupon->benefit_type === 'free_card') {

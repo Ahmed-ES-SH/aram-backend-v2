@@ -8,7 +8,7 @@ The API runs as four containers from one image, plus Redis, defined in [`docker-
 | `queue` | `php artisan queue:work --queue=broadcasts,default` | Nothing; it reads the `jobs` table |
 | `reverb` | `php artisan reverb:start` (Laravel Reverb, the WebSocket server) | Host Nginx, at `127.0.0.1:8080` |
 | `scheduler` | `php artisan schedule:work`, which runs the schedule in `routes/console.php` | Nothing |
-| `redis` | Redis, the cache store | The other containers, at `redis:6379` on the Docker network only |
+| `redis` | Redis, the cache store, capped at 256 MB (it evicts the least recently used entries that expire) | The other containers, at `redis:6379` on the Docker network only |
 
 The `queue` container sends the live chat and notification events (queue `broadcasts`), every email, and Stripe fulfillment (`default`). If it is not running, users get no live updates, no email, and paid orders are not fulfilled. The `scheduler` container expires subscriptions and owned cards on time.
 

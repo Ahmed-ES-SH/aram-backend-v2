@@ -8,7 +8,7 @@ function storeResetCode(User $user, string $code, int $minutesAgo): void
 {
     DB::table('password_reset_tokens')->insert([
         'email' => $user->email,
-        'token' => $code,
+        'token' => Hash::make($code),
         'created_at' => now()->subMinutes($minutesAgo),
     ]);
 }

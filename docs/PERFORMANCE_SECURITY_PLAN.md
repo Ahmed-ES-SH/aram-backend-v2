@@ -61,7 +61,7 @@ Another reading is **one person switching between their user account and an orga
 
 ## Phase 0: Foundation
 
-**Status:** in review (PR #40).
+**Status:** Done (PR #40).
 
 **Findings**
 
@@ -87,6 +87,14 @@ Another reading is **one person switching between their user account and an orga
 **Tests:** an architecture test that every class in `App\Mail` is queued; the three appointment emails are queued to the right recipient; uploaded file URLs start with `config('app.backend_url')`.
 
 ## Phase 1: Auth and sessions
+
+**Status:** in review (PR #41). Built as planned, except:
+
+- The device name is stored in the token's existing `name` column, so `personal_access_tokens` gets no `device_name` column.
+- `is_signed` stays, now meaning "signed in on at least one device"; `last_seen_at` is recorded from now on. Phase 8 switches Messaging from `is_signed` to an online state built on `last_seen_at`.
+- Failed sign-ins are counted, but nothing locks the account: a lock would let anyone lock out any account by guessing, and `throttle:login` already slows guessing.
+- `EnsureFrontendRequestsAreStateful` is untouched until the owner says whether the frontend uses Bearer tokens only.
+- Found while testing: a new Google user could never sign up, because `users.password` is required and Google sign-up set none. New Google users now get a random password they can replace with a reset code.
 
 **Findings**
 

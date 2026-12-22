@@ -6,7 +6,7 @@ Read this file at the start of every session. It holds what an agent needs to wo
 
 - A REST API backend built with Laravel 12 (`laravel/framework` ^12, PHP ^8.2, developed on PHP 8.3). There is no frontend in this repo. The frontend is a separate app at `FRONTEND_URL`.
 - Database: MySQL. The schema uses fulltext indexes, so SQLite does not work, not even for tests.
-- Auth: Laravel Sanctum API tokens, plus Google sign-in through Socialite.
+- Auth: Laravel Sanctum API tokens, plus Google sign-in through Socialite. Each token is one signed-in device (`App\Models\PersonalAccessToken`, `HasDeviceSessions`): devices are listed and signed out under `/api/auth/sessions`, a token stops after 30 idle days or 90 days in all, an account keeps at most 10, changing a password signs out the other devices, and banning a user signs out all of them. Limits are in `config/auth.php` (`sessions`).
 - Search: SQL queries (`LIKE` and fulltext indexes, with `TextNormalizer` for Arabic letter variants). There is no search engine package.
 - Realtime: Laravel broadcasting. The chat and notification events in `app/Events/Messaging` are queued on the `broadcasts` queue and sent after the database transaction commits, to Laravel Reverb, our own WebSocket server (`BROADCAST_CONNECTION=reverb`; history in [docs/REVERB_PLAN.md](docs/REVERB_PLAN.md)). Who may join each private channel is in `routes/channels.php`; clients sign subscriptions at `POST /api/broadcasting/auth` with their Sanctum token.
 - Production: Docker on a VPS. `docker-compose.yml` runs the `app` (php-fpm), `queue`, `reverb` and `scheduler` containers from the one `Dockerfile`, plus `redis` as the cache store; Nginx on the host sits in front. See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).

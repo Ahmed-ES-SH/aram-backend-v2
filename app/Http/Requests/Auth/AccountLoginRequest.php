@@ -20,6 +20,8 @@ class AccountLoginRequest extends FormRequest
             /** The account's email address or phone number, such as +96891234567. */
             'login' => ['required', 'string', 'max:255'],
             'password' => ['required', 'string', 'max:255'],
+            /** A name for this device in the list of signed-in devices, such as "Chrome on Windows". */
+            'device_name' => ['nullable', 'string', 'max:100'],
         ];
     }
 }

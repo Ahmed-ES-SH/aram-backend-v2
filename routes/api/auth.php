@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Auth\AuthController;
+use App\Http\Controllers\Auth\SessionController;
 use App\Http\Middleware\DeprecatedRoute;
 use Illuminate\Support\Facades\Route;
 
@@ -17,12 +18,20 @@ Route::controller(AuthController::class)->prefix('auth')->name('auth.')->group(f
 
     Route::get('/google/redirect', 'redirectToGoogle')->name('google.redirect');
     Route::get('/google/callback', 'handleGoogleCallback')->name('google.callback');
+    Route::post('/google/exchange', 'exchangeGoogleCode')->middleware('throttle:google-exchange')->name('google.exchange');
 
     Route::middleware('auth:sanctum')->group(function () {
         Route::get('/me', 'getCurrentUser')->name('me');
         Route::post('/logout', 'logout')->name('logout');
     });
 });
+
+Route::controller(SessionController::class)->middleware('auth:sanctum')->prefix('auth/sessions')->name('auth.sessions.')
+    ->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::delete('/', 'destroyOthers')->name('destroy-others');
+        Route::delete('/{session}', 'destroy')->whereNumber('session')->name('destroy');
+    });
 
 // Deprecated URLs. They answer exactly like the routes above, plus a Deprecation header that
 // names the new URL. The rate limiters are keyed by input and IP, so both URLs share one limit.

@@ -11,4 +11,8 @@ return [
     'reset_code_verified' => 'The code was verified.',
     'reset_code_rejected' => 'Invalid or expired OTP',
     'password_reset' => 'Password has been reset successfully',
+    'account_disabled' => 'This account is not active.',
+    'google_code_invalid' => 'The sign-in code is wrong or has expired. Sign in with Google again.',
+    'session_ended' => 'The device was signed out.',
+    'other_sessions_ended' => 'All other devices were signed out.',
 ];

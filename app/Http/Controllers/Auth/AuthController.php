@@ -4,24 +4,29 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\AccountLoginRequest;
+use App\Http\Requests\Auth\ExchangeGoogleSignInCodeRequest;
 use App\Http\Requests\Auth\ResetPasswordWithCodeRequest;
 use App\Http\Requests\Auth\SendPasswordResetCodeRequest;
 use App\Http\Requests\Auth\VerifyPasswordResetCodeRequest;
 use App\Models\Organization;
 use App\Models\User;
 use App\Services\Auth\AccountLoginService;
+use App\Services\Auth\AccountSessionService;
+use App\Services\Auth\GoogleSignInCodeService;
 use App\Services\Auth\PasswordResetCodeService;
 use App\Services\Auth\PasswordResetCodeStatus;
 use App\Services\Marketing\PromoterStatsService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Laravel\Socialite\Facades\Socialite;
 
 class AuthController extends Controller
 {
     public function __construct(
         private readonly AccountLoginService $logins,
+        private readonly AccountSessionService $sessions,
         private readonly PasswordResetCodeService $resetCodes,
     ) {}
 
@@ -41,11 +46,12 @@ class AuthController extends Controller
      * Finish Google sign-in.
      *
      * Creates the user on first sign-in, then redirects to `{FRONTEND_URL}/auth/callback`
-     * with `token` on success or `error=google_login_failed` on failure.
+     * with a one-time `code` on success or `error=google_login_failed` on failure. The frontend
+     * trades the code for a token at `POST /api/auth/google/exchange`.
      *
      * @unauthenticated
      */
-    public function handleGoogleCallback(): RedirectResponse
+    public function handleGoogleCallback(GoogleSignInCodeService $codes): RedirectResponse
     {
         // Every failure (denied consent, expired state, a database error) sends the visitor back
         // to the frontend with one error code instead of an error page from the API.
@@ -56,6 +62,9 @@ class AuthController extends Controller
                 ['email' => $googleUser->getEmail()],
                 [
                     'name' => $googleUser->getName(),
+                    // users.password is required. Nobody knows this one; the user can set
+                    // their own later with a reset code.
+                    'password' => Str::random(40),
                     'social_id' => $googleUser->getId(),
                     'social_type' => 'google',
                     'image' => $googleUser->getAvatar(),
@@ -66,17 +75,42 @@ class AuthController extends Controller
                 $user->update(['image' => $googleUser->getAvatar()]);
             }
 
-            return $this->redirectToFrontendCallback(['token' => $user->createToken('auth_token')->plainTextToken]);
+            return $this->redirectToFrontendCallback(['code' => $codes->issue($user)]);
         } catch (\Throwable) {
             return $this->redirectToFrontendCallback(['error' => 'google_login_failed']);
         }
     }
 
     /**
+     * Finish Google sign-in with the one-time code.
+     *
+     * Trades the `code` from the Google redirect for a token for this device. Answers 422 when
+     * the code is wrong, expired or already used, and 403 when the account is banned or inactive.
+     *
+     * @unauthenticated
+     */
+    public function exchangeGoogleCode(ExchangeGoogleSignInCodeRequest $request, GoogleSignInCodeService $codes): JsonResponse
+    {
+        $user = $codes->redeem($request->validated('code'));
+
+        if ($user === null) {
+            return response()->json(['message' => __('account_auth.google_code_invalid')], 422);
+        }
+
+        if ($this->logins->isDisabled($user)) {
+            return response()->json(['message' => __('account_auth.account_disabled')], 403);
+        }
+
+        return response()->json($this->signIn($user, $request, $request->validated('device_name')));
+    }
+
+    /**
      * Sign in.
      *
      * Accepts an email or phone number for either a user or an organization and returns a
-     * Sanctum token with the account and its unread counts. `type` says which account signed in.
+     * Sanctum token for this device with the account and its unread counts. `type` says which
+     * account signed in. Signing in on more than the allowed number of devices signs out the
+     * least recently used one. Banned and inactive users get 403.
      *
      * @unauthenticated
      */
@@ -94,19 +128,11 @@ class AuthController extends Controller
             return response()->json(['message' => __('account_auth.invalid_credentials')], 401);
         }
 
-        $token = $this->logins->issueToken($account);
-        $type = AccountLoginService::accountType($account);
-        $account->makeHidden(['password', 'remember_token']);
+        if ($this->logins->isDisabled($account)) {
+            return response()->json(['message' => __('account_auth.account_disabled')], 403);
+        }
 
-        return response()->json([
-            'message' => __('account_auth.login_successful', ['type' => ucfirst($type)]),
-            'account' => $account,
-            ...$this->logins->unreadCounts($account),
-            'notifications' => $this->logins->unreadNotifications($account),
-            'token' => $token,
-            'type' => $type,
-            'data' => true,
-        ]);
+        return response()->json($this->signIn($account, $request, $request->validated('device_name')));
     }
 
     /**
@@ -173,8 +199,7 @@ class AuthController extends Controller
         $account = $request->user();
 
         $account->currentAccessToken()->delete();
-        $account->is_signed = 0;
-        $account->save();
+        $account->refreshSignedInFlag();
 
         return response()->json(['message' => __('account_auth.logged_out')]);
     }
@@ -208,6 +233,29 @@ class AuthController extends Controller
             'type' => $type,
             'is_promoter' => $isPromoter,
         ]);
+    }
+
+    /**
+     * Starts a session for this device and builds the sign-in response.
+     *
+     * @return array<string, mixed>
+     */
+    private function signIn(User|Organization $account, Request $request, ?string $deviceName): array
+    {
+        $token = $this->sessions->start($account, $request, $deviceName);
+        $this->logins->recordSignIn($account);
+        $type = AccountLoginService::accountType($account);
+        $account->makeHidden(['password', 'remember_token']);
+
+        return [
+            'message' => __('account_auth.login_successful', ['type' => ucfirst($type)]),
+            'account' => $account,
+            ...$this->logins->unreadCounts($account),
+            'notifications' => $this->logins->unreadNotifications($account),
+            'token' => $token,
+            'type' => $type,
+            'data' => true,
+        ];
     }
 
     /**

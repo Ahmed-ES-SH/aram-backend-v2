@@ -11,4 +11,8 @@ return [
     'reset_code_verified' => 'تم التحقق بنجاح.',
     'reset_code_rejected' => 'الكود غير صحيح أو منتهي الصلاحية.',
     'password_reset' => 'تم تغيير كلمة المرور بنجاح',
+    'account_disabled' => 'هذا الحساب غير مفعّل.',
+    'google_code_invalid' => 'رمز الدخول غير صحيح أو منتهي الصلاحية. سجّل الدخول بحساب Google مرة أخرى.',
+    'session_ended' => 'تم تسجيل الخروج من الجهاز.',
+    'other_sessions_ended' => 'تم تسجيل الخروج من كل الأجهزة الأخرى.',
 ];

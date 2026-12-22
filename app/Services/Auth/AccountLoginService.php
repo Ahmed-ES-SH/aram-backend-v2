@@ -32,7 +32,13 @@ class AccountLoginService
     {
         $account = $this->findAccount($login);
 
-        if ($account === null || ! Hash::check($password, $account->password)) {
+        if ($account === null) {
+            return null;
+        }
+
+        if (! Hash::check($password, $account->password)) {
+            $account->increment('failed_attempts');
+
             return null;
         }
 
@@ -40,16 +46,16 @@ class AccountLoginService
     }
 
     /**
-     * Creates a Sanctum token and marks the account as signed in.
+     * Banned and inactive users may not sign in. Organizations have no such status.
      */
-    public function issueToken(User|Organization $account): string
+    public function isDisabled(User|Organization $account): bool
     {
-        $token = $account->createToken('auth_token')->plainTextToken;
+        return $account instanceof User && $account->status !== User::ACTIVE_STATUS;
+    }
 
-        $account->is_signed = 1;
-        $account->save();
-
-        return $token;
+    public function recordSignIn(User|Organization $account): void
+    {
+        $account->forceFill(['failed_attempts' => 0, 'last_login_at' => now()])->save();
     }
 
     /**

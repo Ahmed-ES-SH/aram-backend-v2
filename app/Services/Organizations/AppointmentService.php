@@ -16,6 +16,19 @@ use Illuminate\Support\Facades\Validator;
 
 class AppointmentService
 {
+    /** A booking without an end time lasts this long. */
+    public const DEFAULT_MINUTES = 30;
+
+    private const OUTSIDE_HOURS = [
+        'ar' => 'الوقت المحدد خارج ساعات العمل.',
+        'en' => 'Selected time is outside working hours.',
+    ];
+
+    private const TAKEN = [
+        'ar' => 'هذا الموعد محجوز بالفعل.',
+        'en' => 'This time slot is already booked.',
+    ];
+
     protected $notificationService;
 
     public function __construct(NotificationService $notificationService)
@@ -49,24 +62,13 @@ class AppointmentService
             $validated = $validator->validated();
 
             // 2. Check working hours
-            $date = Carbon::parse($validated['start_time'])->toDateString();
             $start = Carbon::parse($validated['start_time']);
             $end = isset($validated['end_time'])
                 ? Carbon::parse($validated['end_time'])
-                : $start->copy()->addMinutes(30);
+                : $start->copy()->addMinutes(self::DEFAULT_MINUTES);
 
-            $openAt = Carbon::parse("$date {$organization->open_at}");
-            $closeAt = Carbon::parse("$date {$organization->close_at}");
-
-            if ($start < $openAt || $end > $closeAt) {
-                return [
-                    'success' => false,
-                    'code' => 400,
-                    'errors' => [
-                        'ar' => 'الوقت المحدد خارج ساعات العمل.',
-                        'en' => 'Selected time is outside working hours.',
-                    ],
-                ];
+            if (! $this->withinWorkingHours($organization, $start, $end)) {
+                return ['success' => false, 'code' => 400, 'errors' => self::OUTSIDE_HOURS];
             }
 
             // ✅ 4. Begin Transaction
@@ -76,14 +78,7 @@ class AppointmentService
                 Organization::whereKey($organization->id)->lockForUpdate()->first();
 
                 if ($this->slotIsTaken($organization->id, $start, $end)) {
-                    return [
-                        'success' => false,
-                        'code' => 409,
-                        'errors' => [
-                            'ar' => 'هذا الموعد محجوز بالفعل.',
-                            'en' => 'This time slot is already booked.',
-                        ],
-                    ];
+                    return ['success' => false, 'code' => 409, 'errors' => self::TAKEN];
                 }
 
                 // 4.2 Create appointment
@@ -139,6 +134,30 @@ class AppointmentService
     /**
      * Whether a pending or confirmed appointment, or a time the organization blocked, overlaps the given time range.
      */
+    /**
+     * Why a time cannot be booked, as the bilingual error to return, or null when it can.
+     * Free and paid bookings both call this; a caller about to save a booking checks again
+     * after locking the organization's row.
+     *
+     * @return array{ar: string, en: string}|null
+     */
+    public function whyUnbookable(Organization $organization, Carbon $start, Carbon $end): ?array
+    {
+        if (! $this->withinWorkingHours($organization, $start, $end)) {
+            return self::OUTSIDE_HOURS;
+        }
+
+        return $this->slotIsTaken($organization->id, $start, $end) ? self::TAKEN : null;
+    }
+
+    private function withinWorkingHours(Organization $organization, Carbon $start, Carbon $end): bool
+    {
+        $date = $start->toDateString();
+
+        return $start >= Carbon::parse("$date {$organization->open_at}")
+            && $end <= Carbon::parse("$date {$organization->close_at}");
+    }
+
     private function slotIsTaken(int $organizationId, Carbon $start, Carbon $end): bool
     {
         return Appointment::where('organization_id', $organizationId)

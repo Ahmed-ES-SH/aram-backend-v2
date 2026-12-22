@@ -39,7 +39,7 @@ class FulfillInvoiceJob implements ShouldQueue
             // The lock makes a second delivery of the same payment wait, then see 'paid' and stop.
             $invoice = Invoice::where('invoice_number', $this->invoiceNumber)->lockForUpdate()->first();
 
-            if (! $invoice || $invoice->status === 'paid') {
+            if (! $invoice || in_array($invoice->status, Invoice::SETTLED_STATUSES, true)) {
                 return;
             }
 
@@ -51,7 +51,7 @@ class FulfillInvoiceJob implements ShouldQueue
 
             $this->deliver($invoice);
 
-            if ($invoice->refresh()->status !== 'paid') {
+            if (! in_array($invoice->refresh()->status, Invoice::SETTLED_STATUSES, true)) {
                 throw new RuntimeException("Invoice {$this->invoiceNumber} was paid but could not be fulfilled.");
             }
         });

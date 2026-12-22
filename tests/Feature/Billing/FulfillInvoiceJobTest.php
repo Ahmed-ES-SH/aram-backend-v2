@@ -19,7 +19,7 @@ function paidBooking(): Invoice
     ProvisionalData::forceCreate([
         'uniqueId' => 'provisional_1', 'payment_id' => 'inv-1', 'expire_at' => now()->addHour(),
         'metadata' => json_encode(['items' => [
-            'orgId' => $organization->id, 'userId' => $buyer->id, 'formatDate' => now()->addDay()->toDateTimeString(),
+            'orgId' => $organization->id, 'userId' => $buyer->id, 'formatDate' => now()->addDay()->setTime(10, 0)->toDateTimeString(),
             'price' => '7.00', 'notes' => null, 'is_paid' => true,
         ]]),
     ]);
@@ -57,4 +57,21 @@ it('delivers once when the job runs again for a paid invoice', function () {
     (new FulfillInvoiceJob('inv-1', 7000, 'omr'))->handle();
 
     expect(Appointment::count())->toBe(1);
+});
+
+it('holds the invoice for a refund instead of double booking a time taken during payment (BILL-1)', function () {
+    $invoice = paidBooking();
+    $organization = Organization::firstOrFail();
+    Appointment::factory()->create([
+        'organization_id' => $organization->id,
+        'start_time' => now()->addDay()->setTime(10, 0),
+        'end_time' => now()->addDay()->setTime(10, 30),
+        'status' => 'confirmed',
+    ]);
+
+    (new FulfillInvoiceJob('inv-1', 7000, 'omr'))->handle();
+
+    expect($invoice->refresh()->status)->toBe(Invoice::STATUS_REFUND_DUE)
+        ->and(Appointment::count())->toBe(1)
+        ->and(Wallet::where('user_id', $organization->id)->where('account_type', 'organization')->value('pending_balance'))->toBeNull();
 });

@@ -8,8 +8,10 @@ use App\Models\Promoter;
 use App\Models\ServiceOrder;
 use App\Models\ServicePage;
 use App\Models\User;
+use App\Services\Organizations\AppointmentService;
 use App\Support\Auth\AccountAccess;
 use App\Support\Billing\Money;
+use Carbon\Carbon;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -53,6 +55,13 @@ class CartBuilder
 
         if (! $organization->booking_status || ! $organization->confirmation_price) {
             throw ValidationException::withMessages(['organization_id' => 'This organization does not take paid bookings.']);
+        }
+
+        // Refuse a time that can't be booked before the buyer pays for it.
+        $start = Carbon::parse($input['start_time']);
+        $refusal = app(AppointmentService::class)->whyUnbookable($organization, $start, $start->copy()->addMinutes(AppointmentService::DEFAULT_MINUTES));
+        if ($refusal !== null) {
+            throw ValidationException::withMessages(['start_time' => $refusal['en']]);
         }
 
         $items = [

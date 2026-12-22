@@ -28,7 +28,17 @@ A security review of aram-backend-v2, one domain at a time. This file is updated
 | Messaging | Done | 2 low |
 | Blog | Done | 1 low |
 | Content | Done | 1 low |
-| Admin, config and uploads | To do | |
+| Admin, config and uploads | Done | 1 medium, 2 low, 1 informational |
+
+## Where to start
+
+34 findings: 1 high, 15 medium, 16 low and 2 informational. These five give the most protection for the least work:
+
+1. **AUTH-1:** stop Google sign-in from joining an existing account unless its email is verified, together with USERS-2 and ORG-2 (clear the verified flag when an email changes, ask for the current password).
+2. **SVC-1 and MKT-1:** stop commissions being set from the request; drop `activity_id` and rate limit or stop paying for bare visits.
+3. **USERS-1 and USERS-3:** stop any account from listing every user's email and phone, and hide family profiles until a request is accepted.
+4. **ADM-1, SVC-2, BILL-2 and SVC-3:** one shared upload rule: an allow list of types, SVG saved as `.bin`, private storage until needed, rate limits and cleanup.
+5. **BILL-1 and ORG-1:** run the booking time checks on paid bookings, and allow one review per user per organization.
 
 ## Summary of findings
 
@@ -63,6 +73,10 @@ A security review of aram-backend-v2, one domain at a time. This file is updated
 | MSG-2 | Messaging | Low | likely | The public contact form has no rate limit |
 | BLOG-1 | Blog | Low | likely | Users can comment on draft and archived articles, and anyone can read those comments |
 | CONT-1 | Content | Low | likely | Anyone can sign any email up for the newsletter, and members cannot unsubscribe themselves |
+| ADM-1 | Uploads | Medium | confirmed | SVG uploads keep their extension and are served from the API domain |
+| ADM-2 | Config | Low | likely | Error answers include internal exception messages, and the deploy guide does not switch debug off |
+| ADM-3 | Admin | Low | likely | Every admin can change or delete any other admin, including super admins |
+| ADM-4 | Config | Informational | likely | The CORS settings allow localhost with credentials and cover only one path |
 
 ---
 
@@ -469,4 +483,48 @@ A security review of aram-backend-v2, one domain at a time. This file is updated
 - Public lists show active slides, approved FAQs and active categories only. The public response cache never stores a signed-in reply and skips unknown query parameters (fixed in PR #52).
 - The newsletter mail escapes its text before adding line breaks.
 - All content editing is admin only.
+
+---
+
+## Admin, config and uploads
+
+**Files read:** `app/Http/Middleware/CheckAdmin.php`, `app/Support/Auth/AccountAccess.php`, `app/Support/Helpers/UploadExtension.php`, `app/Services/Media/ImageService.php`, `UpdateOrganizationRequest`, `bootstrap/app.php`, `config/cors.php`, `config/sanctum.php`, `.env.example`, `docker-compose.yml`, `docker/nginx/aram.conf` and `docs/DEPLOYMENT.md`.
+
+### ADM-1: SVG uploads keep their extension and are served from the API domain
+
+- **Severity:** medium. **Verdict:** confirmed.
+- **Trace:** `UploadExtension::for` saves a file under the extension guessed from its content, and renames only server-side script types (`php`, `html` and others) to `.bin`. SVG is not on that list. `UpdateOrganizationRequest` accepts `image` and `logo` as any `file`, and `ImageService::ImageUploaderwithvariable` moves them into `public/images/...` on the API domain. The organization's logo URL is then shown to everyone.
+- **Attack:** an organization uploads an SVG "logo" that contains a script. Anyone who opens the logo URL (an admin reviewing organizations, for example) runs that script on the API's domain.
+- **Proof:** a local test passed an SVG with a script, sent under the name `logo.png`, to `UploadExtension::for` and got `svg` back.
+- **Fix:**
+  - Add `svg`, `svgz`, `xml`, `xhtml`, `xht`, `mht` and `mhtml` to the list saved as `.bin`, or better, keep an allow list of extensions per upload (images: `jpg`, `jpeg`, `png`, `webp`, `gif`).
+  - Validate `image` and `logo` with `image|mimes:jpg,jpeg,png,webp` on every request that takes them.
+  - Have nginx send `X-Content-Type-Options: nosniff` for `/images`, `/uploads` and `/storage`, and a `Content-Security-Policy: default-src 'none'` header for those folders.
+  - `ImageService` also keeps the client's own file name in the saved name. Clean it as `TempUploadService` does (letters, digits, `_` and `-` only).
+
+### ADM-2: Error answers include internal exception messages, and the deploy guide does not switch debug off
+
+- **Severity:** low. **Verdict:** likely.
+- **Trace:** 64 places in `app/Http/Controllers` return `$e->getMessage()` in a 500 answer, whatever `APP_DEBUG` is. A database error then shows table and column names and parts of the query. `.env.example` sets `APP_DEBUG=true` and `APP_ENV=local`, and `docs/DEPLOYMENT.md` does not say to change them. With `APP_ENV=local`, the API docs at `/docs/api` are also public.
+- **Fix:** answer 500 with a fixed message and log the exception instead, and add `APP_ENV=production`, `APP_DEBUG=false` and `LOG_LEVEL=warning` to the server `.env` list in `docs/DEPLOYMENT.md`.
+
+### ADM-3: Every admin can change or delete any other admin, including super admins
+
+- **Severity:** low. **Verdict:** likely.
+- **Trace:** `AccountAccess::canManage` lets any admin manage any user, and `UpdateUserRequest` lets admins change `email`, `password`, `role` and `status`. `StoreUserRequest` lets an admin create a `super_admin`. `super_admin` has no powers beyond `admin`.
+- **Impact:** one stolen admin token is enough to take over or remove every other admin account.
+- **Fix:** decide what `super_admin` is for. If it is the owner, let only a super admin change or delete admins and create admins, and keep an audit log of admin actions on accounts.
+
+### ADM-4: The CORS settings allow localhost with credentials and cover only one path
+
+- **Severity:** informational. **Verdict:** likely.
+- **Trace:** `config/cors.php` lists `http://localhost:3000` beside the live domains with `supports_credentials` true, and `paths` contains only `sanctum/csrf-cookie`, so browser calls to `/api/*` get no CORS headers.
+- **Fix:** read the allowed origins from `.env` so production lists only the live domains, and add `api/*` to `paths` if the browser calls the API directly.
+
+### Checked and sound
+
+- Every `/dashboard` route uses `auth:sanctum`, `checkAdmin` and the admin rate limit, and the admin check accepts only users with an admin role.
+- php-fpm, Reverb, MySQL and Redis listen on 127.0.0.1 only, and the sample nginx config runs no PHP file other than `index.php`, so an uploaded `.php` cannot run there.
+- nginx passes the client's address to php-fpm directly over FastCGI, so the IP used for rate limits cannot be set with a header.
+- Deleting an old image takes only the file's base name, so it cannot reach outside its folder.
 

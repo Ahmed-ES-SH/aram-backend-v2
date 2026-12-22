@@ -9,7 +9,9 @@ use App\Http\Requests\Cards\UpdateCardCategoryStateRequest;
 use App\Http\Requests\Content\StoreCategoryRequest;
 use App\Http\Requests\Content\UpdateCategoryRequest;
 use App\Models\CardCategory;
+use App\Models\OwnedCard;
 use App\Services\Media\ImageService;
+use App\Support\Cache\VersionedCache;
 use App\Support\Helpers\TextNormalizer;
 use App\Support\Http\ApiResponse;
 use Illuminate\Database\Eloquent\Collection;
@@ -25,6 +27,9 @@ class CardCategoryController extends Controller
     use ApiResponse;
 
     private const IMAGE_FOLDER = 'images/cardcategories';
+
+    /** Every write to a card, category, benefit or keyword drops the cache. */
+    private const PUBLIC_CACHE_SECONDS = 600;
 
     public function __construct(private readonly ImageService $images) {}
 
@@ -58,11 +63,12 @@ class CardCategoryController extends Controller
      */
     public function publicCategories(): JsonResponse
     {
-        $categories = CardCategory::withCount('cards')
-            ->where('is_active', true)
-            ->latest()
-            ->limit(12)
-            ->get();
+        $categories = VersionedCache::remember(CardCategory::CARDS_CACHE, 'public-categories', self::PUBLIC_CACHE_SECONDS,
+            fn () => CardCategory::withCount('cards')
+                ->where('is_active', true)
+                ->latest()
+                ->limit(12)
+                ->get());
 
         return $this->listOrNoContent($categories);
     }
@@ -146,11 +152,15 @@ class CardCategoryController extends Controller
     /**
      * Delete a card category and its image.
      *
-     * The database deletes the category's cards too (cards.category_id cascades), and with
-     * them every bought copy of those cards.
+     * The database deletes the category's cards too (cards.category_id cascades). Answers 409
+     * once any of those cards has been bought: deactivate the category instead.
      */
     public function destroy(CardCategory $category): JsonResponse
     {
+        if (OwnedCard::whereIn('card_id', $category->cards()->select('id'))->exists()) {
+            return $this->errorResponse('A card in this category has been bought, so the category can only be deactivated.', 409);
+        }
+
         $category->delete();
 
         // After the row is gone, so a failed delete doesn't leave a category without its image.

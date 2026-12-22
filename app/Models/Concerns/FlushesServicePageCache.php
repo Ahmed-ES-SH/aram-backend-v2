@@ -2,21 +2,17 @@
 
 namespace App\Models\Concerns;
 
-use App\Support\Cache\VersionedCache;
-
 /**
  * For every model that the public service pages show: any write drops their cache.
- *
- * Listens to updated as well as saved, because increment() fires only updated.
  */
 trait FlushesServicePageCache
 {
+    use FlushesCacheGroup;
+
     public const SERVICE_PAGES_CACHE = 'service-pages';
 
-    protected static function bootFlushesServicePageCache(): void
+    protected static function cacheGroup(): string
     {
-        foreach (['saved', 'updated', 'deleted'] as $event) {
-            static::$event(fn () => VersionedCache::flush(self::SERVICE_PAGES_CACHE));
-        }
+        return self::SERVICE_PAGES_CACHE;
     }
 }

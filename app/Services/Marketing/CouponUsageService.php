@@ -7,15 +7,18 @@ use App\Models\Coupon;
 use App\Models\CouponOrganization;
 use App\Models\CouponUsage;
 use App\Models\CouponUser;
-use App\Models\OwnedCard;
 use App\Models\User;
+use App\Services\Cards\OwnedCardIssuer;
 use Carbon\Carbon;
 use Exception;
 use Illuminate\Support\Facades\DB;
 
 class CouponUsageService
 {
-    public function __construct(private readonly CouponValidationService $validation) {}
+    public function __construct(
+        private readonly CouponValidationService $validation,
+        private readonly OwnedCardIssuer $cardIssuer,
+    ) {}
 
     /**
      * Apply the coupon benefit and record usage.
@@ -93,17 +96,7 @@ class CouponUsageService
         $issueDate = Carbon::now();
         $expiryDate = (clone $issueDate)->addMonths($months);
 
-        // Generate Card details
-        $cardNumber = implode('', [
-            str_pad(random_int(1000, 9999), 4, '0', STR_PAD_LEFT),
-            str_pad(random_int(1000, 9999), 4, '0', STR_PAD_LEFT),
-            str_pad(random_int(1000, 9999), 4, '0', STR_PAD_LEFT),
-            str_pad(random_int(1000, 9999), 4, '0', STR_PAD_LEFT),
-        ]);
-        $cvv = str_pad((string) random_int(0, 999), 3, '0', STR_PAD_LEFT);
-
-        OwnedCard::create([
-            'cvv' => $cvv,
+        $this->cardIssuer->issue([
             'owner_id' => $user->id,
             'owner_type' => $user->account_type ?? 'user',
             'issue_date' => $issueDate,
@@ -111,7 +104,6 @@ class CouponUsageService
             'expiry_date' => $expiryDate,
             'current_usage' => 0,
             'status' => 'active',
-            'card_number' => $cardNumber,
             'card_id' => $cardId,
         ]);
     }

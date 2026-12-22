@@ -3,10 +3,10 @@
 namespace App\Services\Billing;
 
 use App\Models\Invoice;
-use App\Models\OwnedCard;
 use App\Models\PromoterRatio;
 use App\Models\PromotionActivity;
 use App\Models\ProvisionalData;
+use App\Services\Cards\OwnedCardIssuer;
 use App\Support\Http\ApiResponse;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -15,6 +15,8 @@ use Illuminate\Support\Facades\Log;
 class ProcessCardsPaymentService
 {
     use ApiResponse;
+
+    public function __construct(private readonly OwnedCardIssuer $cardIssuer) {}
 
     public function processCardsPayment($data)
     {
@@ -55,25 +57,14 @@ class ProcessCardsPaymentService
 
                 for ($i = 0; $i < max(1, $quantity); $i++) {
 
-                    $cardNumber = implode('', [
-                        str_pad(random_int(1000, 9999), 4, '0', STR_PAD_LEFT),
-                        str_pad(random_int(1000, 9999), 4, '0', STR_PAD_LEFT),
-                        str_pad(random_int(1000, 9999), 4, '0', STR_PAD_LEFT),
-                        str_pad(random_int(1000, 9999), 4, '0', STR_PAD_LEFT),
-                    ]);
-
-                    $cvv = str_pad((string) random_int(0, 999), 3, '0', STR_PAD_LEFT);
-
                     $issueDate = Carbon::now();
                     $expiryDate = (clone $issueDate)->addMonths($months);
 
-                    OwnedCard::create([
-                        'cvv' => $cvv,
+                    $this->cardIssuer->issue([
                         'owner_id' => $invoice->owner_id,
                         'issue_date' => $issueDate,
                         'expiry_date' => $expiryDate,
                         'owner_type' => $invoice->owner_type,
-                        'card_number' => $cardNumber,
                         'status' => 'active',
                         'card_id' => $cardId,
                         'price' => isset($card['price']) ? (float) $card['price'] : null,

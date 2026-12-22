@@ -32,7 +32,7 @@ A security review of aram-backend-v2, one domain at a time. This file is updated
 
 ## Where to start
 
-34 findings: 1 high, 15 medium, 16 low and 2 informational. These five give the most protection for the least work:
+33 findings: 1 high, 14 medium, 16 low and 2 informational. These five give the most protection for the least work:
 
 1. **AUTH-1:** stop Google sign-in from joining an existing account unless its email is verified, together with USERS-2 and ORG-2 (clear the verified flag when an email changes, ask for the current password).
 2. **SVC-1 and MKT-1:** stop commissions being set from the request; drop `activity_id` and rate limit or stop paying for bare visits.

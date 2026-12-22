@@ -14,7 +14,9 @@ use App\Http\Controllers\Content\SubCategoryController;
 use App\Http\Controllers\Content\TermsConditionController;
 use App\Http\Controllers\Content\VariableDataController;
 use App\Http\Controllers\Content\WebsiteVideoController;
+use App\Http\Middleware\CachePublicResponse;
 use App\Http\Middleware\DeprecatedRoute;
+use App\Models\Category;
 use Illuminate\Support\Facades\Route;
 
 // Content domain: the website's editable texts, images and videos, slides, categories and
@@ -23,42 +25,46 @@ use Illuminate\Support\Facades\Route;
 
 $deprecated = fn (string $successor): string => DeprecatedRoute::ALIAS.':/api/'.$successor;
 
-Route::get('/footer-lists', [FooterLinkController::class, 'getLinksByList'])->name('footer-lists.index');
-Route::get('/variable-data', [VariableDataController::class, 'getVariablesData'])->name('variable-data.show');
-Route::get('/main-sections', [VariableDataController::class, 'getMainSections'])->name('main-sections.index');
-Route::get('/social-accounts', [SocialAccountController::class, 'getAccounts'])->name('social-accounts.show');
-Route::get('/social-accounts/whatsapp', [SocialAccountController::class, 'getWhatsappNumber'])->name('social-accounts.whatsapp');
-Route::get('/website-videos', [WebsiteVideoController::class, 'getVideo'])->name('website-videos.show');
-Route::get('/website-videos/main-page', [WebsiteVideoController::class, 'getMainPageVideos'])->name('website-videos.main-page');
-Route::get('/home-sections/hero-status', [HomePageController::class, 'activeHeroSection'])->name('home-sections.hero-status');
-Route::get('/home-sections/{id}', [HomePageController::class, 'getSection'])->whereNumber('id')->name('home-sections.show');
-Route::get('/slides/active', [SlideController::class, 'activeSlides'])->name('slides.active');
-Route::get('/keywords', [KeywordController::class, 'index'])->name('keywords.index');
-Route::get('/user-policies', [PrivacyPolicyController::class, 'index'])->name('user-policies.index');
-Route::get('/user-terms', [TermsConditionController::class, 'index'])->name('user-terms.index');
-Route::get('/faqs', [QuestionAnswerController::class, 'approvedQuestions'])->name('faqs.index');
+// Guests get these from a cache that every write to the content they show drops.
+Route::middleware(CachePublicResponse::ALIAS.':'.Category::CONTENT_CACHE)->group(function () {
+    Route::get('/footer-lists', [FooterLinkController::class, 'getLinksByList'])->name('footer-lists.index');
+    Route::get('/variable-data', [VariableDataController::class, 'getVariablesData'])->name('variable-data.show');
+    Route::get('/main-sections', [VariableDataController::class, 'getMainSections'])->name('main-sections.index');
+    Route::get('/social-accounts', [SocialAccountController::class, 'getAccounts'])->name('social-accounts.show');
+    Route::get('/social-accounts/whatsapp', [SocialAccountController::class, 'getWhatsappNumber'])->name('social-accounts.whatsapp');
+    Route::get('/website-videos', [WebsiteVideoController::class, 'getVideo'])->name('website-videos.show');
+    Route::get('/website-videos/main-page', [WebsiteVideoController::class, 'getMainPageVideos'])->name('website-videos.main-page');
+    Route::get('/home-sections/hero-status', [HomePageController::class, 'activeHeroSection'])->name('home-sections.hero-status');
+    Route::get('/home-sections/{id}', [HomePageController::class, 'getSection'])->whereNumber('id')->name('home-sections.show');
+    Route::get('/slides/active', [SlideController::class, 'activeSlides'])->name('slides.active');
+    Route::get('/keywords', [KeywordController::class, 'index'])->name('keywords.index');
+    Route::get('/user-policies', [PrivacyPolicyController::class, 'index'])->name('user-policies.index');
+    Route::get('/user-terms', [TermsConditionController::class, 'index'])->name('user-terms.index');
+    Route::get('/faqs', [QuestionAnswerController::class, 'approvedQuestions'])->name('faqs.index');
+
+    Route::controller(AboutController::class)->prefix('about')->name('about.')->group(function () {
+        Route::get('/', 'index')->name('show');
+        Route::get('/logo', 'getLogo')->name('logo');
+        Route::get('/cooperation-file', 'getcooperation_pdf')->name('cooperation-file');
+    });
+
+    Route::controller(CategoryController::class)->prefix('categories')->name('categories.')->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::get('/featured', 'publicCategories')->name('featured');
+        Route::get('/all', 'AllPublicCategories')->name('all');
+        Route::get('/by-state', 'activeCategories')->name('by-state');
+        Route::get('/with-sub-categories', 'activeCategoriesWithSubCategories')->name('with-sub-categories');
+    });
+
+    Route::controller(SubCategoryController::class)->prefix('sub-categories')->name('sub-categories.')->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::get('/by-parent', 'getSubCategoriesByParent')->name('by-parent');
+        Route::get('/featured', 'publicSubCategories')->name('featured');
+        Route::get('/all', 'AllSubCategories')->name('all');
+    });
+});
+
 Route::post('/members', [MemberController::class, 'subscribe'])->middleware('throttle:newsletter')->name('members.store');
-
-Route::controller(AboutController::class)->prefix('about')->name('about.')->group(function () {
-    Route::get('/', 'index')->name('show');
-    Route::get('/logo', 'getLogo')->name('logo');
-    Route::get('/cooperation-file', 'getcooperation_pdf')->name('cooperation-file');
-});
-
-Route::controller(CategoryController::class)->prefix('categories')->name('categories.')->group(function () {
-    Route::get('/', 'index')->name('index');
-    Route::get('/featured', 'publicCategories')->name('featured');
-    Route::get('/all', 'AllPublicCategories')->name('all');
-    Route::get('/by-state', 'activeCategories')->name('by-state');
-    Route::get('/with-sub-categories', 'activeCategoriesWithSubCategories')->name('with-sub-categories');
-});
-
-Route::controller(SubCategoryController::class)->prefix('sub-categories')->name('sub-categories.')->group(function () {
-    Route::get('/', 'index')->name('index');
-    Route::get('/by-parent', 'getSubCategoriesByParent')->name('by-parent');
-    Route::get('/featured', 'publicSubCategories')->name('featured');
-    Route::get('/all', 'AllSubCategories')->name('all');
-});
 
 // Deprecated public aliases, kept while the frontend moves to the URLs above.
 Route::get('/all-lists', [FooterLinkController::class, 'getLinksByList'])->middleware($deprecated('footer-lists'));

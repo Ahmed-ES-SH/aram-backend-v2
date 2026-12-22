@@ -6,7 +6,6 @@ use App\Models\OwnedCard;
 use App\Models\User;
 use App\Services\Cards\OwnedCardIssuer;
 use Illuminate\Database\UniqueConstraintViolationException;
-use Illuminate\Support\Facades\DB;
 
 function boughtCardCatalogue(): Card
 {
@@ -78,11 +77,7 @@ it('answers the featured cards from the cache and shows an edit on the next requ
     $card = boughtCardCatalogue();
     $this->getJson('/api/cards/featured')->assertJsonPath('data.0.title', 'Gold');
 
-    DB::flushQueryLog();
-    DB::enableQueryLog();
-    $this->getJson('/api/cards/featured')->assertOk();
-    expect(DB::getQueryLog())->toBeEmpty();
-    DB::disableQueryLog();
+    expect(queriesFor(fn () => $this->getJson('/api/cards/featured')->assertOk()))->toBe(0);
 
     $card->update(['title' => 'Platinum']);
 

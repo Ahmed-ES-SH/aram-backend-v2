@@ -2,13 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\FlushesContentCache;
 use App\Models\Concerns\HasActiveFlag;
 use App\Models\Concerns\SearchesTitle;
 use Illuminate\Database\Eloquent\Model;
 
 class Category extends Model
 {
-    use HasActiveFlag, SearchesTitle;
+    use FlushesContentCache, HasActiveFlag, SearchesTitle;
 
     protected $fillable = [
         'title_en',

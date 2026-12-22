@@ -65,11 +65,7 @@ it('answers the top articles from the cache and shows a newly published one', fu
     $draft = blogArticle(['status' => 'draft', 'title_en' => 'Fresh']);
     $this->getJson('/api/articles/top')->assertNotFound();
 
-    DB::flushQueryLog();
-    DB::enableQueryLog();
-    $this->getJson('/api/articles/top');
-    expect(DB::getQueryLog())->toBeEmpty();
-    DB::disableQueryLog();
+    expect(queriesFor(fn () => $this->getJson('/api/articles/top')->assertNotFound()))->toBe(0);
 
     $draft->update(['status' => 'published']);
 

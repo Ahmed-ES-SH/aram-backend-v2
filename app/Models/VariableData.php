@@ -2,10 +2,13 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\FlushesContentCache;
 use Illuminate\Database\Eloquent\Model;
 
 class VariableData extends Model
 {
+    use FlushesContentCache;
+
     public function getFillable()
     {
         $dynamic = [];

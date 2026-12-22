@@ -2,10 +2,13 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\FlushesContentCache;
 use Illuminate\Database\Eloquent\Model;
 
 class Slide extends Model
 {
+    use FlushesContentCache;
+
     protected $fillable = [
         'image',
         'title',

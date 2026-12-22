@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\CachePublicResponse;
 use App\Http\Middleware\CheckAdmin;
 use App\Http\Middleware\CheckApiKey;
 use App\Http\Middleware\DeprecatedRoute;
@@ -34,6 +35,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'checkAdmin' => CheckAdmin::class,
             'check.api.key' => CheckApiKey::class,
             'user.account' => EnsureUserAccount::class,
+            CachePublicResponse::ALIAS => CachePublicResponse::class,
             DeprecatedRoute::ALIAS => DeprecatedRoute::class,
         ]);
 

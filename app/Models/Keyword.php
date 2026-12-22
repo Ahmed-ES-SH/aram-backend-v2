@@ -3,11 +3,12 @@
 namespace App\Models;
 
 use App\Models\Concerns\FlushesCardCache;
+use App\Models\Concerns\FlushesContentCache;
 use Illuminate\Database\Eloquent\Model;
 
 class Keyword extends Model
 {
-    use FlushesCardCache;
+    use FlushesCardCache, FlushesContentCache;
 
     protected $fillable = ['title']; // Adjust based on your table structure
 

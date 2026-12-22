@@ -21,7 +21,7 @@ A security review of aram-backend-v2, one domain at a time. This file is updated
 | Auth and sessions | Done | 1 high, 2 medium, 2 low, 1 informational |
 | Users | Done | 3 medium, 1 low |
 | Billing | Done | 2 medium, 1 low |
-| Marketing | To do | |
+| Marketing | Done | 1 medium, 2 low |
 | Organizations | To do | |
 | Services | To do | |
 | Cards | To do | |
@@ -47,6 +47,9 @@ A security review of aram-backend-v2, one domain at a time. This file is updated
 | BILL-1 | Billing | Medium | likely | A paid booking skips every check on the chosen time |
 | BILL-2 | Billing | Medium | likely | Checkout stores up to 10 files of any type per call, with no rate limit and no cleanup |
 | BILL-3 | Billing | Low | needs_validation | A promoter can use their own referral code on their own purchases |
+| MKT-1 | Marketing | Medium | confirmed | Anyone can earn a promoter visit commissions by sending requests from new IP addresses |
+| MKT-2 | Marketing | Low | likely | Organizations get a server error when they use a coupon |
+| MKT-3 | Marketing | Low | likely | The signed-in visit counter adds one on every call |
 
 ---
 
@@ -224,4 +227,46 @@ A security review of aram-backend-v2, one domain at a time. This file is updated
 - Prices come from the database, never from the request. Paying for a deal order is limited to the order's owner, and booking payments to user accounts.
 - Withdrawals lock the wallet and check the balance in the same transaction, so two requests at once cannot spend the same money. Approving or rejecting locks the request, so it is handled once.
 - A wallet, its transactions and an invoice's status can be read only by their owner or an admin. All balance changes by hand are admin only.
+
+---
+
+## Marketing
+
+**Files read:** `routes/api/marketing.php`, every controller in `app/Http/Controllers/Marketing/`, the requests in `app/Http/Requests/Marketing/` used by public and signed-in routes, `PromotionService`, `ReferralSignupService`, `CouponAuthorizationService`, `CouponUsageService` and `CouponValidationService`.
+
+### MKT-1: Anyone can earn a promoter visit commissions by sending requests from new IP addresses
+
+- **Severity:** medium (if visit commissions are paid out). **Verdict:** confirmed.
+- **Trace:**
+  1. `POST /api/promotion-activities` needs no sign-in and has no rate limit.
+  2. `PromotionActivityController::store` refuses a visit only when the same IP visited the same promoter in the last 2 days (`PromotionService::visitedRecently`).
+  3. `PromotionService::recordActivity` saves each other visit as active, with `commission_amount` set to the current `visit_ratio`. These amounts make up the promoter's earnings (`PromoterStatsService`).
+- **Attack:** a promoter sends the request with their own code from many addresses (cheap proxies, or a single IPv6 network, which holds billions of addresses) and collects a commission for each one. The `country`, `device_type` and `browser` fields come from the request, so the dashboard shows whatever the sender chose.
+- **Proof:** a local test sent 30 requests from 30 IP addresses with no token and got 30 paid visits.
+- **Fix:**
+  - Add a rate limit to the route (for example 30 a minute per IP and a few hundred a day per code).
+  - Count visits only once a visitor does something real (signs up, verifies or buys), or pay no money for bare visits.
+  - Check that the trusted proxy setting matches the Docker setup, so `getClientIp()` is the visitor's address and cannot be set with an `X-Forwarded-For` header.
+  - Treat IPv6 addresses by their /64 network when checking repeats.
+
+### MKT-2: Organizations get a server error when they use a coupon
+
+- **Severity:** low (a feature that does not work, not a hole). **Verdict:** likely.
+- **Trace:** `POST /api/coupons/check` lets any signed-in account in (`CheckCouponRequest::authorize()` returns true). `CouponController::check` passes `$request->user()` to `CouponAuthorizationService::authorize(User $user, ...)` and `CouponUsageService::apply(User $user, ...)`. For an organization that is an `Organization` model, so PHP throws a `TypeError`. The controller catches only `Exception`, so the answer is 500. The "organization uses its own coupon" branch in `authorizeOrganizationCoupon` can never run.
+- **Fix:** accept `User|Organization` in both services and check the account type with `AccountAccess::type()` instead of the `account_type` column, then add a test for an organization using a coupon of type `organization` and `general`.
+
+### MKT-3: The signed-in visit counter adds one on every call
+
+- **Severity:** low. **Verdict:** likely.
+- **Trace:** `POST /api/promoters/track-visit` (`PromoterTrackingController`) increments `promoters.total_visits` and logs an activity on every call, with no repeat check and no rate limit. It pays no commission.
+- **Impact:** any signed-in account can inflate any promoter's visit count and fill the activities table.
+- **Fix:** apply the same repeat check as the public route and a rate limit, or remove one of the two visit routes so there is one way to count a visit.
+
+### Checked and sound
+
+- The public activity route accepts only `visit`. Sign-ups and purchases are recorded by the server.
+- A coupon can only be used by an account it was given to, and the per-user and total limits are checked (per-user fixed in PR #52). Seeing a coupon's code does not let anyone use it.
+- Only an organization that holds a coupon can pass it on. Coupon recipients and their emails are shown to admins only.
+- A promoter profile and its activities can be read only by the promoter or an admin. All coupon, newsletter, ratio and promoter management is admin only.
+- **Related:** cheap sign-ups (USERS-4) and a sign-up commission that becomes active once an email is verified make sign-up commissions easy to farm too, if they are paid out.
 

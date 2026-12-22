@@ -24,7 +24,7 @@ A security review of aram-backend-v2, one domain at a time. This file is updated
 | Marketing | Done | 1 medium, 2 low |
 | Organizations | Done | 2 medium, 2 low |
 | Services | Done | 3 medium, 1 low |
-| Cards | To do | |
+| Cards | Done | 1 low |
 | Messaging | To do | |
 | Blog | To do | |
 | Content | To do | |
@@ -58,6 +58,7 @@ A security review of aram-backend-v2, one domain at a time. This file is updated
 | SVC-2 | Services | Medium | likely | Files sent through service forms keep an HTML or SVG extension and are served from the API domain |
 | SVC-3 | Services | Medium | likely | Service orders are free to create, unlimited, and accept any file type |
 | SVC-4 | Services | Low | likely | The public service contact form has no rate limit and alerts every admin each time |
+| CARD-1 | Cards | Low | likely | A card that is switched off can still be read by its id |
 
 ---
 
@@ -372,4 +373,23 @@ A security review of aram-backend-v2, one domain at a time. This file is updated
 - Only the owner can cancel their own tracking. All status, phase and admin changes are admin only.
 - Temporary uploads check the file type against an allow list, are tied to the caller's own order, and can be deleted only by that order's owner.
 - Public service pages show only active pages.
+
+---
+
+## Cards
+
+**Files read:** `routes/api/cards.php`, `CardController`, `CardCategoryController`, `OwnedCardController`, `ListOwnedCardsRequest`, and the card parts of `ProcessCardsPaymentService` and `CouponUsageService`.
+
+### CARD-1: A card that is switched off can still be read by its id
+
+- **Severity:** low. **Verdict:** likely.
+- **Trace:** the public lists (`GET /api/cards`, `/api/cards/featured`) show only `active` cards, but `GET /api/cards/{card}` (`CardController::show`) returns any card with its benefits, keywords and price.
+- **Impact:** cards that are being prepared or were withdrawn can be read by guessing ids. They cannot be bought, because checkout accepts only active cards.
+- **Fix:** answer 404 for inactive cards on the public route, unless the caller is an admin.
+
+### Checked and sound
+
+- An account's owned cards can be read only by the account itself or an admin.
+- Cards are issued only after a payment that matches the invoice, or through a coupon the account was given, with the price taken from the database.
+- All card and category management is admin only.
 

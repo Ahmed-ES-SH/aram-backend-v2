@@ -203,6 +203,9 @@ class OrganizationController extends Controller
      *
      * Send as multipart/form-data with _method=PUT when it carries files. The organization itself or an
      * admin may update it; only an admin may change its status, rating and other admin fields.
+     *
+     * An organization changing its own `email` or `password` also sends `current_password`. A new
+     * email is unverified until the link sent to it is opened, and the old address is told.
      */
     public function update(UpdateOrganizationRequest $request, Organization $organization)
     {

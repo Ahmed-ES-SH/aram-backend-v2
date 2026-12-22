@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Auth;
 
+use App\Services\Auth\PasswordResetCodeService;
 use Illuminate\Foundation\Http\FormRequest;
 
 class VerifyPasswordResetCodeRequest extends FormRequest
@@ -19,7 +20,7 @@ class VerifyPasswordResetCodeRequest extends FormRequest
         return [
             'email' => ['required', 'email', 'exists:users,email'],
             /** The 5-digit code from the email. */
-            'otp' => ['required', 'string', 'size:5'],
+            'otp' => ['required', 'string', 'size:'.PasswordResetCodeService::LENGTH],
         ];
     }
 }

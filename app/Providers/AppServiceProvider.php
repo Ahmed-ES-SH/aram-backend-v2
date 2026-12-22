@@ -83,5 +83,9 @@ class AppServiceProvider extends ServiceProvider
             Limit::perMinute(5)->by('code:'.mb_strtolower((string) $request->input('email'))),
             Limit::perMinute(20)->by('code-ip:'.$request->ip()),
         ]);
+
+        // Password reset codes are also capped per day, so guessing cannot go on around the clock.
+        RateLimiter::for('password-reset-daily', fn (Request $request) => Limit::perDay(20)
+            ->by('reset-day:'.mb_strtolower((string) $request->input('email'))));
     }
 }

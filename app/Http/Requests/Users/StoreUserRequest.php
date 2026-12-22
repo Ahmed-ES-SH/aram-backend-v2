@@ -25,10 +25,12 @@ class StoreUserRequest extends BaseFormRequest
         return [
             'id_number' => 'nullable|unique:users,id_number',
             'name' => 'required|unique:users,name',
-            'email' => 'required|email|unique:users,email',
-            'password' => 'required|string',
+            // Login looks up users before organizations, so an email or phone that an
+            // organization uses would lock that organization out of its own login.
+            'email' => 'required|email|unique:users,email|unique:organizations,email',
+            'password' => 'required|string|min:8',
             'image' => 'nullable|file|image|max:4096',
-            'phone' => 'required|string|regex:/^[0-9]{10,15}$/',
+            'phone' => 'required|string|regex:/^[0-9]{10,15}$/|unique:organizations,phone_number',
             'country' => 'nullable|string',
             'gender' => 'required|in:male,female',
             'birth_date' => 'required|date',

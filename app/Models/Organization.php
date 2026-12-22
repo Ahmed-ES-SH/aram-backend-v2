@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\HasDeviceSessions;
+use App\Models\Concerns\ReverifiesChangedEmail;
 use App\Support\Helpers\TextNormalizer;
 use App\Support\Locations\OmanCities;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -14,7 +15,7 @@ use Laravel\Sanctum\HasApiTokens;
 
 class Organization extends Model
 {
-    use HasApiTokens, HasDeviceSessions, HasFactory, Notifiable;
+    use HasApiTokens, HasDeviceSessions, HasFactory, Notifiable, ReverifiesChangedEmail;
 
     protected $fillable = [
         'email',

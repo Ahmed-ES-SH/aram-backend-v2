@@ -146,6 +146,9 @@ class UserController extends Controller
      *
      * The user themselves or an admin. Only an admin may change `role`, `status`,
      * `failed_attempts` and `last_login_at`. Send as multipart with `_method=PUT` to upload `image`.
+     *
+     * A user changing their own `email` or `password` also sends `current_password`. A new
+     * email is unverified until the link sent to it is opened, and the old address is told.
      */
     public function update(UpdateUserRequest $request, int $id): JsonResponse
     {

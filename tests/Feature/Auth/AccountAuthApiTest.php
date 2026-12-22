@@ -104,16 +104,16 @@ it('mails a 5-digit reset code and stores only its hash', function () {
     $this->postJson('/api/auth/password/reset-code', ['email' => $user->email])->assertOk();
 
     $stored = DB::table('password_reset_tokens')->where('email', $user->email)->value('token');
-    Mail::assertQueued(SendOTPCode::class, fn (SendOTPCode $mail) => preg_match('/^\d{5}$/', $mail->otp) === 1
+    Mail::assertQueued(SendOTPCode::class, fn (SendOTPCode $mail) => preg_match('/^\d{6}$/', $mail->otp) === 1
         && $stored !== $mail->otp
         && Hash::check($mail->otp, $stored));
 });
 
 it('accepts a fresh code at the verify endpoint', function () {
     $user = User::factory()->create();
-    DB::table('password_reset_tokens')->insert(['email' => $user->email, 'token' => Hash::make('12345'), 'created_at' => now()]);
+    DB::table('password_reset_tokens')->insert(['email' => $user->email, 'token' => Hash::make('123456'), 'created_at' => now()]);
 
-    $this->postJson('/api/auth/password/reset-code/verify', ['email' => $user->email, 'otp' => '12345'])
+    $this->postJson('/api/auth/password/reset-code/verify', ['email' => $user->email, 'otp' => '123456'])
         ->assertOk();
 });
 

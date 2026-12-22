@@ -12,14 +12,15 @@ use App\Models\Organization;
 use App\Models\User;
 use App\Services\Auth\AccountLoginService;
 use App\Services\Auth\AccountSessionService;
+use App\Services\Auth\GoogleAccountResolver;
 use App\Services\Auth\GoogleSignInCodeService;
+use App\Services\Auth\GoogleSignInRefused;
 use App\Services\Auth\PasswordResetCodeService;
 use App\Services\Auth\PasswordResetCodeStatus;
 use App\Services\Marketing\PromoterStatsService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Str;
 use Laravel\Socialite\Facades\Socialite;
 
 class AuthController extends Controller
@@ -46,36 +47,28 @@ class AuthController extends Controller
      * Finish Google sign-in.
      *
      * Creates the user on first sign-in, then redirects to `{FRONTEND_URL}/auth/callback`
-     * with a one-time `code` on success or `error=google_login_failed` on failure. The frontend
-     * trades the code for a token at `POST /api/auth/google/exchange`.
+     * with a one-time `code` on success, or with `error` on failure:
+     *
+     * - `google_email_unverified`: Google has not verified this email.
+     * - `account_email_unverified`: an account with this email exists but has not verified it;
+     *   the person signs in with their password and verifies their email first.
+     * - `linked_to_other_google_account`: the account is already linked to another Google account.
+     * - `google_login_failed`: anything else, such as denied consent.
+     *
+     * The frontend trades the code for a token at `POST /api/auth/google/exchange`.
      *
      * @unauthenticated
      */
-    public function handleGoogleCallback(GoogleSignInCodeService $codes): RedirectResponse
+    public function handleGoogleCallback(GoogleSignInCodeService $codes, GoogleAccountResolver $accounts): RedirectResponse
     {
         // Every failure (denied consent, expired state, a database error) sends the visitor back
-        // to the frontend with one error code instead of an error page from the API.
+        // to the frontend with an error code instead of an error page from the API.
         try {
-            $googleUser = Socialite::driver('google')->stateless()->user();
-
-            $user = User::firstOrCreate(
-                ['email' => $googleUser->getEmail()],
-                [
-                    'name' => $googleUser->getName(),
-                    // users.password is required. Nobody knows this one; the user can set
-                    // their own later with a reset code.
-                    'password' => Str::random(40),
-                    'social_id' => $googleUser->getId(),
-                    'social_type' => 'google',
-                    'image' => $googleUser->getAvatar(),
-                ]
-            );
-
-            if (! $user->image && $googleUser->getAvatar()) {
-                $user->update(['image' => $googleUser->getAvatar()]);
-            }
+            $user = $accounts->resolve(Socialite::driver('google')->stateless()->user());
 
             return $this->redirectToFrontendCallback(['code' => $codes->issue($user)]);
+        } catch (GoogleSignInRefused $refused) {
+            return $this->redirectToFrontendCallback(['error' => $refused->getMessage()]);
         } catch (\Throwable) {
             return $this->redirectToFrontendCallback(['error' => 'google_login_failed']);
         }

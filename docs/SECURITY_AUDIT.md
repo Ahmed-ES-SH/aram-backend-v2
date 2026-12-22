@@ -44,14 +44,14 @@ A security review of aram-backend-v2, one domain at a time. This file is updated
 
 | ID | Domain | Severity | Verdict | Title |
 | --- | --- | --- | --- | --- |
-| AUTH-1 | Auth | High | confirmed | Google sign-in joins an account that someone else registered with the same email |
-| AUTH-2 | Auth | Medium | likely | Password reset code can be guessed over time |
-| AUTH-3 | Auth | Medium | confirmed | A user account with an organization's email or phone blocks the organization from signing in |
+| AUTH-1 | Auth | High | fixed (Phase 1) | Google sign-in joins an account that someone else registered with the same email |
+| AUTH-2 | Auth | Medium | fixed (Phase 1) | Password reset code can be guessed over time |
+| AUTH-3 | Auth | Medium | fixed (Phase 1) | A user account with an organization's email or phone blocks the organization from signing in |
 | AUTH-4 | Auth | Low | likely | Google sign-in is not tied to the browser that started it |
 | AUTH-5 | Auth | Informational | likely | Sign-up and the reset form reveal which emails are registered |
 | AUTH-6 | Auth | None | rejected | A password reset leaves every signed-in device signed in (not true; see the section) |
 | USERS-1 | Users | Medium | confirmed | Any signed-in account can list every user's email and phone |
-| USERS-2 | Users | Medium | confirmed | Changing the email keeps it marked verified and needs no password |
+| USERS-2 | Users | Medium | fixed (Phase 1) | Changing the email keeps it marked verified and needs no password |
 | USERS-3 | Users | Medium | confirmed | A family request reveals a user's phone and birth date before they accept |
 | USERS-4 | Users | Low | confirmed | The same ID number can register many accounts |
 | BILL-1 | Billing | Medium | likely | A paid booking skips every check on the chosen time |
@@ -61,7 +61,7 @@ A security review of aram-backend-v2, one domain at a time. This file is updated
 | MKT-2 | Marketing | Low | likely | Organizations get a server error when they use a coupon |
 | MKT-3 | Marketing | Low | likely | The signed-in visit counter adds one on every call |
 | ORG-1 | Organizations | Medium | confirmed | One user can post unlimited reviews for any organization without a booking |
-| ORG-2 | Organizations | Medium | confirmed | An organization's email and password change without its current password, and the new email stays verified |
+| ORG-2 | Organizations | Medium | fixed (Phase 1) | An organization's email and password change without its current password, and the new email stays verified |
 | ORG-3 | Organizations | Low | confirmed | The public organization profile shows sign-in data and internal fields |
 | ORG-4 | Organizations | Low | needs_validation | Organizations can publish their own offers as active |
 | SVC-1 | Services | Medium | confirmed | Any account can rewrite any promoter activity, and its commission, through a service order |

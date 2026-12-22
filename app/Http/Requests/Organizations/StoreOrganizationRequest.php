@@ -22,7 +22,7 @@ class StoreOrganizationRequest extends BaseFormRequest
     public function rules(): array
     {
         return [
-            'email' => 'required|email|max:255|unique:organizations,email',
+            'email' => 'required|email|max:255|unique:organizations,email|unique:users,email',
             'password' => 'required|min:8',
             'title' => 'required|string|max:255',
             'description' => 'required|string',
@@ -30,7 +30,7 @@ class StoreOrganizationRequest extends BaseFormRequest
             'accaptable_message' => 'nullable|string',
             'unaccaptable_message' => 'nullable|string',
             'location' => 'nullable|json',
-            'phone_number' => 'nullable|string|max:20',
+            'phone_number' => 'nullable|string|max:20|unique:users,phone',
             'confirmation_price' => 'nullable|numeric',
             'confirmation_status' => 'required|boolean',
             'open_at' => 'required|string',

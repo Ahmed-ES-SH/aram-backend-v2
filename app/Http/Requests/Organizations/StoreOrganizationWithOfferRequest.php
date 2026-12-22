@@ -24,10 +24,10 @@ class StoreOrganizationWithOfferRequest extends BaseFormRequest
         return [
             // Organization fields
             'email' => 'required|email|unique:organizations,email|unique:users,email',
-            'password' => 'required|string|min:3',
+            'password' => 'required|string|min:8',
             'title' => 'required|string',
             'description' => 'required|string',
-            'phone_number' => 'required|string',
+            'phone_number' => 'required|string|unique:users,phone',
             'open_at' => 'required|date_format:H:i',
             'close_at' => 'required|date_format:H:i',
             'confirmation_price' => 'required|numeric|min:0',
@@ -94,7 +94,7 @@ class StoreOrganizationWithOfferRequest extends BaseFormRequest
             'email.email' => 'صيغة البريد الإلكتروني غير صحيحة',
             'email.unique' => 'هذا البريد الإلكتروني مستخدم بالفعل',
             'password.required' => 'كلمة المرور مطلوبة',
-            'password.min' => 'كلمة المرور يجب أن تحتوي على 6 أحرف على الأقل',
+            'password.min' => 'كلمة المرور يجب أن تحتوي على 8 أحرف على الأقل',
             'title.required' => 'اسم المركز مطلوب',
             'description.required' => 'الوصف مطلوب',
             'open_at.required' => 'وقت الفتح مطلوب',

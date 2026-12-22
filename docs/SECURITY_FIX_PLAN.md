@@ -38,6 +38,8 @@ The fixes are grouped by risk, not by domain, so the most dangerous problems are
 
 ## Phase 1: Account takeover
 
+**Status:** In review (branch `fix/security-phase-1-accounts`). The unique index on `users.phone` waits for decision 1; everything else in this phase is done.
+
 **Findings:** AUTH-1 (high), AUTH-2, AUTH-3, USERS-2, ORG-2.
 
 **Changes**

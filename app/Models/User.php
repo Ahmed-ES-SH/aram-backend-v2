@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\HasDeviceSessions;
+use App\Models\Concerns\ReverifiesChangedEmail;
 use App\Support\Helpers\TextNormalizer;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\MorphOne;
@@ -13,7 +14,7 @@ use Laravel\Sanctum\HasApiTokens;
 class User extends Authenticatable
 {
     /** @use HasFactory<\Database\Factories\UserFactory> */
-    use HasApiTokens, HasDeviceSessions, HasFactory, Notifiable;
+    use HasApiTokens, HasDeviceSessions, HasFactory, Notifiable, ReverifiesChangedEmail;
 
     /** The only `status` that may sign in; `inactive` and `banned` may not. */
     public const ACTIVE_STATUS = 'active';

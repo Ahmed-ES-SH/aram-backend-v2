@@ -3,10 +3,14 @@
 namespace App\Http\Requests\Organizations;
 
 use App\Http\Requests\BaseFormRequest;
+use App\Http\Requests\Concerns\ConfirmsCurrentPassword;
+use App\Models\Organization;
 use App\Support\Auth\AccountAccess;
 
 class UpdateOrganizationRequest extends BaseFormRequest
 {
+    use ConfirmsCurrentPassword;
+
     /** Fields only an admin may change. */
     private const ADMIN_ONLY = [
         'email_verified', 'email_verification_token', 'verification_code', 'active',
@@ -34,15 +38,16 @@ class UpdateOrganizationRequest extends BaseFormRequest
         $orgId = (int) ($organization->id ?? $organization);
 
         $rules = [
-            'email' => 'sometimes|required|email|max:255|unique:organizations,email,'.$orgId,
-            'password' => 'sometimes|nullable',
+            'email' => 'sometimes|required|email|max:255|unique:organizations,email,'.$orgId.'|unique:users,email',
+            'password' => 'sometimes|nullable|string|min:8',
+            'current_password' => $this->currentPasswordRules(Organization::find($orgId)),
             'title' => 'sometimes|required|string|max:255',
             'description' => 'sometimes|required|string',
             'features' => 'nullable|string',
             'accaptable_message' => 'nullable|string',
             'unaccaptable_message' => 'nullable|string',
             'location' => 'nullable|json',
-            'phone_number' => 'sometimes|required|string|max:20',
+            'phone_number' => 'sometimes|required|string|max:20|unique:users,phone',
             'confirmation_price' => 'nullable|numeric',
             'confirmation_status' => 'nullable|boolean',
             'open_at' => 'nullable|string',

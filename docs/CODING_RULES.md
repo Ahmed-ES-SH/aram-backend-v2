@@ -342,7 +342,11 @@ app/Models/StripeEvent.php
 
 - Never disable TLS verification (`verify => false`). Set explicit `timeout()` and `retry()` on every outgoing HTTP call.
 - Every model action is authorized through a Policy or `AccountAccess`.
-- Sign-in and one-time-code routes use the rate limiters from `AppServiceProvider`: `login` for a login, `one-time-codes` for codes sent by email, and `google-exchange` for the one-time code that finishes a Google sign-in, which is limited by IP because the request names no account.
+- Sign-in and one-time-code routes use the rate limiters from `AppServiceProvider`: `login` for a login, `one-time-codes` for codes sent by email, and `google-exchange` for the one-time code that finishes a Google sign-in, which is limited by IP because the request names no account. Password reset code routes add `password-reset-daily` (20 a day per email).
+- A request that lets an account change its own email or password uses `App\Http\Requests\Concerns\ConfirmsCurrentPassword`, so it asks for `current_password`. An admin changing another account is not asked.
+- Login looks up users before organizations by email or phone, so a new or changed email or phone is checked against both `users` and `organizations`.
+- Google sign-in goes through `GoogleAccountResolver`, which never joins an existing account whose email is not verified.
+- Passwords are at least 8 characters, on every route that sets one.
 - Use `lockForUpdate()` inside a transaction for anything that changes money, stock or a status that must change once.
 - Never build SQL with string concatenation. Use the query builder or bindings.
 - Hash passwords with `Hash::make()`, and never log passwords, tokens or card data.

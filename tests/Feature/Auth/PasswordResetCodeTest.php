@@ -3,6 +3,7 @@
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
 
 function storeResetCode(User $user, string $code, int $minutesAgo): void
 {
@@ -15,17 +16,17 @@ function storeResetCode(User $user, string $code, int $minutesAgo): void
 
 it('rejects an expired code when checking it', function () {
     $user = User::factory()->create();
-    storeResetCode($user, '12345', minutesAgo: 6);
+    storeResetCode($user, '123456', minutesAgo: 6);
 
-    $this->postJson('/api/verify-otp', ['email' => $user->email, 'otp' => '12345'])
+    $this->postJson('/api/verify-otp', ['email' => $user->email, 'otp' => '123456'])
         ->assertUnprocessable();
 });
 
 it('rejects an expired code when resetting the password', function () {
     $user = User::factory()->create();
-    storeResetCode($user, '12345', minutesAgo: 6);
+    storeResetCode($user, '123456', minutesAgo: 6);
 
-    $this->postJson('/api/reset-password', ['email' => $user->email, 'otp' => '12345', 'password' => 'new-password-1'])
+    $this->postJson('/api/reset-password', ['email' => $user->email, 'otp' => '123456', 'password' => 'new-password-1'])
         ->assertStatus(400);
 
     expect(Hash::check('new-password-1', $user->fresh()->password))->toBeFalse();
@@ -33,9 +34,9 @@ it('rejects an expired code when resetting the password', function () {
 
 it('resets the password with a fresh code', function () {
     $user = User::factory()->create();
-    storeResetCode($user, '12345', minutesAgo: 1);
+    storeResetCode($user, '123456', minutesAgo: 1);
 
-    $this->postJson('/api/reset-password', ['email' => $user->email, 'otp' => '12345', 'password' => 'new-password-1'])
+    $this->postJson('/api/reset-password', ['email' => $user->email, 'otp' => '123456', 'password' => 'new-password-1'])
         ->assertOk();
 
     expect(Hash::check('new-password-1', $user->fresh()->password))->toBeTrue();
@@ -48,7 +49,7 @@ it('stops repeated guesses after five tries a minute', function (string $uri, ar
 
     $this->postJson($uri, $body)->assertTooManyRequests();
 })->with([
-    'code check' => ['/api/verify-otp', ['email' => 'nobody@example.com', 'otp' => '00000']],
+    'code check' => ['/api/verify-otp', ['email' => 'nobody@example.com', 'otp' => '000000']],
     'login' => ['/api/login', ['login' => 'nobody@example.com']],
 ]);
 
@@ -58,4 +59,42 @@ it('answers 422 when asked to send a code for an unknown email', function () {
     $this->postJson('/api/send-otp', ['email' => 'nobody@example.com'])
         ->assertUnprocessable()
         ->assertJsonValidationErrors('email');
+});
+
+it('sends a 6-digit code', function () {
+    Mail::fake();
+    $user = User::factory()->create();
+
+    $this->postJson('/api/auth/password/reset-code', ['email' => $user->email])->assertOk();
+
+    Mail::assertQueued(App\Mail\SendOTPCode::class, fn ($mail) => strlen((string) $mail->otp) === 6);
+});
+
+it('kills a code after 5 wrong guesses, even if the right one comes next (AUTH-2)', function () {
+    $user = User::factory()->create();
+    storeResetCode($user, '123456', minutesAgo: 1);
+
+    foreach (range(1, 5) as $guess) {
+        $this->postJson('/api/auth/password/reset-code/verify', ['email' => $user->email, 'otp' => sprintf('%06d', $guess)])
+            ->assertUnprocessable();
+    }
+
+    $this->travel(61)->seconds();
+    $this->postJson('/api/auth/password/reset', ['email' => $user->email, 'otp' => '123456', 'password' => 'new-password-1'])
+        ->assertStatus(400);
+    expect(DB::table('password_reset_tokens')->where('email', $user->email)->exists())->toBeFalse();
+});
+
+it('caps reset code requests per email per day (AUTH-2)', function () {
+    $user = User::factory()->create();
+
+    // The per-minute limit allows 5, so step past it every 5 requests.
+    foreach (range(1, 20) as $i) {
+        $this->postJson('/api/auth/password/reset-code/verify', ['email' => $user->email, 'otp' => '000000'])->assertUnprocessable();
+        if ($i % 5 === 0) {
+            $this->travel(61)->seconds();
+        }
+    }
+
+    $this->postJson('/api/auth/password/reset-code/verify', ['email' => $user->email, 'otp' => '000000'])->assertTooManyRequests();
 });

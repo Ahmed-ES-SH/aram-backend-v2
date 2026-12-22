@@ -177,7 +177,7 @@ it('keeps the current device and signs out the others when the user changes thei
     $laptop = signInOn($user, 'Laptop');
 
     app('auth')->forgetGuards();
-    $this->withToken($laptop)->postJson("/api/users/{$user->id}", ['_method' => 'PUT', 'password' => 'new-password-1'])
+    $this->withToken($laptop)->postJson("/api/users/{$user->id}", ['_method' => 'PUT', 'password' => 'new-password-1', 'current_password' => 'password'])
         ->assertOk();
 
     expect([requestStatusWith($phone), requestStatusWith($laptop)])->toBe([401, 200]);
@@ -186,10 +186,10 @@ it('keeps the current device and signs out the others when the user changes thei
 it('signs out every device when the password is reset with a code', function () {
     $user = User::factory()->create();
     $token = signInOn($user, 'Phone');
-    DB::table('password_reset_tokens')->insert(['email' => $user->email, 'token' => Hash::make('12345'), 'created_at' => now()]);
+    DB::table('password_reset_tokens')->insert(['email' => $user->email, 'token' => Hash::make('123456'), 'created_at' => now()]);
 
     app('auth')->forgetGuards();
-    $this->postJson('/api/auth/password/reset', ['email' => $user->email, 'otp' => '12345', 'password' => 'new-password-1'])
+    $this->postJson('/api/auth/password/reset', ['email' => $user->email, 'otp' => '123456', 'password' => 'new-password-1'])
         ->assertOk();
 
     expect(requestStatusWith($token))->toBe(401);
@@ -208,7 +208,7 @@ it('counts failed sign-ins and clears them on success', function () {
 });
 
 it('redirects from Google with a one-time code instead of a token', function () {
-    $googleUser = (new GoogleUser)->map(['id' => 'g-1', 'name' => 'Mona', 'email' => 'mona@example.com', 'avatar' => null]);
+    $googleUser = (new GoogleUser)->setRaw(['email_verified' => true])->map(['id' => 'g-1', 'name' => 'Mona', 'email' => 'mona@example.com', 'avatar' => null]);
     Socialite::shouldReceive('driver->stateless->user')->andReturn($googleUser);
 
     $location = $this->get('/api/auth/google/callback')->assertRedirect()->headers->get('Location');

@@ -137,12 +137,12 @@ class AppointmentService
     }
 
     /**
-     * Whether a pending or confirmed appointment overlaps the given time range.
+     * Whether a pending or confirmed appointment, or a time the organization blocked, overlaps the given time range.
      */
     private function slotIsTaken(int $organizationId, Carbon $start, Carbon $end): bool
     {
         return Appointment::where('organization_id', $organizationId)
-            ->whereIn('status', ['pending', 'confirmed'])
+            ->holdingTheirTime()
             ->where('start_time', '<', $end)
             ->where(function ($query) use ($start) {
                 // Older rows may lack end_time; bookings default to 30 minutes.

@@ -77,7 +77,7 @@ Users are checked before organizations, so when a user and an organization share
   "message": "User login successful",
   "account": {
     "id": 42,
-    "id_number": "123-xxx-xxx-xx",
+    "id_number": "$2y-xxx-xxx-xx",
     "name": "Mariam Al Hinai",
     "email": "mariam.alhinai@example.com",
     "role": "user",
@@ -87,7 +87,7 @@ Users are checked before organizations, so when a user and an organization share
     "last_seen_at": null,
     "account_type": "user",
     "image": "https://api.example.com/images/users/mariam_6769a1f2c3b4d.jpg",
-    "location": "Al Khuwair, Muscat",
+    "location": "{\"lat\":23.588,\"lng\":58.3829}",
     "phone": "+96891234567",
     "country": "Oman",
     "gender": "female",
@@ -122,7 +122,7 @@ Users are checked before organizations, so when a user and an organization share
 }
 ```
 
-- `account` is the whole `users` (or `organizations`) row without `password`, `remember_token`, `email_verification_token` and `id_number_hash`. `id_number` is masked to its first three characters (`User::getIdNumberAttribute`). `image` is a full URL or `null`. Boolean columns read back from the database, such as `is_read`, come as `0` or `1`.
+- `account` is the whole `users` (or `organizations`) row without `password`, `remember_token`, `email_verification_token` and `id_number_hash`. `id_number` is masked to its first three characters (`User::getIdNumberAttribute`); it is stored as a bcrypt hash, so it reads `$2y-xxx-xxx-xx`. `location` comes back here as the raw string the profile saved, often a JSON string; parse it as the Users plan's [user object](users.md#the-user-object) section explains. `image` is a full URL or `null`. Boolean columns read back from the database, such as `is_read`, come as `0` or `1`.
 - `type` is `user` or `organization`. Use it to pick the user or organization area of the frontend. `message` reads `User login successful` or `Organization login successful`.
 - `unread_count` counts unread chat messages; `unread_notifications_count` and `notifications` cover unread notifications.
 - Store `token` and send it as `Authorization: Bearer <token>`.

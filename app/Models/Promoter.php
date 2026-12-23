@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\Auth\AccountAccess;
 use App\Support\Helpers\TextNormalizer;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -29,6 +30,14 @@ class Promoter extends Model
     public function promoter(): MorphTo
     {
         return $this->morphTo('promoter', 'promoter_type', 'promoter_id');
+    }
+
+    /**
+     * Whether this promoter is the given account. A promoter may not use their own code.
+     */
+    public function isAccount(User|Organization $account): bool
+    {
+        return $this->promoter_type === AccountAccess::type($account) && (int) $this->promoter_id === (int) $account->id;
     }
 
     /**

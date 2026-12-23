@@ -7,6 +7,7 @@ use App\Http\Requests\Concerns\ConfirmsCurrentPassword;
 use App\Models\Organization;
 use App\Support\Auth\AccountAccess;
 use App\Support\Helpers\UploadRules;
+use Illuminate\Validation\Rule;
 
 class UpdateOrganizationRequest extends BaseFormRequest
 {
@@ -48,7 +49,7 @@ class UpdateOrganizationRequest extends BaseFormRequest
             'accaptable_message' => 'nullable|string',
             'unaccaptable_message' => 'nullable|string',
             'location' => 'nullable|json',
-            'phone_number' => 'sometimes|required|string|max:20|unique:users,phone',
+            'phone_number' => ['sometimes', 'required', 'string', 'max:20', Rule::unique('organizations', 'phone_number')->ignore($orgId), 'unique:users,phone'],
             'confirmation_price' => 'nullable|numeric',
             'confirmation_status' => 'nullable|boolean',
             'open_at' => 'nullable|string',

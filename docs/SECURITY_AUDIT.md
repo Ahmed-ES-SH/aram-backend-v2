@@ -47,7 +47,7 @@ A security review of aram-backend-v2, one domain at a time. This file is updated
 | AUTH-1 | Auth | High | fixed (Phase 1) | Google sign-in joins an account that someone else registered with the same email |
 | AUTH-2 | Auth | Medium | fixed (Phase 1) | Password reset code can be guessed over time |
 | AUTH-3 | Auth | Medium | fixed (Phase 1) | A user account with an organization's email or phone blocks the organization from signing in |
-| AUTH-4 | Auth | Low | likely | Google sign-in is not tied to the browser that started it |
+| AUTH-4 | Auth | Low | fixed (Phase 6) | Google sign-in is not tied to the browser that started it |
 | AUTH-5 | Auth | Informational | fixed (Phase 4) | Sign-up and the reset form reveal which emails are registered |
 | AUTH-6 | Auth | None | rejected | A password reset leaves every signed-in device signed in (not true; see the section) |
 | USERS-1 | Users | Medium | fixed (Phase 4) | Any signed-in account can list every user's email and phone |
@@ -56,27 +56,27 @@ A security review of aram-backend-v2, one domain at a time. This file is updated
 | USERS-4 | Users | Low | fixed (Phase 4) | The same ID number can register many accounts |
 | BILL-1 | Billing | Medium | fixed (Phase 3) | A paid booking skips every check on the chosen time |
 | BILL-2 | Billing | Medium | fixed (Phase 2) | Checkout stores up to 10 files of any type per call, with no rate limit and no cleanup |
-| BILL-3 | Billing | Low | needs_validation | A promoter can use their own referral code on their own purchases |
-| MKT-1 | Marketing | Medium | partly fixed (Phase 3) | Anyone can earn a promoter visit commissions by sending requests from new IP addresses |
-| MKT-2 | Marketing | Low | likely | Organizations get a server error when they use a coupon |
+| BILL-3 | Billing | Low | fixed (Phase 6) | A promoter can use their own referral code on their own purchases |
+| MKT-1 | Marketing | Medium | fixed (Phases 3 and 6) | Anyone can earn a promoter visit commissions by sending requests from new IP addresses |
+| MKT-2 | Marketing | Low | fixed (Phase 6) | Organizations get a server error when they use a coupon |
 | MKT-3 | Marketing | Low | fixed (Phase 3) | The signed-in visit counter adds one on every call |
 | ORG-1 | Organizations | Medium | fixed (Phase 5) | One user can post unlimited reviews for any organization without a booking |
 | ORG-2 | Organizations | Medium | fixed (Phase 1) | An organization's email and password change without its current password, and the new email stays verified |
 | ORG-3 | Organizations | Low | fixed (Phase 4) | The public organization profile shows sign-in data and internal fields |
-| ORG-4 | Organizations | Low | needs_validation | Organizations can publish their own offers as active |
+| ORG-4 | Organizations | Low | accepted (owner decision) | Organizations can publish their own offers as active |
 | SVC-1 | Services | Medium | fixed (Phase 3) | Any account can rewrite any promoter activity, and its commission, through a service order |
 | SVC-2 | Services | Medium | fixed (Phase 2) | Files sent through service forms keep an HTML or SVG extension and are served from the API domain |
 | SVC-3 | Services | Medium | fixed (Phase 2) | Service orders are free to create, unlimited, and accept any file type |
 | SVC-4 | Services | Low | fixed (Phase 5) | The public service contact form has no rate limit and alerts every admin each time |
-| CARD-1 | Cards | Low | likely | A card that is switched off can still be read by its id |
+| CARD-1 | Cards | Low | fixed (Phase 6) | A card that is switched off can still be read by its id |
 | MSG-1 | Messaging | Low | fixed (Phase 5) | Any account can open a conversation with anyone and then send them notifications with any text, even after being blocked |
 | MSG-2 | Messaging | Low | fixed (Phase 5) | The public contact form has no rate limit |
-| BLOG-1 | Blog | Low | likely | Users can comment on draft and archived articles, and anyone can read those comments |
+| BLOG-1 | Blog | Low | fixed (Phase 6) | Users can comment on draft and archived articles, and anyone can read those comments |
 | CONT-1 | Content | Low | fixed (Phase 5) | Anyone can sign any email up for the newsletter, and members cannot unsubscribe themselves |
 | ADM-1 | Uploads | Medium | fixed (Phase 2) | SVG uploads keep their extension and are served from the API domain |
-| ADM-2 | Config | Low | likely | Error answers include internal exception messages, and the deploy guide does not switch debug off |
-| ADM-3 | Admin | Low | likely | Every admin can change or delete any other admin, including super admins |
-| ADM-4 | Config | Informational | likely | The CORS settings allow localhost with credentials and cover only one path |
+| ADM-2 | Config | Low | fixed (Phase 6) | Error answers include internal exception messages, and the deploy guide does not switch debug off |
+| ADM-3 | Admin | Low | accepted for now (owner decision) | Every admin can change or delete any other admin, including super admins |
+| ADM-4 | Config | Informational | fixed (Phase 6) | The CORS settings allow localhost with credentials and cover only one path |
 
 ---
 
@@ -519,6 +519,7 @@ A security review of aram-backend-v2, one domain at a time. This file is updated
 - **Severity:** informational. **Verdict:** likely.
 - **Trace:** `config/cors.php` lists `http://localhost:3000` beside the live domains with `supports_credentials` true, and `paths` contains only `sanctum/csrf-cookie`, so browser calls to `/api/*` get no CORS headers.
 - **Fix:** read the allowed origins from `.env` so production lists only the live domains, and add `api/*` to `paths` if the browser calls the API directly.
+- **Correction (Phase 6):** `paths` already contains `api/*`; the audit read a filtered copy of the file. Only the origins needed a change.
 
 ### Checked and sound
 

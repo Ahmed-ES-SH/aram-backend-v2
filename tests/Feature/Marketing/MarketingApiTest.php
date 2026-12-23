@@ -45,14 +45,15 @@ function apiAdmin(): Tests\TestCase
     return actingAsAccount(User::factory()->create(['role' => 'admin']));
 }
 
-it('logs a public referral visit once per IP address in two days', function () {
+it('logs a public referral visit once per IP address in two days, with no commission', function () {
+    // A visit ratio may still be set in the dashboard; a bare visit is not paid (owner's decision, Dec 23, 2026).
     PromoterRatio::forceCreate(['id' => 1, 'visit_ratio' => 2.5]);
     $promoter = apiPromoter('VISIT');
 
     $this->postJson('/api/promotion-activities', ['ref_code' => 'VISIT', 'activity_type' => 'visit', 'commission_amount' => 999])
         ->assertCreated()
         ->assertJsonPath('data.promoter_id', $promoter->promoter_id)
-        ->assertJsonPath('data.commission_amount', '2.50');
+        ->assertJsonPath('data.commission_amount', 0);
 
     $this->postJson('/api/promotion-visit', ['ref_code' => 'VISIT', 'activity_type' => 'visit'])
         ->assertForbidden()

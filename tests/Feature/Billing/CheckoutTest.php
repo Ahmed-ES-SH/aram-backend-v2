@@ -140,6 +140,24 @@ it('takes the referral discount off the whole order in one line', function () {
         ->and(Invoice::sole()->only(['amount_minor', 'discount']))->toBe(['amount_minor' => 18000, 'discount' => '2.00']);
 });
 
+it('gives a promoter no discount and no commission for their own code', function () {
+    $card = checkoutCard('20.00');
+    $promoter = User::factory()->create();
+    Promoter::forceCreate([
+        'promoter_id' => $promoter->id, 'promoter_type' => 'user',
+        'discount_percentage' => '10.00', 'referral_code' => 'MINE10', 'status' => 'active',
+    ]);
+    actingAsAccount($promoter);
+
+    $this->postJson('/api/payment/create-session', [
+        'data_type' => 'cards', 'items' => [['id' => $card->id, 'quantity' => 1]], 'ref_code' => 'MINE10',
+    ])->assertCreated();
+
+    expect($this->stripe->lastParams()['line_items'][0]['price_data']['unit_amount'])->toBe(20000)
+        ->and(Invoice::sole()->discount)->toEqual(0)
+        ->and(App\Models\PromotionActivity::count())->toBe(0);
+});
+
 it('cancels the invoice and answers 502 when Stripe refuses the session', function () {
     ApiRequestor::setHttpClient(new FakeStripeHttpClient(400, ['error' => ['type' => 'invalid_request_error', 'message' => 'bad']]));
     $card = checkoutCard('12.50');

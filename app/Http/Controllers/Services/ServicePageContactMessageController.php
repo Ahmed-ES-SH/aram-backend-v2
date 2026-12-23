@@ -37,8 +37,8 @@ class ServicePageContactMessageController extends Controller
             $data = $request->validated();
             $service = ServicePageContactMessage::create($data);
 
-            $adminsIds = User::where('role', 'admin')->pluck('id')->toArray();
-            $sender = User::where('id', '1')->where('role', 'admin')->first();
+            $adminsIds = User::admins()->pluck('id')->toArray();
+            $sender = User::admins()->where('id', 1)->first();
             $service = ServicePage::where('id', $data['service_page_id'])->select('slug')->first();
 
             $notificationData = [

@@ -143,10 +143,8 @@ class ProcessServicePayment
                 $provisionalData->delete();
 
                 // Prepare notification data for afterCommit
-                $adminsIds = User::where('role', 'admin')->pluck('id')->toArray();
-                $superAdminIds = User::where('role', 'super_admin')->pluck('id')->toArray();
-                $allAdminIds = array_merge($adminsIds, $superAdminIds);
-                $sender = User::where('id', 1)->where('role', 'admin')->first();
+                $allAdminIds = User::admins()->pluck('id')->toArray();
+                $sender = User::admins()->where('id', 1)->first();
 
                 $notificationData = [
                     'user_ids' => $allAdminIds,

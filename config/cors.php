@@ -19,11 +19,10 @@ return [
 
     'allowed_methods' => ['*'],
 
-    'allowed_origins' => [
-        'https://aram-gulf.com',
-        'https://www.aram-gulf.com',
-        'http://localhost:3000',
-    ],
+    // Comma separated in CORS_ALLOWED_ORIGINS, so production lists only the live domains.
+    'allowed_origins' => array_values(array_filter(array_map('trim', explode(
+        ',', (string) env('CORS_ALLOWED_ORIGINS', 'https://aram-gulf.com,https://www.aram-gulf.com')
+    )))),
 
     'allowed_origins_patterns' => [],
 

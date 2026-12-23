@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Concerns\HasDeviceSessions;
 use App\Models\Concerns\ReverifiesChangedEmail;
+use App\Support\Auth\AccountAccess;
 use App\Support\Helpers\TextNormalizer;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\MorphOne;
@@ -123,6 +124,14 @@ class User extends Authenticatable
         }
 
         return substr($value, 0, 3).'-xxx-xxx-xx';
+    }
+
+    /**
+     * Admins and super admins, who have the same rights for now.
+     */
+    public function scopeAdmins($query)
+    {
+        return $query->whereIn('role', AccountAccess::ADMIN_ROLES);
     }
 
     public function scopeSearchNormalized($query, $term)

@@ -20,7 +20,7 @@ class ListArticleCommentsRequest extends BaseFormRequest
     public function rules(): array
     {
         return [
-            'article_id' => 'required|integer|exists:articles,id',
+            'article_id' => ['required', 'integer', $this->visibleArticle()],
         ];
     }
 }

@@ -30,7 +30,7 @@ class CartBuilder
             'deal_service' => $this->dealService((int) $input['order_id'], $currency),
         };
 
-        return $this->withReferralDiscount($cart, $input['ref_code'] ?? null);
+        return $this->withReferralDiscount($cart, $input['ref_code'] ?? null, $payer);
     }
 
     private function cards(array $requested, string $currency): CheckoutCart
@@ -114,11 +114,16 @@ class CartBuilder
         return new CheckoutCart('deal_service', $currency, [$line], $items, existingOrderId: $order->id);
     }
 
-    private function withReferralDiscount(CheckoutCart $cart, ?string $refCode): CheckoutCart
+    /**
+     * The promoter's discount, unless the payer is that promoter: a promoter gets no discount
+     * and no commission from their own code. Without the discount the cart keeps no code, so
+     * no purchase is credited either.
+     */
+    private function withReferralDiscount(CheckoutCart $cart, ?string $refCode, User|Organization $payer): CheckoutCart
     {
         $promoter = $refCode ? Promoter::where('referral_code', $refCode)->where('status', 'active')->first() : null;
 
-        if (! $promoter) {
+        if (! $promoter || $promoter->isAccount($payer)) {
             return $cart;
         }
 

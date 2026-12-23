@@ -7,8 +7,10 @@ use App\Models\Coupon;
 use App\Models\CouponOrganization;
 use App\Models\CouponUsage;
 use App\Models\CouponUser;
+use App\Models\Organization;
 use App\Models\User;
 use App\Services\Cards\OwnedCardIssuer;
+use App\Support\Auth\AccountAccess;
 use Carbon\Carbon;
 use Exception;
 use Illuminate\Support\Facades\DB;
@@ -30,55 +32,61 @@ class CouponUsageService
      *
      * @throws Exception
      */
-    public function apply(User $user, Coupon $coupon, ?int $distributingOrgId = null, array $data = []): array
+    public function apply(User|Organization $account, Coupon $coupon, ?int $distributingOrgId = null, array $data = []): array
     {
-        return DB::transaction(function () use ($user, $coupon, $distributingOrgId, $data) {
+        return DB::transaction(function () use ($account, $coupon, $distributingOrgId, $data) {
             $coupon = Coupon::whereKey($coupon->getKey())->lockForUpdate()->firstOrFail();
             $this->validation->validate($coupon, $distributingOrgId);
-            $this->validation->checkUserLimit($coupon, $user);
+
+            // An organization's own limit is checked by validate(), through $distributingOrgId.
+            if ($account instanceof User) {
+                $this->validation->checkUserLimit($coupon, $account);
+            }
 
             // Handle specific benefit types
             if ($coupon->benefit_type === 'free_card') {
-                $this->applyFreeCardBenefit($user, $coupon, $data);
+                $this->applyFreeCardBenefit($account, $coupon, $data);
             }
 
             // Record the usage securely
-            $this->recordUsage($user, $coupon, $distributingOrgId);
+            $this->recordUsage($account, $coupon, $distributingOrgId);
 
             return ['status' => 'success', 'message' => 'تم تطبيق الكوبون بنجاح'];
         });
     }
 
-    private function recordUsage(User $user, Coupon $coupon, ?int $distributingOrgId): void
+    /**
+     * For an organization using its own coupon, $distributingOrgId is the organization itself.
+     */
+    private function recordUsage(User|Organization $account, Coupon $coupon, ?int $distributingOrgId): void
     {
+        $userId = $account instanceof User ? $account->id : null;
+
         // 1. Create CouponUsage Record
         CouponUsage::create([
             'coupon_id' => $coupon->id,
-            'user_id' => $user->id,
+            'user_id' => $userId,
             'organization_id' => $distributingOrgId, // Tracks who distributed it (or null if general/direct)
             'discount_applied' => 0, // Default to 0 for free_card, or calculation logic for others
         ]);
 
         // 2. Increment User Counter
         // We only care if there is a specific assignment record to increment
-        CouponUser::where('user_id', $user->id)
-            ->where('coupon_id', $coupon->id)
-            ->increment('current_usage');
+        if ($userId !== null) {
+            CouponUser::where('user_id', $userId)
+                ->where('coupon_id', $coupon->id)
+                ->increment('current_usage');
+        }
 
         // 3. Increment Organization Counter (Critical for distributed limits)
         if ($distributingOrgId) {
             CouponOrganization::where('organization_id', $distributingOrgId)
                 ->where('coupon_id', $coupon->id)
                 ->increment('current_usage');
-        } elseif ($user->account_type === 'organization') {
-            // Direct usage by Organization account (if applicable)
-            CouponOrganization::where('organization_id', $user->id)
-                ->where('coupon_id', $coupon->id)
-                ->increment('current_usage');
         }
     }
 
-    private function applyFreeCardBenefit(User $user, Coupon $coupon, array $data): void
+    private function applyFreeCardBenefit(User|Organization $account, Coupon $coupon, array $data): void
     {
         $cardId = $data['card_id'] ?? null;
         if (! $cardId) {
@@ -98,8 +106,8 @@ class CouponUsageService
         $expiryDate = (clone $issueDate)->addMonths($months);
 
         $this->cardIssuer->issue([
-            'owner_id' => $user->id,
-            'owner_type' => $user->account_type ?? 'user',
+            'owner_id' => $account->id,
+            'owner_type' => AccountAccess::type($account),
             'issue_date' => $issueDate,
             'usage_limit' => $coupon->usage_limit, // Or should this be checking card logic? Using coupon limit as requested in old code logic.
             'expiry_date' => $expiryDate,

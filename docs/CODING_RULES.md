@@ -342,6 +342,7 @@ app/Models/StripeEvent.php
 
 - Never disable TLS verification (`verify => false`). Set explicit `timeout()` and `retry()` on every outgoing HTTP call.
 - Every model action is authorized through a Policy or `AccountAccess`.
+- The frontend lives on another domain and signs in with Bearer tokens only. Do not set cookies, start sessions or add Sanctum's `EnsureFrontendRequestsAreStateful`. A link or redirect that sends the browser to the frontend uses `config('app.frontend_url')`.
 - Sign-in and one-time-code routes use the rate limiters from `AppServiceProvider`: `login` for a login, `one-time-codes` for codes sent by email, and `google-exchange` for the one-time code that finishes a Google sign-in, which is limited by IP because the request names no account. Password reset code routes add `password-reset-daily` (20 a day per email).
 - A request that lets an account change its own email or password uses `App\Http\Requests\Concerns\ConfirmsCurrentPassword`, so it asks for `current_password`. An admin changing another account is not asked.
 - Login looks up users before organizations by email or phone, so a new or changed email or phone is checked against both `users` and `organizations`.

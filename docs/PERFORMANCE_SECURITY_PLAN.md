@@ -93,7 +93,7 @@ Another reading is **one person switching between their user account and an orga
 - The device name is stored in the token's existing `name` column, so `personal_access_tokens` gets no `device_name` column.
 - `is_signed` stays, now meaning "signed in on at least one device"; `last_seen_at` is recorded from now on. Phase 8 switches Messaging from `is_signed` to an online state built on `last_seen_at`.
 - Failed sign-ins are counted, but nothing locks the account: a lock would let anyone lock out any account by guessing, and `throttle:login` already slows guessing.
-- `EnsureFrontendRequestsAreStateful` is untouched until the owner says whether the frontend uses Bearer tokens only.
+- `EnsureFrontendRequestsAreStateful` is untouched until the owner says whether the frontend uses Bearer tokens only. Update, Dec 23, 2026: no route signs in with a session (login only issues tokens), and the frontend moves to another domain, so the middleware was removed and `sanctum.guard` is now empty.
 - Found while testing: a new Google user could never sign up, because `users.password` is required and Google sign-up set none. New Google users now get a random password they can replace with a reset code.
 
 **Findings**
@@ -443,7 +443,7 @@ Another reading is **one person switching between their user account and an orga
 ## Decisions for the owner
 
 1. Multi-session meaning: several devices per account (this plan), or an account switcher too?
-2. Does the frontend authenticate with Bearer tokens only? If yes, `EnsureFrontendRequestsAreStateful` comes out of the API middleware in Phase 1.
+2. Does the frontend authenticate with Bearer tokens only? If yes, `EnsureFrontendRequestsAreStateful` comes out of the API middleware in Phase 1. **Answer:** Bearer tokens only, on another domain (Dec 23, 2026). The middleware is out.
 3. Redis for queues as well as cache, or cache only?
 4. Rename owner columns (`user_id` + `account_type` → `account_id` + `account_type`) or keep the names and only add `morphTo` relations (this plan's default)?
 5. One review per user per organization?

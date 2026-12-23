@@ -31,10 +31,12 @@ return [
         'X-Requested-With',
         'Authorization',
         'Accept',
+        'Accept-Language',
         'Origin',
     ],
 
-    'exposed_headers' => [],
+    // Headers the frontend may read: when to retry after a rate limit, and the successor of an old URL.
+    'exposed_headers' => ['Retry-After', 'Deprecation', 'Link'],
 
     'max_age' => 86400, // Cache CORS preflight for 1 day
 

@@ -23,8 +23,10 @@ return Application::configure(basePath: dirname(__DIR__))
         ['prefix' => 'api', 'middleware' => ['api', 'auth:sanctum']],
     )
     ->withMiddleware(function (Middleware $middleware) {
+        // Sign-in is by Bearer token only, so the frontend can live on another domain. Sanctum's
+        // cookie mode (EnsureFrontendRequestsAreStateful) is left out: it would start a session
+        // and demand a CSRF cookie that a frontend on another domain cannot read.
         $middleware->api(prepend: [
-            \Laravel\Sanctum\Http\Middleware\EnsureFrontendRequestsAreStateful::class,
             \App\Http\Middleware\SetLocale::class,
         ]);
 

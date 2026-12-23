@@ -54,7 +54,9 @@ class EmailVerificationController extends Controller
      *
      * Opened from the email, with `token` and `account_type` (`user` or `organization`) in the
      * query string. A link works for 48 hours. On success the browser is redirected to
-     * `{FRONTEND_URL}/login`.
+     * `{FRONTEND_URL}/login`. When the link fails, a browser is redirected to
+     * `{FRONTEND_URL}/login?verification=` with `not_found`, `already_verified` or `invalid`, and
+     * a request that asks for JSON gets 404 or 400.
      *
      * @unauthenticated
      */
@@ -64,15 +66,15 @@ class EmailVerificationController extends Controller
         $account = $accountType === 'user' ? User::find($id) : Organization::find($id);
 
         if ($account === null) {
-            return response()->json(['message' => 'الحساب غير موجود.'], 404);
+            return $this->refuse($request, 'not_found', 'الحساب غير موجود.', 404);
         }
 
         if ($account->email_verified_at) {
-            return response()->json(['message' => 'تم تفعيل الحساب مسبقًا.'], 400);
+            return $this->refuse($request, 'already_verified', 'تم تفعيل الحساب مسبقًا.', 400);
         }
 
         if (! $tokens->matches($account, (string) $request->query('token'))) {
-            return response()->json(['message' => 'رمز التحقق غير صالح.'], 400);
+            return $this->refuse($request, 'invalid', 'رمز التحقق غير صالح.', 400);
         }
 
         // A referred signup only counts for the promoter once the new member verifies.
@@ -84,5 +86,18 @@ class EmailVerificationController extends Controller
         $tokens->markVerified($account);
 
         return redirect(config('app.frontend_url').'/login');
+    }
+
+    /**
+     * The link is opened in a browser on the API's domain, so a browser goes back to the
+     * frontend's login page with `?verification=` saying why. An API client gets JSON.
+     */
+    private function refuse(Request $request, string $reason, string $message, int $status): JsonResponse|RedirectResponse
+    {
+        if ($request->expectsJson()) {
+            return response()->json(['message' => $message], $status);
+        }
+
+        return redirect(config('app.frontend_url').'/login?verification='.$reason);
     }
 }

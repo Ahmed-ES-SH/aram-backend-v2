@@ -34,7 +34,8 @@ return [
     |
     */
 
-    'guard' => ['web'],
+    // Bearer tokens only: no session guard, so the frontend can live on another domain.
+    'guard' => [],
 
     /*
     |--------------------------------------------------------------------------

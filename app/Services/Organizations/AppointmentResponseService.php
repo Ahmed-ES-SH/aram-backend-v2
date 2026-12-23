@@ -130,7 +130,6 @@ class AppointmentResponseService
                 'errors' => [
                     'ar' => 'حدث خطأ أثناء الرد على الطلب.',
                     'en' => 'An error occurred while responding to the appointment.',
-                    'debug' => $e->getMessage(),
                 ],
             ];
         }

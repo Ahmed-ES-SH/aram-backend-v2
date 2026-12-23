@@ -31,7 +31,7 @@ class StoreOrganizationRequest extends BaseFormRequest
             'accaptable_message' => 'nullable|string',
             'unaccaptable_message' => 'nullable|string',
             'location' => 'nullable|json',
-            'phone_number' => 'nullable|string|max:20|unique:users,phone',
+            'phone_number' => 'nullable|string|max:20|unique:organizations,phone_number|unique:users,phone',
             'confirmation_price' => 'nullable|numeric',
             'confirmation_status' => 'required|boolean',
             'open_at' => 'required|string',

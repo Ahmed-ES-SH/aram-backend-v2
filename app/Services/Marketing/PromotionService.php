@@ -4,7 +4,6 @@ namespace App\Services\Marketing;
 
 use App\Models\Organization;
 use App\Models\Promoter;
-use App\Models\PromoterRatio;
 use App\Models\PromotionActivity;
 use App\Models\ProvisionalData;
 use App\Models\User;
@@ -23,7 +22,7 @@ class PromotionService
     {
         $promoter = Promoter::where('referral_code', $refCode)->where('status', 'active')->first();
 
-        if (! $promoter || ! $member) {
+        if (! $promoter || ! $member || $promoter->isAccount($member)) {
             return;
         }
 
@@ -66,7 +65,8 @@ class PromotionService
     }
 
     /**
-     * Log an activity reported by the public tracking pixel, paid at the visit ratio.
+     * Log a visit reported by the public tracking pixel. A visit alone earns no commission:
+     * promoters are paid for sign-ups and purchases.
      *
      * @param  array<string, mixed>  $data  validated StorePromoterActivity data
      */
@@ -86,7 +86,7 @@ class PromotionService
             'promoter_id' => $promoter->promoter_id,
             'promoter_type' => $promoter->promoter_type,
             'ip_address' => $ip,
-            'commission_amount' => PromoterRatio::find(1)?->visit_ratio ?? 0,
+            'commission_amount' => 0,
             'is_active' => true,
             'activity_at' => now(),
         ] + $data);

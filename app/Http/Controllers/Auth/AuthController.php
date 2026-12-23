@@ -32,22 +32,37 @@ class AuthController extends Controller
     ) {}
 
     /**
+     * The `state` a frontend may send: a random value it keeps until the callback.
+     */
+    private const GOOGLE_STATE_PATTERN = '/^[A-Za-z0-9_-]{16,128}$/';
+
+    /**
      * Start Google sign-in.
      *
-     * Redirects the browser to Google. Google then calls the callback endpoint.
+     * Redirects the browser to Google. Google then calls the callback endpoint. The frontend
+     * should send a random `state` (16 to 128 letters, digits, `-` or `_`) that it keeps; the
+     * callback hands it back, so the frontend can refuse a sign-in it did not start. Answers
+     * 422 for a `state` in another format.
      *
      * @unauthenticated
      */
-    public function redirectToGoogle(): RedirectResponse
+    public function redirectToGoogle(Request $request): RedirectResponse
     {
-        return Socialite::driver('google')->stateless()->redirect();
+        $state = $request->validate([
+            'state' => ['nullable', 'string', 'regex:'.self::GOOGLE_STATE_PATTERN],
+        ])['state'] ?? null;
+
+        $google = Socialite::driver('google')->stateless();
+
+        return ($state === null ? $google : $google->with(['state' => $state]))->redirect();
     }
 
     /**
      * Finish Google sign-in.
      *
      * Creates the user on first sign-in, then redirects to `{FRONTEND_URL}/auth/callback`
-     * with a one-time `code` on success, or with `error` on failure:
+     * with a one-time `code` on success, or with `error` on failure, and with the `state` the
+     * frontend sent to the redirect:
      *
      * - `google_email_unverified`: Google has not verified this email.
      * - `account_email_unverified`: an account with this email exists but has not verified it;
@@ -59,18 +74,23 @@ class AuthController extends Controller
      *
      * @unauthenticated
      */
-    public function handleGoogleCallback(GoogleSignInCodeService $codes, GoogleAccountResolver $accounts): RedirectResponse
+    public function handleGoogleCallback(Request $request, GoogleSignInCodeService $codes, GoogleAccountResolver $accounts): RedirectResponse
     {
+        // The frontend's own state, handed back so it can check the sign-in is the one it began.
+        $state = preg_match(self::GOOGLE_STATE_PATTERN, (string) $request->query('state')) === 1
+            ? ['state' => $request->query('state')]
+            : [];
+
         // Every failure (denied consent, expired state, a database error) sends the visitor back
         // to the frontend with an error code instead of an error page from the API.
         try {
             $user = $accounts->resolve(Socialite::driver('google')->stateless()->user());
 
-            return $this->redirectToFrontendCallback(['code' => $codes->issue($user)]);
+            return $this->redirectToFrontendCallback(['code' => $codes->issue($user)] + $state);
         } catch (GoogleSignInRefused $refused) {
-            return $this->redirectToFrontendCallback(['error' => $refused->getMessage()]);
+            return $this->redirectToFrontendCallback(['error' => $refused->getMessage()] + $state);
         } catch (\Throwable) {
-            return $this->redirectToFrontendCallback(['error' => 'google_login_failed']);
+            return $this->redirectToFrontendCallback(['error' => 'google_login_failed'] + $state);
         }
     }
 

@@ -11,7 +11,11 @@ use App\Models\User;
  */
 final class AccountAccess
 {
-    private const ADMIN_ROLES = ['admin', 'super_admin'];
+    /**
+     * Roles with admin rights. super_admin is meant to rank above admin later; for now it has
+     * the same rights.
+     */
+    public const ADMIN_ROLES = ['admin', 'super_admin'];
 
     public static function isAdmin(mixed $account): bool
     {

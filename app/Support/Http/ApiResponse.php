@@ -2,8 +2,12 @@
 
 namespace App\Support\Http;
 
+use Illuminate\Support\Facades\Log;
+
 trait ApiResponse
 {
+    private const SERVER_ERROR_MESSAGE = 'Something went wrong. Please try again later.';
+
     // success response for successful data founded
     protected function successResponse($data, $status = 200, $message = 'Data Founded Successfully')
     {
@@ -46,8 +50,24 @@ trait ApiResponse
     }
 
     // error response for failed request
+    /**
+     * A 4xx answer carries the given message. A server error (5xx, or a status that is not an
+     * HTTP error code, such as an exception's code) is logged and answered with a fixed
+     * message, because exception messages can show tables, queries and file paths.
+     */
     protected function errorResponse($message, $status = 500)
     {
+        $status = (int) $status;
+
+        if ($status < 400 || $status > 599) {
+            $status = 500;
+        }
+
+        if ($status >= 500) {
+            Log::error('Request failed with a server error.', ['status' => $status, 'error' => $message]);
+            $message = self::SERVER_ERROR_MESSAGE;
+        }
+
         return response()->json([
             'message' => $message,
         ], $status);

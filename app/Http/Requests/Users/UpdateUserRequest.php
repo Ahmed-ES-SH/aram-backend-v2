@@ -6,6 +6,7 @@ use App\Http\Requests\BaseFormRequest;
 use App\Http\Requests\Concerns\ConfirmsCurrentPassword;
 use App\Models\User;
 use App\Support\Auth\AccountAccess;
+use Illuminate\Validation\Rule;
 
 class UpdateUserRequest extends BaseFormRequest
 {
@@ -35,7 +36,7 @@ class UpdateUserRequest extends BaseFormRequest
             'password' => 'sometimes|string|min:8',
             'current_password' => $this->currentPasswordRules(User::find($this->route('id'))),
             'image' => 'nullable|file|image|max:4096',
-            'phone' => 'nullable|string|regex:/^[0-9]{10,15}$/|unique:organizations,phone_number',
+            'phone' => ['nullable', 'string', 'regex:/^[0-9]{10,15}$/', Rule::unique('users', 'phone')->ignore($this->route('id')), 'unique:organizations,phone_number'],
             'country' => 'nullable|string',
             'gender' => 'sometimes|in:male,female',
             'birth_date' => 'sometimes|date',

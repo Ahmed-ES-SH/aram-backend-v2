@@ -41,7 +41,7 @@ class StoreUserRequest extends BaseFormRequest
             'email' => 'required|email|unique:users,email|unique:organizations,email',
             'password' => 'required|string|min:8',
             'image' => 'nullable|file|image|max:4096',
-            'phone' => 'required|string|regex:/^[0-9]{10,15}$/|unique:organizations,phone_number',
+            'phone' => 'required|string|regex:/^[0-9]{10,15}$/|unique:users,phone|unique:organizations,phone_number',
             'country' => 'nullable|string',
             'gender' => 'required|in:male,female',
             'birth_date' => 'required|date',

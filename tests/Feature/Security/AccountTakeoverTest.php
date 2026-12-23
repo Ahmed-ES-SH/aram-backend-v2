@@ -178,6 +178,25 @@ describe('AUTH-3: login identifiers shared by a user and an organization', funct
             ->assertUnprocessable()->assertJsonValidationErrorFor('phone_number');
     });
 
+    it('refuses a phone that another account of the same type already has', function () {
+        User::factory()->create(['phone' => '0501112222']);
+        [$first, $second] = Organization::factory()->count(2)->create();
+        $first->update(['phone_number' => '0503334444']);
+
+        $this->postJson('/api/users', userSignUp(['phone' => '0501112222']))
+            ->assertUnprocessable()->assertJsonValidationErrorFor('phone');
+        actingAsAccount($second)->putJson("/api/organizations/{$second->id}", ['phone_number' => '0503334444'])
+            ->assertUnprocessable()->assertJsonValidationErrorFor('phone_number');
+    });
+
+    it('lets an account save its own phone again', function () {
+        $user = User::factory()->create(['phone' => '0501112222']);
+        $organization = Organization::factory()->create(['phone_number' => '0503334444']);
+
+        actingAsAccount($user)->putJson("/api/users/{$user->id}", ['phone' => '0501112222'])->assertOk();
+        actingAsAccount($organization)->putJson("/api/organizations/{$organization->id}", ['phone_number' => '0503334444'])->assertOk();
+    });
+
     it('lets the organization sign in after the refused sign-up', function () {
         Organization::factory()->create(['email' => 'org@example.com']);
         $this->postJson('/api/users', userSignUp(['email' => 'org@example.com']))->assertUnprocessable();

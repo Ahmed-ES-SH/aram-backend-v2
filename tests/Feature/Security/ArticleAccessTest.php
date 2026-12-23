@@ -39,9 +39,12 @@ it('refuses article reactions from organization accounts', function () {
 
 it('records a comment for the caller, whatever user the request names', function () {
     [$caller, $impersonated] = User::factory()->count(2)->create();
+    // Only published articles take comments.
+    $article = article();
+    $article->forceFill(['status' => 'published'])->save();
 
     actingAsAccount($caller)->postJson('/api/add-comment', [
-        'article_id' => article()->id, 'content' => 'Nice read', 'user_id' => $impersonated->id,
+        'article_id' => $article->id, 'content' => 'Nice read', 'user_id' => $impersonated->id,
     ])->assertCreated();
 
     expect(ArticleComment::sole()->user_id)->toBe($caller->id);

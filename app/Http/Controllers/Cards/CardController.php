@@ -9,6 +9,7 @@ use App\Http\Requests\Cards\StoreCardRequest;
 use App\Http\Requests\Cards\UpdateCardRequest;
 use App\Models\Card;
 use App\Services\Media\ImageService;
+use App\Support\Auth\AccountAccess;
 use App\Support\Cache\VersionedCache;
 use App\Support\Http\ApiResponse;
 use Illuminate\Http\JsonResponse;
@@ -97,12 +98,18 @@ class CardController extends Controller
     }
 
     /**
-     * Show one card with its benefits, keywords and category.
+     * Show one card with its benefits, keywords and category. A switched-off card answers 404,
+     * except to admins.
      *
      * @unauthenticated
      */
     public function show(Card $card): JsonResponse
     {
+        // A switched-off card is being prepared or was withdrawn: only admins see it.
+        if (! $card->active && ! AccountAccess::isAdmin(auth('sanctum')->user())) {
+            return $this->errorResponse('Card not found.', 404);
+        }
+
         $card->load(['benefits', 'keywords', 'category'])->loadCount('benefits');
 
         return $this->successResponse($card, 200);

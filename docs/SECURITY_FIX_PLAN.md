@@ -174,7 +174,7 @@ The fixes are grouped by risk, not by domain, so the most dangerous problems are
 
 ## Phase 5: Rate limits and spam
 
-**Status:** In review (branch `fix/security-phase-5-spam`). One review per user and organization is enough (decision 7, the less strict choice): reviews do not need a past appointment. New members confirm by email (decision 10, the suggested choice); members who signed up before this change count as confirmed. A newsletter goes only to confirmed members among the addresses the admin sends it to, and the answer counts the ones skipped. Limits: 10 reviews an hour per account, 20 notifications a minute per account, 3 public contact messages a minute and 20 a day per IP address, and 3 newsletter sign-ups a day per address.
+**Status:** Done (PR #58). One review per user and organization is enough (decision 7, the less strict choice): reviews do not need a past appointment. New members confirm by email (decision 10, the suggested choice); members who signed up before this change count as confirmed. A newsletter goes only to confirmed members among the addresses the admin sends it to, and the answer counts the ones skipped. Limits: 10 reviews an hour per account, 20 notifications a minute per account, 3 public contact messages a minute and 20 a day per IP address, and 3 newsletter sign-ups a day per address.
 
 **Findings:** ORG-1, MSG-1, MSG-2, SVC-4, CONT-1.
 
@@ -203,6 +203,8 @@ The fixes are grouped by risk, not by domain, so the most dangerous problems are
 
 ## Phase 6: Smaller fixes
 
+**Status:** In review (branch `fix/security-phase-6-smaller-fixes`). It also carries the owner's answers of Dec 23, 2026 (see Decisions): no shared phone numbers (unique `users.phone` and `organizations.phone_number`; the migration stops if duplicates exist instead of changing them), no commission for a bare visit, no discount or commission on a promoter's own code, no admin approval of offers (ORG-4 is accepted as it is), and `super_admin` keeps the same rights as `admin` for now (ADM-3 is accepted for now; every admin lookup now includes super admins). `api/*` was already in the CORS `paths`. Google sign-in passes a `state` back only when the frontend sends one, so the frontend works as before until it starts sending it.
+
 **Findings:** MKT-2, ORG-4, CARD-1, BLOG-1, AUTH-4, ADM-2, ADM-3, ADM-4.
 
 **Changes**
@@ -229,13 +231,13 @@ The fixes are grouped by risk, not by domain, so the most dangerous problems are
 
 ## Decisions for the owner
 
-1. **Shared phone numbers (AUTH-3):** may two accounts share a phone number? If not, how should existing duplicates be handled before the unique index?
+1. **Shared phone numbers (AUTH-3):** may two accounts share a phone number? If not, how should existing duplicates be handled before the unique index? **Answer:** No (Dec 23, 2026). Existing duplicates are not changed: the migration stops and counts them.
 2. **Google and unverified accounts (AUTH-1):** refuse to link and ask for a password sign-in (suggested), or link and reset the password?
 3. **SVG uploads (Phase 2):** refuse SVG everywhere (suggested), or allow it for admins only?
-4. **Visit commissions (MKT-1):** pay nothing for bare visits (suggested), pay only when a visit leads to a sign-up, or keep paying with rate limits?
-5. **Self-referral (BILL-3):** may a promoter use their own code on their own purchases?
+4. **Visit commissions (MKT-1):** pay nothing for bare visits (suggested), pay only when a visit leads to a sign-up, or keep paying with rate limits? **Answer:** Pay nothing for bare visits (Dec 23, 2026).
+5. **Self-referral (BILL-3):** may a promoter use their own code on their own purchases? **Answer:** No (Dec 23, 2026).
 6. **User lookup (USERS-1):** which accounts need `/api/users/lookup`: organizations, admins, or both?
 7. **Reviews (ORG-1):** reviews only after an appointment, or one review per user is enough?
-8. **Offers (ORG-4):** must an admin approve new organization offers?
-9. **Super admins (ADM-3):** what is `super_admin` for? If it is the owner, only super admins manage admins.
+8. **Offers (ORG-4):** must an admin approve new organization offers? **Answer:** No (Dec 23, 2026).
+9. **Super admins (ADM-3):** what is `super_admin` for? If it is the owner, only super admins manage admins. **Answer:** A role above admin, kept with the same rights as admin for now (Dec 23, 2026). The code changes when super admins need more rights.
 10. **Newsletter (CONT-1):** confirmation by email for new members (suggested)?

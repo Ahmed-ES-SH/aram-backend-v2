@@ -356,6 +356,10 @@ app/Models/StripeEvent.php
 - One account keeps one review per organization (unique index); posting again updates it.
 - Only accounts that share an unblocked conversation can notify each other (`Conversation::openBetween()`).
 - A link in an email that changes something without a sign-in (newsletter confirm and unsubscribe) is a signed route with `signed:relative`, because behind the proxy the request's scheme and host can differ from `APP_URL`.
+- No two users and no two organizations share a phone number: sign-up and update requests check both tables, and a unique index backs it.
+- Admin checks and admin lookups use `AccountAccess::isAdmin()` and `User::admins()`, which include `super_admin`. Do not compare `role` with `'admin'` alone.
+- A promoter's own referral code gives them no discount and no commission (`Promoter::isAccount()`). A bare visit earns no commission.
+- Return a server error with `errorResponse($message, 500)`: it logs the message and answers with a fixed one, so exception messages never reach the client.
 - Use `lockForUpdate()` inside a transaction for anything that changes money, stock or a status that must change once.
 - Never build SQL with string concatenation. Use the query builder or bindings.
 - Hash passwords with `Hash::make()`, and never log passwords, tokens or card data.

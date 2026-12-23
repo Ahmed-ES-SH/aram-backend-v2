@@ -20,6 +20,8 @@ Compose passes the server's `.env` to the four app containers (`env_file`). `.do
 
 | Key | Value |
 | --- | --- |
+| `APP_ENV`, `APP_DEBUG`, `LOG_LEVEL` | `production`, `false`, `warning`. With `APP_ENV=local` the API docs at `/docs/api` are public, and with debug on an error page shows the code and settings. |
+| `CORS_ALLOWED_ORIGINS` | The frontend's origins, comma separated, for example `https://example.com,https://www.example.com`. Leave out `localhost`. |
 | `QUEUE_CONNECTION` | `database` |
 | `BROADCAST_CONNECTION` | `reverb` |
 | `REVERB_APP_ID`, `REVERB_APP_KEY`, `REVERB_APP_SECRET` | Random strings, made once (for example `openssl rand -hex 16`). The frontend gets the key, never the secret. |

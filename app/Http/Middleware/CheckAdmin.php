@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Support\Auth\AccountAccess;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -18,7 +19,7 @@ class CheckAdmin
         $user = $request->user();
 
         if ($user) {
-            if ($user->role != 'admin' && $user->role != 'super_admin') {
+            if (! AccountAccess::isAdmin($user)) {
                 return response()->json([
                     'message' => 'Access denied. Admins only.',
                 ], 403);

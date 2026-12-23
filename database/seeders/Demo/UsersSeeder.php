@@ -35,7 +35,7 @@ class UsersSeeder extends Seeder
                 'country' => $faker->randomElement($countries),
                 'gender' => $faker->randomElement(['male', 'female']),
                 'birth_date' => $faker->date('Y-m-d'),
-                'phone' => $faker->phoneNumber,
+                'phone' => $faker->unique()->numerify('01#########'),
                 'role' => $faker->randomElement(['admin', 'user', 'super_admin']),
                 'created_at' => $faker->dateTimeBetween('-1 years', 'now'),
             ]);

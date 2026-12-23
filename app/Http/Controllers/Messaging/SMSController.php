@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Messaging\SendSmsRequest;
 use App\Services\Messaging\SMSService;
 use Illuminate\Http\Client\RequestException;
+use Illuminate\Support\Facades\Log;
 
 class SMSController extends Controller
 {
@@ -30,7 +31,9 @@ class SMSController extends Controller
                 'return_code' => $response->body(),
             ]);
         } catch (RequestException $e) {
-            return response()->json(['status' => 'error', 'message' => 'Failed to connect to SMS gateway', 'error' => $e->getMessage()], 500);
+            Log::error('SMS gateway request failed.', ['error' => $e->getMessage()]);
+
+            return response()->json(['status' => 'error', 'message' => 'Failed to connect to SMS gateway'], 500);
         }
     }
 }

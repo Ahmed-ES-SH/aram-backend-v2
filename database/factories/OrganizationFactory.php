@@ -15,7 +15,7 @@ class OrganizationFactory extends Factory
     public function definition(): array
     {
         return [
-            'title' => fake()->company(),
+            'title' => fake()->unique()->company(), // organizations.title is unique
             'description' => fake()->sentence(),
             'email' => fake()->unique()->safeEmail(),
             'password' => static::$password ??= Hash::make('password'),

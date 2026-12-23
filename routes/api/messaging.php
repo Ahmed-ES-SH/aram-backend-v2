@@ -13,11 +13,11 @@ use Illuminate\Support\Facades\Route;
 // Other internal services send SMS with the shared key in the x-api-key header.
 Route::post('/internal/send-sms', [SMSController::class, 'send'])->middleware('check.api.key')->name('internal.sms.send');
 
-Route::post('/contact-messages', [ContactMessageController::class, 'store'])->name('contact-messages.store');
+Route::post('/contact-messages', [ContactMessageController::class, 'store'])->middleware('throttle:contact-forms')->name('contact-messages.store');
 
 Route::middleware('auth:sanctum')->group(function () {
     Route::controller(NotificationController::class)->group(function () {
-        Route::post('/notifications', 'send')->name('notifications.send');
+        Route::post('/notifications', 'send')->middleware('throttle:notifications')->name('notifications.send');
         Route::post('/notifications/read-all', 'markAllRead')->name('notifications.read-all');
         Route::get('/accounts/{type}/{id}/notifications', 'forAccount')
             ->whereIn('type', ['user', 'organization'])->whereNumber('id')->name('accounts.notifications.index');
@@ -59,7 +59,7 @@ Route::middleware(['auth:sanctum', 'checkAdmin', 'throttle:admin'])->prefix('das
 
 $deprecated = fn (string $successor): string => DeprecatedRoute::ALIAS.':/api/'.$successor;
 
-Route::post('/add-contact-message', [ContactMessageController::class, 'store'])->middleware($deprecated('contact-messages'));
+Route::post('/add-contact-message', [ContactMessageController::class, 'store'])->middleware(['throttle:contact-forms', $deprecated('contact-messages')]);
 
 Route::middleware('auth:sanctum')->group(function () use ($deprecated) {
     Route::controller(NotificationController::class)->group(function () use ($deprecated) {

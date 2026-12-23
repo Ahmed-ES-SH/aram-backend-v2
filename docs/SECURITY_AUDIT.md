@@ -60,19 +60,19 @@ A security review of aram-backend-v2, one domain at a time. This file is updated
 | MKT-1 | Marketing | Medium | partly fixed (Phase 3) | Anyone can earn a promoter visit commissions by sending requests from new IP addresses |
 | MKT-2 | Marketing | Low | likely | Organizations get a server error when they use a coupon |
 | MKT-3 | Marketing | Low | fixed (Phase 3) | The signed-in visit counter adds one on every call |
-| ORG-1 | Organizations | Medium | confirmed | One user can post unlimited reviews for any organization without a booking |
+| ORG-1 | Organizations | Medium | fixed (Phase 5) | One user can post unlimited reviews for any organization without a booking |
 | ORG-2 | Organizations | Medium | fixed (Phase 1) | An organization's email and password change without its current password, and the new email stays verified |
 | ORG-3 | Organizations | Low | fixed (Phase 4) | The public organization profile shows sign-in data and internal fields |
 | ORG-4 | Organizations | Low | needs_validation | Organizations can publish their own offers as active |
 | SVC-1 | Services | Medium | fixed (Phase 3) | Any account can rewrite any promoter activity, and its commission, through a service order |
 | SVC-2 | Services | Medium | fixed (Phase 2) | Files sent through service forms keep an HTML or SVG extension and are served from the API domain |
 | SVC-3 | Services | Medium | fixed (Phase 2) | Service orders are free to create, unlimited, and accept any file type |
-| SVC-4 | Services | Low | likely | The public service contact form has no rate limit and alerts every admin each time |
+| SVC-4 | Services | Low | fixed (Phase 5) | The public service contact form has no rate limit and alerts every admin each time |
 | CARD-1 | Cards | Low | likely | A card that is switched off can still be read by its id |
-| MSG-1 | Messaging | Low | likely | Any account can open a conversation with anyone and then send them notifications with any text, even after being blocked |
-| MSG-2 | Messaging | Low | likely | The public contact form has no rate limit |
+| MSG-1 | Messaging | Low | fixed (Phase 5) | Any account can open a conversation with anyone and then send them notifications with any text, even after being blocked |
+| MSG-2 | Messaging | Low | fixed (Phase 5) | The public contact form has no rate limit |
 | BLOG-1 | Blog | Low | likely | Users can comment on draft and archived articles, and anyone can read those comments |
-| CONT-1 | Content | Low | likely | Anyone can sign any email up for the newsletter, and members cannot unsubscribe themselves |
+| CONT-1 | Content | Low | fixed (Phase 5) | Anyone can sign any email up for the newsletter, and members cannot unsubscribe themselves |
 | ADM-1 | Uploads | Medium | fixed (Phase 2) | SVG uploads keep their extension and are served from the API domain |
 | ADM-2 | Config | Low | likely | Error answers include internal exception messages, and the deploy guide does not switch debug off |
 | ADM-3 | Admin | Low | likely | Every admin can change or delete any other admin, including super admins |

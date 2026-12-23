@@ -70,7 +70,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/offers', [OfferController::class, 'store'])->name('offers.store');
     Route::get('/offers/{offer}', [OfferController::class, 'show'])->whereNumber('offer')->name('offers.show');
 
-    Route::post('/organization-reviews', [OrganizationReviewController::class, 'store'])->name('organization-reviews.store');
+    Route::post('/organization-reviews', [OrganizationReviewController::class, 'store'])->middleware('throttle:reviews')->name('organization-reviews.store');
     Route::delete('/organization-reviews/{review}', [OrganizationReviewController::class, 'destroy'])->whereNumber('review')->name('organization-reviews.destroy');
     Route::post('/organization-reviews/{review}/likes', [ReviewLikesCheckController::class, 'store'])->whereNumber('review')->name('organization-reviews.likes.store');
     Route::delete('/organization-reviews/{review}/likes', [ReviewLikesCheckController::class, 'destroy'])->whereNumber('review')->middleware('user.account')->name('organization-reviews.likes.destroy');
@@ -147,7 +147,7 @@ Route::middleware('auth:sanctum')->group(function () use ($deprecated) {
         Route::delete('/delete-organization/{organization}', 'destroy')->whereNumber('organization')->middleware($deprecated('organizations/{organization}'));
     });
 
-    Route::post('/add-review', [OrganizationReviewController::class, 'store'])->middleware($deprecated('organization-reviews'));
+    Route::post('/add-review', [OrganizationReviewController::class, 'store'])->middleware(['throttle:reviews', $deprecated('organization-reviews')]);
 
     Route::get('/account-offers', [OfferController::class, 'allForOrganizationLegacy'])->middleware($deprecated('organizations/{organization}/offers/all'));
     Route::post('/add-offer', [OfferController::class, 'store'])->middleware($deprecated('offers'));

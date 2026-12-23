@@ -91,6 +91,10 @@
         </div>
         @endif
         @endforeach
+
+        <p style="text-align: center; color: #888888; font-size: 12px; margin-top: 24px;">
+            <a href="{{ $unsubscribeUrl }}" style="color: #888888;">إلغاء الاشتراك</a>
+        </p>
     </div>
 </body>
 

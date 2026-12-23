@@ -5,6 +5,7 @@ use App\Models\Category;
 use App\Models\Coupon;
 use App\Models\CouponOrganization;
 use App\Models\CouponUser;
+use App\Models\Member;
 use App\Models\Newsletter;
 use App\Models\Organization;
 use App\Models\Promoter;
@@ -177,6 +178,9 @@ it('filters the admin coupon list and lists active coupons', function () {
 
 it('creates, updates and sends a newsletter', function () {
     Mail::fake();
+    foreach (['a@example.com', 'b@example.com'] as $email) {
+        Member::create(['email' => $email])->forceFill(['confirmed_at' => now()])->save();
+    }
 
     $id = apiAdmin()->postJson('/api/dashboard/newsletters', ['subject' => 'News'])->assertCreated()->json('data.id');
     apiAdmin()->putJson("/api/dashboard/newsletters/{$id}", ['content' => 'Body'])->assertOk()->assertJsonPath('data.content', 'Body');

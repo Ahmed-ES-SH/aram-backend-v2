@@ -91,7 +91,24 @@ class AppServiceProvider extends ServiceProvider
         // Each family request notifies its target, so one user can send only a few.
         RateLimiter::for('family-requests', fn (Request $request) => Limit::perHour(10)->by('family:'.$request->user()?->getKey()));
 
-        RateLimiter::for('newsletter', fn (Request $request) => Limit::perMinute(5)->by('newsletter-ip:'.$request->ip()));
+        // Reviews move an organization's rating, so each account may post or change only a few an hour.
+        RateLimiter::for('reviews', fn (Request $request) => Limit::perHour(10)->by('reviews:'.$request->user()?->getKey()));
+
+        // Notifications reach another account's inbox.
+        RateLimiter::for('notifications', fn (Request $request) => Limit::perMinute(20)
+            ->by('notifications:'.AccountAccess::type($request->user()).':'.$request->user()?->getKey()));
+
+        // Public contact forms need no account, so they are capped per address.
+        RateLimiter::for('contact-forms', fn (Request $request) => [
+            Limit::perMinute(3)->by('contact-ip:'.$request->ip()),
+            Limit::perDay(20)->by('contact-ip-day:'.$request->ip()),
+        ]);
+
+        // Each sign-up mails a confirmation link, so one address gets at most three a day.
+        RateLimiter::for('newsletter', fn (Request $request) => [
+            Limit::perMinute(5)->by('newsletter-ip:'.$request->ip()),
+            Limit::perDay(3)->by('newsletter-email:'.mb_strtolower((string) $request->input('email'))),
+        ]);
 
         RateLimiter::for('one-time-codes', fn (Request $request) => [
             Limit::perMinute(5)->by('code:'.mb_strtolower((string) $request->input('email'))),

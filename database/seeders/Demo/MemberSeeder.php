@@ -17,11 +17,10 @@ class MemberSeeder extends Seeder
 
         // إنشاء 50 بريدًا إلكترونيًا تجريبيًا
         for ($i = 0; $i < 50; $i++) {
-            Member::create([
-                'email' => $faker->unique()->safeEmail, // بريد إلكتروني عشوائي وفريد
-                'created_at' => now(),
-                'updated_at' => now(),
-            ]);
+            // Demo members count as confirmed, so the newsletter has someone to go to.
+            Member::create(['email' => $faker->unique()->safeEmail])
+                ->forceFill(['confirmed_at' => now()])
+                ->save();
         }
     }
 }

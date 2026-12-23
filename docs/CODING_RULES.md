@@ -352,6 +352,10 @@ app/Models/StripeEvent.php
 - A unique check on a value stored hashed uses a fixed keyed hash (`App\Support\Auth\IdNumberHash`), never bcrypt, which differs every time.
 - Every way to make a booking calls `AppointmentService::whyUnbookable()` (working hours, booked and blocked times), and checks again after locking the organization's row before it saves.
 - Commissions and referrals are recorded by the server from a `ref_code`, never from an activity id or amount sent by a client. Visit routes use the `promoter-visits` limiter, and an IPv6 visitor is counted by its /64 network (`App\Support\Http\VisitorAddress`).
+- Public forms and anything one account can send to another use a rate limiter from `AppServiceProvider`: `contact-forms` for the public contact forms, `newsletter` for sign-ups, `reviews` for reviews and `notifications` for notifications. Free text has a `max` length.
+- One account keeps one review per organization (unique index); posting again updates it.
+- Only accounts that share an unblocked conversation can notify each other (`Conversation::openBetween()`).
+- A link in an email that changes something without a sign-in (newsletter confirm and unsubscribe) is a signed route with `signed:relative`, because behind the proxy the request's scheme and host can differ from `APP_URL`.
 - Use `lockForUpdate()` inside a transaction for anything that changes money, stock or a status that must change once.
 - Never build SQL with string concatenation. Use the query builder or bindings.
 - Hash passwords with `Hash::make()`, and never log passwords, tokens or card data.

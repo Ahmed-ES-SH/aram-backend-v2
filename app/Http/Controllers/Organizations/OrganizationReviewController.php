@@ -9,6 +9,7 @@ use App\Models\OrganizationReview;
 use App\Support\Auth\AccountAccess;
 use App\Support\Http\ApiResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 
 class OrganizationReviewController extends Controller
 {
@@ -81,12 +82,15 @@ class OrganizationReviewController extends Controller
      */
     public function store(StoreOrganizationReview $request)
     {
-        $review = new OrganizationReview;
-        $review->fill($request->validated());
-        $review->user_id = $request->user()->id;
-        $review->save();
+        $data = $request->validated();
 
-        return $this->successResponse($review->load('user'), 201);
+        // One review per user and organization: posting again updates the first one.
+        $review = OrganizationReview::updateOrCreate(
+            ['user_id' => $request->user()->id, 'organization_id' => $data['organization_id']],
+            Arr::except($data, 'organization_id'),
+        );
+
+        return $this->successResponse($review->load('user'), $review->wasRecentlyCreated ? 201 : 200);
     }
 
     /**

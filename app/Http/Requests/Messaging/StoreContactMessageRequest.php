@@ -21,7 +21,7 @@ class StoreContactMessageRequest extends BaseFormRequest
             'email' => 'required|email|max:255',
             'phone_number' => 'required|string|max:20',
             'subject' => 'nullable|string|max:255',
-            'message' => 'required|string',
+            'message' => 'required|string|max:5000',
         ];
     }
 }

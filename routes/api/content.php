@@ -65,6 +65,9 @@ Route::middleware(CachePublicResponse::ALIAS.':'.Category::CONTENT_CACHE)->group
 });
 
 Route::post('/members', [MemberController::class, 'subscribe'])->middleware('throttle:newsletter')->name('members.store');
+Route::get('/members/{member}/confirm', [MemberController::class, 'confirm'])->whereNumber('member')->middleware('signed:relative')->name('members.confirm');
+Route::match(['get', 'post'], '/members/{member}/unsubscribe', [MemberController::class, 'unsubscribeByLink'])
+    ->whereNumber('member')->middleware('signed:relative')->name('members.unsubscribe');
 
 // Deprecated public aliases, kept while the frontend moves to the URLs above.
 Route::get('/all-lists', [FooterLinkController::class, 'getLinksByList'])->middleware($deprecated('footer-lists'));

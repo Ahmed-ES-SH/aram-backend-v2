@@ -15,9 +15,9 @@ class SendNotificationRequest extends BaseFormRequest
     {
         $account = $this->user();
 
-        // Admins may notify any account; anyone else only an account they have a conversation with.
+        // Admins may notify any account; anyone else only an account they share an unblocked conversation with.
         return AccountAccess::isAdmin($account)
-            || Conversation::existsBetween($account, (string) $this->input('recipient_type'), (int) $this->input('recipient_id'));
+            || Conversation::openBetween($account, (string) $this->input('recipient_type'), (int) $this->input('recipient_id'));
     }
 
     /**
@@ -28,7 +28,7 @@ class SendNotificationRequest extends BaseFormRequest
     public function rules(): array
     {
         return [
-            'content' => 'required|string',
+            'content' => 'required|string|max:500',
             'recipient_id' => 'required|integer',
             'recipient_type' => 'required|in:user,organization',
         ];

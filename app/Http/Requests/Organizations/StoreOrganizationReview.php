@@ -25,7 +25,7 @@ class StoreOrganizationReview extends BaseFormRequest
         return [
             'stars' => 'required|integer|min:1|max:5',
             'head_line' => 'required|string|max:255',
-            'content' => 'required|string|min:4',
+            'content' => 'required|string|min:4|max:5000',
             'organization_id' => 'required|exists:organizations,id',
         ];
     }

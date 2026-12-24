@@ -75,7 +75,7 @@ it('blocks and unblocks a user in a conversation', function () {
     actingAsAccount($one)->postJson("/api/conversations/{$conversation->id}/block", ['blocked_user' => $two->id])->assertOk();
     actingAsAccount($one)->deleteJson("/api/conversations/{$conversation->id}/block", ['blocked_user' => $two->id])->assertOk();
     actingAsAccount(User::factory()->create())
-        ->postJson("/api/conversations/{$conversation->id}/block", ['blocked_user' => $two->id])->assertForbidden();
+        ->postJson("/api/conversations/{$conversation->id}/block", ['blocked_user' => $two->id])->assertNotFound();
 });
 
 it('sends, reads and deletes messages', function () {

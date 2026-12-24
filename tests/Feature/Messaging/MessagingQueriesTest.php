@@ -90,7 +90,7 @@ it('keeps the message pages to participants and checks the page size', function 
     $me = User::factory()->create();
     $conversation = chatWithMessages($me, User::factory()->create(), 1);
 
-    actingAsAccount(User::factory()->create())->getJson("/api/conversations/{$conversation->id}/messages")->assertForbidden();
+    actingAsAccount(User::factory()->create())->getJson("/api/conversations/{$conversation->id}/messages")->assertNotFound();
     actingAsAccount($me)->getJson("/api/conversations/{$conversation->id}/messages?limit=101")->assertUnprocessable();
 });
 

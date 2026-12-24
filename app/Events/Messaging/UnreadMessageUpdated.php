@@ -37,7 +37,7 @@ final class UnreadMessageUpdated implements ShouldBroadcast, ShouldDispatchAfter
                 'message' => $message->message,
                 'is_read' => false,
                 'attachment' => $message->attachment ?? null,
-                'created_at' => $message->created_at->toDateTimeString(),
+                'created_at' => $message->created_at,
             ],
         ];
     }

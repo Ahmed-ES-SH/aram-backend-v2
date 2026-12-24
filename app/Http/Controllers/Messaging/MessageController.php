@@ -104,8 +104,11 @@ class MessageController extends Controller
         return $this->markRead($request, Conversation::findOrFail($request->conversation_id));
     }
 
+    /**
+     * The same answer as for a conversation that does not exist, so ids can't be probed.
+     */
     private function notParticipant()
     {
-        return $this->errorResponse('You are not a participant in this conversation.', 403);
+        return $this->errorResponse(__('messaging.conversation_not_found'), 404);
     }
 }

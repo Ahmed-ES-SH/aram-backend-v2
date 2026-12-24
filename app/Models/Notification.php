@@ -15,6 +15,12 @@ class Notification extends Model
         'recipient_id',
     ];
 
+    protected $casts = [
+        'sender_id' => 'integer',
+        'recipient_id' => 'integer',
+        'is_read' => 'boolean',
+    ];
+
     public function sender()
     {
         return $this->morphTo();

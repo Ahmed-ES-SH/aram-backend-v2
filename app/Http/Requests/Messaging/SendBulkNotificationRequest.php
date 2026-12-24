@@ -24,8 +24,8 @@ class SendBulkNotificationRequest extends BaseFormRequest
             'user_ids' => 'required|array|min:1',
             'user_ids.*' => 'integer',
             'content' => 'required|string',
-            // The account shown as the sender. The caller when left out.
-            'sender_id' => 'nullable|integer',
+            // The account shown as the sender: both fields, or neither for the caller.
+            'sender_id' => 'nullable|required_with:sender_type|integer',
             'sender_type' => 'nullable|required_with:sender_id|in:user,organization',
         ];
     }
@@ -46,7 +46,7 @@ class SendBulkNotificationRequest extends BaseFormRequest
             $table = $this->input('recipient_type') === 'organization' ? 'organizations' : 'users';
 
             if (DB::table($table)->whereIn('id', $ids)->count() !== count($ids)) {
-                $validator->errors()->add('user_ids', 'One or more recipients do not exist.');
+                $validator->errors()->add('user_ids', __('messaging.recipients_not_found'));
             }
         }];
     }

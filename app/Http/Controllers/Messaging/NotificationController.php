@@ -41,13 +41,14 @@ class NotificationController extends Controller
     }
 
     /**
-     * Send one notification to many accounts.
+     * Send one notification to many accounts, once to each.
      *
      * The sender is the caller unless the request names another account.
      */
     public function sendBulk(SendBulkNotificationRequest $request)
     {
         $data = $request->validated();
+        $data['user_ids'] = array_unique(array_map('intval', $data['user_ids']));
         $account = $request->user();
         $data['sender_type'] ??= AccountAccess::type($account);
         $data['sender_id'] ??= $account->id;
@@ -145,13 +146,13 @@ class NotificationController extends Controller
     }
 
     /**
-     * Load each notification's sender and recipient with the same profile fields for both account types.
+     * Load each notification's sender and recipient with the same public fields for both account types.
      */
     private function loadParties(Collection $notifications): Collection
     {
         $columns = [
-            'user' => ['id', 'name', 'email', 'image'],
-            'organization' => ['id', 'title as name', 'logo as image', 'email'],
+            'user' => ['id', 'name', 'image'],
+            'organization' => ['id', 'title as name', 'logo as image'],
         ];
 
         // One query per party and account type, however many notifications there are.
@@ -169,8 +170,8 @@ class NotificationController extends Controller
     private function senderProfile(string $type, int $id): User|Organization|null
     {
         return $type === 'user'
-            ? User::where('id', $id)->select('id', 'name', 'email', 'image', 'account_type')->first()
-            : Organization::where('id', $id)->select('id', 'title as name', 'email', 'logo as image', 'account_type')->first();
+            ? User::where('id', $id)->select('id', 'name', 'image', 'account_type')->first()
+            : Organization::where('id', $id)->select('id', 'title as name', 'logo as image', 'account_type')->first();
     }
 
     private function forbidden(): JsonResponse

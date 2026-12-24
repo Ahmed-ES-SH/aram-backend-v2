@@ -19,9 +19,6 @@ class ConversationService
     /** A participant seen within this many minutes shows as online. Tokens record activity once a minute. */
     private const ONLINE_MINUTES = 5;
 
-    /** What one participant may see of the other; users have name and image, organizations title and logo. */
-    private const PUBLIC_PARTICIPANT_FIELDS = ['id', 'name', 'image', 'title', 'logo', 'account_type'];
-
     protected $typeMap = [
         'user' => User::class,
         'organization' => Organization::class,
@@ -79,8 +76,8 @@ class ConversationService
 
     private function showPublicParticipants(Conversation $conversation): void
     {
-        $conversation->participantOne?->setVisible(self::PUBLIC_PARTICIPANT_FIELDS);
-        $conversation->participantTwo?->setVisible(self::PUBLIC_PARTICIPANT_FIELDS);
+        $conversation->participantOne?->setVisible(AccountAccess::PUBLIC_FIELDS);
+        $conversation->participantTwo?->setVisible(AccountAccess::PUBLIC_FIELDS);
     }
 
     /**
@@ -111,7 +108,7 @@ class ConversationService
             ->first();
 
         if (! $conversation) {
-            throw new \Exception('Conversation not found or access denied.', 404);
+            throw new \Exception(__('messaging.conversation_not_found'), 404);
         }
 
         // Determine other participant

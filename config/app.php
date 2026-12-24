@@ -72,6 +72,12 @@ return [
     'timezone' => 'UTC',
 
     /*
+     * Appointment times and organizations' working hours are clock times in Oman, saved without
+     * a zone. Compare them with the current time in this zone, never with now() alone.
+     */
+    'booking_timezone' => 'Asia/Muscat',
+
+    /*
     |--------------------------------------------------------------------------
     | Application Locale Configuration
     |--------------------------------------------------------------------------

@@ -11,8 +11,7 @@ use Illuminate\Foundation\Http\FormRequest;
 class ListOwnedCardsRequest extends FormRequest
 {
     /**
-     * Only the owner, or an admin, may see an account's cards: each row can hold
-     * the card number and its security code.
+     * Only the owner, or an admin, may see an account's cards.
      */
     public function authorize(): bool
     {

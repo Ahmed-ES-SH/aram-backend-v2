@@ -62,11 +62,11 @@ class ServicePageContactMessageController extends Controller
      */
     public function update(ServicePageContactMessage $message, Request $request)
     {
-        try {
-            $request->validate([
-                'status' => 'required|in:pending,processing,completed',
-            ]);
+        $request->validate([
+            'status' => 'required|in:pending,processing,completed',
+        ]);
 
+        try {
             $status = $request->status;
 
             $message->update([

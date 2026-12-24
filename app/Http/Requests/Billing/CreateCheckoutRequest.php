@@ -40,7 +40,8 @@ class CreateCheckoutRequest extends FormRequest
             'items.*.id' => 'required|integer|distinct',
             'items.*.quantity' => 'required|integer|min:1|max:20',
             'organization_id' => 'required_if:data_type,book|integer|exists:organizations,id',
-            'start_time' => 'required_if:data_type,book|date|after:now',
+            // A clock time in Oman, without a zone. CartBuilder refuses a time that has passed.
+            'start_time' => 'required_if:data_type,book|date_format:Y-m-d H:i,Y-m-d H:i:s',
             'notes' => 'nullable|string|max:1000',
             'service_id' => 'required_if:data_type,service|integer|exists:service_pages,id',
             'service_metadata' => 'nullable|array',

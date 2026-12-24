@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Cards;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Cards\ListOwnedCardsRequest;
+use App\Http\Resources\Cards\OwnedCardResource;
 use App\Models\Organization;
 use App\Models\OwnedCard;
 use App\Models\User;
@@ -20,6 +21,7 @@ class OwnedCardController extends Controller
     /**
      * List the cards an account owns, 12 per page, with the owner's public details.
      *
+     * `card_number` shows only the last four digits, and the security code is never returned.
      * Answers 404 with an empty body when the account owns no cards.
      */
     public function index(ListOwnedCardsRequest $request): JsonResponse
@@ -46,7 +48,7 @@ class OwnedCardController extends Controller
         // This response puts the owner beside the cards, so it can't use paginationResponse().
         return response()->json([
             'data' => [
-                'cards' => $cards->items(),
+                'cards' => OwnedCardResource::collection($cards->items()),
                 'owner' => $owner,
             ],
             'pagination' => [

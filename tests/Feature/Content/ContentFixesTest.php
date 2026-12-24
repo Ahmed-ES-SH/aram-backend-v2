@@ -6,6 +6,8 @@ use App\Models\PrivacyPolicy;
 use App\Models\SubCategory;
 use App\Models\TermsCondition;
 use App\Models\User;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\File;
 
 /*
  * Regression tests for the Content bugs fixed in Phase 10.
@@ -60,4 +62,24 @@ it('filters a parent\'s sub-categories by a search term without answering 500', 
     }
 
     $this->getJson("/api/sub-categories-by-parent?parent_id={$parent->id}&query=Dent")->assertOk()->assertJsonCount(1, 'data');
+});
+
+it('creates a slide with its uploaded image', function () {
+    $slide = contentAdmin()->post('/api/dashboard/slides', [
+        'image' => UploadedFile::fake()->image('slide.png'),
+        'title' => json_encode(['en' => 'Cards', 'ar' => 'بطاقات']),
+        'description' => ['en' => 'Save more', 'ar' => 'وفر'],
+        'status' => 'active',
+    ], ['Accept' => 'application/json'])->assertCreated()->json('data');
+
+    File::delete(public_path(parse_url($slide['image'], PHP_URL_PATH)));
+    expect($slide['image'])->toContain('/images/slides/slide_')
+        ->and($this->getJson('/api/slides/active')->json('data.0.title.en'))->toBe('Cards');
+});
+
+it('refuses a slide image that is not an image', function () {
+    contentAdmin()->post('/api/dashboard/slides', [
+        'image' => UploadedFile::fake()->create('slide.svg', 1, 'image/svg+xml'),
+        'title' => ['en' => 'a'], 'description' => ['en' => 'b'], 'status' => 'active',
+    ], ['Accept' => 'application/json'])->assertJsonValidationErrorFor('image');
 });

@@ -1,7 +1,12 @@
 <?php
 
+use App\Models\Invoice;
 use App\Models\PendingServiceOrderFile;
 use App\Models\ServiceCategory;
+use App\Models\ServiceForm;
+use App\Models\ServiceFormSubmission;
+use App\Models\ServiceOrder;
+use App\Models\ServicePage;
 use App\Models\ServicePageContactMessage;
 use App\Models\ServiceTracking;
 use App\Models\User;
@@ -15,6 +20,11 @@ use Illuminate\Support\Facades\File;
 function servicesAdmin(): Tests\TestCase
 {
     return actingAsAccount(User::factory()->create(['role' => 'admin']));
+}
+
+function serviceFormOn(ServicePage $page): ServiceForm
+{
+    return ServiceForm::create(['service_page_id' => $page->id, 'name_ar' => 'نموذج', 'name_en' => 'Form', 'is_active' => true]);
 }
 
 it('lists active service pages instead of answering 500', function () {
@@ -51,6 +61,52 @@ it('ignores an unknown sort column on the admin tracking list instead of answeri
     orderWithTracking(User::factory()->create());
 
     servicesAdmin()->getJson('/api/service-trackings?sort_by=password')->assertOk();
+});
+
+it('answers 422, not 500, for bad input on the admin routes', function (string $uri) {
+    $page = servicePage();
+    $form = serviceFormOn($page);
+    $ids = [
+        '{order}' => ServiceOrder::forceCreate(['service_page_id' => $page->id, 'user_id' => 1, 'user_type' => 'user', 'status' => 'pending', 'payment_status' => 'pending'])->id,
+        '{message}' => ServicePageContactMessage::forceCreate(['name' => 'Sara', 'email' => 'sara@example.com', 'phone' => '1', 'message' => 'Hi', 'service_page_id' => $page->id])->id,
+        '{submission}' => ServiceFormSubmission::forceCreate(['service_form_id' => $form->id, 'user_id' => 1, 'user_type' => 'user', 'status' => 'pending'])->id,
+        '{form}' => $form->id,
+    ];
+
+    servicesAdmin()->putJson('/api/dashboard/'.strtr($uri, $ids), ['status' => 'unknown'])->assertUnprocessable();
+})->with([
+    'order status' => 'service-orders/{order}/status',
+    'contact message status' => 'service-messages/{message}',
+    'submission status' => 'form-submissions/{submission}/status',
+    'field order' => 'service-forms/{form}/fields/order',
+]);
+
+it('links an admin-created tracking to its order', function () {
+    $owner = User::factory()->create();
+    $order = orderWithTracking($owner);
+    ServiceTracking::query()->delete();
+
+    servicesAdmin()->postJson('/api/dashboard/service-trackings', [
+        'service_id' => $order->service_page_id, 'service_order_id' => $order->id, 'user_id' => $owner->id, 'user_type' => 'user',
+    ])->assertCreated();
+
+    expect(ServiceTracking::sole()->service_order_id)->toBe($order->id);
+});
+
+it('creates the invoice on the order the admin chose, with its tax, for the account that placed it', function () {
+    $owner = User::factory()->create();
+    $page = servicePage();
+    [$older, $chosen] = collect([1, 2])->map(fn () => ServiceOrder::forceCreate([
+        'service_page_id' => $page->id, 'user_id' => $owner->id, 'user_type' => 'user', 'status' => 'pending', 'payment_status' => 'pending',
+    ]))->all();
+    $body = ['order_id' => $chosen->id, 'invoice_type' => 'deal_service', 'total_invoice' => 40, 'tax_amount' => 2];
+
+    $invoice = servicesAdmin()->postJson('/api/dashboard/service-orders/invoices', $body)->assertCreated()->json('data');
+
+    expect($chosen->fresh()->invoice_id)->toBe($invoice['id'])
+        ->and($older->fresh()->invoice_id)->toBeNull()
+        ->and(Invoice::sole())->tax_amount->toEqual(2)->owner_id->toBe($owner->id);
+    servicesAdmin()->postJson('/api/dashboard/service-orders/invoices', $body)->assertConflict();
 });
 
 it('applies the date filter to the per-service tracking counts', function () {

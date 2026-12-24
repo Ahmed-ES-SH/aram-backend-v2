@@ -17,6 +17,16 @@ class Organization extends Model
 {
     use HasApiTokens, HasDeviceSessions, HasFactory, Notifiable, ReverifiesChangedEmail;
 
+    /**
+     * Sign-in activity and internal columns that only the organization itself and admins see.
+     * Hide them wherever a guest or another account can read an organization.
+     */
+    public const PRIVATE_PROFILE_FIELDS = [
+        'failed_attempts', 'last_login_at', 'last_seen_at', 'is_signed',
+        'email_verified', 'email_verified_at', 'email_verification_expires_at',
+        'user_id', 'coupon_id', 'usage_limit', 'current_usage', 'account_type',
+    ];
+
     protected $fillable = [
         'email',
         'password',

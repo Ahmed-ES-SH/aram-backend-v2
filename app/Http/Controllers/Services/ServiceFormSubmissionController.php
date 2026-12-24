@@ -235,11 +235,11 @@ class ServiceFormSubmissionController extends Controller
      */
     public function updateStatus(Request $request, ServiceFormSubmission $submission): JsonResponse
     {
-        try {
-            $request->validate([
-                'status' => 'required|in:'.implode(',', ServiceFormSubmission::getStatuses()),
-            ]);
+        $request->validate([
+            'status' => 'required|in:'.implode(',', ServiceFormSubmission::getStatuses()),
+        ]);
 
+        try {
             $submission->updateStatus($request->status);
 
             return $this->successResponse(

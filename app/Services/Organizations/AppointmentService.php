@@ -29,6 +29,16 @@ class AppointmentService
         'en' => 'This time slot is already booked.',
     ];
 
+    private const CLOSED = [
+        'ar' => 'هذا المركز لا يستقبل الحجوزات حاليا.',
+        'en' => 'This organization is not taking bookings.',
+    ];
+
+    private const PAST = [
+        'ar' => 'لا يمكن الحجز في وقت مضى.',
+        'en' => 'Selected time has already passed.',
+    ];
+
     protected $notificationService;
 
     public function __construct(NotificationService $notificationService)
@@ -48,7 +58,6 @@ class AppointmentService
                 'start_time' => 'required|date_format:Y-m-d H:i',
                 'end_time' => 'nullable|date_format:Y-m-d H:i:s|after:start_time',
                 'user_notes' => 'nullable|string',
-                'is_paid' => 'required',
             ]);
 
             if ($validator->fails()) {
@@ -61,11 +70,14 @@ class AppointmentService
 
             $validated = $validator->validated();
 
-            // 2. Check working hours
             $start = Carbon::parse($validated['start_time']);
             $end = isset($validated['end_time'])
                 ? Carbon::parse($validated['end_time'])
                 : $start->copy()->addMinutes(self::DEFAULT_MINUTES);
+
+            if ($refusal = $this->whyNotOffered($organization, $start)) {
+                return ['success' => false, 'code' => 422, 'errors' => $refusal];
+            }
 
             if (! $this->withinWorkingHours($organization, $start, $end)) {
                 return ['success' => false, 'code' => 400, 'errors' => self::OUTSIDE_HOURS];
@@ -89,7 +101,8 @@ class AppointmentService
                     'end_time' => $end,
                     'price' => $organization->confirmation_price,
                     'status' => 'pending',
-                    'is_paid' => $validated['is_paid'],
+                    // A paid booking is made only by ProcessBookPaymentService, once Stripe confirms the payment.
+                    'is_paid' => false,
                     'user_notes' => $validated['user_notes'] ?? null,
                 ]);
 
@@ -132,8 +145,23 @@ class AppointmentService
     }
 
     /**
-     * Whether a pending or confirmed appointment, or a time the organization blocked, overlaps the given time range.
+     * Why a new booking request is refused whatever the calendar holds, as the bilingual error to
+     * return, or null. It is not asked again when a payment arrives, because the buyer may have
+     * paid just before the time started.
+     *
+     * @return array{ar: string, en: string}|null
      */
+    public function whyNotOffered(Organization $organization, Carbon $start): ?array
+    {
+        if (! $organization->booking_status) {
+            return self::CLOSED;
+        }
+
+        $startInOman = Carbon::parse($start->toDateTimeString(), config('app.booking_timezone'));
+
+        return $startInOman->isPast() ? self::PAST : null;
+    }
+
     /**
      * Why a time cannot be booked, as the bilingual error to return, or null when it can.
      * Free and paid bookings both call this; a caller about to save a booking checks again
@@ -158,6 +186,9 @@ class AppointmentService
             && $end <= Carbon::parse("$date {$organization->close_at}");
     }
 
+    /**
+     * Whether a pending or confirmed appointment, or a time the organization blocked, overlaps the given time range.
+     */
     private function slotIsTaken(int $organizationId, Carbon $start, Carbon $end): bool
     {
         return Appointment::where('organization_id', $organizationId)

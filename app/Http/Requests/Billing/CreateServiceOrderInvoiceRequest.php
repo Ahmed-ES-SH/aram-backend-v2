@@ -22,16 +22,13 @@ class CreateServiceOrderInvoiceRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'order_id' => 'required|exists:service_orders,id',
-            'invoice_number' => 'required',
-            'total_invoice' => 'required|numeric',
-            'before_discount' => 'nullable|numeric',
-            'discount' => 'nullable|numeric',
+            'order_id' => 'required|integer|exists:service_orders,id',
+            'total_invoice' => 'required|numeric|min:0',
+            'before_discount' => 'nullable|numeric|min:0',
+            'discount' => 'nullable|numeric|min:0',
             'ref_code' => 'nullable|exists:promoters,referral_code',
-            'invoice_type' => 'required',
-            'user_id' => 'required|integer',
-            'tax_amount' => 'nullable|numeric',
-            'user_type' => 'required|in:user,organization',
+            'invoice_type' => 'required|in:service,deal_service',
+            'tax_amount' => 'nullable|numeric|min:0',
         ];
     }
 }

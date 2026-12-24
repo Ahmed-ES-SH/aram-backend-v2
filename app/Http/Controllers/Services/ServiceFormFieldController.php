@@ -111,13 +111,13 @@ class ServiceFormFieldController extends Controller
      */
     public function reorder(Request $request, ServiceForm $serviceForm): JsonResponse
     {
-        try {
-            $request->validate([
-                'fields' => 'required|array',
-                'fields.*.id' => 'required|exists:service_form_fields,id',
-                'fields.*.order' => 'required|integer|min:0',
-            ]);
+        $request->validate([
+            'fields' => 'required|array',
+            'fields.*.id' => 'required|exists:service_form_fields,id',
+            'fields.*.order' => 'required|integer|min:0',
+        ]);
 
+        try {
             foreach ($request->fields as $fieldData) {
                 ServiceFormField::where('id', $fieldData['id'])
                     ->where('service_form_id', $serviceForm->id)

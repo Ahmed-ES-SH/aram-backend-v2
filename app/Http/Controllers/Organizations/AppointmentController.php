@@ -280,7 +280,8 @@ class AppointmentController extends Controller
     /**
      * Book an appointment with an organization for the signed-in user.
      *
-     * Answers 409 when the time overlaps a pending or confirmed booking or a time the organization blocked.
+     * The booking is saved as unpaid; a paid booking goes through the payment checkout. Answers 409 when
+     * the time overlaps a pending or confirmed booking or a time the organization blocked.
      */
     public function store(Request $request, Organization $organization, AppointmentService $appointmentService)
     {

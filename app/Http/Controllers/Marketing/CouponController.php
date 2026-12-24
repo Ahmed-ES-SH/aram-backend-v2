@@ -152,14 +152,23 @@ class CouponController extends Controller
     }
 
     /**
-     * Show a coupon with its sub-categories and the accounts it was given to.
+     * Show a coupon with its sub-categories, to an account it was given to or an admin.
+     *
+     * An admin also gets the accounts it was given to.
      */
     public function show(Request $request, Coupon $coupon)
     {
+        $isAdmin = AccountAccess::isAdmin($request->user());
+
+        // The answer holds the code, so an account sees only the coupons it was given.
+        if (! $isAdmin && ! $this->coupons->isGivenTo($request->user(), $coupon)) {
+            return $this->errorResponse('You can only view your own coupons.', 403);
+        }
+
         $coupon->load(['subCategories', 'category']);
 
         // The accounts a coupon was given to, with their emails, are for admins only.
-        if (AccountAccess::isAdmin($request->user())) {
+        if ($isAdmin) {
             $coupon->load(['users:id,name,image,email', 'organizations:id,title,logo,email']);
         }
 

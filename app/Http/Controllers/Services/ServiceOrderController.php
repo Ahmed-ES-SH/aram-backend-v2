@@ -10,6 +10,7 @@ use App\Models\Organization;
 use App\Models\ServiceOrder;
 use App\Models\User;
 use App\Services\Messaging\NotificationService;
+use App\Services\Services\OrderAlreadyInvoicedException;
 use App\Services\Services\StoreServiceOrderService;
 use App\Support\Auth\AccountAccess;
 use App\Support\Http\ApiResponse;
@@ -111,20 +112,15 @@ class ServiceOrderController extends Controller
     /**
      * Create the invoice for a service order.
      *
-     * Admin only.
+     * Admin only. The invoice is billed to the account that placed the order. Answers 409 when the
+     * order already has an invoice.
      */
     public function createServiceOrderInvoice(CreateServiceOrderInvoiceRequest $request)
     {
         try {
-            $invoice = $this->storeServiceOrderService->createInvoice($request);
-
-            if (! $invoice) {
-                return $this->errorResponse('Invoice creation failed', 422);
-            }
-
-            return $this->successResponse($invoice, 201);
-        } catch (Throwable  $e) {
-            return $this->errorResponse($e->getMessage(), 500);
+            return $this->successResponse($this->storeServiceOrderService->createInvoice($request->validated()), 201);
+        } catch (OrderAlreadyInvoicedException $e) {
+            return $this->errorResponse($e->getMessage(), 409);
         }
     }
 
@@ -171,11 +167,11 @@ class ServiceOrderController extends Controller
      */
     public function updateStatus(ServiceOrder $serviceOrder, Request $request)
     {
-        try {
-            $request->validate([
-                'status' => 'required|string|in:pending,confirmed,in_progress,on_hold,completed,canceled,refunded',
-            ]);
+        $request->validate([
+            'status' => 'required|string|in:pending,confirmed,in_progress,on_hold,completed,canceled,refunded',
+        ]);
 
+        try {
             $serviceOrder->update([
                 'status' => $request->status,
             ]);

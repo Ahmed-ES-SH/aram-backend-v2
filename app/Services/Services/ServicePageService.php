@@ -16,14 +16,22 @@ use App\Models\ServicePageStat;
 use App\Models\ServicePageTestimonial;
 use App\Services\Media\ImageService;
 use App\Support\Cache\VersionedCache;
+use App\Support\Helpers\UploadExtension;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 
 class ServicePageService
 {
+    private const IMAGE_FOLDER = 'images/service-pages';
+
+    /** The hero uploads, and the column each one is saved in. */
+    private const HERO_UPLOADS = ['hero_image' => 'hero_image', 'hero_background_image' => 'background_image'];
+
     protected ImageService $imageService;
 
     public function __construct(ImageService $imageService)
@@ -44,7 +52,6 @@ class ServicePageService
             // Create main service page
             $servicePage = ServicePage::create([
                 'slug' => $data['slug'],
-                'service_id' => $data['service_id'] ?? null,
                 'is_active' => $data['is_active'] ?? true,
                 'price' => $data['price'] ?? null,
                 'price_before_discount' => $data['price_before_discount'] ?? null,
@@ -56,29 +63,7 @@ class ServicePageService
                 'whatsapp_number' => $data['whatsapp_number'] ?? null,
             ]);
 
-            // Create sections
-            $this->createHeroSection($servicePage, $data['hero_section'] ?? null);
-
-            // Handle Hero Image Upload
-            if ($request->file('hero_image')) {
-                $storagePath = 'images/service-pages';
-                $imageFile = $request->file('hero_image');
-
-                $originalName = \App\Support\Helpers\UploadExtension::safeBaseName($imageFile);
-                $extension = \App\Support\Helpers\UploadExtension::for($imageFile);
-                $filename = $originalName.'_'.uniqid().'.'.$extension;
-
-                // Upload file
-                $imageFile->move(public_path($storagePath), $filename);
-
-                $fullImagePath = url('/').'/'.$storagePath.'/'.$filename;
-
-                // Update DB
-                $servicePage->heroSection()->update([
-                    'hero_image' => $fullImagePath,
-                ]);
-            }
-
+            $this->saveHeroSection($servicePage, $data['hero_section'] ?? [], $request);
             $this->createProblemSection($servicePage, $data['problem_section'] ?? null);
             $this->createSolutionSection($servicePage, $data['solution_section'] ?? null);
 
@@ -120,7 +105,6 @@ class ServicePageService
             // Update main service page
             $servicePage->update([
                 'slug' => $data['slug'] ?? $servicePage->slug,
-                'service_id' => $data['service_id'] ?? $servicePage->service_id,
                 'is_active' => $data['is_active'] ?? $servicePage->is_active,
                 'price' => $data['price'] ?? $servicePage->price,
                 'price_before_discount' => $data['price_before_discount'] ?? $servicePage->price_before_discount,
@@ -133,40 +117,8 @@ class ServicePageService
             ]);
 
             // Update sections
-            if (isset($data['hero_section'])) {
-
-                $old_image = $servicePage->heroSection?->hero_image;
-                $this->updateHeroSection($servicePage, $data['hero_section']);
-
-                // Check image upload
-                if ($request->file('hero_image')) {
-                    $storagePath = 'images/service-pages';
-                    $imageFile = $request->file('hero_image');
-
-                    $originalName = \App\Support\Helpers\UploadExtension::safeBaseName($imageFile);
-                    $extension = \App\Support\Helpers\UploadExtension::for($imageFile);
-                    $filename = $originalName.'_'.uniqid().'.'.$extension;
-
-                    // Upload file
-                    $imageFile->move(public_path($storagePath), $filename);
-
-                    $fullImagePath = url('/').'/'.$storagePath.'/'.$filename;
-
-                    // Delete old image
-                    if ($old_image) {
-                        $old_image_name = basename(parse_url($old_image, PHP_URL_PATH));
-                        $file_path = public_path($storagePath.'/'.$old_image_name);
-
-                        if (File::exists($file_path)) {
-                            File::delete($file_path);
-                        }
-                    }
-
-                    // Update DB
-                    $servicePage->heroSection->update([
-                        'hero_image' => $fullImagePath,
-                    ]);
-                }
+            if (isset($data['hero_section']) || array_filter(array_keys(self::HERO_UPLOADS), $request->hasFile(...))) {
+                $this->saveHeroSection($servicePage, $data['hero_section'] ?? [], $request);
             }
             if (isset($data['problem_section'])) {
 
@@ -210,40 +162,30 @@ class ServicePageService
     }
 
     /**
-     * Delete a service page and all related images
+     * Delete a service page with its forms and images. Its orders would be deleted with it, so
+     * the caller refuses a page that has any.
      */
     public function delete(ServicePage $servicePage): void
     {
+        $images = [
+            self::IMAGE_FOLDER => [
+                $servicePage->heroSection?->hero_image,
+                $servicePage->heroSection?->background_image,
+                $servicePage->solutionSection?->preview_image,
+            ],
+            self::IMAGE_FOLDER.'/solutions' => $servicePage->solutionSection?->features->pluck('preview_image') ?? [],
+            self::IMAGE_FOLDER.'/gallery' => $servicePage->galleryImages->pluck('path'),
+            self::IMAGE_FOLDER.'/avatars' => $servicePage->testimonials->pluck('avatar'),
+        ];
+
         DB::transaction(function () use ($servicePage) {
-            // Delete hero image
-            if ($servicePage->heroSection?->hero_image) {
-                $this->imageService->deleteOldImage($servicePage->heroSection, 'images/service-pages');
-            }
-
-            // Delete solution preview image
-            if ($servicePage->solutionSection?->preview_image) {
-                $this->imageService->deleteOldImage($servicePage->solutionSection, 'images/service-pages');
-            }
-
-            // Delete gallery images
-            foreach ($servicePage->galleryImages as $image) {
-                $this->imageService->deleteOldImage($image, 'images/service-pages/gallery');
-            }
-
-            // Delete testimonial avatars
-            foreach ($servicePage->testimonials as $testimonial) {
-                if ($testimonial->avatar) {
-                    $this->imageService->deleteOldImage($testimonial, 'images/service-pages/avatars');
-                }
-            }
-
-            // Delete service form
-            if ($servicePage->form) {
-                $servicePage->form->delete();
-            }
-
+            $servicePage->form?->delete();
             $servicePage->delete();
         });
+
+        foreach ($images as $folder => $urls) {
+            $this->imageService->deleteStored($urls, $folder);
+        }
     }
 
     /**
@@ -309,29 +251,41 @@ class ServicePageService
     // HERO SECTION
     // =========================================================================
 
-    protected function createHeroSection(ServicePage $servicePage, ?array $data): void
+    /**
+     * Create or change the hero section. Its images come as uploads beside it, never as text inside it.
+     *
+     * @param  array<string, mixed>  $data
+     *
+     * @throws ValidationException when a new section has no hero image
+     */
+    private function saveHeroSection(ServicePage $servicePage, array $data, Request $request): void
     {
-        if (! $data) {
-            return;
+        $hero = $servicePage->heroSection ?? new ServicePageHeroSection(['service_page_id' => $servicePage->id]);
+
+        if (! $hero->exists && ! $request->hasFile('hero_image')) {
+            throw ValidationException::withMessages(['hero_image' => __('validation.required', ['attribute' => 'hero_image'])]);
         }
 
-        if (isset($data['hero_image'])) {
-            unset($data['hero_image']);
+        $fields = Arr::except($data, ['service_page_id', ...self::HERO_UPLOADS]);
+        $replaced = [];
+
+        foreach (self::HERO_UPLOADS as $input => $column) {
+            if ($request->hasFile($input)) {
+                $replaced[] = $hero->{$column};
+                $fields[$column] = $this->storeImage($request->file($input), self::IMAGE_FOLDER);
+            }
         }
 
-        ServicePageHeroSection::create(array_merge($data, [
-            'service_page_id' => $servicePage->id,
-        ]));
+        $hero->fill($fields)->save();
+        $this->imageService->deleteStored($replaced, self::IMAGE_FOLDER);
     }
 
-    protected function updateHeroSection(ServicePage $servicePage, array $data): void
+    private function storeImage(UploadedFile $file, string $folder): string
     {
-        if (isset($data['hero_image'])) {
-            unset($data['hero_image']);
-        }
+        $filename = UploadExtension::safeBaseName($file).'_'.uniqid().'.'.UploadExtension::for($file);
+        $file->move(public_path($folder), $filename);
 
-        $servicePage->heroSection?->update($data)
-            ?? $this->createHeroSection($servicePage, $data);
+        return url($folder.'/'.$filename);
     }
 
     // =========================================================================
@@ -432,9 +386,7 @@ class ServicePageService
                     // 1) Delete removed features
                     foreach ($existing as $id => $model) {
                         if (! in_array($id, $incomingIds)) {
-                            if ($model->preview_image) {
-                                $this->imageService->deleteOldImage($model, $storagePath);
-                            }
+                            $this->imageService->deleteStored([$model->preview_image], $storagePath);
                             $model->delete();
                         }
                     }
@@ -446,12 +398,7 @@ class ServicePageService
                             $model = $existing->get($feature['id']);
                             $imageInput = $feature['preview_image'] ?? null;
 
-                            $imagePath = $this->storeAvatarIfUploaded($imageInput, $storagePath, $model);
-
-                            // If incoming image is explicitly null (user removed image) -> delete old image
-                            if ($imageInput === null && isset($feature['preview_image']) && $model->preview_image) {
-                                $this->imageService->deleteOldImage($model, $storagePath);
-                            }
+                            $imagePath = $this->storeAvatarIfUploaded($imageInput, $storagePath, $model->preview_image);
 
                             $model->update(array_merge($feature, [
                                 'preview_image' => $imagePath ?? ($feature['preview_image'] ?? $model->preview_image),
@@ -628,29 +575,18 @@ class ServicePageService
     // TESTIMONIALS
     // =========================================================================
 
-    protected function storeAvatarIfUploaded($avatar, string $storagePath, $oldModel = null): ?string
+    /**
+     * Saves an uploaded image and deletes the one it replaces. Text (an existing URL) is returned as it is.
+     */
+    private function storeAvatarIfUploaded(mixed $avatar, string $storagePath, ?string $oldUrl = null): ?string
     {
-        // If avatar is an uploaded file, store it and optionally delete the old image.
-        if ($avatar instanceof UploadedFile) {
-            // delete old image if exists on the old model
-            if ($oldModel && $oldModel->avatar) {
-                $this->imageService->deleteOldImage($oldModel, $storagePath);
-            }
-
-            $originalName = pathinfo(
-                $avatar->getClientOriginalName(),
-                PATHINFO_FILENAME
-            );
-            $extension = \App\Support\Helpers\UploadExtension::for($avatar);
-            $filename = $originalName.'_'.uniqid().'.'.$extension;
-
-            $avatar->move(public_path($storagePath), $filename);
-
-            return url('/').'/'.$storagePath.'/'.$filename;
+        if (! $avatar instanceof UploadedFile) {
+            return $avatar;
         }
 
-        // If it's a string (URL) or null, return as-is (caller decides whether to set)
-        return $avatar ?? null;
+        $this->imageService->deleteStored([$oldUrl], $storagePath);
+
+        return $this->storeImage($avatar, $storagePath);
     }
 
     protected function createTestimonials(ServicePage $servicePage, array $testimonials): void
@@ -684,10 +620,7 @@ class ServicePageService
             // 1) Delete testimonials that were removed in the incoming payload
             foreach ($existing as $id => $model) {
                 if (! in_array($id, $incomingIds)) {
-                    // delete stored avatar if any (safe-guard: only delete local images via your imageService)
-                    if ($model->avatar) {
-                        $this->imageService->deleteOldImage($model, $storagePath);
-                    }
+                    $this->imageService->deleteStored([$model->avatar], $storagePath);
                     $model->delete();
                 }
             }
@@ -702,12 +635,7 @@ class ServicePageService
                     $avatarInput = $testimonial['avatar'] ?? null;
 
                     // If avatarInput is UploadedFile, store it and delete old via helper.
-                    $avatarPath = $this->storeAvatarIfUploaded($avatarInput, $storagePath, $model);
-
-                    // If incoming avatar is explicitly null (user removed avatar) -> delete old image
-                    if ($avatarInput === null && isset($testimonial['avatar']) && $model->avatar) {
-                        $this->imageService->deleteOldImage($model, $storagePath);
-                    }
+                    $avatarPath = $this->storeAvatarIfUploaded($avatarInput, $storagePath, $model->avatar);
 
                     $model->update(array_merge($testimonial, [
                         'avatar' => $avatarPath ?? ($testimonial['avatar'] ?? $model->avatar),

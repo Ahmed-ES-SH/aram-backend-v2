@@ -70,8 +70,9 @@ class ServiceOrder extends Model
             $q->where('payment_status', $paymentStatus);
         });
 
-        $query->when($filters['order_type'] ?? null, function ($q, $orderType) {
-            $q->where('is_deal', $orderType);
+        // 0 asks for the orders bought at checkout, so only a missing value means no filter.
+        $query->when(isset($filters['order_type']), function ($q) use ($filters) {
+            $q->where('is_deal', $filters['order_type']);
         });
 
         $query->when($filters['subscription_status'] ?? null, function ($q, $subscriptionStatus) {

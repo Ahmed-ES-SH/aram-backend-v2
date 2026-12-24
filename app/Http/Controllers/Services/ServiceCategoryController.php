@@ -9,12 +9,14 @@ use App\Http\Requests\Content\UpdateCategoryRequest;
 use App\Models\ServiceCategory;
 use App\Services\Media\ImageService;
 use App\Support\Http\ApiResponse;
-use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 
 class ServiceCategoryController extends Controller
 {
     use ApiResponse;
+
+    /** Shared with the card categories. */
+    private const IMAGE_FOLDER = 'images/cardcategories';
 
     protected $imageservice;
 
@@ -55,9 +57,7 @@ class ServiceCategoryController extends Controller
             $query = $request->input('query');
 
             if (! $query) {
-                return $this->errorResponse([
-                    'message' => 'يرجى إدخال كلمة البحث.',
-                ], 422);
+                return $this->errorResponse(__('services.search_term_required'), 422);
             }
 
             $results = ServiceCategory::whereTitleLike($query)->paginate(30);
@@ -117,18 +117,11 @@ class ServiceCategoryController extends Controller
      */
     public function store(StoreCategoryRequest $request)
     {
-        try {
-            $data = $request->validated();
-            $category = new ServiceCategory;
-            $category->fill($data);
-            if ($request->has('image')) {
-                $this->imageservice->ImageUploaderwithvariable($request, $category, 'images/cardcategories', 'image');
-            }
+        $category = new ServiceCategory($request->safe()->except('image'));
+        // The upload saves the row.
+        $this->imageservice->ImageUploaderwithvariable($request, $category, self::IMAGE_FOLDER);
 
-            return $this->successResponse($category, 201);
-        } catch (\Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
-        }
+        return $this->successResponse($category->refresh(), 201);
     }
 
     /**
@@ -148,19 +141,11 @@ class ServiceCategoryController extends Controller
      */
     public function update($id, UpdateCategoryRequest $request)
     {
-        try {
-            $category = ServiceCategory::findOrFail($id);
-            $data = $request->validated();
-            $category->update($data);
-            if ($request->has('image')) {
-                $this->imageservice->ImageUploaderwithvariable($request, $category, 'images/cardcategories');
-            }
-            $category->fresh();
+        $category = ServiceCategory::findOrFail($id);
+        $category->update($request->safe()->except('image'));
+        $this->imageservice->ImageUploaderwithvariable($request, $category, self::IMAGE_FOLDER);
 
-            return $this->successResponse($category, 200);
-        } catch (\Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
-        }
+        return $this->successResponse($category, 200);
     }
 
     /**
@@ -179,32 +164,14 @@ class ServiceCategoryController extends Controller
     /**
      * Delete a service category and its image.
      *
-     * Admin only. Answers 400 while services still use it.
+     * Admin only. Its service pages stay, without a category.
      */
     public function destroy($id)
     {
-        try {
-            $articleCategory = ServiceCategory::findOrFail($id);
+        $category = ServiceCategory::findOrFail($id);
+        $category->delete();
+        $this->imageservice->deleteStored([$category->image], self::IMAGE_FOLDER);
 
-            if ($articleCategory->image) {
-                $this->imageservice->deleteOldImage($articleCategory, 'images/cardcategories');
-            }
-
-            $articleCategory->delete();
-
-            return $this->successResponse(['name' => $articleCategory->title_en], 200);
-        } catch (QueryException $e) {
-            // 1451 = Cannot delete or update a parent row: a foreign key constraint fails
-            if ($e->errorInfo[1] == 1451) {
-                return $this->errorResponse(
-                    'لا يمكن حذف القسم لأنه مرتبط ببطاقات أخرى.',
-                    400
-                );
-            }
-
-            return $this->errorResponse('حدث خطأ في قاعدة البيانات.', 500);
-        } catch (\Exception $e) {
-            return $this->errorResponse('حدث خطأ غير متوقع.', 500);
-        }
+        return $this->successResponse(['name' => $category->title_en], 200);
     }
 }

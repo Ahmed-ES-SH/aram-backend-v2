@@ -35,7 +35,7 @@ class ServiceOrderResource extends JsonResource
                 'type' => $this->service->type,
                 'is_active' => $this->service->is_active,
                 'whatsapp_number' => $this->service->whatsapp_number,
-                'image' => $this->service->firstImage->path,
+                'image' => $this->service->firstImage?->path,
 
                 // 'tracking_files' => $this->service->trackings->flatMap(fn($track) => $track->files),
             ]),

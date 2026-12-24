@@ -54,6 +54,12 @@ class ProcessServiceDealPayment
                     'subscription_end_time' => $service->type === 'one_time' ? null : now()->addDays(30),
                 ]);
 
+                // The tracking was made when the order was placed; files uploaded since then waited for the payment.
+                $tracking = $order->tracking()->oldest('id')->first();
+                if ($tracking) {
+                    app(PendingOrderFileStore::class)->attachTo($tracking);
+                }
+
                 $service->increment('orders_count');
 
                 $invoice->update([

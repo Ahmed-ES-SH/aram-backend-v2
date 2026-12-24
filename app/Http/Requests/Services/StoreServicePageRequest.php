@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Services;
 
+use App\Support\Helpers\UploadRules;
 use Illuminate\Foundation\Http\FormRequest;
 
 class StoreServicePageRequest extends FormRequest
@@ -15,7 +16,6 @@ class StoreServicePageRequest extends FormRequest
     {
         return [
             'slug' => 'required|string|max:255|unique:service_pages,slug',
-            'service_id' => 'nullable|integer',
             'is_active' => 'boolean',
             'price' => 'required|numeric',
             'price_before_discount' => 'required|numeric',
@@ -23,12 +23,25 @@ class StoreServicePageRequest extends FormRequest
             'payment_type' => 'required|in:direct,after_deal',
             'status' => 'required|in:active,inactive',
             'order' => 'required|integer',
-            'category_id' => 'required|integer',
+            'category_id' => 'required|integer|exists:service_categories,id',
             'whatsapp_number' => 'nullable|string|max:255',
-            'hero_image' => 'required',
 
             // Hero Section
-            'hero_section' => 'nullable|array',
+            'hero_section' => 'required|array',
+            'hero_section.badge_ar' => 'required|string|max:255',
+            'hero_section.badge_en' => 'required|string|max:255',
+            'hero_section.title_ar' => 'required|string|max:255',
+            'hero_section.title_en' => 'required|string|max:255',
+            'hero_section.subtitle_ar' => 'required|string|max:255',
+            'hero_section.subtitle_en' => 'required|string|max:255',
+            'hero_section.description_ar' => 'required|string',
+            'hero_section.description_en' => 'required|string',
+            'hero_section.watch_btn_ar' => 'nullable|string|max:100',
+            'hero_section.watch_btn_en' => 'nullable|string|max:100',
+            'hero_section.explore_btn_ar' => 'nullable|string|max:100',
+            'hero_section.explore_btn_en' => 'nullable|string|max:100',
+            'hero_image' => 'required|'.UploadRules::image(),
+            'hero_background_image' => 'nullable|'.UploadRules::image(),
 
             // Problem Section
             'problem_section' => 'nullable|array',
@@ -52,13 +65,14 @@ class StoreServicePageRequest extends FormRequest
             'solution_section.features.*.order' => 'integer',
             'solution_section.features.*.preview_image' => 'nullable',
 
-            // Gallery
-            'gallery_images' => 'nullable|array',
-            'gallery.images' => 'array|max:20',
-            'gallery.images.*.path' => 'required|max:5096',
-            'gallery.images.*.alt_ar' => 'required|string|max:255',
-            'gallery.images.*.alt_en' => 'required|string|max:255',
-            'gallery.images.*.order' => 'integer',
+            // Gallery: each new image is a file, in `gallery_images.N.file` or in `gallery_images_files.N`.
+            'gallery_images' => 'nullable|array|max:20',
+            'gallery_images.*.file' => 'nullable|'.UploadRules::image(),
+            'gallery_images.*.alt_ar' => 'nullable|string|max:255',
+            'gallery_images.*.alt_en' => 'nullable|string|max:255',
+            'gallery_images.*.order' => 'nullable|integer',
+            'gallery_images_files' => 'nullable|array|max:20',
+            'gallery_images_files.*' => UploadRules::image(),
 
             // Stats
             'stats' => 'array|max:10',

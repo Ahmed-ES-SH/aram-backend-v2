@@ -23,22 +23,26 @@ class StoreServiceOrderService
         $this->notificationService = $notificationService;
     }
 
-    public function store($data)
+    /**
+     * Place an order that an admin prices later, with its tracking and files.
+     *
+     * @param  array<string, mixed>  $data  validated StoreServiceOrderRequest data, with the owner's user_id and account_type
+     */
+    public function store(array $data): ServiceOrder
     {
         $order = null;
 
         // A referral is recorded at checkout, from the order's ref_code, when the order is paid.
         $files = $data['files'] ?? [];
 
-        $decodedMetadata = is_string($data['metadata']) ? json_decode($data['metadata'], true) : $data['metadata'];
-
-        DB::transaction(function () use (&$order, $files, $data, $decodedMetadata) {
+        DB::transaction(function () use (&$order, $files, $data) {
 
             $order = ServiceOrder::create([
                 'service_page_id' => $data['service_id'],
                 'user_id' => $data['user_id'],
                 'user_type' => $data['account_type'],
-                'metadata' => $data['metadata']['metadata'],
+                // The answers come wrapped as {slug, metadata}, or on their own.
+                'metadata' => $data['metadata']['metadata'] ?? $data['metadata'],
                 'status' => 'pending',
                 'payment_status' => 'pending',
                 'invoice_id' => null,
@@ -96,7 +100,7 @@ class StoreServiceOrderService
             $notificationData = [
                 'user_ids' => $allAdminIds,
                 'sender_type' => 'user',
-                'content' => 'تم ارسال طلب خدمة جديدة حيث تم طلب الخدمه : '.$decodedMetadata['slug'],
+                'content' => 'تم ارسال طلب خدمة جديدة حيث تم طلب الخدمه : '.$order->service->slug,
             ];
 
             $this->notificationService->sendMultipleNotifications($notificationData, $sender);

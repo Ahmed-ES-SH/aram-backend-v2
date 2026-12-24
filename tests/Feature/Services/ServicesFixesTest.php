@@ -9,7 +9,9 @@ use App\Models\ServiceOrder;
 use App\Models\ServicePage;
 use App\Models\ServicePageContactMessage;
 use App\Models\ServiceTracking;
+use App\Models\ServiceTrackingFile;
 use App\Models\User;
+use App\Services\Billing\PendingOrderFileStore;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\File;
 
@@ -145,7 +147,8 @@ it('builds the URL of a published upload from the configured backend URL', funct
         'service_order_id' => $order->id, 'file' => UploadedFile::fake()->create('brief.pdf', 10, 'application/pdf'),
     ], ['Accept' => 'application/json'])->assertSuccessful();
 
-    $url = app(App\Services\Billing\PendingOrderFileStore::class)->publish(PendingServiceOrderFile::sole());
+    app(PendingOrderFileStore::class)->attachTo($order->tracking()->sole());
+    $url = ServiceTrackingFile::sole()->path;
     File::delete(public_path(parse_url($url, PHP_URL_PATH)));
 
     expect($url)->toStartWith('https://api.example.test/uploads/');

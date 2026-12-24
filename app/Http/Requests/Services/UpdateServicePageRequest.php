@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Services;
 
+use App\Support\Helpers\UploadRules;
 use Illuminate\Foundation\Http\FormRequest;
 
 class UpdateServicePageRequest extends FormRequest
@@ -17,7 +18,6 @@ class UpdateServicePageRequest extends FormRequest
 
         return [
             'slug' => "sometimes|required|string|max:255|unique:service_pages,slug,{$id}",
-            'service_id' => 'nullable|integer',
             'is_active' => 'boolean',
             'price' => 'sometimes|numeric',
             'price_before_discount' => 'sometimes|numeric',
@@ -38,8 +38,12 @@ class UpdateServicePageRequest extends FormRequest
             'hero_section.subtitle_en' => 'sometimes|required|string|max:255',
             'hero_section.description_ar' => 'sometimes|required|string',
             'hero_section.description_en' => 'sometimes|required|string',
-            'hero_image' => 'nullable|file|max:5096|mimes:jpeg,jpg,png',
-            'hero_background_image' => 'nullable|file|max:5096|mimes:jpeg,jpg,png',
+            'hero_section.watch_btn_ar' => 'nullable|string|max:100',
+            'hero_section.watch_btn_en' => 'nullable|string|max:100',
+            'hero_section.explore_btn_ar' => 'nullable|string|max:100',
+            'hero_section.explore_btn_en' => 'nullable|string|max:100',
+            'hero_image' => 'nullable|'.UploadRules::image(),
+            'hero_background_image' => 'nullable|'.UploadRules::image(),
 
             // Problem Section
             'problem_section' => 'nullable|array',
@@ -74,14 +78,15 @@ class UpdateServicePageRequest extends FormRequest
             'solution_section.features.*.order' => 'integer',
             'solution_section.features.*.preview_image' => 'nullable',
 
-            // Gallery
-            'gallery_images' => 'nullable|array',
-            'gallery_images_files' => 'nullable|array',
-            'deleted_images' => 'nullable|array',
-            'gallery_images.*.path' => 'nullable|string',
+            // Gallery: each new image is a file, in `gallery_images.N.file` or in `gallery_images_files.N`.
+            'gallery_images' => 'nullable|array|max:20',
+            'gallery_images.*.file' => 'nullable|'.UploadRules::image(),
             'gallery_images.*.alt_ar' => 'nullable|string|max:255',
             'gallery_images.*.alt_en' => 'nullable|string|max:255',
-            'gallery_images.*.order' => 'integer',
+            'gallery_images.*.order' => 'nullable|integer',
+            'gallery_images_files' => 'nullable|array|max:20',
+            'gallery_images_files.*' => UploadRules::image(),
+            'deleted_images' => 'nullable|array',
 
             // Stats
             'stats' => 'array|max:10',

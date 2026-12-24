@@ -64,7 +64,7 @@ Two Form Requests also check who is calling, before the rules run: `StoreConvers
 
 ## Empty lists answer 404
 
-Three list routes answer `404` with an empty JSON object `{}` when there is nothing to list (`ApiResponse::noContentResponse`): `GET /api/conversations`, `GET /api/accounts/{type}/{id}/notifications/latest` and `GET /api/dashboard/contact-messages`. Treat that `404` as an empty list, not as an error. `GET /api/accounts/{type}/{id}/notifications` answers `200` with `"data": []` instead.
+Three list routes answer `404` with an empty JSON object `{}` when there is nothing to list (`ApiResponse::noContentResponse`): `GET /api/conversations`, `GET /api/accounts/{type}/{id}/notifications/latest` and `GET /api/dashboard/contact-messages`. Treat that `404` as an empty list, not as an error. `GET /api/accounts/{type}/{id}/notifications` answers `200` with `"data": []` instead. The `404` for an empty list may change to `200` after the owner decides.
 
 ## The message object
 
@@ -75,7 +75,7 @@ Chat messages read from the database come with these columns (`messages` table).
   "id": 311,
   "message": "Is Thursday at 4 pm still free?",
   "message_type": "text",
-  "is_read": 1,
+  "is_read": true,
   "attachment": null,
   "conversation_id": 15,
   "sender_type": "user",
@@ -88,7 +88,7 @@ Chat messages read from the database come with these columns (`messages` table).
 ```
 
 - `message_type` is `text`, `pdf`, `image` or `audio`. `message` can be `null` (a message with only an attachment).
-- `is_read` comes as `0` or `1` (the model has no cast).
+- `is_read` is `true` or `false`. `id`, `conversation_id`, `sender_id` and `receiver_id` are numbers.
 - `attachment` is a full URL, `{APP_URL}/attachments/messages/{file name}_{unique id}.{extension}`, or `null`.
 - `sender_type` and `receiver_type` are `user` or `organization`.
 
@@ -136,7 +136,7 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
         "created_at": "2026-12-23T09:20:11.000000Z"
       },
       "unread_count": 1,
-      "updated_at": "2026-12-20T14:02:33.000000Z"
+      "updated_at": "2026-12-23T09:20:11.000000Z"
     }
   ],
   "message": "Data Founded Successfully"
@@ -147,7 +147,7 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
 - `last_message` is `null` for a conversation with no messages.
 - `unread_count` counts messages the other side sent that the caller has not read.
 - Not paginated: every conversation comes back.
-- The list is sorted by the conversation's `updated_at`, newest first. Sending a message does not change that value, so this is not "last activity" order. Sort by `last_message.created_at` in the frontend if you need it.
+- The list is sorted by the conversation's `updated_at`, newest first. Sending a message sets `updated_at` to that time, so this is latest-activity order; a conversation with no messages keeps the time it was started. Deleting a message does not change it.
 
 | Status | Body | When |
 | --- | --- | --- |
@@ -194,8 +194,18 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
     "updated_at": "2026-12-23T09:05:00.000000Z",
     "created_at": "2026-12-23T09:05:00.000000Z",
     "id": 15,
-    "participant_one": { "id": 42, "name": "Mariam Al Hinai", "...": "every column of the users row except password, remember_token, email_verification_token and id_number_hash" },
-    "participant_two": { "id": 7, "title": "Al Noor Clinic", "...": "every column of the organizations row except password, remember_token and email_verification_token" }
+    "participant_one": {
+      "id": 42,
+      "name": "Mariam Al Hinai",
+      "image": "https://api.example.com/images/users/mariam_6769a1f2c3b4d.jpg",
+      "account_type": "user"
+    },
+    "participant_two": {
+      "id": 7,
+      "title": "Al Noor Clinic",
+      "logo": "https://api.example.com/images/organizations/al-noor_6761c0d2a9b1e.png",
+      "account_type": "organization"
+    }
   },
   "message": "Conversation created successfully."
 }
@@ -216,14 +226,15 @@ The status is `201` here too. The message differs, and the body also has `delete
     "participant_two_id": 7,
     "created_at": "2026-12-20T14:02:33.000000Z",
     "updated_at": "2026-12-20T14:02:33.000000Z",
-    "participant_one": { "id": 42, "...": "users row" },
-    "participant_two": { "id": 7, "...": "organizations row" },
+    "participant_one": { "id": 42, "name": "Mariam Al Hinai", "image": "https://api.example.com/images/users/mariam_6769a1f2c3b4d.jpg", "account_type": "user" },
+    "participant_two": { "id": 7, "title": "Al Noor Clinic", "logo": "https://api.example.com/images/organizations/al-noor_6761c0d2a9b1e.png", "account_type": "organization" },
     "messages": [ { "id": 311, "...": "message object" } ]
   },
   "message": "Conversation already exists."
 }
 ```
 
+- `participant_one` and `participant_two` hold only public fields: `id` and `account_type`, with `name` and `image` for a user or `title` and `logo` for an organization.
 - `participant_one_type` and `participant_two_type` hold PHP class names for conversations started through this route, not `user` / `organization` (older rows may hold the short names). Use only `data.id` from this answer and load the screen with `GET /api/conversations/{conversation}`.
 
 | Status | Body | When |
@@ -265,7 +276,7 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
         "id": 311,
         "message": "Is Thursday at 4 pm still free?",
         "message_type": "text",
-        "is_read": 1,
+        "is_read": true,
         "attachment": null,
         "conversation_id": 15,
         "sender_type": "user",
@@ -279,7 +290,7 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
         "id": 312,
         "message": "Yes, Thursday at 4 pm works.",
         "message_type": "text",
-        "is_read": 0,
+        "is_read": false,
         "attachment": null,
         "conversation_id": 15,
         "sender_type": "organization",
@@ -303,7 +314,7 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
 
 | Status | Body | When |
 | --- | --- | --- |
-| 404 | `{"message": "Conversation not found or access denied."}` | The caller is not a participant |
+| 404 | `{"message": "This conversation does not exist."}` | The caller is not a participant. The message follows `Accept-Language` |
 | 404 | `{"message": "No query results for model [App\\Models\\Conversation] 999"}` | No conversation with that id |
 
 ### GET /api/conversations/{conversation}/messages
@@ -332,7 +343,7 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
       "id": 290,
       "message": null,
       "message_type": "pdf",
-      "is_read": 1,
+      "is_read": true,
       "attachment": "https://api.example.com/attachments/messages/lab-results_6768f0a1b2c3d.pdf",
       "conversation_id": 15,
       "sender_type": "user",
@@ -351,7 +362,7 @@ Oldest first. `has_more` says whether older messages remain. There is no `messag
 
 | Status | Body | When |
 | --- | --- | --- |
-| 403 | `{"message": "You are not a participant in this conversation."}` | The caller is not a participant |
+| 404 | `{"message": "This conversation does not exist."}` | The caller is not a participant |
 | 422 | `{"errors": {"limit": "The limit may not be greater than 100."}}` | A rule failed |
 | 404 | Laravel's model message | No conversation with that id |
 
@@ -388,7 +399,10 @@ DELETE takes no body. 200 OK:
 }
 ```
 
-PUT answers `422` (`{"errors": {"conversation_id": "..."}}`) for a missing or unknown id. It does not check that the caller is a participant; it only affects the caller's own events.
+| Status | Body | When |
+| --- | --- | --- |
+| 422 | `{"errors": {"conversation_id": "The selected conversation id is invalid."}}` | PUT with a missing or unknown id |
+| 404 | `{"message": "This conversation does not exist."}` | PUT for a conversation the caller is not part of |
 
 ### POST /api/conversations/{conversation}/block and DELETE /api/conversations/{conversation}/block
 
@@ -418,7 +432,7 @@ DELETE 200 OK:
 
 | Status | Body | When |
 | --- | --- | --- |
-| 403 | `{"message": "You are not a participant in this conversation."}` | The caller is not a participant |
+| 404 | `{"message": "This conversation does not exist."}` | The caller is not a participant |
 | 422 | `{"message": "blocked_user must be the other participant of this conversation."}` | `blocked_user` is someone else |
 | 422 | `{"errors": {"blocked_user": "The blocked user must be an integer."}}` | `blocked_user` is not an integer |
 | 400 | `{"message": "User is already blocked"}` | POST when the caller has already blocked |
@@ -494,18 +508,20 @@ attachment=@lab-results.pdf
 ```
 
 - The saved model is returned as built, so `is_read` is missing (it is `0` in the database), `message` is missing when you did not send it, and `attachment` is present only when a file was sent.
-- In a `multipart/form-data` request, `conversation_id` comes back as the string you sent (`"15"`), here and in the `MessageSent` event. Compare ids with `Number(...)`.
+- Ids are numbers, also when the request was `multipart/form-data`.
 
 | Status | Body | When |
 | --- | --- | --- |
 | 422 | `{"errors": {"attachment": "The attachment must be a file of type: jpg, jpeg, png, mp3, webm, pdf, docx."}}` | A rule failed |
 | 422 | `{"errors": {"attachment": "The attachment may not be greater than 21960 kilobytes."}}` | File too large |
-| 403 | `{"message": "You are not a participant in this conversation."}` | The caller is not a participant |
+| 422 | `{"errors": {"conversation_id": "The selected conversation id is invalid."}}` | No conversation with that id |
+| 404 | `{"message": "This conversation does not exist."}` | The caller is not a participant |
 | 403 | `{"message": "This conversation is blocked."}` | Either side has blocked |
 | 500 | `{"message": "Something went wrong. Please try again later."}` | Saving the message or the file failed |
 
 Side effects:
 
+- The conversation's `updated_at` becomes the time of this message, which moves it to the top of `GET /api/conversations`.
 - `MessageSent` goes out on `conversation.{conversation_id}` to both participants, the sender included.
 - Unless the receiver has this conversation open (PUT `/api/conversations/active`), `UnreadMessageUpdated` goes out on the receiver's `account.{type}.{id}` channel with their unread count in this conversation.
 
@@ -544,7 +560,7 @@ When nothing was unread:
 
 | Status | Body | When |
 | --- | --- | --- |
-| 403 | `{"message": "You are not a participant in this conversation."}` | The caller is not a participant |
+| 404 | `{"message": "This conversation does not exist."}` | The caller is not a participant |
 | 404 | Laravel's model message | No conversation with that id |
 
 No live event goes out, so the sender is not told live that the message was read.
@@ -560,7 +576,7 @@ Sends a notification to one account. The sender is always the caller.
 | Field | Type | Rules |
 | --- | --- | --- |
 | `content` | string | required, max 500 |
-| `recipient_id` | integer | required |
+| `recipient_id` | integer | required, must exist in `users` or `organizations` (by `recipient_type`) |
 | `recipient_type` | string | required, `user` or `organization` |
 
 An admin may notify any account. Anyone else may notify only an account they share an unblocked conversation with; otherwise the answer is `403`.
@@ -596,16 +612,17 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
 }
 ```
 
-`is_read` is missing from this answer; it is `0` in the database.
+`is_read` is missing from this answer; it is `false` in the database.
 
 | Status | Body | When |
 | --- | --- | --- |
 | 403 | `{"message": "This action is unauthorized."}` | Not an admin, and no unblocked conversation with the recipient (also when the recipient fields are missing) |
-| 422 | `{"errors": {"content": ...}}` | A rule failed. See the note below |
+| 422 | `{"errors": {"content": "Notification content is required."}}` | A rule failed |
+| 422 | `{"errors": {"recipient_id": "This recipient does not exist."}}` | An admin named an account that does not exist for `recipient_type` |
 | 429 | `{"message": "Too Many Attempts."}` + `Retry-After` | More than 20 a minute from this account |
 | 500 | `{"message": "Something went wrong. Please try again later."}` | Saving failed |
 
-`SendNotificationRequest` gives `content.required` and `content.string` custom messages written as an object with `ar` and `en` texts, so `errors.content` may come as an object such as `{"ar": "...", "en": "Notification content is required."}` instead of a string. Handle both.
+Every message in `errors` is one string in the language of `Accept-Language` (`ar` or `en`).
 
 Side effect: `NotificationSent` goes out on `notifications.{recipient_type}.{recipient_id}`.
 
@@ -642,8 +659,8 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
   "data": [
     {
       "id": 901,
-      "content": "Your appointment was confirmed.",
-      "is_read": 0,
+      "content": "تم قبول الحجز الخاص بك.",
+      "is_read": false,
       "sender_type": "organization",
       "sender_id": 7,
       "recipient_type": "user",
@@ -653,13 +670,11 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
       "sender": {
         "id": 7,
         "name": "Al Noor Clinic",
-        "image": "https://api.example.com/images/organizations/al-noor_6761c0d2a9b1e.png",
-        "email": "info@alnoor.example.com"
+        "image": "https://api.example.com/images/organizations/al-noor_6761c0d2a9b1e.png"
       },
       "recipient": {
         "id": 42,
         "name": "Mariam Al Hinai",
-        "email": "mariam.alhinai@example.com",
         "image": "https://api.example.com/images/users/mariam_6769a1f2c3b4d.jpg"
       }
     }
@@ -676,8 +691,9 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
 }
 ```
 
-- `sender` and `recipient` have `id`, `name`, `email`, `image` for both account types; for an organization, `name` is its `title` and `image` its `logo`. Either is `null` when that account no longer exists.
-- `is_read` is `0` or `1`.
+- `sender` and `recipient` have only `id`, `name` and `image`, for both account types; for an organization, `name` is its `title` and `image` its `logo`. Either is `null` when that account no longer exists.
+- `is_read` is `true` or `false`.
+- Notifications the API writes itself (appointments, payments, service orders, family requests and the others) have Arabic `content`, whatever `Accept-Language` says. An organization's answer to a booking uses its own accept or reject message when it has one.
 - An account with no notifications gets `200` with `"data": []`.
 
 | Status | Body | When |
@@ -693,16 +709,16 @@ The ten newest notifications, for a header dropdown. Same access rule and item s
   "data": [
     {
       "id": 901,
-      "content": "Your appointment was confirmed.",
-      "is_read": 0,
+      "content": "تم قبول الحجز الخاص بك.",
+      "is_read": false,
       "sender_type": "organization",
       "sender_id": 7,
       "recipient_type": "user",
       "recipient_id": 42,
       "created_at": "2026-12-22T18:20:00.000000Z",
       "updated_at": "2026-12-22T18:20:00.000000Z",
-      "sender": { "id": 7, "name": "Al Noor Clinic", "image": "https://api.example.com/images/organizations/al-noor_6761c0d2a9b1e.png", "email": "info@alnoor.example.com" },
-      "recipient": { "id": 42, "name": "Mariam Al Hinai", "email": "mariam.alhinai@example.com", "image": "https://api.example.com/images/users/mariam_6769a1f2c3b4d.jpg" }
+      "sender": { "id": 7, "name": "Al Noor Clinic", "image": "https://api.example.com/images/organizations/al-noor_6761c0d2a9b1e.png" },
+      "recipient": { "id": 42, "name": "Mariam Al Hinai", "image": "https://api.example.com/images/users/mariam_6769a1f2c3b4d.jpg" }
     }
   ],
   "message": "Data Founded Successfully"
@@ -884,7 +900,7 @@ Channel `private-conversation.{conversation_id}`. Sent for every new message, to
 }
 ```
 
-- `is_read` is the boolean `false` here, while the REST answers give `0` or `1`.
+- `is_read` is always `false`, and ids are numbers, as in the REST answers.
 - There is no `receiver_type` and no `updated_at`.
 - `attachment` is the file's full URL, or `null`.
 
@@ -904,14 +920,14 @@ Channel `private-account.{receiver_type}.{receiver_id}`. Sent to the receiver of
     "message": "Yes, Thursday at 4 pm works.",
     "is_read": false,
     "attachment": null,
-    "created_at": "2026-12-23 09:20:11"
+    "created_at": "2026-12-23T09:20:11.000000Z"
   },
   "socket": null
 }
 ```
 
 - `unread_count` is the receiver's unread count in this one conversation, not the total. Replace that conversation's `unread_count` in the list with it, and recount the total badge from the list.
-- `message.created_at` is `Y-m-d H:i:s` in UTC (`config/app.php`, `timezone`), without a zone marker, unlike the ISO dates elsewhere. Parse it as UTC.
+- `message.created_at` is ISO 8601 in UTC, like every other date in this domain.
 - `message` has no `message_type`.
 
 ### Event: NotificationSent
@@ -920,26 +936,25 @@ Channel `private-notifications.{recipient_type}.{recipient_id}`. Sent for every 
 
 ```json
 {
-  "content": "Your appointment was confirmed.",
+  "content": "تم قبول الحجز الخاص بك.",
   "recipient_id": 42,
   "recipient_type": "user",
   "sender_id": 7,
   "sender_type": "organization",
   "sender": {
     "id": 7,
-    "name": "Al Noor Clinic",
-    "email": "info@alnoor.example.com",
-    "image": "https://api.example.com/images/organizations/al-noor_6761c0d2a9b1e.png",
+    "title": "Al Noor Clinic",
+    "logo": "https://api.example.com/images/organizations/al-noor_6761c0d2a9b1e.png",
     "account_type": "organization"
   },
   "created_at": "2026-12-22T18:20:00.000000Z",
-  "is_read": 0,
+  "is_read": false,
   "socket": null
 }
 ```
 
 - There is no notification `id`. To show it with its id, refetch `/notifications/latest`, or add it to the list as is and reload later.
-- `sender` depends on who sent it. From `POST /api/notifications` and the bulk send it has `id`, `name`, `email`, `image`, `account_type` (for an organization, `name` is its title and `image` its logo). Other domains pass the whole account row (for example `User::find(...)`), so `sender` then has the account's columns such as `name` for a user or `title` for an organization. It can be `null`. Read `sender.name ?? sender.title` and `sender.image ?? sender.logo`.
+- `sender` holds public fields only, out of `id`, `name`, `image`, `title`, `logo` and `account_type`; an email, phone, birth date or location never comes. From `POST /api/notifications` and the bulk send it has `id`, `name`, `image` and `account_type` for both account types (for an organization, `name` is its title and `image` its logo). From the other domains a user has `name` and `image` and an organization `title` and `logo`, as in the example, and `account_type` can be missing. It can be `null`. Read `sender.name ?? sender.title` and `sender.image ?? sender.logo`.
 
 ---
 
@@ -956,7 +971,7 @@ Sends the same notification to many accounts of one type.
 | `recipient_type` | string | required, `user` or `organization` | Type of every recipient |
 | `user_ids` | array of integers | required, at least 1 item; every id must exist in `users` or `organizations` (by `recipient_type`) | |
 | `content` | string | required | No length limit |
-| `sender_id` | integer | optional | The account shown as sender. Defaults to the admin |
+| `sender_id` | integer | required with `sender_type` | The account shown as sender. Leave both out for the admin |
 | `sender_type` | string | required with `sender_id`, `user` or `organization` | |
 
 ```json
@@ -969,7 +984,7 @@ Sends the same notification to many accounts of one type.
 
 #### 200 OK
 
-One notification per id in `user_ids`:
+One notification per account in `user_ids`, a repeated id included once:
 
 ```json
 {
@@ -980,7 +995,7 @@ One notification per id in `user_ids`:
       "content": "The clinic directory now lists weekend opening hours.",
       "sender_id": 1,
       "sender_type": "user",
-      "is_read": 0,
+      "is_read": false,
       "updated_at": "2026-12-23T11:00:00.000000Z",
       "created_at": "2026-12-23T11:00:00.000000Z",
       "id": 903
@@ -994,10 +1009,11 @@ One notification per id in `user_ids`:
 | --- | --- | --- |
 | 422 | `{"errors": {"user_ids": "One or more recipients do not exist."}}` | An id does not exist for `recipient_type`; nothing is saved |
 | 422 | `{"errors": {"sender_type": "The sender type field is required when sender id is present."}}` | `sender_id` without `sender_type` |
+| 422 | `{"errors": {"sender_id": "The sender id field is required when sender type is present."}}` | `sender_type` without `sender_id` |
 | 404 | `{"message": "Sender not found."}` | The named sender does not exist |
 | 500 | `{"message": "Something went wrong. Please try again later."}` | Saving failed |
 
-Side effect: one `NotificationSent` per recipient. A repeated id in `user_ids` gets two notifications.
+Side effect: one `NotificationSent` per recipient.
 
 ### Contact messages
 
@@ -1080,8 +1096,8 @@ Sends a text message through the SMS gateway (`SMSService`, settings `ISMARTSMS_
 { "status": "success", "return_code": "<the gateway's raw answer>" }
 ```
 
-- `status` is `success` when the gateway answered with a 2xx status and `failed` otherwise; both come with `200`. `return_code` is the gateway's response body as a string; its codes are the gateway's own.
-- `500 {"status": "error", "message": "Failed to connect to SMS gateway"}` when the request to the gateway fails with a request error.
+- `200` comes only when the gateway answered with a 2xx status. `return_code` is the gateway's response body as a string; its codes are the gateway's own.
+- `502 {"status": "error", "message": "The SMS could not be sent. Please try again later."}` when the gateway can't be reached or answers with an error status. The message follows `Accept-Language`.
 - `422 {"errors": {"numbers.0": "The numbers.0 format is invalid."}}` for a number with other characters.
 
 ## Internal: POST /api/internal/send-sms
@@ -1092,16 +1108,17 @@ Same fields and answers as `POST /api/dashboard/sms`, for other servers. It is a
 
 ## Frontend notes
 
-- Read 422 errors as `errors[field]`, a string in this domain. The one exception is `errors.content` from `POST /api/notifications`, which may be an object with `ar` and `en` keys.
+- Read 422 errors as `errors[field]`, always one string in this domain.
+- A conversation the caller is not part of answers `404 {"message": "This conversation does not exist."}` on every route that names it, so it looks like one that does not exist. Sending in a blocked conversation answers `403`.
 - Treat `404 {}` from `GET /api/conversations`, `/notifications/latest` and `/api/dashboard/contact-messages`, and `404` from `POST /api/notifications/read-all`, as "nothing there", not as errors.
 - Chat screen flow: `GET /api/conversations/{id}`, then `POST /api/conversations/{id}/read`, `PUT /api/conversations/active`, and subscribe to `conversation.{id}`. On leaving (route change, unmount, tab hidden): `DELETE /api/conversations/active` and `echo.leave(...)`. The open mark expires after 30 minutes, so send the PUT again when the tab regains focus.
 - When a `MessageSent` arrives from the other side while the chat is open, append it and call `POST /api/conversations/{id}/read`. The sender also gets its own message on the channel: add the message once, by `id`, whether it came from the POST answer or the event.
 - Deleting a message and reading messages send no live event. The other side sees the change only after reloading.
 - When `blocked.by_me` or `blocked.by_other` is `true`, disable the message input and show who blocked. Offer "Unblock" only when `blocked.by_me` is `true`.
-- `GET /api/conversations` uses `name` and `image` for both account types; `GET /api/conversations/{id}` uses `name` and `image` for a user but `title` and `logo` for an organization.
-- Sort the conversation list by `last_message.created_at` for "latest activity" order; the API's own order is by conversation `updated_at`, which new messages do not change.
-- Dates are ISO 8601 in UTC, except `message.created_at` inside `UnreadMessageUpdated`, which is `Y-m-d H:i:s` in UTC.
-- `is_read` is `0`/`1` in REST answers and `false` / `0` in events. Test it as truthy or falsy, not with `=== true`.
+- `GET /api/conversations` and the notification lists use `name` and `image` for both account types; `GET /api/conversations/{id}`, `POST /api/conversations` and `NotificationSent` from other domains use `name` and `image` for a user but `title` and `logo` for an organization.
+- The conversation list comes in latest-activity order; keep the API's order. Move a conversation to the top when a message is sent or arrives in it.
+- Dates are ISO 8601 in UTC, in REST answers and events.
+- `is_read` of messages and notifications is `true` or `false`, and their ids are numbers, in REST answers and events.
 - Use `type` and `id` from the sign-in answer for the account and notifications channels and the `/api/accounts/{type}/{id}/...` routes.
 - `GET /api/contact-messages` is a deprecated admin alias; the current public form route is `POST /api/contact-messages`. Do not call the other deprecated aliases either: `/api/add-contact-message`, `/api/notifications/{id}/{type}`, `/api/last-ten-notifications/{id}/{type}`, `/api/make-notifications-readed/{id}`, `/api/start-conversation`, `/api/conversation/show`, `/api/active-conversation`, `/api/clear-active-conversation`, `/api/user/{id}/conversations`, `DELETE /api/conversations/{conversation}/unblock`, `/api/send-message`, `/api/conversation/mark-as-read`, `/api/send-multiple-notification`, `/api/contact-message/{contactMessage}`, `/api/update-contact-message/{contactMessage}`.
 
@@ -1109,11 +1126,11 @@ Same fields and answers as `POST /api/dashboard/sms`, for other servers. It is a
 
 - [ ] Echo client from `NEXT_PUBLIC_REVERB_*` env, created in the browser only, with the Bearer token on `/api/broadcasting/auth`; recreated on sign-in and disconnected on sign-out
 - [ ] App-wide listeners after sign-in: `.UnreadMessageUpdated` on `account.{type}.{id}` and `.NotificationSent` on `notifications.{type}.{id}`
-- [ ] Conversation list: `GET /api/conversations`, 404 as empty, sorted by `last_message.created_at`, per-conversation unread badges updated from `UnreadMessageUpdated`
+- [ ] Conversation list: `GET /api/conversations`, 404 as empty, in the API's order (latest activity first), per-conversation unread badges updated from `UnreadMessageUpdated`
 - [ ] "Message" button on a profile that calls `POST /api/conversations` with the caller and the other account, then opens `data.id`
 - [ ] Chat screen: load, mark read, mark active, listen to `.MessageSent` with de-duplication by `id`, clear active and leave on exit
 - [ ] Scroll-up history with `GET /api/conversations/{id}/messages?before_id=...` until `has_more` is `false`
-- [ ] Composer: text, or a file as `multipart/form-data` (jpg, jpeg, png, mp3, webm, pdf, docx up to 21960 KB) with a matching `message_type`; shows 403 and 422 messages
+- [ ] Composer: text, or a file as `multipart/form-data` (jpg, jpeg, png, mp3, webm, pdf, docx up to 21960 KB) with a matching `message_type`; shows 403, 404 and 422 messages
 - [ ] Attachments shown by type: image preview, audio player, PDF/document link
 - [ ] Delete own message (`DELETE /api/messages/{id}`) and remove it locally
 - [ ] Block and unblock from the chat header, with the input disabled while blocked
@@ -1121,4 +1138,4 @@ Same fields and answers as `POST /api/dashboard/sms`, for other servers. It is a
 - [ ] Public contact form with field errors and the 429 wait
 - [ ] Admin: contact messages list, detail, status change, delete
 - [ ] Admin: bulk notification form (recipient type, ids, content)
-- [ ] Admin: SMS form (digits-only numbers, language, optional schedule in `m/d/Y H:i:s`)
+- [ ] Admin: SMS form (digits-only numbers, language, optional schedule in `m/d/Y H:i:s`), with the `502` message when the gateway fails

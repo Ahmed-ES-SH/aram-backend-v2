@@ -77,7 +77,6 @@ Users are checked before organizations, so when a user and an organization share
   "message": "User login successful",
   "account": {
     "id": 42,
-    "id_number": "$2y-xxx-xxx-xx",
     "name": "Mariam Al Hinai",
     "email": "mariam.alhinai@example.com",
     "role": "user",
@@ -87,7 +86,7 @@ Users are checked before organizations, so when a user and an organization share
     "last_seen_at": null,
     "account_type": "user",
     "image": "https://api.example.com/images/users/mariam_6769a1f2c3b4d.jpg",
-    "location": "{\"lat\":23.588,\"lng\":58.3829}",
+    "location": { "lat": 23.588, "lng": 58.3829 },
     "phone": "+96891234567",
     "country": "Oman",
     "gender": "female",
@@ -106,14 +105,20 @@ Users are checked before organizations, so when a user and an organization share
     {
       "id": 901,
       "content": "Your appointment was confirmed.",
-      "is_read": 0,
+      "is_read": false,
       "sender_type": "organization",
       "sender_id": 7,
       "recipient_type": "user",
       "recipient_id": 42,
       "created_at": "2026-12-22T18:20:00.000000Z",
       "updated_at": "2026-12-22T18:20:00.000000Z",
-      "sender": { "id": 7, "title": "Al Noor Clinic", "...": "the sender account's columns" }
+      "sender": {
+        "id": 7,
+        "title": "Al Noor Clinic",
+        "image": "https://api.example.com/images/organizations/al-noor_6769a1f2c3b4d.jpg",
+        "logo": "https://api.example.com/images/organizations/al-noor-logo_6769a1f2c3b4e.png",
+        "account_type": "organization"
+      }
     }
   ],
   "token": "12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO",
@@ -122,7 +127,8 @@ Users are checked before organizations, so when a user and an organization share
 }
 ```
 
-- `account` is the whole `users` (or `organizations`) row without `password`, `remember_token`, `email_verification_token` and `id_number_hash`. `id_number` is masked to its first three characters (`User::getIdNumberAttribute`); it is stored as a bcrypt hash, so it reads `$2y-xxx-xxx-xx`. `location` comes back here as the raw string the profile saved, often a JSON string; parse it as the Users plan's [user object](users.md#the-user-object) section explains. `image` is a full URL or `null`. Boolean columns read back from the database, such as `is_read`, come as `0` or `1`.
+- `account` is the whole `users` (or `organizations`) row without `password`, `remember_token`, `email_verification_token`, `id_number` and `id_number_hash` (`User::$hidden`). `location` is an object when it was saved as JSON and a string when it was saved as plain text (`App\Casts\JsonLocation`; see the Users plan's [user object](users.md#the-user-object)). `image` is a full URL or `null`. Boolean columns without a cast, such as `is_signed` when read back from the database, come as `0` or `1`.
+- Each notification has `is_read` as `true` or `false` and numeric ids (`Notification` casts). Its `sender` holds public fields only: `id`, `name`, `image` and `account_type` for a user, or `id`, `title`, `image`, `logo` and `account_type` for an organization (`AccountAccess::PUBLIC_FIELDS`).
 - `type` is `user` or `organization`. Use it to pick the user or organization area of the frontend. `message` reads `User login successful` or `Organization login successful`.
 - `unread_count` counts unread chat messages; `unread_notifications_count` and `notifications` cover unread notifications.
 - Store `token` and send it as `Authorization: Bearer <token>`.

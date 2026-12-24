@@ -61,7 +61,7 @@ A Form Request whose `authorize()` returns false answers `403` with Laravel's de
 
 ### The "nothing to show" 404
 
-Most lists answer `404` with an empty JSON body (`{}`) when there is nothing to show, instead of `200` with an empty list (`ApiResponse::noContentResponse`). Treat a `404` from a list route as an empty state, not as an error. The routes that do this are marked "Empty: 404" below.
+Most lists answer `404` with an empty JSON body (`{}`) when there is nothing to show, instead of `200` with an empty list (`ApiResponse::noContentResponse`). Treat a `404` from a list route as an empty state, not as an error. The routes that do this are marked "Empty: 404" below. This may change to `200` with an empty list after the owner decides.
 
 ### Pagination links drop your filters
 
@@ -190,9 +190,9 @@ Each article has `author`, the whole `category`, `tags` as `{"id", "tag", "pivot
 
 ### GET /api/articles/random
 
-Up to 8 published articles, for a "more to read" block. No parameters.
+Up to 8 published articles picked at random, for a "more to read" block. No parameters.
 
-The order is not shuffled: it is the database's default order, so the same 8 articles come back every time until the data changes. Shuffle them in the frontend if the design needs variety.
+The pick is kept in the server cache, so every caller gets the same 8 articles, in the same order, for up to 5 minutes. A new pick is made when that cache runs out or an article or category is written.
 
 Each article has the whole `category`, whole `tags` (with `created_at`, `updated_at` and `pivot`), `author`, and `tags_count`. Same envelope as `/top`, except that an empty list answers `200` with `"data": []`, not 404.
 
@@ -515,7 +515,7 @@ Without `limit` the answer uses the `pagination` envelope with `per_page` 40. An
 
 Each user has at most one reaction per article: `love`, `like`, `dislike` or `laughter`. Organization accounts cannot react: every reaction route answers them `403 {"message": "This action is unauthorized."}`.
 
-The article must exist. The reaction routes do not check its status.
+The article must exist. Setting a reaction (`PUT`) also needs the article to be published, unless the caller is an admin. Reading and taking back a reaction work on any article, so a reader can still remove a reaction after the article is unpublished.
 
 ### GET /api/articles/{article}/reaction
 
@@ -575,14 +575,14 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
 }
 ```
 
-When this is the very first reaction anyone gives the article, the counts row is created by this request and the answer holds only the fields that were set: `article_id`, `created_at`, `updated_at`, `id`, `total_reactions` (1), the one counter that was raised (1) and `totalReactions`. Read any missing counter as 0.
+The answer always holds every counter, 0 included, also when this is the very first reaction anyone gives the article.
 
 | Status | Body | When |
 | --- | --- | --- |
 | 400 | `{"message": "User already reacted with the same type."}` | The caller already has this reaction. Nothing changes |
 | 403 | `{"message": "This action is unauthorized."}` | Organization token |
 | 422 | `{"errors": {"interaction_type": "The selected interaction type is invalid."}}` | Unknown type |
-| 422 | `{"errors": {"article_id": "The selected article id is invalid."}}` | No article with this id |
+| 422 | `{"errors": {"article_id": "The selected article id is invalid."}}` | No article with this id, or the article is a draft or archived and the caller is not an admin |
 
 ### DELETE /api/articles/{article}/reaction
 
@@ -685,7 +685,7 @@ Comment on an article, or reply to a comment. User accounts only.
 
 | Field | Type | Rules | Notes |
 | --- | --- | --- | --- |
-| `content` | string | required, max 255 | |
+| `content` | string | required, max 500 | |
 | `parent_id` | integer | optional, must be a comment of the same article | Send it to reply |
 
 ```http
@@ -697,30 +697,44 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
 { "content": "شكرا على النصائح", "parent_id": 301 }
 ```
 
-201 Created:
+201 Created: the new comment in the same shape as an item of the list, with `parent` and `user`:
 
 ```json
 {
   "data": {
+    "id": 312,
     "content": "شكرا على النصائح",
-    "parent_id": 301,
-    "article_id": "57",
+    "likes_count": 0,
+    "status": "approved",
     "user_id": 42,
-    "updated_at": "2026-12-23T10:52:11.000000Z",
+    "parent_id": 301,
+    "article_id": 57,
     "created_at": "2026-12-23T10:52:11.000000Z",
-    "id": 312
+    "updated_at": "2026-12-23T10:52:11.000000Z",
+    "parent": {
+      "id": 301,
+      "content": "مقال مفيد جدا، شكرا لكم",
+      "likes_count": 4,
+      "status": "approved",
+      "user_id": 42,
+      "parent_id": null,
+      "article_id": 57,
+      "created_at": "2026-12-20T17:05:00.000000Z",
+      "updated_at": "2026-12-20T17:05:00.000000Z"
+    },
+    "user": { "id": 42, "name": "Mariam Al Hinai", "image": null }
   },
   "message": "Data Founded Successfully"
 }
 ```
 
-The answer holds only the fields that were set: no `likes_count`, `status` or `user`. `article_id` comes back as a string here, because it is taken from the URL. To show the new comment, add it locally with `likes_count` 0 and the signed-in user's name and picture, or reload the list.
+Add the answer to the shown list as it is. `parent` is `null` for a top-level comment.
 
 | Status | Body | When |
 | --- | --- | --- |
 | 403 | `{"message": "This action is unauthorized."}` | Organization token |
 | 422 | `{"errors": {"content": "The content field is required."}}` | Empty comment |
-| 422 | `{"errors": {"content": "The content may not be greater than 255 characters."}}` | Too long |
+| 422 | `{"errors": {"content": "The content may not be greater than 500 characters."}}` | Too long |
 | 422 | `{"errors": {"parent_id": "The selected parent id is invalid."}}` | The parent is missing or belongs to another article |
 | 422 | `{"errors": {"article_id": "The selected article id is invalid."}}` | Missing article, or not published and the caller is not an admin |
 
@@ -736,7 +750,7 @@ Edit your own comment. Only the user who wrote it can edit it.
 { "content": "شكرا على النصائح، جربتها هذا الأسبوع" }
 ```
 
-200 OK: the whole comment row, without relations:
+200 OK: the updated comment in the same shape as an item of the list, with `parent` and `user`:
 
 ```json
 {
@@ -749,7 +763,19 @@ Edit your own comment. Only the user who wrote it can edit it.
     "parent_id": 301,
     "article_id": 57,
     "created_at": "2026-12-23T10:52:11.000000Z",
-    "updated_at": "2026-12-23T11:05:40.000000Z"
+    "updated_at": "2026-12-23T11:05:40.000000Z",
+    "parent": {
+      "id": 301,
+      "content": "مقال مفيد جدا، شكرا لكم",
+      "likes_count": 4,
+      "status": "approved",
+      "user_id": 42,
+      "parent_id": null,
+      "article_id": 57,
+      "created_at": "2026-12-20T17:05:00.000000Z",
+      "updated_at": "2026-12-20T17:05:00.000000Z"
+    },
+    "user": { "id": 42, "name": "Mariam Al Hinai", "image": null }
   },
   "message": "Data Founded Successfully"
 }
@@ -761,11 +787,11 @@ Edit your own comment. Only the user who wrote it can edit it.
 | 404 | `{"message": "No query results for model [App\\Models\\ArticleComment] 999"}` | No comment with this id |
 | 422 | `{"errors": {"content": "The content may not be greater than 500 characters."}}` | A rule failed |
 
-There is no route to delete a comment.
+There is no route to delete a comment. This may change after the owner decides who may remove comments.
 
 ### POST /api/comments/{comment}/like and DELETE /api/comments/{comment}/like
 
-Like a comment, or take the like back. No body. User accounts only. Each user can like a comment once; `likes_count` on the comment follows.
+Like a comment, or take the like back. No body. User accounts only. Each user can like a comment once; `likes_count` on the comment follows. A like needs the comment's article to be published, unless the caller is an admin. Taking a like back works on any article.
 
 ```http
 POST /api/comments/301/like
@@ -773,7 +799,7 @@ Accept: application/json
 Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
 ```
 
-These answers carry the message in both languages, whatever `Accept-Language` says. Pick `ar` or `en` yourself.
+The `200` answers carry the message in both languages in `data`, whatever `Accept-Language` says. Pick `ar` or `en` yourself. The `400` and `404` answers carry `message` as one string in the language of `Accept-Language`.
 
 200 OK, like:
 
@@ -797,12 +823,11 @@ The answers do not carry the new `likes_count`: change it by one in the frontend
 
 | Status | Body | When |
 | --- | --- | --- |
-| 400 | `{"message": {"ar": "لقد سجلت إعجابك بهذا التعليق من قبل.", "en": "You have already liked this comment."}}` | Like twice |
-| 400 | `{"message": {"ar": "لم تسجل إعجابك بهذا التعليق من قبل.", "en": "You have not liked this comment before."}}` | Unlike without a like |
+| 400 | `{"message": "You have already liked this comment."}` (`ar`: `لقد سجلت إعجابك بهذا التعليق من قبل.`) | Like twice |
+| 400 | `{"message": "You have not liked this comment before."}` (`ar`: `لم تسجل إعجابك بهذا التعليق من قبل.`) | Unlike without a like |
 | 403 | `{"message": "Only user accounts can like comments."}` | Organization token |
+| 404 | `{"message": "This comment does not exist."}` (`ar`: `هذا التعليق غير موجود.`) | Like only: the comment's article is a draft or archived and the caller is not an admin |
 | 404 | `{"message": "No query results for model [App\\Models\\ArticleComment] 999"}` | No comment with this id |
-
-On these two routes `message` in a 400 is an object, not a string.
 
 ---
 
@@ -977,9 +1002,10 @@ Create a category. Send `multipart/form-data`.
 | --- | --- | --- | --- |
 | `title_en` | string | required, max 255 | |
 | `title_ar` | string | required, max 255 | |
-| `bg_color` | string | required, max 255 | Any text is accepted here; send a hex colour such as `#E8F5E9`, because update accepts only hex |
+| `bg_color` | string | required, a hex colour of 3 or 6 digits with a leading `#` (`/^#(?:[0-9a-fA-F]{3}){1,2}$/`) | For example `#FFF3E0` or `#fff` |
 | `icon_name` | string | required, max 255 | An icon name the frontend knows how to draw |
-| `image` | file | required, image, max 5048 KB | |
+| `image` | file | required, image, jpg, jpeg, png or webp, max 5120 KB (5 MB) | |
+| `is_active` | boolean | optional, boolean | Article categories have no such field: it is checked, then ignored, and not returned. Leave it out |
 
 ```http
 POST /api/dashboard/article-categories
@@ -1015,7 +1041,9 @@ image=<file nutrition.png>
 | Status | Body | When |
 | --- | --- | --- |
 | 422 | `{"errors": {"bg_color": "The bg color field is required."}}` | A required field is missing |
-| 422 | `{"errors": {"image": "The image may not be greater than 5048 kilobytes."}}` | Image too large |
+| 422 | `{"errors": {"bg_color": "The bg color format is invalid."}}` | Not a hex colour |
+| 422 | `{"errors": {"image": "The image must be a file of type: jpg, jpeg, png, webp."}}` | Another file type |
+| 422 | `{"errors": {"image": "The image may not be greater than 5120 kilobytes."}}` | Image over 5 MB |
 
 ### GET /api/dashboard/article-categories/{category}
 
@@ -1031,7 +1059,7 @@ Update a category. Every field is optional. Send JSON with `PUT`, or with a new 
 | `title_ar` | string | optional, max 255 |
 | `bg_color` | string | optional, a hex colour of 3 or 6 digits with a leading `#` (`/^#(?:[0-9a-fA-F]{3}){1,2}$/`) |
 | `icon_name` | string | optional, max 255 |
-| `image` | file | optional, image, max 5048 KB |
+| `image` | file | optional, image, jpg, jpeg, png or webp, max 5120 KB (5 MB) |
 
 ```json
 { "title_en": "Nutrition and diet", "bg_color": "#FFE0B2" }
@@ -1041,7 +1069,7 @@ Update a category. Every field is optional. Send JSON with `PUT`, or with a new 
 
 ### DELETE /api/dashboard/article-categories/{category}
 
-Delete a category. No body.
+Delete a category. No body. Only an empty category can be deleted: move its articles to another category, or delete them, first.
 
 200 OK:
 
@@ -1052,23 +1080,30 @@ Delete a category. No body.
 }
 ```
 
-Side effect: the database deletes every article in the category too, with their comments and reactions (foreign key with cascade). Show the admin how many articles the category holds and ask for confirmation before calling this.
+| Status | Body | When |
+| --- | --- | --- |
+| 409 | `{"message": "This category has articles. Move or delete them first."}` (`ar`: `يحتوي هذا القسم على مقالات. انقلها أو احذفها أولا.`) | The category still has articles, in any status. Nothing is deleted |
+| 404 | `{"message": "No query results for model [App\\Models\\ArticleCategory] 999"}` | No category with this id |
+
+The `409` message follows `Accept-Language`. Show it to the admin as it is, or disable the delete button while the category has articles.
 
 ---
 
 ## Frontend notes
 
-- Treat a `404` with an empty body from a list route as "nothing here yet". `/api/articles/random`, `/api/tags` and `/api/dashboard/article-categories/search` answer `200` with an empty list instead.
+- Treat a `404` with an empty body from a list route as "nothing here yet". `/api/articles/random`, `/api/tags` and `/api/dashboard/article-categories/search` answer `200` with an empty list instead. The empty `404` may change after the owner decides.
 - Do not follow `next_page_url` from a filtered or searched list: it drops the filters. Send your own query plus `page`.
-- Content is bilingual. Pick `title_ar`/`content_ar` or `title_en`/`content_en` by the site language; `Accept-Language` does not change these fields. Comment-like messages come in both languages in one answer.
+- Content is bilingual. Pick `title_ar`/`content_ar` or `title_en`/`content_en` by the site language; `Accept-Language` does not change these fields. A comment like or unlike that went through answers in both languages in one answer; its `400` and `404` errors, and the category delete `409`, answer one string in the request's language.
 - `content_en` and `content_ar` are stored as the admin typed them. If the editor saves HTML, sanitize it before rendering.
 - Send the Bearer token on the public article routes when the person is signed in. It counts their view per account, and it lets an admin see drafts and archived articles on `/api/articles/status/{status}` and `/api/articles/{article}`.
-- Read reaction totals from `total_reactions`, not `totalReactions`. After `PUT .../reaction`, replace the counters with the answer; after `DELETE .../reaction`, lower them yourself.
+- Read reaction totals from `total_reactions`, not `totalReactions`. After `PUT .../reaction`, replace the counters with the answer (every counter is present); after `DELETE .../reaction`, lower them yourself.
 - Comments need a signed-in account even to read. For a guest, show a sign-in prompt in place of the comment list.
 - Organization accounts can read comments but cannot comment, like comments or react. Hide those buttons when the sign-in `type` is `organization`.
 - The comment list is flat. Build the reply tree in the frontend from `parent_id`, and note that a reply and its parent can land on different pages.
-- New comments allow 255 characters, edits allow 500. Cap the new-comment box at 255.
-- The API has no routes to delete or moderate comments, to manage tags, or to attach tags to an article.
+- New comments and edits both allow 500 characters. Cap the comment box at 500.
+- A new or edited comment comes back in the list's shape, with `user` and `parent`: put it in the list as it is.
+- Reactions and comment likes are refused on drafts and archived articles for non-admins. Taking one back always works.
+- The API has no routes to delete or moderate comments, to manage tags, or to attach tags to an article. This may change after the owner decides who may remove comments and manage tags.
 - The old URLs `/api/top-ten-articles`, `/api/last-three-articles`, `/api/random-articles`, `/api/articles-by-tag`, `/api/articles-by-status/{status}`, `/api/all-article-categories`, `/api/all-public-article-categories`, `/api/check-user-interaction`, `/api/add-article-interaction`, `/api/article-comments`, `/api/add-comment`, `/api/add-article-category`, `/api/article-category/{category}`, `/api/update-article-category/{category}`, `/api/delete-article-category/{category}`, `/api/article-categories/search` (POST), `/api/articles` (GET), `/api/add-article`, `/api/update-article/{article}` and `/api/delete-article/{article}` are deprecated aliases. Do not call them.
 
 ## Checklist for the frontend agent
@@ -1079,8 +1114,8 @@ Side effect: the database deletes every article in the category too, with their 
 - [ ] Tag page: `/api/articles/by-tag` reading `data.articles` and `data.pagination`
 - [ ] Article page: `/api/articles/{article}` with the token when signed in, a not-found state, and "more to read" from `/api/articles/random`
 - [ ] Reaction bar: reads `/reaction`, sets with `PUT` (handles 200, 201 and 400), removes with `DELETE`, updates counts; hidden or disabled for guests and organizations
-- [ ] Comments: list with paging and replies built from `parent_id`, add and reply (255 characters), edit own comment (500 characters), like and unlike with local `likes_count` changes and the bilingual 400 message
+- [ ] Comments: list with paging and replies built from `parent_id`, add and reply (500 characters) and put the answer in the list, edit own comment (500 characters), like and unlike with local `likes_count` changes, showing the `400` and `404` `message` string
 - [ ] Dashboard articles table: `/api/dashboard/articles` with every filter, plus `/api/dashboard/articles/search`
 - [ ] Article form: create as multipart with a required image; edit as JSON, or multipart with `_method=PUT` when the image changes; show `errors[field]` strings
 - [ ] Article delete with a confirmation that names what is removed with it
-- [ ] Dashboard categories: list, search, create (multipart, hex colour), edit, delete with a warning that its articles are deleted too
+- [ ] Dashboard categories: list, search, create (multipart, hex colour, jpg/jpeg/png/webp image up to 5 MB), edit, delete with the `409` message when the category still has articles

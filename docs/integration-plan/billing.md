@@ -49,10 +49,9 @@ No Billing route uses `cache.public`.
 Two shapes, depending on the endpoint:
 
 - `POST /api/payment/create-session` uses `CreateCheckoutRequest`, which extends Laravel's `FormRequest`: Laravel's default 422 shape (`message` plus an array per field). Its business errors (an unavailable card, a time that cannot be booked) use the same shape. See [conventions.md](conventions.md#422-validation-laravels-default).
-- The wallet, transaction, withdraw and currency requests (`AccountQueryRequest`, `AdjustWalletRequest`, `StoreWithdrawRequest`, `StoreCurrencyRequest`, `UpdateCurrencyRequest`) extend `BaseFormRequest`: `{"errors": {"field": "message"}}`. See [conventions.md](conventions.md#422-validation-from-a-baseformrequest).
-- `POST .../reject` and the admin withdraw-request list read their inputs without validation.
+- The wallet, transaction, withdraw and currency requests (`AccountQueryRequest`, `AdjustWalletRequest`, `StoreWithdrawRequest`, `ListWithdrawRequestsRequest`, `RejectWithdrawRequest`, `StoreCurrencyRequest`, `UpdateCurrencyRequest`) extend `BaseFormRequest`: `{"errors": {"field": "message"}}`. See [conventions.md](conventions.md#422-validation-from-a-baseformrequest).
 
-Rule messages follow `Accept-Language`. The other Billing messages below are fixed English texts in the code.
+Rule messages and the Billing business messages (`lang/{ar,en}/billing.php`, and the booking-time errors) follow `Accept-Language`. The examples below show the `en` texts. Do not match on a message's text; use the status and the field. These stay fixed English texts whatever the language: `Forbidden` on the invoice status, `Invalid signature` on the webhook, `Access denied. Admins only.`, and Laravel's own `This action is unauthorized.`, 404 model message and `Too Many Attempts.`.
 
 ## Money
 
@@ -75,6 +74,7 @@ Paid     → {FRONTEND_URL}/successpayment?invoice_number=<uuid>&payment_type=<d
 Cancel   → {FRONTEND_URL}/paymentfailed?invoice_number=<uuid>&payment_type=<data_type>
 Stripe   → POST /api/stripe/webhook → queued FulfillInvoiceJob → invoice status "paid"
 Frontend → GET /api/payment/invoices/{invoice_number}/status (poll) until status is not "pending"
+           (it ends as "paid", "refund_due", "needs_review" or "canceled")
 ```
 
 `FRONTEND_URL` is set on the API server (`config('app.frontend_url')`, trailing slash removed). The frontend must have pages at `/successpayment` and `/paymentfailed`.
@@ -90,7 +90,7 @@ Send only ids and quantities. Prices sent by the client are ignored (`CartBuilde
 | `items.*.id` | integer | required, no repeats in the list | A card id |
 | `items.*.quantity` | integer | required, 1 to 20 | |
 | `organization_id` | integer | required when `data_type` is `book`; must exist in `organizations` | |
-| `start_time` | string (date) | required when `data_type` is `book`; a date after now | The appointment start. Send `YYYY-MM-DD HH:MM:SS` |
+| `start_time` | string | required when `data_type` is `book`; format `Y-m-d H:i` or `Y-m-d H:i:s` | The appointment start, as a clock time in Oman without a zone, for example `2026-12-28 10:00` or `2026-12-28 10:00:00`. A time that has passed in Oman is refused |
 | `notes` | string | optional, max 1000 | Saved on the appointment (`book`) |
 | `service_id` | integer | required when `data_type` is `service`; must exist in `service_pages` | |
 | `service_metadata` | object | optional | The service form answers (`service`). In `multipart/form-data`, send it as a JSON string; the server decodes it |
@@ -106,7 +106,7 @@ What each `data_type` needs and checks (`App\Services\Billing\Checkout\CartBuild
 | `data_type` | Send | Price used | Refused when |
 | --- | --- | --- | --- |
 | `cards` | `items` | Each card's `price` × quantity | A card does not exist or is not `active` |
-| `book` | `organization_id`, `start_time`, optional `notes` | The organization's `confirmation_price` | The caller is an organization (403); the organization has `booking_status` off or no `confirmation_price`; the 30-minute slot is outside its `open_at`–`close_at` hours or already taken |
+| `book` | `organization_id`, `start_time`, optional `notes` | The organization's `confirmation_price` | The caller is an organization (403); the organization has `booking_status` off or no `confirmation_price`; `start_time` has passed in Oman; the 30-minute slot is outside its `open_at`–`close_at` hours or already taken |
 | `service` | `service_id`, optional `service_metadata` and `files` | The service page's `price` | The service is not `active`, or its `payment_type` is not `direct` (`after_deal` services are paid through `deal_service`) |
 | `deal_service` | `order_id` | The order's `price_after_deal` | The order belongs to another account (403); it is not a deal, its `payment_status` is not `pending`, or it has no `price_after_deal` |
 
@@ -142,6 +142,8 @@ Booking example body:
 }
 ```
 
+`start_time` is the time on the clock in Oman (`config('app.booking_timezone')`, `Asia/Muscat`), the same clock as the organization's `open_at` and `close_at`. Send it without a zone or offset, and do not convert it to UTC.
+
 Service with files, as `multipart/form-data`:
 
 ```text
@@ -168,15 +170,16 @@ files[]=<logo.png>
 - Keep `invoice_number` (for example in `sessionStorage`); it also comes back in the redirect URLs.
 - Send the browser to `url` with a full page navigation (`window.location.href = url`). The Stripe session expires 60 minutes after it is created (`StripeGateway::SESSION_LIFETIME_MINUTES`).
 - The answer has no total. The amount to pay shows on Stripe's page, and later in the status endpoint.
-- Side effects at this point: a `pending` invoice; for `service`, a new service order with `status` and `payment_status` `pending`, and the uploaded files; when the `ref_code` gave a discount, a referral purchase record for the promoter (Marketing plan).
+- Side effects at this point: a `pending` invoice; for `service`, a new service order with `status` and `payment_status` `pending`, and the uploaded files; when the `ref_code` gave a discount, a referral purchase record for the promoter (Marketing plan). The promoter's commission is added only once the invoice is `paid`.
 
 #### Errors
 
 | Status | Body | When |
 | --- | --- | --- |
-| 422 | `{"message": "...", "errors": {"items": ["The items field is required when data type is cards."]}}` | A rule above failed |
+| 422 | `{"message": "...", "errors": {"items": ["The items field is required when data type is cards."]}}` | A rule above failed, for example `start_time` in another format |
 | 422 | `{"message": "One of the cards is not available.", "errors": {"items": ["One of the cards is not available."]}}` | A card is missing or not active |
 | 422 | `errors.organization_id`: `This organization does not take paid bookings.` | Booking is off or the organization has no price |
+| 422 | `errors.start_time`: `Selected time has already passed.` | `start_time` is before now in Oman |
 | 422 | `errors.start_time`: `Selected time is outside working hours.` | The slot is outside `open_at`–`close_at` |
 | 422 | `errors.start_time`: `This time slot is already booked.` | The slot overlaps another appointment |
 | 422 | `errors.service_id`: `This service cannot be bought directly.` | Inactive service, or not `direct` |
@@ -186,7 +189,7 @@ files[]=<logo.png>
 | 502 | `{"message": "The payment page could not be opened. Please try again."}` | Stripe refused the session. The invoice is set to `canceled` |
 | 429 | `{"message": "Too Many Attempts."}` + `Retry-After` | More than the `orders` limit |
 
-The `start_time` messages are always in English (`AppointmentService::whyUnbookable`, the `en` text), whatever `Accept-Language` says.
+The `start_time` messages come from `AppointmentService` (`whyNotOffered`, `whyUnbookable`) in the language of `Accept-Language`, like the other messages in this table.
 
 ### The return pages
 
@@ -235,11 +238,13 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
 | `pending` | Not paid yet, or paid and still being delivered | Keep polling |
 | `paid` | Paid and delivered | Success, with a link to the cards, the appointment or the service order |
 | `refund_due` | Paid, but the booked time was taken by someone else during payment. Only for `book` | The booking could not be made and an admin will refund the payment |
+| `needs_review` | A payment arrived, but its amount or currency is not the one the invoice asked for. Nothing was delivered | The payment is being checked by the team, who will contact the person. Do not offer to pay again |
 | `canceled` | The Stripe session expired, a delayed payment failed, or Stripe refused to open the session | The payment did not go through; offer to try again |
 
 - `invoice_type` is the `data_type` of the purchase. `total` is the amount after any discount, as a decimal string. `currency` is upper case.
 - Fulfillment is asynchronous: the webhook queues `FulfillInvoiceJob`, which retries up to 5 times (backoff 10, 60, 300 seconds) when delivery fails. A delayed payment method reports `unpaid` at first and is delivered only when Stripe confirms it later. An invoice can therefore stay `pending` for minutes or longer. Poll every 2 to 3 seconds for about a minute, then stop and show "Your payment is being processed" with a way to check again later.
-- If Stripe's amount or currency does not match the invoice, the job does not deliver and the invoice stays `pending`.
+- Stop polling on `paid`, `refund_due`, `needs_review` and `canceled`; none of them changes again through the API.
+- If Stripe's amount or currency does not match the invoice, the job delivers nothing and sets the invoice to `needs_review` for an admin.
 
 #### Errors
 
@@ -259,12 +264,13 @@ Stripe calls this; the frontend never does. It has no token: the `Stripe-Signatu
 | `checkout.session.async_payment_succeeded` | Queues `FulfillInvoiceJob` |
 | `checkout.session.expired`, `checkout.session.async_payment_failed` | A `pending` invoice becomes `canceled` |
 
-What delivery does, by `invoice_type`:
+What delivery does, by `invoice_type`. Each records the time of payment on the invoice (`payment_date`, nullable); the status endpoint does not return it.
 
 - `cards`: issues the cards to the payer (Cards plan).
-- `book`: creates an appointment with `status` `pending` and `is_paid` true, records a `book` transaction `out` for the user and `in` for the organization, and adds the price to the organization's `pending_balance`. If the time was taken meanwhile, the invoice becomes `refund_due` and nothing is booked.
-- `service`: marks the service order paid and records a `purchase` transaction `out` for the payer (Services plan).
-- `deal_service`: marks the deal order paid and approved and records a `purchase` transaction `out` for the payer (Services plan).
+- `book`: creates an appointment with `status` `pending` and `is_paid` true, records a `book` transaction `out` for the user with the amount paid (after any referral discount) and `in` for the organization with the organization's full `confirmation_price`, and adds that full price to the organization's `pending_balance`. If the time was taken meanwhile, the invoice becomes `refund_due` and nothing is booked. A time that started while the person was paying is still booked.
+- `service`: marks the service order paid, attaches the files sent with the checkout to its tracking, and records a `purchase` transaction `out` for the payer with the amount paid (Services plan).
+- `deal_service`: marks the deal order paid and approved, attaches the files uploaded for the order to its tracking, and records a `purchase` transaction `out` for the payer with the amount paid (Services plan).
+- When the purchase used a referral code that gave a discount, the promoter's purchase commission is recorded once the invoice is `paid` (Marketing plan).
 
 ---
 
@@ -383,7 +389,7 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
 | `source_type`, `source_id` | Set for withdrawals (`withdraw_requests` and the request id); otherwise usually `null` |
 | `meta` | An object or `null` |
 
-Transactions are a history, not only wallet movements: a Stripe purchase (`purchase`, `book` with `direction` `out`) is listed but does not change the payer's wallet.
+Transactions are a history, not only wallet movements: a Stripe purchase (`purchase`, `book` with `direction` `out`) is listed but does not change the payer's wallet. Its `amount` is what the payer paid, after any referral discount. The organization's `book` transaction (`direction` `in`) holds the full booking price.
 
 ### Errors
 
@@ -391,6 +397,8 @@ Transactions are a history, not only wallet movements: a Stripe purchase (`purch
 | --- | --- | --- |
 | 404 | `{}` | The account has no transactions at all. Show an empty list |
 | 422, 403 | As in `GET /api/wallet` | Bad `user_id`/`type`, or another account's history for a non-admin |
+
+The 404 for an empty history may become a 200 with an empty list after the owner decides; handle both.
 
 ---
 
@@ -403,7 +411,7 @@ Asks to withdraw money from the signed-in account's available balance. The amoun
 | `amount` | number | required, numeric, at least 1 | Must not be more than `available_balance` |
 | `bank_number` | string | required, max 255 | The account or IBAN the money goes to |
 | `method` | string | required, max 50 | For example `bank` or `paypal` |
-| `details` | any | optional | Extra payout details, stored as given in `meta.details` |
+| `details` | any | optional | Extra payout details, stored as given in `meta.details` (`[]` when left out) |
 
 ```http
 POST /api/withdraw-requests
@@ -466,7 +474,7 @@ Withdraw request `status` values: `pending`, then `approved` or `rejected`. Its 
 | Status | Body | When |
 | --- | --- | --- |
 | 422 | `{"errors": {"amount": "The amount must be at least 1."}}` | A rule above failed |
-| 422 | `{"message": "Insufficient balance"}` | `amount` is more than `available_balance` |
+| 422 | `{"message": "Insufficient balance"}` (`ar`: `الرصيد غير كاف`) | `amount` is more than `available_balance` |
 
 ---
 
@@ -490,7 +498,7 @@ Accept: application/json
       "code": "OMR",
       "symbol": "ر.ع.",
       "exchange_rate": "1.0000",
-      "is_default": 1,
+      "is_default": true,
       "created_at": "2026-08-09T14:23:14.000000Z",
       "updated_at": "2026-08-09T14:23:14.000000Z"
     },
@@ -500,7 +508,7 @@ Accept: application/json
       "code": "USD",
       "symbol": "$",
       "exchange_rate": "2.6008",
-      "is_default": 0,
+      "is_default": false,
       "created_at": "2026-08-09T14:25:02.000000Z",
       "updated_at": "2026-12-01T10:00:00.000000Z"
     }
@@ -509,7 +517,7 @@ Accept: application/json
 }
 ```
 
-- `exchange_rate` is a decimal string with 4 places, against the base currency. `is_default` comes as `0` or `1`.
+- `exchange_rate` is a decimal string with 4 places, against the base currency. `is_default` is `true` or `false`. Use the currency with `is_default` `true` as the default one.
 - This list is for display only. Stripe always charges in the server's currency (see [Money](#money)).
 
 ---
@@ -565,9 +573,12 @@ Newest first, 20 a page. Returned as a raw Laravel paginator (see [conventions.m
 
 | Query | Type | Notes |
 | --- | --- | --- |
-| `status` | string | `pending`, `approved` or `rejected`. Not validated: another value returns an empty page |
-| `user_id` | integer | An account id. Not validated, and it matches users and organizations with that id |
+| `status` | string | optional; `pending`, `approved` or `rejected` |
+| `user_id` | integer | optional, integer; an account id. Needs `account_type` beside it |
+| `account_type` | string | required with `user_id`; `user` or `organization`. Sent alone, it lists the requests of that kind of account |
 | `page` | integer | |
+
+`user_id` and `account_type` together name one account: a user and an organization can share an id.
 
 ```http
 GET /api/dashboard/withdraw-requests?status=pending
@@ -621,8 +632,17 @@ Authorization: Bearer 3|aB4cD5eF6gH7iJ8kL9mN0oP1qR2sT3uV4wX5
 }
 ```
 
-- `user` is the account that asked, whether a user or an organization (`account_type` says which; an organization has `title` instead of `name`). It is `null` if the account was deleted.
+- `user` is the account that asked, whether a user or an organization (`account_type` says which; an organization has `title` instead of `name`). It is `null` if the account was deleted. A user has no `id_number`. `location` is an object when it was saved as JSON, and a string when it was plain text.
 - `note` is the admin's rejection note, or `null`.
+- The page links (`first_page_url`, `next_page_url` and the others) carry only `page`. Add the filters again when you follow them.
+
+#### Errors
+
+| Status | Body | When |
+| --- | --- | --- |
+| 422 | `{"errors": {"account_type": "The account type field is required when user id is present."}}` | `user_id` without `account_type` |
+| 422 | `{"errors": {"status": "The selected status is invalid."}}` | `status` is not one of the three values. A bad `account_type` or a `user_id` that is not an integer answers the same way on its own field |
+| 403 | `{"message": "Access denied. Admins only."}` | Not an admin |
 
 ### GET /api/dashboard/withdraw-requests/{withdrawRequest}
 
@@ -642,7 +662,7 @@ No body. Marks the request `approved` and its transaction `completed`. The walle
 
 | Field | Type | Rules | Notes |
 | --- | --- | --- | --- |
-| `note` | string | optional, not validated | The reason, saved on the request for the account |
+| `note` | string | optional, nullable, text, max 1000 characters | The reason, saved on the request for the account |
 
 ```json
 { "note": "The IBAN does not match the account holder." }
@@ -660,6 +680,7 @@ Marks the request `rejected`, saves `note`, returns `amount` to the account's `a
 
 | Status | Body | When |
 | --- | --- | --- |
+| 422 | `{"errors": {"note": "The note may not be greater than 1000 characters."}}` | Reject: `note` is not text or is too long. Nothing changes |
 | 422 | `{"message": "This request has already been processed."}` | The request is no longer `pending` (another admin may have decided it). Refetch the list |
 | 404 | Laravel's model message | Unknown id |
 | 403 | `{"message": "Access denied. Admins only."}` | Not an admin |
@@ -676,31 +697,31 @@ Marks the request `rejected`, saves `note`, returns `amount` to the account's `a
 | `code` | string | required, max 10, unique in `currencies.code` |
 | `symbol` | string | required, max 10 |
 | `exchange_rate` | number | required, numeric, at least 0 |
-| `is_default` | boolean | optional |
+| `is_default` | boolean | optional; when sent, `true` or `false` (not `null`) |
 
 ```json
 { "name": "Euro", "code": "EUR", "symbol": "€", "exchange_rate": 2.4512, "is_default": false }
 ```
 
-201 Created. The new record is returned with the values as sent (here `exchange_rate` is a number and `is_default` a boolean; read back later they are a string and `0`/`1`):
+201 Created. The saved record is returned as the public list shows it (`exchange_rate` a decimal string, `is_default` a boolean; `false` when it was left out):
 
 ```json
 {
   "data": {
+    "id": 3,
     "name": "Euro",
     "code": "EUR",
     "symbol": "€",
-    "exchange_rate": 2.4512,
+    "exchange_rate": "2.4512",
     "is_default": false,
-    "updated_at": "2026-12-23T10:05:00.000000Z",
     "created_at": "2026-12-23T10:05:00.000000Z",
-    "id": 3
+    "updated_at": "2026-12-23T10:05:00.000000Z"
   },
   "message": "Data Founded Successfully"
 }
 ```
 
-Errors: `422 {"errors": {"code": "The code has already been taken."}}` and the other rule messages in the same shape.
+Errors: `422 {"errors": {"code": "The code has already been taken."}}`, `422 {"errors": {"is_default": "The is default field is required."}}` for `"is_default": null`, and the other rule messages in the same shape.
 
 ### GET /api/dashboard/currencies/{currency}
 
@@ -708,19 +729,19 @@ Errors: `422 {"errors": {"code": "The code has already been taken."}}` and the o
 
 ### PUT /api/dashboard/currencies/{currency}
 
-Send only the fields to change. Same fields as create; each sent field (other than `is_default`) is required to have a value, and `code` must stay unique among the other currencies.
+Send only the fields to change. Same fields as create; each sent field is required to have a value (`is_default` too: `true` or `false`, not `null`), and `code` must stay unique among the other currencies.
 
 ```json
 { "exchange_rate": 2.4630 }
 ```
 
-200 OK: `{"data": {<the updated currency>}, "message": "Data Founded Successfully"}`. Errors: 422 in the `BaseFormRequest` shape, 404 for an unknown id.
+200 OK: `{"data": {<the updated currency, read back as in the public list>}, "message": "Data Founded Successfully"}`. Errors: 422 in the `BaseFormRequest` shape, 404 for an unknown id.
 
 ### DELETE /api/dashboard/currencies/{currency}
 
 200 OK with the deleted currency: `{"data": {<the deleted currency>}, "message": "Data Founded Successfully"}`. `404` for an unknown id.
 
-Setting `is_default` on one currency does not clear it on the others. Send `true` or `false`, never `null`.
+Making a currency the default (`"is_default": true` on create or update) sets `is_default` to `false` on the previous default, in the same step. Sending `false` changes no other currency. After either, refetch the list.
 
 ---
 
@@ -728,27 +749,29 @@ Setting `is_default` on one currency does not clear it on the others. Send `true
 
 - Never send prices, totals or discounts to `create-session`; they are ignored. Show prices from the catalogue data (cards, organization, service page, or the order's `price_after_deal`) and let Stripe's page show the final amount.
 - Disable the pay button after the first click: each call creates a new pending invoice and counts toward the `orders` limit of 10 a minute.
-- For `book`, send `start_time` as `YYYY-MM-DD HH:MM:SS` without a time zone offset. The server compares it with the organization's `open_at` and `close_at` as plain clock times. Hide the booking payment from organization accounts.
+- For `book`, send `start_time` as `YYYY-MM-DD HH:MM` or `YYYY-MM-DD HH:MM:SS`, the clock time in Oman, without a time zone offset. Do not convert the picked time to UTC. The server compares it with the time now in Oman and with the organization's `open_at` and `close_at`. Hide the booking payment from organization accounts.
 - For a `service` with files, send `multipart/form-data` with `service_metadata` as a JSON string. Files are sent with the checkout, not uploaded first.
 - `/successpayment` shows "processing" and polls the status endpoint; `/paymentfailed` shows "payment cancelled" and a try-again button. Neither page should call any route to complete or cancel an order.
 - After a `paid` status, refetch what was bought: the account's cards, appointments or service orders (other plans).
 - The wallet screen: show `available_balance` as withdrawable and `pending_balance` as on hold. After a withdraw request, refetch the wallet and the transactions.
-- Treat `404 {}` from `/api/transactions` as an empty history.
-- Messages from Billing controllers are English only. Map them to your own texts by status and field if the UI is in Arabic.
+- Treat `404 {}` from `/api/transactions` as an empty history, and a 200 with an empty `data` the same way.
+- Stop polling the invoice status on `paid`, `refund_due`, `needs_review` and `canceled`. For `needs_review`, tell the person the payment is being checked; do not offer to pay again.
+- Send `Accept-Language: ar` or `en`; Billing messages come back in that language. Show them as they are, and branch on the status and the field, never on the text.
 - The old URLs `/api/user-transactions`, `/api/wallet/withdraw`, `/api/wallet/deposit`, `/api/wallet/add-pending`, `/api/wallet/release-pending`, `GET /api/withdraw-requests`, `GET /api/withdraw-requests/{id}`, `/api/admin/withdraw-requests/{id}/approve`, `/api/admin/withdraw-requests/{id}/reject`, `/api/dashboard/add-currency` and `/api/dashboard/update-currency/{currency}` are deprecated aliases. Do not call them. (`POST /api/withdraw-requests` is current.)
 
 ## Checklist for the frontend agent
 
 - [ ] Pay buttons for cards (cart of ids and quantities), paid bookings, direct services and agreed service deals, each posting the right `data_type` and fields
+- [ ] Paid booking sends `start_time` as the Oman clock time (`YYYY-MM-DD HH:MM[:SS]`, no zone) and shows the `start_time` errors (passed, outside hours, taken) at the time picker
 - [ ] Optional referral code field sent as `ref_code`; 422 on an unknown code shown at the field
 - [ ] 422 messages shown at their fields (Laravel default shape), 403, 502 and 429 with `Retry-After`
 - [ ] Redirect to the returned `url`, with `invoice_number` kept
-- [ ] `/successpayment` page polling `GET /api/payment/invoices/{invoice_number}/status`, with texts for `paid`, `refund_due`, `canceled` and a long `pending`
+- [ ] `/successpayment` page polling `GET /api/payment/invoices/{invoice_number}/status`, with texts for `paid`, `refund_due`, `needs_review`, `canceled` and a long `pending`
 - [ ] `/paymentfailed` page with a try-again action
 - [ ] Wallet page: available, pending and total balances
 - [ ] Transactions list with pagination, empty state on 404, and labels for `type`, `direction` and `status`
 - [ ] Withdraw form: amount (at most the available balance), bank number, method, optional details; handles `Insufficient balance`
 - [ ] Currency list from `/api/currencies` where a currency picker or symbol is needed
 - [ ] Admin: account wallet view with deposit, add pending and release pending forms
-- [ ] Admin: withdraw requests list with `status` filter and pagination, detail view, approve, reject with a note, and the "already processed" case
-- [ ] Admin: currencies list, create, edit, delete
+- [ ] Admin: withdraw requests list with `status` filter, an account filter that sends `user_id` and `account_type` together, and pagination, detail view, approve, reject with a note, and the "already processed" case
+- [ ] Admin: currencies list, create, edit, delete; refetch the list after a default change

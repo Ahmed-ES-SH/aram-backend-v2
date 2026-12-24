@@ -19,6 +19,8 @@ use Illuminate\Validation\ValidationException;
  */
 class CartBuilder
 {
+    public function __construct(private readonly AppointmentService $appointments) {}
+
     public function build(array $input, User|Organization $payer): CheckoutCart
     {
         $currency = config('services.stripe.currency');
@@ -59,7 +61,8 @@ class CartBuilder
 
         // Refuse a time that can't be booked before the buyer pays for it.
         $start = Carbon::parse($input['start_time']);
-        $refusal = app(AppointmentService::class)->whyUnbookable($organization, $start, $start->copy()->addMinutes(AppointmentService::DEFAULT_MINUTES));
+        $refusal = $this->appointments->whyNotOffered($organization, $start)
+            ?? $this->appointments->whyUnbookable($organization, $start, $start->copy()->addMinutes(AppointmentService::DEFAULT_MINUTES));
         if ($refusal !== null) {
             throw ValidationException::withMessages(['start_time' => $refusal['en']]);
         }

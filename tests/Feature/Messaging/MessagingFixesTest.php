@@ -59,6 +59,32 @@ it('sends to the other participant and skips the unread push while they have the
     Event::assertNotDispatched(UnreadMessageUpdated::class);
 });
 
+it('moves a conversation to the top of the list when a message is sent in it', function () {
+    [$me, $first, $second] = User::factory()->count(3)->create();
+    $older = chatBetween($me, $first);
+    $newer = chatBetween($me, $second);
+    $older->forceFill(['updated_at' => now()->subDays(2)])->saveQuietly();
+    $newer->forceFill(['updated_at' => now()->subDay()])->saveQuietly();
+
+    actingAsAccount($me)->postJson('/api/messages', ['conversation_id' => $older->id, 'message' => 'hi', 'message_type' => 'text'])
+        ->assertCreated();
+
+    expect(actingAsAccount($me)->getJson('/api/conversations')->json('data.*.id'))->toBe([$older->id, $newer->id]);
+});
+
+it('shows only public details of the participants when a chat starts', function () {
+    $me = User::factory()->create();
+    $other = User::factory()->create(['phone' => '0999888777', 'birth_date' => '1990-01-02']);
+    $body = ['participant_one_type' => 'user', 'participant_one_id' => $me->id, 'participant_two_type' => 'user', 'participant_two_id' => $other->id];
+
+    // The first call creates the conversation, the second finds it.
+    foreach (range(1, 2) as $call) {
+        $participant = actingAsAccount($me)->postJson('/api/conversations', $body)->assertCreated()->json('data.participant_two');
+
+        expect(array_keys($participant))->toEqualCanonicalizing(['id', 'name', 'image', 'account_type']);
+    }
+});
+
 it('validates the status of a contact message', function () {
     $message = App\Models\ContactMessage::create(['email' => 'a@example.com', 'phone_number' => '123', 'message' => 'Hello']);
     $admin = User::factory()->create(['role' => 'admin']);

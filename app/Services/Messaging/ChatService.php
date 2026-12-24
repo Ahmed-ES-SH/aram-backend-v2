@@ -27,6 +27,9 @@ class ChatService
                 $this->imageService->uploadChatAttachment($data['attachment'], $message);
             }
 
+            // The conversation list is ordered by updated_at.
+            $message->conversation()->touch();
+
             broadcast(new MessageSent($message));
 
             if (! $this->receiverIsViewing($message)) {

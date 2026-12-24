@@ -19,6 +19,11 @@ class OwnedCard extends Model
         'card_id',
     ];
 
+    /**
+     * The full number and security code never leave the server; OwnedCardResource shows the last four digits.
+     */
+    protected $hidden = ['card_number', 'cvv'];
+
     public function card()
     {
         return $this->belongsTo(Card::class, 'card_id');

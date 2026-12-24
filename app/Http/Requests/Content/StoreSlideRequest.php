@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Content;
 
+use App\Support\Helpers\UploadRules;
 use Illuminate\Foundation\Http\FormRequest;
 
 class StoreSlideRequest extends FormRequest
@@ -14,6 +15,16 @@ class StoreSlideRequest extends FormRequest
         return true;
     }
 
+    protected function prepareForValidation(): void
+    {
+        // Multipart forms send these as JSON strings.
+        foreach (['title', 'description'] as $field) {
+            if (is_string($this->input($field))) {
+                $this->merge([$field => json_decode($this->input($field), true) ?? $this->input($field)]);
+            }
+        }
+    }
+
     /**
      * Get the validation rules that apply to the request.
      *
@@ -22,8 +33,8 @@ class StoreSlideRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'image' => 'required|string|max:255',
-            'title' => 'required', // لأنه JSON
+            'image' => 'required|'.UploadRules::image(),
+            'title' => 'required|array',
             'description' => 'required|array',
             'circle_1_color' => 'nullable|string|max:20',
             'circle_2_color' => 'nullable|string|max:20',

@@ -7,8 +7,8 @@ use App\Models\OwnedCard;
 use App\Models\User;
 
 /*
- * Owned card rows hold the card number and its security code, so only the owner
- * or an admin may list them.
+ * Only the owner or an admin may list an account's cards, and nobody gets the full
+ * card number or its security code.
  */
 
 function ownedCardFor(string $ownerType, int $ownerId): OwnedCard
@@ -63,6 +63,18 @@ it('lists a user their own cards', function () {
         ->assertOk()
         ->assertJsonPath('data.owner.id', $owner->id);
 });
+
+it('shows only the last four digits of a card and never its security code', function (string $caller) {
+    $owner = User::factory()->create();
+    ownedCardFor('user', $owner->id);
+    $account = $caller === 'owner' ? $owner : User::factory()->create(['role' => 'admin']);
+
+    actingAsAccount($account)->getJson(ownedCardsUrl('user', $owner->id))
+        ->assertOk()
+        ->assertJsonPath('data.cards.0.card_number', '**** **** **** 1234')
+        ->assertJsonPath('data.cards.0.card.title', 'Gold')
+        ->assertJsonMissingPath('data.cards.0.cvv');
+})->with(['owner', 'admin']);
 
 it('lists an organization its own cards', function () {
     $organization = Organization::factory()->create();

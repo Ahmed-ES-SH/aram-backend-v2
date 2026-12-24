@@ -2,6 +2,7 @@
 
 use App\Models\Category;
 use App\Models\Coupon;
+use App\Models\Organization;
 use App\Models\Promoter;
 use App\Models\PromotionActivity;
 use App\Models\User;
@@ -31,11 +32,27 @@ it('lets an account list only its own coupons', function () {
     actingAsAccount($owner)->getJson("/api/coupons/account?type=user&id={$owner->id}")->assertOk();
 });
 
+it('shows a coupon only to the accounts it was given to and admins', function () {
+    $coupon = guardedCoupon();
+    [$holder, $stranger] = User::factory()->count(2)->create();
+    [$holdingOrganization, $otherOrganization] = Organization::factory()->count(2)->create();
+    $coupon->users()->attach($holder->id);
+    $coupon->organizations()->attach($holdingOrganization->id);
+
+    foreach ([$stranger, $otherOrganization] as $account) {
+        actingAsAccount($account)->getJson("/api/coupons/{$coupon->id}")->assertForbidden()->assertDontSee('GUARD');
+    }
+    foreach ([$holder, $holdingOrganization] as $account) {
+        actingAsAccount($account)->getJson("/api/coupons/{$coupon->id}")->assertOk()->assertJsonPath('data.code', 'GUARD');
+    }
+});
+
 it('shows coupon recipients to admins only', function () {
     $coupon = guardedCoupon();
-    $coupon->users()->attach(User::factory()->create()->id);
+    $holder = User::factory()->create();
+    $coupon->users()->attach($holder->id);
 
-    actingAsAccount(User::factory()->create())->getJson("/api/coupons/{$coupon->id}")
+    actingAsAccount($holder)->getJson("/api/coupons/{$coupon->id}")
         ->assertOk()
         ->assertJsonMissingPath('data.users');
     actingAsAccount(User::factory()->create(['role' => 'admin']))->getJson("/api/coupons/{$coupon->id}")

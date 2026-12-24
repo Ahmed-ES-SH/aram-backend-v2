@@ -72,6 +72,14 @@ describe('ORG-3: the public organization profile', function () {
             ->toHaveKeys(['title', 'description']);
     });
 
+    it('hides them in the public list too', function () {
+        Organization::factory()->create(['status' => 'published', 'failed_attempts' => 3, 'last_login_at' => now()]);
+
+        $listed = $this->getJson('/api/organizations')->assertOk()->json('data.0');
+
+        expect($listed)->not->toHaveKeys(Organization::PRIVATE_PROFILE_FIELDS)->toHaveKeys(['title', 'description']);
+    });
+
     it('still shows them to the organization itself', function () {
         $organization = Organization::factory()->create(['status' => 'published', 'failed_attempts' => 3]);
 

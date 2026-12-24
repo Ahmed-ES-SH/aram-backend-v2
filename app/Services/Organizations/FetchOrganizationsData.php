@@ -85,17 +85,16 @@ class FetchOrganizationsData
     // ===============================
     public function index($request)
     {
-        try {
-            // ✅ Validate request inputs
-            $request->validate([
-                'query' => 'nullable|string',
-                'status' => 'nullable|in:published,not_published,under_review',
-                'rating' => 'nullable|numeric|min:0|max:5',
-                'number_of_reservations' => 'nullable|numeric|min:0',
-                'category_id' => 'nullable|string',
-                'active' => 'nullable',
-            ]);
+        $request->validate([
+            'query' => 'nullable|string',
+            'status' => 'nullable|in:published,not_published,under_review',
+            'rating' => 'nullable|numeric|min:0|max:5',
+            'number_of_reservations' => 'nullable|numeric|min:0',
+            'category_id' => 'nullable|string',
+            'active' => 'nullable',
+        ]);
 
+        try {
             // ✅ Base query
             $orgsQuery = Organization::query();
 
@@ -211,11 +210,11 @@ class FetchOrganizationsData
     // ===============================
     public function publishedOrganizationswithSelectedData($request)
     {
-        try {
-            $validatedData = $request->validate([
-                'query' => 'nullable|string|max:255',
-            ]);
+        $validatedData = $request->validate([
+            'query' => 'nullable|string|max:255',
+        ]);
 
+        try {
             $query = $validatedData['query'] ?? null;
             // جلب البطاقات النشطة مع التصفح (pagination)
             $orgsQuery = Organization::where('status', 'published')
@@ -286,19 +285,18 @@ class FetchOrganizationsData
     // ===============================
     public function publishedOrganizations($request)
     {
-        try {
-            // ✅ Validate request inputs
-            $request->validate([
-                'query' => 'nullable|string',
-                'rating' => 'nullable|numeric|min:0|max:5',
-                'number_of_reservations' => 'nullable|numeric|min:0',
-                'categories' => 'nullable|string',
-                'sub_categories' => 'nullable|string',
-                'time' => 'nullable|date_format:H:i:s', // ⬅️ وقت معين
-                'open_time' => 'nullable|date_format:H:i:s', // ⬅️ بداية نطاق
-                'close_time' => 'nullable|date_format:H:i:s', // ⬅️ نهاية نطاق
-            ]);
+        $request->validate([
+            'query' => 'nullable|string',
+            'rating' => 'nullable|numeric|min:0|max:5',
+            'number_of_reservations' => 'nullable|numeric|min:0',
+            'categories' => 'nullable|string',
+            'sub_categories' => 'nullable|string',
+            'time' => 'nullable|date_format:H:i:s', // ⬅️ وقت معين
+            'open_time' => 'nullable|date_format:H:i:s', // ⬅️ بداية نطاق
+            'close_time' => 'nullable|date_format:H:i:s', // ⬅️ نهاية نطاق
+        ]);
 
+        try {
             // ✅ Base query: only published organizations
             $orgsQuery = Organization::where('status', 'published');
 
@@ -380,7 +378,7 @@ class FetchOrganizationsData
             $orgs->getCollection()->transform(function ($org) {
                 $org->category = $org->categories->first();
 
-                return $org;
+                return $org->makeHidden(Organization::PRIVATE_PROFILE_FIELDS);
             });
 
             return $this->paginationResponse($orgs, 200);
@@ -394,11 +392,11 @@ class FetchOrganizationsData
     // ===============================
     public function getLocations($request)
     {
-        try {
-            $request->validate([
-                'category_id' => 'nullable|exists:categories,id',
-            ]);
+        $request->validate([
+            'category_id' => 'nullable|exists:categories,id',
+        ]);
 
+        try {
             $categoryId = $request->category_id;
 
             $orgsQuery = Organization::query()

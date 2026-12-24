@@ -105,23 +105,22 @@ class StoreServiceOrderService
         return $order;
     }
 
-    public function createInvoice($data)
+    /**
+     * Price an after-deal order: create its invoice, billed to the account that placed the order.
+     *
+     * @param  array<string, mixed>  $data  validated CreateServiceOrderInvoiceRequest data
+     *
+     * @throws OrderAlreadyInvoicedException
+     */
+    public function createInvoice(array $data): Invoice
     {
-        $invoice = null;
-        $order = ServiceOrder::where('user_id', $data['user_id'])
-            ->where('user_type', $data['user_type'])
-            ->where('invoice_id', null)
-            ->firstOrFail();
+        return DB::transaction(function () use ($data) {
+            // Locked, so two admins pricing the order at once cannot both create an invoice.
+            $order = ServiceOrder::whereKey($data['order_id'])->lockForUpdate()->firstOrFail();
 
-        if (! $order) {
-            throw new \Exception('Order not found');
-        }
-
-        if ($order->invoice_id) {
-            throw new \Exception('Order already has an invoice');
-        }
-
-        DB::transaction(function () use ($data, &$invoice, &$order) {
+            if ($order->invoice_id) {
+                throw new OrderAlreadyInvoicedException('This order already has an invoice.');
+            }
 
             $invoice = Invoice::create([
                 'invoice_number' => uniqid('invoice_'),
@@ -130,9 +129,9 @@ class StoreServiceOrderService
                 'before_discount' => $data['before_discount'] ?? null,
                 'discount' => $data['discount'] ?? null,
                 'ref_code' => $data['ref_code'] ?? null,
-                'tax_amount' => $data['tax_value'] ?? null,
-                'owner_id' => $data['user_id'],
-                'owner_type' => $data['user_type'],
+                'tax_amount' => $data['tax_amount'] ?? null,
+                'owner_id' => $order->user_id,
+                'owner_type' => $order->user_type,
                 'status' => 'pending',
                 'currency' => strtoupper(config('services.stripe.currency')),
                 'payment_method' => 'stripe',
@@ -143,9 +142,9 @@ class StoreServiceOrderService
                 'price_after_deal' => $data['total_invoice'],
                 'deal_status' => 'pending',
             ]);
-        });
 
-        return $invoice;
+            return $invoice;
+        });
     }
 
     private function generateUniqueFilename(UploadedFile $file): string

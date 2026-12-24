@@ -78,11 +78,9 @@ class SlideController extends Controller
     public function store(StoreSlideRequest $request)
     {
         $data = $request->validated();
-        $slide = Slide::create(collect($data)->except('image')->toArray());
-        // معالجة الصورة إذا تم رفعها
-        if ($request->hasFile('image')) {
-            $this->imageservice->ImageUploaderwithvariable($request, $slide, 'images/slides', 'image');
-        }
+        $slide = new Slide(collect($data)->except('image')->toArray());
+        // The image column is NOT NULL, so the uploader sets the image and saves the slide in one insert.
+        $this->imageservice->ImageUploaderwithvariable($request, $slide, 'images/slides', 'image');
 
         return $this->successResponse($slide, 201);
     }

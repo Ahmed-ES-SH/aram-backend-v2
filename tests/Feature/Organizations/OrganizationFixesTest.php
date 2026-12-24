@@ -82,3 +82,12 @@ it('saves the organization terms from the admin terms page in the organization t
     $admin->deleteJson("/api/oranization-term/{$id}")->assertOk();
     expect(App\Models\OrganizationTermsCondition::count())->toBe(0);
 });
+
+it('answers 422, not 500, for bad list filters', function (string $uri) {
+    actingAsAccount(User::factory()->create(['role' => 'admin']))->getJson("/api/{$uri}")->assertUnprocessable();
+})->with([
+    'public list' => 'organizations?rating=9',
+    'public picker' => 'organizations/options?query[]=a',
+    'locations' => 'organizations/locations?category_id=999',
+    'admin list' => 'dashboard/organizations?status=unknown',
+]);

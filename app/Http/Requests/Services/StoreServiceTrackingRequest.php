@@ -25,7 +25,7 @@ class StoreServiceTrackingRequest extends FormRequest
             'service_id' => 'required|exists:service_pages,id',
             'user_id' => 'required|integer',
             'user_type' => ['required', 'string', Rule::in(['user', 'organization'])],
-            'service_order_id ' => 'nullable|exists:service_orders,id',
+            'service_order_id' => 'nullable|exists:service_orders,id',
             'invoice_id' => 'nullable|exists:invoices,id',
             'status' => ['nullable', 'string', Rule::in(['pending', 'in_progress', 'completed', 'cancelled'])],
             'current_phase' => ['nullable', 'string', Rule::in([

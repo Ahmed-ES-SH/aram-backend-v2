@@ -112,12 +112,15 @@ class ServiceTrackingController extends Controller
                 'recipient_type' => $request->user_type,
                 'sender_id' => 1,
                 'sender_type' => 'user',
-                'content' => 'هناك تحديث جديد بخصوص الطلب ذو الرقم '.$request->service_order_id.' بخصوص الخدمة '.$service->slug,
+                'content' => 'هناك تحديث جديد بخصوص الطلب ذو الرقم '.($data['service_order_id'] ?? '-').' بخصوص الخدمة '.$service->slug,
             ];
 
             $tracking = null;
 
-            $pending_files = PendingServiceOrderFile::where('service_order_id', $request->service_order_id)->get();
+            // Without an order there is nothing to attach: a null here would match files whose order was deleted.
+            $pending_files = isset($data['service_order_id'])
+                ? PendingServiceOrderFile::where('service_order_id', $data['service_order_id'])->get()
+                : collect();
 
             DB::transaction(function () use ($data, $pending_files, &$tracking) {
                 $tracking = ServiceTracking::create($data);

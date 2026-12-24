@@ -7,6 +7,7 @@ use App\Models\CouponCategory;
 use App\Models\CouponOrganization;
 use App\Models\CouponUser;
 use App\Models\Organization;
+use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -115,6 +116,13 @@ class CouponService
                 CouponOrganization::upsert($rows($organizations, 'organization_id'), ['organization_id', 'coupon_id'], ['usage_limit', 'current_usage']);
             }
         });
+    }
+
+    public function isGivenTo(User|Organization $account, Coupon $coupon): bool
+    {
+        return $account instanceof Organization
+            ? $this->organizationHolds($account, $coupon->id)
+            : CouponUser::where('coupon_id', $coupon->id)->where('user_id', $account->id)->exists();
     }
 
     /**

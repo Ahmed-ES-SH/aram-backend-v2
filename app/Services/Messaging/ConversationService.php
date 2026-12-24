@@ -19,6 +19,9 @@ class ConversationService
     /** A participant seen within this many minutes shows as online. Tokens record activity once a minute. */
     private const ONLINE_MINUTES = 5;
 
+    /** What one participant may see of the other; users have name and image, organizations title and logo. */
+    private const PUBLIC_PARTICIPANT_FIELDS = ['id', 'name', 'image', 'title', 'logo', 'account_type'];
+
     protected $typeMap = [
         'user' => User::class,
         'organization' => Organization::class,
@@ -55,6 +58,7 @@ class ConversationService
 
         if ($conversation) {
             $conversation->setRelation('messages', $this->messagesPage($conversation->id)['messages']);
+            $this->showPublicParticipants($conversation);
 
             return ['conversation' => $conversation, 'created' => false];
         }
@@ -68,8 +72,15 @@ class ConversationService
         ]);
 
         $conversation->load(['participantOne', 'participantTwo']);
+        $this->showPublicParticipants($conversation);
 
         return ['conversation' => $conversation, 'created' => true];
+    }
+
+    private function showPublicParticipants(Conversation $conversation): void
+    {
+        $conversation->participantOne?->setVisible(self::PUBLIC_PARTICIPANT_FIELDS);
+        $conversation->participantTwo?->setVisible(self::PUBLIC_PARTICIPANT_FIELDS);
     }
 
     /**

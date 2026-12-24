@@ -22,6 +22,7 @@ class OrganizationFactory extends Factory
             'order' => fake()->unique()->numberBetween(1, 1_000_000),
             'open_at' => '09:00',
             'close_at' => '17:00',
+            'booking_status' => true,
         ];
     }
 }

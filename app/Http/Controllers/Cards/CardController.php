@@ -22,7 +22,7 @@ class CardController extends Controller
 {
     use ApiResponse;
 
-    private const IMAGE_FOLDER = 'images/cards';
+    public const IMAGE_FOLDER = 'images/cards';
 
     /** Every write to a card, category, benefit or keyword drops the cache. */
     private const PUBLIC_CACHE_SECONDS = 600;
@@ -44,12 +44,13 @@ class CardController extends Controller
             ->when($filters['query'] ?? null, fn ($q, $term) => $q->search($term))
             ->when($filters['category_id'] ?? null, fn ($q, $id) => $q->where('category_id', $id))
             ->when(array_key_exists('active', $filters), fn ($q) => $q->where('active', $filters['active']))
-            ->when($filters['min_price'] ?? null, fn ($q, $min) => $q->where('price', '>=', $min))
-            ->when($filters['max_price'] ?? null, fn ($q, $max) => $q->where('price', '<=', $max))
+            // Zero is a filter too, so these check for null rather than for a truthy value.
+            ->when(isset($filters['min_price']), fn ($q) => $q->where('price', '>=', $filters['min_price']))
+            ->when(isset($filters['max_price']), fn ($q) => $q->where('price', '<=', $filters['max_price']))
             ->when($filters['duration'] ?? null, fn ($q, $duration) => $q->where('duration', $duration))
             ->when(
-                $filters['number_of_promotional_purchases'] ?? null,
-                fn ($q, $count) => $q->where('number_of_promotional_purchases', $count)
+                isset($filters['number_of_promotional_purchases']),
+                fn ($q) => $q->where('number_of_promotional_purchases', $filters['number_of_promotional_purchases'])
             )
             ->latest()
             ->paginate(12);
@@ -60,7 +61,8 @@ class CardController extends Controller
     /**
      * List active cards for the public site.
      *
-     * Sorted by the admin's `order`, then newest first. `limit` sets the page size (default 12).
+     * Cards of a switched-off category are left out. Sorted by the admin's `order`, with cards that
+     * have none last, then newest first. `limit` sets the page size (default 12).
      *
      * @unauthenticated
      */
@@ -68,13 +70,12 @@ class CardController extends Controller
     {
         $filters = $request->validated();
 
-        $cards = Card::where('active', true)
+        $cards = Card::onPublicSite()
             ->withCount(['keywords', 'benefits'])
             ->with(['keywords:id,title'])
             ->when($filters['category_id'] ?? null, fn ($q, $id) => $q->where('category_id', $id))
             ->when($filters['query'] ?? null, fn ($q, $term) => $q->search($term))
-            ->orderBy('order')
-            ->latest()
+            ->inDisplayOrder()
             ->paginate($filters['limit'] ?? 12);
 
         return $this->paginationResponse($cards, 200);
@@ -87,10 +88,9 @@ class CardController extends Controller
      */
     public function featured(): JsonResponse
     {
-        $cards = VersionedCache::remember(Card::CARDS_CACHE, 'featured', self::PUBLIC_CACHE_SECONDS, fn () => Card::where('active', true)
+        $cards = VersionedCache::remember(Card::CARDS_CACHE, 'featured', self::PUBLIC_CACHE_SECONDS, fn () => Card::onPublicSite()
             ->with(['keywords:id,title', 'benefits'])
-            ->orderBy('order')
-            ->latest()
+            ->inDisplayOrder()
             ->take(8)
             ->get());
 
@@ -122,7 +122,7 @@ class CardController extends Controller
      */
     public function store(StoreCardRequest $request): JsonResponse
     {
-        $data = $request->validated();
+        $data = $request->safe()->except('image');
 
         $card = DB::transaction(function () use ($request, $data) {
             $card = new Card($data);
@@ -131,7 +131,7 @@ class CardController extends Controller
             $card->save();
 
             $this->replaceBenefits($card, $data['benefits'] ?? []);
-            $card->keywords()->attach(array_column($data['keywords'] ?? [], 'keyword_id'));
+            $card->keywords()->attach(array_column($data['keywords'] ?? [], 'id'));
 
             return $card;
         });
@@ -143,12 +143,12 @@ class CardController extends Controller
      * Update a card.
      *
      * Send as multipart form data: POST with `_method=PUT`. Sending `benefits` or `keywords`
-     * replaces the whole list. Update reads each keyword as `id`, while create reads
-     * `keyword_id`; both are kept as they were so existing clients keep working.
+     * replaces the whole list.
      */
     public function update(UpdateCardRequest $request, Card $card): JsonResponse
     {
-        $data = $request->validated();
+        // The uploader sets the new image and deletes the old file, whose URL it reads from the card.
+        $data = $request->safe()->except('image');
 
         DB::transaction(function () use ($request, $data, $card) {
             $card->fill($data);

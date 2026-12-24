@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Content;
 
 use App\Http\Requests\BaseFormRequest;
+use App\Support\Helpers\UploadRules;
 
 class UpdateCategoryRequest extends BaseFormRequest
 {
@@ -24,7 +25,7 @@ class UpdateCategoryRequest extends BaseFormRequest
         return [
             'title_en' => 'sometimes|string|max:255',
             'title_ar' => 'sometimes|string|max:255',
-            'image' => 'sometimes|file|image|max:5048',
+            'image' => 'sometimes|'.UploadRules::image(),
             'bg_color' => ['sometimes', 'regex:/^#(?:[0-9a-fA-F]{3}){1,2}$/'],
             'icon_name' => 'sometimes|string|max:255',
         ];

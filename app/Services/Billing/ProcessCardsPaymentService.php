@@ -67,8 +67,6 @@ class ProcessCardsPaymentService
                         'owner_type' => $invoice->owner_type,
                         'status' => 'active',
                         'card_id' => $cardId,
-                        'price' => isset($card['price']) ? (float) $card['price'] : null,
-                        'title' => $card['title'] ?? null,
                     ]);
                 }
             }

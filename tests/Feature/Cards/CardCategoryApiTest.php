@@ -2,6 +2,8 @@
 
 use App\Models\CardCategory;
 use App\Models\User;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\File;
 
 /*
  * The card category endpoints, plus the old URLs that stay as deprecated aliases
@@ -116,4 +118,35 @@ it('keeps the old category URLs working as deprecated aliases', function () {
         ->assertOk()
         ->assertHeader('Deprecation', 'true')
         ->assertJsonPath('data.title_en', 'Wellness');
+});
+
+it('creates a category switched on only when asked', function (array $state, bool $isActive) {
+    $category = $this->actingAs(cardCategoriesAdmin(), 'sanctum')->post('/api/dashboard/card-categories', [
+        'title_en' => 'Health', 'title_ar' => 'صحة', 'bg_color' => '#fff', 'icon_name' => 'heart',
+        'image' => UploadedFile::fake()->image('health.png'), ...$state,
+    ], ['Accept' => 'application/json'])->assertCreated()->json('data');
+
+    File::delete(public_path(parse_url($category['image'], PHP_URL_PATH)));
+    expect((bool) $category['is_active'])->toBe($isActive);
+})->with(['not sent' => [[], false], 'sent' => [['is_active' => 1], true]]);
+
+it('refuses a colour that is not hex when a category is created', function () {
+    $this->actingAs(cardCategoriesAdmin(), 'sanctum')->postJson('/api/dashboard/card-categories', ['bg_color' => 'red'])
+        ->assertJsonPath('errors.bg_color', fn (string $error) => $error !== '');
+});
+
+it('deletes the images of a category and of its cards', function () {
+    foreach ([$folder = 'images/cardcategories', $cards = 'images/cards'] as $path) {
+        File::ensureDirectoryExists(public_path($path));
+        File::put(public_path("{$path}/regression.png"), 'x');
+    }
+    $category = makeCardCategory(['image' => "http://localhost/{$folder}/regression.png"]);
+    $category->cards()->create([
+        'title' => 'Gold', 'description' => 'd', 'price' => 1, 'duration' => 1, 'image' => "http://localhost/{$cards}/regression.png", 'active' => true,
+    ]);
+
+    $this->actingAs(cardCategoriesAdmin(), 'sanctum')->deleteJson("/api/dashboard/card-categories/{$category->id}")->assertOk();
+
+    expect(File::exists(public_path("{$folder}/regression.png")))->toBeFalse()
+        ->and(File::exists(public_path("{$cards}/regression.png")))->toBeFalse();
 });

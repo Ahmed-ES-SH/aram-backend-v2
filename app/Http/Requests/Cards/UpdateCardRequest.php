@@ -2,10 +2,14 @@
 
 namespace App\Http\Requests\Cards;
 
+use App\Http\Requests\Cards\Concerns\ReadsCardLists;
+use App\Support\Helpers\UploadRules;
 use Illuminate\Foundation\Http\FormRequest;
 
 class UpdateCardRequest extends FormRequest
 {
+    use ReadsCardLists;
+
     /**
      * Determine if the user is authorized to make this request.
      */
@@ -27,9 +31,9 @@ class UpdateCardRequest extends FormRequest
             'price_before_discount' => 'nullable|numeric|min:0',
             'price' => 'sometimes|required|numeric|min:0',
             'duration' => 'sometimes|required|integer|min:1',
-            'image' => 'sometimes|image|mimes:jpg,jpeg,png,webp|max:2048',
+            'image' => 'sometimes|'.UploadRules::image(),
             'active' => 'sometimes|required|boolean',
-            'order' => 'sometimes',
+            'order' => 'nullable|integer|min:0',
             'category_id' => 'sometimes|required|exists:card_categories,id',
             // Multipart forms send these two lists as JSON strings; prepareForValidation decodes them.
             'benefits' => 'sometimes|array',
@@ -39,20 +43,9 @@ class UpdateCardRequest extends FormRequest
         ];
     }
 
-    protected function prepareForValidation()
+    protected function prepareForValidation(): void
     {
-
-        if ($this->has('benefits') && is_string($this->benefits)) {
-            $this->merge([
-                'benefits' => json_decode($this->benefits, true),
-            ]);
-        }
-
-        if ($this->has('keywords') && is_string($this->keywords)) {
-            $this->merge([
-                'keywords' => json_decode($this->keywords, true),
-            ]);
-        }
+        $this->prepareCardLists();
     }
 
     public function messages(): array

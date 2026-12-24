@@ -2,9 +2,10 @@
 
 namespace App\Http\Requests\Content;
 
-use Illuminate\Foundation\Http\FormRequest;
+use App\Http\Requests\BaseFormRequest;
+use App\Support\Helpers\UploadRules;
 
-class StoreSubCategoryRequest extends FormRequest
+class StoreSubCategoryRequest extends BaseFormRequest
 {
     /**
      * Determine if the user is authorized to make this request.
@@ -26,8 +27,10 @@ class StoreSubCategoryRequest extends FormRequest
             'title_ar' => 'required|string|max:255',
             'bg_color' => ['required', 'regex:/^#(?:[0-9a-fA-F]{3}){1,2}$/'],
             'icon_name' => 'required|string|max:255',
-            'image' => 'required|file|image|max:5048',
+            'image' => 'required|'.UploadRules::image(),
             'parent_id' => 'required|exists:categories,id',
+            // Off until the admin switches it on, unless sent.
+            'is_active' => 'sometimes|boolean',
         ];
     }
 }

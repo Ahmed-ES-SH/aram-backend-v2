@@ -32,7 +32,7 @@ class MemberController extends Controller
             $members->where('email', 'LIKE', "%{$search}%");
         }
 
-        $members = $members->paginate(20);
+        $members = $members->paginate(20)->withQueryString();
 
         if ($members->isEmpty()) {
             return $this->noContentResponse();

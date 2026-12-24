@@ -55,7 +55,8 @@ class CategoryController extends Controller
         $Categories = Category::visibleTo(auth('sanctum')->user())->withCount(['sub_categories', 'organizations'])
             ->orderBy('created_at', 'desc')
             ->where('is_active', $state)
-            ->paginate(30);
+            ->paginate(30)
+            ->withQueryString();
 
         if ($Categories->total() === 0) {
             return $this->noContentResponse();
@@ -92,18 +93,13 @@ class CategoryController extends Controller
      */
     public function search(Request $request)
     {
-        $query = $request->input('query');
-
-        if (! $query) {
-            return $this->errorResponse([
-                'message' => 'يرجى إدخال كلمة البحث.',
-            ], 422);
-        }
+        $query = $request->validate(['query' => 'required|string|max:255'])['query'];
 
         $results = Category::with('sub_categories')
             ->withCount(['sub_categories', 'organizations'])
             ->whereTitleLike($query)
-            ->paginate(30);
+            ->paginate(30)
+            ->withQueryString();
 
         return $this->paginationResponse($results, 200);
     }
@@ -150,7 +146,7 @@ class CategoryController extends Controller
     /**
      * Add a category with its image.
      *
-     * Admin only.
+     * Admin only. Off until switched on, unless `is_active` is sent.
      */
     public function store(StoreCategoryRequest $request)
     {
@@ -161,7 +157,7 @@ class CategoryController extends Controller
             $this->imageservice->ImageUploaderwithvariable($request, $category, 'images/categories', 'image');
         }
 
-        return $this->successResponse($category, 201);
+        return $this->successResponse($category->refresh(), 201);
     }
 
     /**
@@ -184,12 +180,11 @@ class CategoryController extends Controller
     public function update($id, UpdateCategoryRequest $request)
     {
         $category = Category::findOrFail($id);
-        $data = $request->validated();
-        $category->update($data);
+        // The uploader replaces the image, and needs the old value to delete its file.
+        $category->update($request->safe()->except('image'));
         if ($request->has('image')) {
             $this->imageservice->ImageUploaderwithvariable($request, $category, 'images/categories');
         }
-        $category->fresh();
         $category->load('sub_categories');
 
         return $this->successResponse($category, 200);
@@ -209,20 +204,21 @@ class CategoryController extends Controller
     }
 
     /**
-     * Delete a category and its image.
+     * Delete a category with its sub-categories, and all their images.
      *
      * Admin only.
      */
     public function destroy($id)
     {
-        $articleCategory = Category::findOrFail($id);
+        $category = Category::findOrFail($id);
+        // The database deletes the sub-categories with their parent, so read their images first.
+        $subCategoryImages = $category->sub_categories()->pluck('image');
 
-        if ($articleCategory->image) {
-            $this->imageservice->deleteOldImage($articleCategory, 'images/categories');
-        }
+        $category->delete();
 
-        $articleCategory->delete();
+        $this->imageservice->deleteStored([$category->image], 'images/categories');
+        $this->imageservice->deleteStored($subCategoryImages, 'images/subcategories');
 
-        return $this->successResponse(['name' => $articleCategory->title_en], 200);
+        return $this->successResponse(['name' => $category->title_en], 200);
     }
 }

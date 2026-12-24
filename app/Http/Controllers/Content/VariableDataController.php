@@ -3,16 +3,21 @@
 namespace App\Http\Controllers\Content;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Content\UpdateVariableDataRequest;
 use App\Http\Resources\Content\MainSectionResource;
 use App\Models\VariableData;
 use App\Services\Media\ImageService;
 use App\Support\Http\ApiResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\File;
+use Illuminate\Support\Arr;
 
 class VariableDataController extends Controller
 {
     use ApiResponse;
+
+    private const IMAGE_FOLDER = 'images/variablesData';
+
+    private const VIDEO_FOLDER = 'videos/variablesData';
 
     protected $imageservice;
 
@@ -24,86 +29,32 @@ class VariableDataController extends Controller
     /**
      * Update one block of editable site data.
      *
-     * Admin only. Send `id` and up to `limit` (1 to 30) `column_N` fields; image and video files are saved and their links stored.
+     * Admin only. Send `id` and the `column_N` fields to change, 1 to 30 (`limit` lowers the last one read).
+     * A column is text, a list or an object, or an image or video file, which is saved and its link stored.
      */
-    public function updateVariablesData(Request $request)
+    public function updateVariablesData(UpdateVariableDataRequest $request)
     {
-        $request->validate([
-            'id' => 'required|exists:variable_data,id',
-            'limit' => 'nullable|integer|min:1|max:30',
-        ]);
+        $model = VariableData::findOrFail($request->integer('id'));
+        $files = $request->fileColumns();
+        $sent = array_filter($request->columns(), fn (string $column) => $request->has($column));
 
-        $limit = $request->limit ?? 30;
-        $model = VariableData::findOrFail($request->id);
+        $model->update(VariableData::encodeColumns($request->only(array_diff($sent, $files))));
 
-        $updateData = [];
+        foreach ($files as $column) {
+            [$folder, $otherFolder] = $request->isVideo($column) ? [self::VIDEO_FOLDER, self::IMAGE_FOLDER] : [self::IMAGE_FOLDER, self::VIDEO_FOLDER];
 
-        for ($i = 1; $i <= $limit; $i++) {
-            $col = 'column_'.$i;
-
-            // ============================
-            // 🔥 1) معالجة رفع الصور
-            // ============================
-            if ($request->hasFile($col)) {
-                $storagePath = '';
-                $imageFile = $request->file($col);
-
-                // اسم فريد للملف
-                $originalName = \App\Support\Helpers\UploadExtension::safeBaseName($imageFile);
-                $extension = \App\Support\Helpers\UploadExtension::for($imageFile);
-                $filename = $originalName.'_'.uniqid().'.'.$extension;
-
-                // تحديد نوع الملف
-                $imageExtensions = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'svg'];
-                $videoExtensions = ['mp4', 'mov', 'avi', 'mkv', 'wmv'];
-
-                if (in_array($extension, $imageExtensions)) {
-                    $storagePath = 'images/variablesData';
-                } elseif (in_array($extension, $videoExtensions)) {
-                    $storagePath = 'videos/variablesData';
-                } else {
-                    return 'File type not supported';
-                }
-
-                $imageFile->move(public_path($storagePath), $filename);
-
-                // لينك قابل للاستخدام في الواجهة
-                $fullImagePath = url('/').'/'.$storagePath.'/'.$filename;
-
-                // حذف الصورة القديمة إن وجدت
-                $old_image = $model->$col;
-                if ($old_image) {
-                    $old_image_name = basename(parse_url($old_image, PHP_URL_PATH));
-                    $old_path = public_path("$storagePath/$old_image_name");
-                    if (File::exists($old_path)) {
-                        File::delete($old_path);
-                    }
-                }
-
-                // تخزين المسار النهائي
-                $updateData[$col] = $fullImagePath;
-
-                continue; // انتقل للعمود التالي
-            }
-
-            // ==================================
-            // 🔥 2) تخزين القيم النصية كما هي
-            // ==================================
-            if ($request->has($col)) {
-                $updateData[$col] = $request->$col;
-            }
+            // The uploader deletes the old file from the new file's folder only; a video can replace an image.
+            $this->imageservice->deleteStored([$model->getAttribute($column)], $otherFolder);
+            $this->imageservice->ImageUploaderwithvariable($request, $model, $folder, $column);
         }
 
-        // تطبيق التحديث
-        $model->update($updateData);
-
-        return $this->successResponse($updateData, 200);
+        return $this->successResponse(Arr::only($model->decodedColumns(), $sent), 200);
     }
 
     /**
      * Show one block of editable site data.
      *
-     * Send `id`; `limit` caps the columns (default 30).
+     * Send `id`; `limit` (1 to 100) caps the columns, and there are 30 at most. Empty columns are left out.
      *
      * @unauthenticated
      */
@@ -111,36 +62,13 @@ class VariableDataController extends Controller
     {
         $request->validate([
             'id' => 'required|exists:variable_data,id',
-            'limit' => 'nullable|integer',
+            'limit' => 'nullable|integer|min:1|max:100',
         ]);
 
-        $id = $request->id;
-        $limit = $request->limit ?? 30;
+        $columns = VariableData::findOrFail($request->id)
+            ->decodedColumns((int) ($request->input('limit') ?? VariableData::CONTENT_COLUMN_COUNT));
 
-        $model = VariableData::findOrFail($id);
-
-        $result = [];
-
-        // نتحقق من الأعمدة من column_1 حتى column_$limit
-        for ($i = 1; $i <= $limit; $i++) {
-            $columnName = 'column_'.$i;
-
-            if (! isset($model->$columnName)) {
-                // إذا العمود غير موجود في الموديل
-                continue;
-            }
-
-            $value = $model->$columnName;
-
-            // إذا كان النص عبارة عن JSON صالح، نقوم بتحويله إلى مصفوفة
-            if (is_string($value) && $this->isJson($value)) {
-                $value = json_decode($value, true);
-            }
-
-            $result[$columnName] = $value;
-        }
-
-        return $this->successResponse($result, 200);
+        return $this->successResponse(array_filter($columns, fn (mixed $value) => $value !== null), 200);
     }
 
     /**
@@ -161,12 +89,5 @@ class VariableDataController extends Controller
         }
 
         return $this->successResponse($result, 200);
-    }
-
-    private function isJson($string)
-    {
-        json_decode($string);
-
-        return json_last_error() === JSON_ERROR_NONE;
     }
 }

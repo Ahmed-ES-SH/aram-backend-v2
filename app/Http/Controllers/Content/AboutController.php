@@ -13,6 +13,8 @@ class AboutController extends Controller
 {
     use ApiResponse;
 
+    private const FILE_FIELDS = ['first_section_image', 'second_section_image', 'thired_section_image', 'fourth_section_image', 'cooperation_pdf', 'logo'];
+
     protected $imageservice;
 
     public function __construct(ImageService $imageservice)
@@ -47,12 +49,14 @@ class AboutController extends Controller
     /**
      * Set the cooperation file link.
      *
-     * Admin only. Send `cooperation_pdf`.
+     * Admin only. Send the link as `cooperation_pdf`; a file goes to the company details route.
      */
     public function uploadcooperation_pdf(Request $request)
     {
+        $request->validate(['cooperation_pdf' => 'nullable|string|max:2048']);
+
         $model = About::findOrFail(1);
-        $model->cooperation_pdf = $request->cooperation_pdf;
+        $model->cooperation_pdf = $request->input('cooperation_pdf');
         $model->save();
 
         return $this->successResponse($model->cooperation_pdf, 200);
@@ -66,18 +70,14 @@ class AboutController extends Controller
     public function update(UpdateAboutContentRequest $request)
     {
         $detailes = About::findOrFail(1);
-        $data = $request->validated();
-        $detailes->fill($data);
+        $files = array_filter(self::FILE_FIELDS, fn (string $field) => $request->hasFile($field));
+        // The uploader sets these, and needs the old values to delete their files.
+        $detailes->fill($request->safe()->except($files));
 
-        // معالجة الصور
-        $imageFields = ['first_section_image', 'second_section_image', 'thired_section_image', 'fourth_section_image', 'cooperation_pdf', 'logo'];
-        foreach ($imageFields as $field) {
-            if ($request->has($field)) {
-                $this->imageservice->ImageUploaderwithvariable($request, $detailes, 'images/companydetailes', $field);
-            }
+        foreach ($files as $field) {
+            $this->imageservice->ImageUploaderwithvariable($request, $detailes, 'images/companydetailes', $field);
         }
 
-        // حفظ البيانات
         $detailes->save();
 
         return $this->successResponse($detailes, 200);

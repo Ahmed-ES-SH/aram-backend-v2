@@ -86,7 +86,7 @@ class PromotionActivityController extends Controller
     }
 
     /**
-     * Show the five members who bought the most through one promoter's link.
+     * Show the five members whose purchases earned one promoter the most commission.
      */
     public function topBuyers(TopReferredBuyersRequest $request)
     {
@@ -96,7 +96,7 @@ class PromotionActivityController extends Controller
     }
 
     /**
-     * Log a visit, signup or purchase reported by a referral link.
+     * Log a visit reported by a referral link.
      *
      * Public. A visit from the same IP address within two days is refused.
      *
@@ -116,10 +116,10 @@ class PromotionActivityController extends Controller
 
         $ip = VisitorAddress::of((string) $request->getClientIp());
 
-        if ($request->validated('activity_type') === 'visit' && $this->promotions->visitedRecently($promoter, $ip)) {
+        if ($this->promotions->visitedRecently($promoter, $ip)) {
             return $this->errorResponse('IP already exists', 403);
         }
 
-        return $this->successResponse($this->promotions->recordActivity($promoter, $request->validated(), $ip), 201);
+        return $this->successResponse($this->promotions->recordVisit($promoter, $request->validated(), $ip), 201);
     }
 }

@@ -93,7 +93,7 @@ class CouponService
 
         if (empty($users) && empty($organizations)) {
             throw ValidationException::withMessages([
-                'targets' => 'At least one user or organization must be selected.',
+                'targets' => __('coupons.no_recipients'),
             ]);
         }
 

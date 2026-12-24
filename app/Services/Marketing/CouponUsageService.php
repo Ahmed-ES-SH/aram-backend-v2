@@ -51,7 +51,7 @@ class CouponUsageService
             // Record the usage securely
             $this->recordUsage($account, $coupon, $distributingOrgId);
 
-            return ['status' => 'success', 'message' => 'تم تطبيق الكوبون بنجاح'];
+            return ['status' => 'success', 'message' => __('coupons.applied')];
         });
     }
 
@@ -90,10 +90,11 @@ class CouponUsageService
     {
         $cardId = $data['card_id'] ?? null;
         if (! $cardId) {
-            throw new Exception('بيانات البطاقة مطلوبة', 400);
+            throw new Exception(__('coupons.card_required'), 400);
         }
 
-        $card = Card::findOrFail($cardId);
+        // Coupons and cards have separate categories, so any card on sale may be chosen.
+        $card = Card::onPublicSite()->find($cardId) ?? throw new Exception(__('coupons.card_unavailable'), 400);
 
         // Calculate Duration
         $durationRaw = $card->duration ?? null;

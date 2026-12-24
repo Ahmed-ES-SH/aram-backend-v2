@@ -14,7 +14,8 @@ class PromoterRatioController extends Controller
     /**
      * Show the commission ratios paid to promoters.
      *
-     * One amount each for a visit, a signup, a card purchase and a service purchase.
+     * `signup_ratio` is paid when a referred member verifies their email, and `purchase_ratio`
+     * for each paid purchase. `visit_ratio` and `service_ratio` are stored but pay nothing.
      */
     public function show()
     {

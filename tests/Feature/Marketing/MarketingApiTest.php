@@ -54,6 +54,7 @@ it('logs a public referral visit once per IP address in two days, with no commis
         ->assertCreated()
         ->assertJsonPath('data.promoter_id', $promoter->promoter_id)
         ->assertJsonPath('data.commission_amount', 0);
+    expect($promoter->refresh()->total_visits)->toBe(1);
 
     $this->postJson('/api/promotion-visit', ['ref_code' => 'VISIT', 'activity_type' => 'visit'])
         ->assertForbidden()
@@ -93,6 +94,7 @@ it('refuses a disabled referral code', function () {
 
     actingAsAccount(User::factory()->create())->postJson('/api/promoters/check-code', ['ref_code' => 'ON'])->assertOk();
     actingAsAccount(User::factory()->create())->postJson('/api/promoters/check-code', ['ref_code' => 'DOWN'])->assertForbidden();
+    actingAsAccount(User::factory()->create())->postJson('/api/promoters/track-visit', ['ref_code' => 'DOWN'])->assertForbidden();
 });
 
 it('lets admins manage promoters at the dashboard paths', function () {
@@ -198,7 +200,7 @@ it('serves the promoter reports at the dashboard paths', function () {
     $buyer = User::factory()->create();
     PromotionActivity::create([
         'promoter_type' => 'user', 'promoter_id' => $promoter->promoter_id, 'activity_type' => 'purchase',
-        'commission_amount' => 7, 'member_id' => $buyer->id, 'member_type' => 'user',
+        'commission_amount' => 7, 'is_active' => true, 'member_id' => $buyer->id, 'member_type' => 'user',
     ]);
     $query = "promoter_type=user&promoter_id={$promoter->promoter_id}";
 

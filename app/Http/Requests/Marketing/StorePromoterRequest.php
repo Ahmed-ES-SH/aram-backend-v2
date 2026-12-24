@@ -24,8 +24,8 @@ class StorePromoterRequest extends BaseFormRequest
         return [
             'promoter_type' => 'required|in:user,organization',
             'promoter_id' => 'required|integer',
-            'referral_code' => 'required|string|max:255',
-            'discount_percentage' => 'required|decimal:1,5',
+            'referral_code' => 'required|string|max:255|unique:promoters,referral_code',
+            'discount_percentage' => 'required|numeric|decimal:0,2|between:0,100',
             'status' => 'required|in:active,disabled',
         ];
     }

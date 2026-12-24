@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Marketing;
 
 use App\Http\Requests\BaseFormRequest;
+use App\Support\Helpers\UploadRules;
 
 class StoreNewsletterRequest extends BaseFormRequest
 {
@@ -21,13 +22,13 @@ class StoreNewsletterRequest extends BaseFormRequest
             'content' => 'nullable|string',
             'section_1_title' => 'nullable|string|max:255',
             'section_1_description' => 'nullable|string',
-            'section_1_image' => 'nullable|image|max:5096',
+            'section_1_image' => 'nullable|'.UploadRules::image(),
             'section_2_title' => 'nullable|string|max:255',
             'section_2_description' => 'nullable|string',
-            'section_2_image' => 'nullable|image|max:5096',
+            'section_2_image' => 'nullable|'.UploadRules::image(),
             'section_3_title' => 'nullable|string|max:255',
             'section_3_description' => 'nullable|string',
-            'section_3_image' => 'nullable|image|max:5096',
+            'section_3_image' => 'nullable|'.UploadRules::image(),
         ];
     }
 

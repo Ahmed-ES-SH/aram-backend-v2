@@ -76,6 +76,7 @@ it('recounts an active promoter\'s totals when the account is read', function ()
             'promoter_type' => 'user',
             'activity_type' => $activity,
             'commission_amount' => $commission,
+            'is_active' => true,
         ]);
     }
 

@@ -19,7 +19,7 @@ Writing the frontend integration plans on 2026-12-23 turned up 116 code problems
 | 3 Organizations | 12 | `fix/bugs-organizations` | In review |
 | 4 Cards | 8 | `fix/bugs-cards` | In review |
 | 5 Billing | 8 | `fix/bugs-billing` | In review |
-| 6 Marketing | 13 | `fix/bugs-marketing` | Not started |
+| 6 Marketing | 13 | `fix/bugs-marketing` | In review |
 | 7 Services | 12 | `fix/bugs-services` | Not started |
 | 8 Blog | 10 | `fix/bugs-blog` | Not started |
 | 9 Messaging | 7 | `fix/bugs-messaging` | Not started |
@@ -114,7 +114,7 @@ Writing the frontend integration plans on 2026-12-23 turned up 116 code problems
 | MKT-3 | Medium | Refuse a duplicate `referral_code` with 422. |
 | MKT-4 | Medium | Count guest visits in `total_visits`. |
 | MKT-5 | Medium | Credit only active promoters. |
-| MKT-8 | Medium | Issue a free card only when it is active and fits the coupon. |
+| MKT-8 | Medium | Issue a free card only when it is on sale. Coupons use the site's categories and cards have their own, so nothing links a coupon to certain cards: Decision 7. |
 | CARD-8 | Medium | Same check as MKT-8. |
 | MKT-9 | Medium | Return only the code and its discount from `check-code`. |
 | MKT-7 | Low | Limit `discount_percentage` to 0-100 on create. |
@@ -198,7 +198,8 @@ The code, the docs and earlier decisions do not settle these. Until the owner de
 
 1. **Who may see a full card number (CARD-1)?** Nothing in the API checks a card's number or security code. Until decided: nobody sees them through the API; the owner and admins see the last four digits.
 2. **What should percentage and fixed coupons do (MKT-2)?** `POST /api/coupons/check` uses up one use, and the checkout knows nothing about coupons. That is right if an organization gives the discount in person, and wrong if the discount belongs in the online checkout. Until decided: no change.
-3. **Should `visit_ratio` and `service_ratio` stay (MKT-10)?** Neither pays anything: a visit earns no commission by an earlier decision, and no code reads `service_ratio`. Until decided: both stay and stay unused.
+3. **Should `visit_ratio` and `service_ratio` stay (MKT-10)?** Neither pays anything: a visit earns no commission by an earlier decision, and no code reads `service_ratio`. The promoter total `total_purchases_services` is never filled either. Until decided: all three stay and stay unused.
 4. **Who may remove comments and manage tags (BLOG-8)?** No route does either, so this is a new feature. Until decided: no change.
 5. **Should an empty list answer 200 instead of 404 (CARD-9)?** Lists across the whole API answer 404 when empty (`ApiResponse::noContentResponse()`), and clients rely on it. Changing four routes alone would make the API less consistent. Until decided: no change.
 6. **Which accounts and statuses do the dashboard totals count (ADM-3)?** They count every row today. Until decided: no change.
+7. **Which card may a free-card coupon give (MKT-8)?** The buyer picks the card, and nothing ties a coupon to certain cards. Until decided: any card on sale.

@@ -66,7 +66,7 @@ class CouponController extends Controller
     {
         // Only the account itself or an admin may read an account's coupons.
         if (! AccountAccess::canManage($request->user(), $request->validated('type'), (int) $request->validated('id'))) {
-            return $this->errorResponse('You can only view your own coupons.', 403);
+            return $this->errorResponse(__('coupons.own_only'), 403);
         }
 
         $coupons = $this->fetch->forAccount($request->validated('type'), (int) $request->validated('id'));
@@ -85,7 +85,7 @@ class CouponController extends Controller
         $coupon = Coupon::where('code', $request->validated('code'))->first();
 
         if (! $coupon) {
-            return $this->errorResponse('Coupon code is invalid.', 404);
+            return $this->errorResponse(__('coupons.invalid_code'), 404);
         }
 
         try {
@@ -104,7 +104,7 @@ class CouponController extends Controller
             return $this->successResponse([], 201, $result['message']);
         }
 
-        return $this->successResponse($coupon, 200, 'Code is valid and applied');
+        return $this->successResponse($coupon, 200, __('coupons.applied'));
     }
 
     /**
@@ -114,7 +114,7 @@ class CouponController extends Controller
     {
         $this->coupons->send($request->validated());
 
-        return $this->successResponse([], 200, 'Coupon successfully assigned.');
+        return $this->successResponse([], 200, __('coupons.sent'));
     }
 
     /**
@@ -125,16 +125,16 @@ class CouponController extends Controller
         $organization = $request->user();
 
         if (AccountAccess::type($organization) !== 'organization') {
-            return $this->errorResponse('Only organizations can distribute coupons.', 403);
+            return $this->errorResponse(__('coupons.organizations_only'), 403);
         }
 
         if (! $this->coupons->organizationHolds($organization, (int) $request->validated('coupon_id'))) {
-            return $this->errorResponse('You do not have this coupon to distribute.', 403);
+            return $this->errorResponse(__('coupons.not_held'), 403);
         }
 
         $this->coupons->distribute($organization, $request->validated());
 
-        return $this->successResponse([], 200, 'Coupon distributed successfully to the user.');
+        return $this->successResponse([], 200, __('coupons.distributed'));
     }
 
     /**
@@ -162,7 +162,7 @@ class CouponController extends Controller
 
         // The answer holds the code, so an account sees only the coupons it was given.
         if (! $isAdmin && ! $this->coupons->isGivenTo($request->user(), $coupon)) {
-            return $this->errorResponse('You can only view your own coupons.', 403);
+            return $this->errorResponse(__('coupons.own_only'), 403);
         }
 
         $coupon->load(['subCategories', 'category']);
@@ -199,6 +199,6 @@ class CouponController extends Controller
 
         $this->coupons->delete($coupon);
 
-        return response()->json(['success' => true, 'message' => 'Coupon deleted successfully.'], 200);
+        return response()->json(['success' => true, 'message' => __('coupons.deleted')], 200);
     }
 }

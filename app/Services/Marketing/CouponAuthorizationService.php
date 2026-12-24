@@ -43,14 +43,14 @@ class CouponAuthorizationService
             return $this->authorizeOrganizationCoupon($account, $coupon);
         }
 
-        throw new Exception('نوع الكوبون غير معروف', Response::HTTP_FORBIDDEN);
+        throw new Exception(__('coupons.unknown_type'), Response::HTTP_FORBIDDEN);
     }
 
     private function authorizeUserCoupon(User|Organization $account, Coupon $coupon): ?int
     {
         // An organization is never in coupon_users, which holds user ids only.
         if ($account instanceof Organization) {
-            throw new Exception('غير مصرح لك باستخدام هذا الكوبون', Response::HTTP_FORBIDDEN);
+            throw new Exception(__('coupons.not_given_to_you'), Response::HTTP_FORBIDDEN);
         }
 
         $assignment = CouponUser::where('coupon_id', $coupon->id)
@@ -58,7 +58,7 @@ class CouponAuthorizationService
             ->first();
 
         if (! $assignment) {
-            throw new Exception('غير مصرح لك باستخدام هذا الكوبون', Response::HTTP_FORBIDDEN);
+            throw new Exception(__('coupons.not_given_to_you'), Response::HTTP_FORBIDDEN);
         }
 
         // Return the organization_id if this was distributed by an organization
@@ -75,7 +75,7 @@ class CouponAuthorizationService
                 ->exists();
 
             if (! $exists) {
-                throw new Exception('هذه المنظمة غير مصرح لها باستخدام هذا الكوبون', Response::HTTP_FORBIDDEN);
+                throw new Exception(__('coupons.not_given_to_organization'), Response::HTTP_FORBIDDEN);
             }
 
             // Organization using its own coupon directly
@@ -91,7 +91,7 @@ class CouponAuthorizationService
             ->first();
 
         if (! $assignment || ! $assignment->organization_id) {
-            throw new Exception('غير مصرح لك باستخدام هذا الكوبون', Response::HTTP_FORBIDDEN);
+            throw new Exception(__('coupons.not_given_to_you'), Response::HTTP_FORBIDDEN);
         }
 
         return $assignment->organization_id;

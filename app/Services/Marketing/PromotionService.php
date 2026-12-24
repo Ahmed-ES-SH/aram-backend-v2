@@ -80,12 +80,12 @@ class PromotionService
     }
 
     /**
-     * Log a visit reported by the public tracking pixel. A visit alone earns no commission:
-     * promoters are paid for sign-ups and purchases.
+     * Count a visit reported by the public tracking pixel and log it. A visit alone earns no
+     * commission: promoters are paid for sign-ups and purchases.
      *
      * @param  array<string, mixed>  $data  validated StorePromoterActivity data
      */
-    public function recordActivity(Promoter $promoter, array $data, string $ip): PromotionActivity
+    public function recordVisit(Promoter $promoter, array $data, string $ip): PromotionActivity
     {
         $data['metadata'] = [
             'ip_address' => $ip,
@@ -97,14 +97,18 @@ class PromotionService
             'browser' => $data['browser'] ?? null,
         ];
 
-        return PromotionActivity::create([
-            'promoter_id' => $promoter->promoter_id,
-            'promoter_type' => $promoter->promoter_type,
-            'ip_address' => $ip,
-            'commission_amount' => 0,
-            'is_active' => true,
-            'activity_at' => now(),
-        ] + $data);
+        return DB::transaction(function () use ($promoter, $data, $ip) {
+            $promoter->increment('total_visits');
+
+            return PromotionActivity::create([
+                'promoter_id' => $promoter->promoter_id,
+                'promoter_type' => $promoter->promoter_type,
+                'ip_address' => $ip,
+                'commission_amount' => 0,
+                'is_active' => true,
+                'activity_at' => now(),
+            ] + $data);
+        });
     }
 
     /**

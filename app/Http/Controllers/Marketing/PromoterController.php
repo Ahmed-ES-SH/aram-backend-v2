@@ -26,13 +26,13 @@ class PromoterController extends Controller
     ) {}
 
     /**
-     * List the promoters whose account is a regular user.
+     * List all promoters, users and organizations, except those whose account was deleted.
      *
      * Answers 404 with no body when there are none.
      */
     public function index()
     {
-        $promoters = Promoter::whereHasMorph('promoter', [User::class], fn ($query) => $query->where('role', 'user'))
+        $promoters = Promoter::whereHasMorph('promoter', [User::class, Organization::class])
             ->withAccount()
             ->paginate(15);
 
@@ -130,7 +130,7 @@ class PromoterController extends Controller
     }
 
     /**
-     * Check that a referral code belongs to an active promoter.
+     * Check that a referral code belongs to an active promoter, and show the discount it gives.
      */
     public function checkCode(CheckPromoterCodeRequest $request)
     {
@@ -140,6 +140,7 @@ class PromoterController extends Controller
             return $this->errorResponse('Promoter is disabled.', 403);
         }
 
-        return $this->successResponse($promoter, 200);
+        // Any account may ask, so the promoter's identity and totals stay out of the answer.
+        return $this->successResponse($promoter->only(['referral_code', 'discount_percentage']), 200);
     }
 }

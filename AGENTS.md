@@ -91,6 +91,8 @@ Then the API was cleaned up one domain at a time (unused and duplicated code, Fo
 
 The next round, one phase per domain for performance, caching, security, table structure and multi-device sessions, is planned in [docs/PERFORMANCE_SECURITY_PLAN.md](docs/PERFORMANCE_SECURITY_PLAN.md).
 
+The bugs found while writing the frontend integration plans, and the phases that fix them, are in [docs/INTEGRATION_BUGS_PLAN.md](docs/INTEGRATION_BUGS_PLAN.md).
+
 Domains: Auth, Users, Organizations, Cards, Billing, Marketing, Services, Blog, Messaging, Content, Admin. `app/Models` stays flat, because model class names are stored in polymorphic columns such as `personal_access_tokens.tokenable_type`.
 
 ## Known issues

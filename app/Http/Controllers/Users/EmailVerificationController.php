@@ -10,7 +10,6 @@ use App\Models\PromotionActivity;
 use App\Models\User;
 use App\Services\Auth\EmailVerificationTokenService;
 use App\Support\Auth\AccountAccess;
-use App\Support\Http\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -22,12 +21,11 @@ use Illuminate\Support\Facades\Mail;
  */
 class EmailVerificationController extends Controller
 {
-    use ApiResponse;
-
     /**
      * Send the verification email.
      *
-     * Looks the email up among users first, then organizations, and mails a new link.
+     * Looks the email up among users first, then organizations, and mails a new link. The answer is
+     * the same for an unknown or already verified email, so it does not tell who has an account.
      *
      * @unauthenticated
      */
@@ -36,17 +34,11 @@ class EmailVerificationController extends Controller
         $email = $request->validated('email');
         $account = User::where('email', $email)->first() ?? Organization::where('email', $email)->first();
 
-        if ($account === null) {
-            return $this->notFoundResponse('User Not Found With This Email');
+        if ($account !== null && ! $account->email_verified_at) {
+            Mail::to($account->email)->send(new VerifyEmail($account, $tokens->issue($account)));
         }
 
-        if ($account->email_verified_at) {
-            return response()->json(['message' => 'تم تفعيل الحساب مسبقًا.'], 400);
-        }
-
-        Mail::to($account->email)->send(new VerifyEmail($account, $tokens->issue($account)));
-
-        return response()->json(['message' => 'Email Send Successfully'], 200);
+        return response()->json(['message' => __('account_auth.verification_sent')], 200);
     }
 
     /**
@@ -66,15 +58,15 @@ class EmailVerificationController extends Controller
         $account = $accountType === 'user' ? User::find($id) : Organization::find($id);
 
         if ($account === null) {
-            return $this->refuse($request, 'not_found', 'الحساب غير موجود.', 404);
+            return $this->refuse($request, 'not_found', __('account_auth.account_not_found'), 404);
         }
 
         if ($account->email_verified_at) {
-            return $this->refuse($request, 'already_verified', 'تم تفعيل الحساب مسبقًا.', 400);
+            return $this->refuse($request, 'already_verified', __('account_auth.already_verified'), 400);
         }
 
         if (! $tokens->matches($account, (string) $request->query('token'))) {
-            return $this->refuse($request, 'invalid', 'رمز التحقق غير صالح.', 400);
+            return $this->refuse($request, 'invalid', __('account_auth.verification_invalid'), 400);
         }
 
         // A referred signup only counts for the promoter once the new member verifies.

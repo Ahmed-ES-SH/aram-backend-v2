@@ -252,7 +252,7 @@ Then use `Rule::enum(PaymentType::class)` in validation and `match` on the enum 
 Models stay flat in `app/Models` with no subfolders, because their class names are stored in polymorphic columns such as `tokenable_type` in `personal_access_tokens`.
 
 - Always declare an explicit `$fillable`. Never use `$guarded = []`.
-- Declare casts in the `casts()` method, including enums, dates, booleans and money.
+- Declare casts in the `casts()` method, including enums, dates, booleans and money. A `location` column uses `App\Casts\JsonLocation`.
 - Register `Relation::enforceMorphMap()` in a service provider, so polymorphic columns store short aliases instead of class names.
 - Enable `Model::preventLazyLoading(! app()->isProduction())` and fix every N+1 with `with()`.
 - List endpoints always `paginate()`. Never return `->get()` on an unbounded table.
@@ -356,6 +356,7 @@ app/Models/StripeEvent.php
 - Appointment times and working hours are clock times in Oman, saved without a zone. Compare them with the current time through `config('app.booking_timezone')`, never with `now()` alone.
 - Only `ProcessBookPaymentService` marks a booking paid, after Stripe confirms the payment.
 - Commissions and referrals are recorded by the server from a `ref_code`, never from an activity id or amount sent by a client. Visit routes use the `promoter-visits` limiter, and an IPv6 visitor is counted by its /64 network (`App\Support\Http\VisitorAddress`).
+- Sign-up routes use the `sign-ups` limiter and password checks use `password-checks`. A route that takes an email from a guest answers the same way whether or not the email has an account.
 - Public forms and anything one account can send to another use a rate limiter from `AppServiceProvider`: `contact-forms` for the public contact forms, `newsletter` for sign-ups, `reviews` for reviews and `notifications` for notifications. Free text has a `max` length.
 - One account keeps one review per organization (unique index); posting again updates it.
 - Only accounts that share an unblocked conversation can notify each other (`Conversation::openBetween()`).

@@ -15,4 +15,9 @@ return [
     'google_code_invalid' => 'The sign-in code is wrong or has expired. Sign in with Google again.',
     'session_ended' => 'The device was signed out.',
     'other_sessions_ended' => 'All other devices were signed out.',
+    'password_mismatch' => 'The password is incorrect.',
+    'verification_sent' => 'If this email has an account that is not verified yet, a verification link was sent to it.',
+    'account_not_found' => 'This account does not exist.',
+    'already_verified' => 'This account is already verified.',
+    'verification_invalid' => 'The verification link is invalid or has expired.',
 ];

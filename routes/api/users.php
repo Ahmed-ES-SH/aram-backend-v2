@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Route;
 
 // Registration and email verification (public).
 
-Route::post('/users', [UserController::class, 'store'])->name('users.store');
+Route::post('/users', [UserController::class, 'store'])->middleware('throttle:sign-ups')->name('users.store');
 
 Route::controller(EmailVerificationController::class)->prefix('email-verification')->name('email-verification.')->group(function () {
     Route::post('/', 'send')->middleware('throttle:one-time-codes')->name('send');
@@ -23,7 +23,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/{id}', 'show')->whereNumber('id')->name('show');
         // Multipart uploads send POST with _method=PUT.
         Route::put('/{id}', 'update')->whereNumber('id')->name('update');
-        Route::post('/{id}/password/check', 'checkPassword')->whereNumber('id')->name('password.check');
+        Route::post('/{id}/password/check', 'checkPassword')->whereNumber('id')->middleware('throttle:password-checks')->name('password.check');
     });
 
     Route::controller(FamilyMemberController::class)->middleware('user.account')->prefix('family-members')->name('family-members.')->group(function () {
@@ -63,7 +63,7 @@ Route::middleware(['auth:sanctum', 'checkAdmin', 'throttle:admin'])
 
 $deprecated = fn (string $successor): string => DeprecatedRoute::ALIAS.':/api/'.$successor;
 
-Route::post('/register', [UserController::class, 'store'])->middleware($deprecated('users'));
+Route::post('/register', [UserController::class, 'store'])->middleware(['throttle:sign-ups', $deprecated('users')]);
 Route::post('/send-verify-email', [EmailVerificationController::class, 'send'])
     ->middleware(['throttle:one-time-codes', $deprecated('email-verification')]);
 // Verification emails sent before this change link here, so keep it until those links have expired.

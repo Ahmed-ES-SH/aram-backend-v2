@@ -20,7 +20,7 @@ class UpdateTodoRequest extends FormRequest
             'title' => ['sometimes', 'required', 'string', 'max:255'],
             'description' => ['nullable', 'string'],
             'is_completed' => ['boolean'],
-            'priority' => ['nullable', 'in:low,medium,high'],
+            'priority' => ['sometimes', 'in:low,medium,high'],
         ];
     }
 }

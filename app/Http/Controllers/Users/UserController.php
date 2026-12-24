@@ -19,6 +19,7 @@ use App\Support\Http\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\ValidationException;
 
 class UserController extends Controller
 {
@@ -116,7 +117,7 @@ class UserController extends Controller
      */
     public function store(StoreUserRequest $request, ReferralSignupService $referrals): JsonResponse
     {
-        $data = $request->validated();
+        $data = $request->safe()->except('image');
         $data['password'] = Hash::make($data['password']);
 
         if ($request->filled('id_number')) {
@@ -134,7 +135,7 @@ class UserController extends Controller
             $referrals->record($user, $request->ref_code, $request->ip(), $request->device_type);
         }
 
-        return $this->successResponse($this->withDecodedLocation($user), 201);
+        return $this->successResponse($user, 201);
     }
 
     /**
@@ -151,7 +152,7 @@ class UserController extends Controller
             return $this->successResponse(new PublicUserResource($user), 200);
         }
 
-        return $this->successResponse($this->withDecodedLocation($user), 200);
+        return $this->successResponse($user, 200);
     }
 
     /**
@@ -165,7 +166,8 @@ class UserController extends Controller
      */
     public function update(UpdateUserRequest $request, int $id): JsonResponse
     {
-        $data = $request->validated();
+        // The uploader saves the new image itself and deletes the old file, whose URL it reads from the user.
+        $data = $request->safe()->except('image');
         $user = User::findOrFail($id);
 
         if ($request->filled('password')) {
@@ -196,7 +198,7 @@ class UserController extends Controller
 
         $user->delete();
 
-        return $this->successResponse(['name', $user->name], 200);
+        return $this->successResponse(['id' => $id], 200, 'User deleted successfully.');
     }
 
     /**
@@ -255,29 +257,16 @@ class UserController extends Controller
     /**
      * Check the user's own password.
      *
-     * Answers 200 when it matches and 401 when it does not. Used before sensitive changes.
+     * Answers 200 when it matches and 422 when it does not. Used before sensitive changes.
      */
     public function checkPassword(CheckUserPasswordRequest $request, int $id): JsonResponse
     {
         $user = User::findOrFail($id);
 
         if (! Hash::check($request->validated('password'), $user->password)) {
-            return $this->errorResponse('Password does not match', 401);
+            throw ValidationException::withMessages(['password' => __('account_auth.password_mismatch')]);
         }
 
         return $this->successResponse(['Message' => 'Password is Correct'], 200, 'Done');
-    }
-
-    /**
-     * Some clients send `location` as a JSON string, which the `array` cast stores as an
-     * encoded string. Decode it so the response always carries an object.
-     */
-    private function withDecodedLocation(User $user): User
-    {
-        if (is_string($user->location) && json_validate($user->location)) {
-            $user->location = json_decode($user->location, true);
-        }
-
-        return $user;
     }
 }

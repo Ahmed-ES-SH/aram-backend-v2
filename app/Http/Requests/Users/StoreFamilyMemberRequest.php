@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Users;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class StoreFamilyMemberRequest extends FormRequest
 {
@@ -22,7 +23,7 @@ class StoreFamilyMemberRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'family_member_id' => 'required|exists:users,id|different:user_id',
+            'family_member_id' => ['required', 'integer', Rule::notIn([$this->user()->id]), 'exists:users,id'],
             'relationship' => 'nullable|string|max:50',
         ];
     }
@@ -33,10 +34,10 @@ class StoreFamilyMemberRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'family_member_id.required' => 'The family member ID is required.',
-            'family_member_id.exists' => 'The selected family member does not exist.',
-            'family_member_id.different' => 'You cannot add yourself as a family member.',
-            'relationship.max' => 'The relationship may not be greater than 50 characters.',
+            'family_member_id.required' => __('family.member_required'),
+            'family_member_id.not_in' => __('family.not_yourself'),
+            'family_member_id.exists' => __('family.member_missing'),
+            'relationship.max' => __('family.relationship_too_long'),
         ];
     }
 }

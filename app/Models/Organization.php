@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Casts\JsonLocation;
 use App\Models\Concerns\HasDeviceSessions;
 use App\Models\Concerns\ReverifiesChangedEmail;
 use App\Support\Helpers\TextNormalizer;
@@ -66,7 +67,7 @@ class Organization extends Model
     protected function casts(): array
     {
         return [
-            'location' => 'array',
+            'location' => JsonLocation::class,
             'last_login_at' => 'datetime',
             'last_seen_at' => 'datetime',
             'email_verified_at' => 'datetime',

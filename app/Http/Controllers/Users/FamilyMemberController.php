@@ -52,11 +52,11 @@ class FamilyMemberController extends Controller
     /**
      * List requests waiting for me.
      *
-     * Pending requests sent to me. Answers 404 with an empty body when there are none.
+     * Pending requests sent to me; `user` is the sender. Answers 404 with an empty body when there are none.
      */
     public function pendingRequests(Request $request): JsonResponse
     {
-        $requests = FamilyMember::with('member:'.self::PENDING_COLUMNS)
+        $requests = FamilyMember::with(['user:'.self::PENDING_COLUMNS, 'member:'.self::PENDING_COLUMNS])
             ->where('family_member_id', $request->user()->id)
             ->where('status', 'pending')
             ->get();
@@ -79,30 +79,20 @@ class FamilyMemberController extends Controller
         $user = $request->user();
         $targetId = (int) $request->input('family_member_id');
 
-        if ($targetId === $user->id) {
-            return response()->json([
-                'message' => [
-                    'en' => 'You cannot add yourself as a family member.',
-                    'ar' => 'لا يمكنك إضافة نفسك كأحد أفراد العائلة.',
-                ],
-            ], 422);
-        }
-
         $existing = $this->findOpenLink($user->id, $targetId);
 
         if ($existing !== null) {
-            return response()->json(['message' => $this->openLinkMessage($existing)], 422);
+            return $this->errorResponse(__($existing->status === 'accepted' ? 'family.already_linked' : 'family.already_pending'), 422);
         }
 
         $relationship = $request->input('relationship');
 
         $family = DB::transaction(function () use ($user, $targetId, $relationship) {
-            $family = FamilyMember::create([
-                'user_id' => $user->id,
-                'family_member_id' => $targetId,
-                'relationship' => $relationship,
-                'status' => 'pending',
-            ]);
+            // A rejected request keeps its row, and two users have one row each way, so asking again reopens it.
+            $family = FamilyMember::updateOrCreate(
+                ['user_id' => $user->id, 'family_member_id' => $targetId],
+                ['relationship' => $relationship, 'status' => 'pending'],
+            );
 
             $this->notifyUser($user->id, $targetId, fn (User $sender): string => sprintf(
                 '%s لقد أرسل لك طلب تسجيل عائلي للانضمام إلى "%s".',
@@ -130,9 +120,7 @@ class FamilyMemberController extends Controller
         $requestRecord = $this->findPendingRequestTo($user->id, $id);
 
         if ($requestRecord === null) {
-            return response()->json([
-                'message' => 'Pending family request not found or you are not authorized to accept it.',
-            ], 404);
+            return $this->errorResponse(__('family.request_not_found'), 404);
         }
 
         DB::transaction(function () use ($requestRecord, $user) {
@@ -152,7 +140,7 @@ class FamilyMemberController extends Controller
             ));
         });
 
-        return $this->successResponse([], 200, 'Family request accepted successfully.');
+        return $this->successResponse([], 200, __('family.accepted'));
     }
 
     /**
@@ -167,9 +155,7 @@ class FamilyMemberController extends Controller
         $requestRecord = $this->findPendingRequestTo($user->id, $id);
 
         if ($requestRecord === null) {
-            return response()->json([
-                'message' => 'لم يتم العثور على طلب عائلي معلق أو أنك غير مخول لرفضه.',
-            ], 404);
+            return $this->errorResponse(__('family.request_not_found'), 404);
         }
 
         DB::transaction(function () use ($requestRecord, $user) {
@@ -181,7 +167,7 @@ class FamilyMemberController extends Controller
             ));
         });
 
-        return $this->successResponse([], 200, 'تم رفض الدعوة بنجاح.');
+        return $this->successResponse([], 200, __('family.rejected'));
     }
 
     /**
@@ -199,9 +185,7 @@ class FamilyMemberController extends Controller
             ->first();
 
         if ($record === null) {
-            return response()->json([
-                'message' => 'Family relation not found or you are not authorized to delete it.',
-            ], 404);
+            return $this->errorResponse(__('family.link_not_found'), 404);
         }
 
         if ($record->status === 'accepted') {
@@ -212,7 +196,7 @@ class FamilyMemberController extends Controller
 
         $record->delete();
 
-        return $this->successResponse([[], 200, 'Family relation/request deleted successfully.']);
+        return $this->successResponse([], 200, __('family.deleted'));
     }
 
     private function findPendingRequestTo(int $recipientId, int $requestId): ?FamilyMember
@@ -225,26 +209,11 @@ class FamilyMemberController extends Controller
 
     private function findOpenLink(int $userId, int $otherId): ?FamilyMember
     {
-        return FamilyMember::where(fn ($query) => $query->where('user_id', $userId)->where('family_member_id', $otherId))
-            ->orWhere(fn ($query) => $query->where('user_id', $otherId)->where('family_member_id', $userId))
+        return FamilyMember::where(fn ($query) => $query
+            ->where(fn ($query) => $query->where('user_id', $userId)->where('family_member_id', $otherId))
+            ->orWhere(fn ($query) => $query->where('user_id', $otherId)->where('family_member_id', $userId)))
             ->whereIn('status', ['pending', 'accepted'])
             ->first();
-    }
-
-    /**
-     * @return array{en: string, ar: string}
-     */
-    private function openLinkMessage(FamilyMember $existing): array
-    {
-        return $existing->status === 'accepted'
-            ? [
-                'en' => 'A family relation already exists between you and this user.',
-                'ar' => 'علاقة عائلية موجودة بالفعل بينك وبين هذا المستخدم.',
-            ]
-            : [
-                'en' => 'A family request is already pending between you and this user.',
-                'ar' => 'يوجد بالفعل طلب عائلي قيد الانتظار بينك وبين هذا المستخدم.',
-            ];
     }
 
     /**

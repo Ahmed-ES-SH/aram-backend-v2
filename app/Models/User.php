@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Casts\JsonLocation;
 use App\Models\Concerns\HasDeviceSessions;
 use App\Models\Concerns\ReverifiesChangedEmail;
 use App\Support\Auth\AccountAccess;
@@ -58,6 +59,8 @@ class User extends Authenticatable
         'password',
         'remember_token',
         'email_verification_token',
+        // Only hashes are stored, so there is no number to show.
+        'id_number',
         'id_number_hash',
     ];
 
@@ -74,7 +77,7 @@ class User extends Authenticatable
             'last_login_at' => 'datetime',
             'last_seen_at' => 'datetime',
             'password' => 'hashed',
-            'location' => 'array',
+            'location' => JsonLocation::class,
         ];
     }
 
@@ -115,15 +118,6 @@ class User extends Authenticatable
     public function appointments()
     {
         return $this->hasMany(Appointment::class);
-    }
-
-    public function getIdNumberAttribute($value)
-    {
-        if (! $value) {
-            return null;
-        }
-
-        return substr($value, 0, 3).'-xxx-xxx-xx';
     }
 
     /**

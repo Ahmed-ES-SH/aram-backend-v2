@@ -110,6 +110,16 @@ class AppServiceProvider extends ServiceProvider
             Limit::perDay(3)->by('newsletter-email:'.mb_strtolower((string) $request->input('email'))),
         ]);
 
+        // Checking a password with a stolen token must not become a way to guess it.
+        RateLimiter::for('password-checks', fn (Request $request) => Limit::perMinute(5)
+            ->by('password-check:'.AccountAccess::type($request->user()).':'.$request->user()?->getKey()));
+
+        // Each sign-up creates an account and mails a link. An office or family may share one address.
+        RateLimiter::for('sign-ups', fn (Request $request) => [
+            Limit::perMinute(5)->by('sign-up-ip:'.$request->ip()),
+            Limit::perDay(50)->by('sign-up-ip-day:'.$request->ip()),
+        ]);
+
         RateLimiter::for('one-time-codes', fn (Request $request) => [
             Limit::perMinute(5)->by('code:'.mb_strtolower((string) $request->input('email'))),
             Limit::perMinute(20)->by('code-ip:'.$request->ip()),

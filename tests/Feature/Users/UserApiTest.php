@@ -47,11 +47,15 @@ it('lets a user update their own profile', function () {
         ->assertJsonPath('data.country', 'EG');
 });
 
-it('answers 401 when the password does not match', function () {
+it('answers 422 when the password does not match, and stops guessing after five tries', function () {
     $user = User::factory()->create();
+    $guess = fn () => actingAsAccount($user)->postJson("/api/users/{$user->id}/password/check", ['password' => 'wrong-password']);
 
-    actingAsAccount($user)->postJson("/api/users/{$user->id}/password/check", ['password' => 'wrong-password'])
-        ->assertUnauthorized();
+    foreach (range(1, 5) as $try) {
+        $guess()->assertJsonValidationErrorFor('password');
+    }
+
+    $guess()->assertTooManyRequests();
 });
 
 it('keeps the user list and count for admins', function () {

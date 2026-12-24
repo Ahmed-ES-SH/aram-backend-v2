@@ -7,6 +7,7 @@ use App\Http\Requests\Concerns\ConfirmsCurrentPassword;
 use App\Models\User;
 use App\Support\Auth\AccountAccess;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Unique;
 
 class UpdateUserRequest extends BaseFormRequest
 {
@@ -31,25 +32,32 @@ class UpdateUserRequest extends BaseFormRequest
     public function rules(): array
     {
         $rules = [
-            'name' => 'sometimes|unique:users,name|min:3',
-            'email' => 'sometimes|email|unique:users,email|unique:organizations,email',
+            'name' => ['sometimes', 'string', 'min:3', 'max:255', $this->uniqueToUser('name')],
+            'email' => ['sometimes', 'email', $this->uniqueToUser('email'), 'unique:organizations,email'],
             'password' => 'sometimes|string|min:8',
             'current_password' => $this->currentPasswordRules(User::find($this->route('id'))),
             'image' => 'nullable|file|image|max:4096',
-            'phone' => ['nullable', 'string', 'regex:/^[0-9]{10,15}$/', Rule::unique('users', 'phone')->ignore($this->route('id')), 'unique:organizations,phone_number'],
+            'phone' => ['nullable', 'string', 'regex:/^[0-9]{10,15}$/', $this->uniqueToUser('phone'), 'unique:organizations,phone_number'],
             'country' => 'nullable|string',
             'gender' => 'sometimes|in:male,female',
             'birth_date' => 'sometimes|date',
-            'role' => 'sometimes|in:admin,user',
+            'role' => ['sometimes', Rule::in(['user', ...AccountAccess::ADMIN_ROLES])],
             'status' => 'sometimes|in:active,inactive,banned',
             'failed_attempts' => 'sometimes',
             'last_login_at' => 'sometimes',
-            'is_signed' => 'sometimes',
             'location' => 'nullable|string',
         ];
 
         return AccountAccess::isAdmin($this->user())
             ? $rules
             : array_diff_key($rules, array_flip(self::ADMIN_ONLY));
+    }
+
+    /**
+     * Unique among users, not counting the one being updated, so a form can send unchanged fields.
+     */
+    private function uniqueToUser(string $column): Unique
+    {
+        return Rule::unique('users', $column)->ignore($this->route('id'));
     }
 }

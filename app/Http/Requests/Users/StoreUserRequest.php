@@ -59,7 +59,7 @@ class StoreUserRequest extends BaseFormRequest
     private function roleRule(): string
     {
         return AccountAccess::isAdmin($this->user('sanctum'))
-            ? 'nullable|string|in:admin,user,super_admin'
+            ? 'nullable|string|in:user,'.implode(',', AccountAccess::ADMIN_ROLES)
             : 'nullable|string|in:user';
     }
 }

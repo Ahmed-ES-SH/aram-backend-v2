@@ -10,6 +10,7 @@ use App\Support\Http\ApiResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
+use Illuminate\Validation\Rule;
 
 class WebsiteVideoController extends Controller
 {
@@ -65,15 +66,17 @@ class WebsiteVideoController extends Controller
     /**
      * Add or update a site video.
      *
-     * Admin only. Send a file, or a YouTube `video_url` with `video_type=youtube`.
+     * Admin only. Send `video_id` with a `video` file, or a YouTube `video_url` with `video_type=youtube`.
+     * Fields left out or empty keep their value.
      */
     public function updateVideo(Request $request)
     {
         $validated = $request->validate([
-            'video_id' => 'nullable|string',
+            'video_id' => 'required|string|max:255',
             'video_image' => 'nullable|image|max:5120',
             'video' => 'nullable|'.UploadRules::video(),
-            'video_url' => 'nullable|string|url',
+            // A new video needs a file or a link; an existing one keeps what it has.
+            'video_url' => [Rule::requiredIf(fn () => ! $request->hasFile('video') && ! $this->videoExists($request)), 'nullable', 'string', 'url'],
             'aspect_ratio' => 'nullable|string',
             'video_type' => 'nullable|in:file,youtube',
             'is_file' => 'nullable|boolean',
@@ -89,7 +92,7 @@ class WebsiteVideoController extends Controller
                 'is_file',
                 'video_url',
                 'aspect_ratio',
-            ])->toArray();
+            ])->whereNotNull()->toArray();
 
             /**
              * 2️⃣ Find or create model
@@ -149,5 +152,11 @@ class WebsiteVideoController extends Controller
 
             return $this->successResponse($video, 200);
         });
+    }
+
+    private function videoExists(Request $request): bool
+    {
+        return is_string($request->input('video_id'))
+            && WebsiteVideo::where('video_id', $request->input('video_id'))->exists();
     }
 }

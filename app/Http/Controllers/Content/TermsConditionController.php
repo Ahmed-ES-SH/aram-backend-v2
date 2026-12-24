@@ -81,6 +81,6 @@ class TermsConditionController extends Controller
         $policy = TermsCondition::findOrFail($id);
         $policy->delete();
 
-        return response()->json(['message' => 'Policy deleted successfully']);
+        return response()->json(['message' => 'Terms point deleted successfully']);
     }
 }

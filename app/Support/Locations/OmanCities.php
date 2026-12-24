@@ -7,26 +7,26 @@ namespace App\Support\Locations;
  */
 final class OmanCities
 {
-    /** Arabic city name => its centre. */
+    /** Arabic city name, as saved on organizations => its English name and its centre. */
     private const CENTRES = [
-        'مسقط' => ['lat' => 23.5880, 'lng' => 58.3829],
-        'صلالة' => ['lat' => 17.0194, 'lng' => 54.0897],
-        'صحار' => ['lat' => 24.3500, 'lng' => 56.7090],
-        'نزوى' => ['lat' => 22.9333, 'lng' => 57.5333],
-        'صور' => ['lat' => 22.5667, 'lng' => 59.5289],
-        'عبري' => ['lat' => 23.2250, 'lng' => 56.5156],
-        'بركاء' => ['lat' => 23.7074, 'lng' => 57.8920],
-        'الرستاق' => ['lat' => 23.3908, 'lng' => 57.4244],
-        'خصب' => ['lat' => 26.1900, 'lng' => 56.2436],
-        'البريمي' => ['lat' => 24.2500, 'lng' => 55.7990],
-        'بدبد' => ['lat' => 23.4050, 'lng' => 58.1270],
-        'آدم' => ['lat' => 22.3790, 'lng' => 57.5270],
-        'هيما' => ['lat' => 19.9980, 'lng' => 56.2750],
-        'مصيرة' => ['lat' => 20.6750, 'lng' => 58.8900],
-        'جعلان بني بو علي' => ['lat' => 22.0360, 'lng' => 59.3300],
-        'شناص' => ['lat' => 24.7426, 'lng' => 56.4653],
-        'لوى' => ['lat' => 24.5600, 'lng' => 56.5600],
-        'محضة' => ['lat' => 24.3480, 'lng' => 55.9730],
+        'مسقط' => ['en' => 'Muscat', 'lat' => 23.5880, 'lng' => 58.3829],
+        'صلالة' => ['en' => 'Salalah', 'lat' => 17.0194, 'lng' => 54.0897],
+        'صحار' => ['en' => 'Sohar', 'lat' => 24.3500, 'lng' => 56.7090],
+        'نزوى' => ['en' => 'Nizwa', 'lat' => 22.9333, 'lng' => 57.5333],
+        'صور' => ['en' => 'Sur', 'lat' => 22.5667, 'lng' => 59.5289],
+        'عبري' => ['en' => 'Ibri', 'lat' => 23.2250, 'lng' => 56.5156],
+        'بركاء' => ['en' => 'Barka', 'lat' => 23.7074, 'lng' => 57.8920],
+        'الرستاق' => ['en' => 'Rustaq', 'lat' => 23.3908, 'lng' => 57.4244],
+        'خصب' => ['en' => 'Khasab', 'lat' => 26.1900, 'lng' => 56.2436],
+        'البريمي' => ['en' => 'Al Buraimi', 'lat' => 24.2500, 'lng' => 55.7990],
+        'بدبد' => ['en' => 'Bidbid', 'lat' => 23.4050, 'lng' => 58.1270],
+        'آدم' => ['en' => 'Adam', 'lat' => 22.3790, 'lng' => 57.5270],
+        'هيما' => ['en' => 'Haima', 'lat' => 19.9980, 'lng' => 56.2750],
+        'مصيرة' => ['en' => 'Masirah', 'lat' => 20.6750, 'lng' => 58.8900],
+        'جعلان بني بو علي' => ['en' => 'Jalan Bani Bu Ali', 'lat' => 22.0360, 'lng' => 59.3300],
+        'شناص' => ['en' => 'Shinas', 'lat' => 24.7426, 'lng' => 56.4653],
+        'لوى' => ['en' => 'Liwa', 'lat' => 24.5600, 'lng' => 56.5600],
+        'محضة' => ['en' => 'Mahdah', 'lat' => 24.3480, 'lng' => 55.9730],
     ];
 
     private const EARTH_RADIUS_KM = 6371;
@@ -37,6 +37,14 @@ final class OmanCities
     public static function names(): array
     {
         return array_keys(self::CENTRES);
+    }
+
+    /**
+     * The name to show for a city from names(), in the language of the request.
+     */
+    public static function label(string $city): string
+    {
+        return app()->getLocale() === 'ar' ? $city : self::CENTRES[$city]['en'];
     }
 
     /**

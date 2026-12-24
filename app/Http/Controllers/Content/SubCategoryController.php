@@ -61,7 +61,7 @@ class SubCategoryController extends Controller
             $categories->whereTitleLike((string) $request->query('query'));
         }
 
-        $categories = $categories->orderBy('created_at', 'desc')->paginate(12);
+        $categories = $categories->orderBy('created_at', 'desc')->paginate(12)->withQueryString();
 
         if ($categories->total() === 0) {
             return $this->noContentResponse();
@@ -77,13 +77,9 @@ class SubCategoryController extends Controller
      */
     public function search(Request $request)
     {
-        $query = $request->input('query');
+        $query = $request->validate(['query' => 'required|string|max:255'])['query'];
 
-        if (! $query) {
-            return $this->errorResponse(['message' => 'يرجى إدخال كلمة البحث.'], 422);
-        }
-
-        $results = SubCategory::with('parent')->whereTitleLike($query)->paginate(30);
+        $results = SubCategory::with('parent')->whereTitleLike($query)->paginate(30)->withQueryString();
 
         return $this->paginationResponse($results, 200);
     }
@@ -97,7 +93,7 @@ class SubCategoryController extends Controller
     {
         $state = $request->state;
 
-        $Categories = SubCategory::orderBy('created_at', 'desc')->where('is_active', $state)->paginate(30);
+        $Categories = SubCategory::orderBy('created_at', 'desc')->where('is_active', $state)->paginate(30)->withQueryString();
         if ($Categories->total() === 0) {
             return $this->noContentResponse();
         }
@@ -143,7 +139,7 @@ class SubCategoryController extends Controller
     /**
      * Add a sub-category.
      *
-     * Admin only.
+     * Admin only. Off until switched on, unless `is_active` is sent.
      */
     public function store(StoreSubCategoryRequest $request)
     {
@@ -154,7 +150,7 @@ class SubCategoryController extends Controller
             $this->imageservice->ImageUploaderwithvariable($request, $category, 'images/subcategories', 'image');
         }
 
-        return $this->successResponse($category, 201);
+        return $this->successResponse($category->refresh(), 201);
     }
 
     /**
@@ -177,8 +173,8 @@ class SubCategoryController extends Controller
     public function update($id, UpdateSubCategoryRequest $request)
     {
         $category = SubCategory::findOrFail($id);
-        $data = $request->validated();
-        $category->update($data);
+        // The uploader replaces the image, and needs the old value to delete its file.
+        $category->update($request->safe()->except('image'));
         if ($request->has('image')) {
             $this->imageservice->ImageUploaderwithvariable($request, $category, 'images/subcategories');
         }

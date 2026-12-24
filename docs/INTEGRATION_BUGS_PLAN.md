@@ -23,7 +23,7 @@ Writing the frontend integration plans on 2026-12-23 turned up 116 code problems
 | 7 Services | 12 | `fix/bugs-services` | In review |
 | 8 Blog | 10 | `fix/bugs-blog` | In review |
 | 9 Messaging | 8 | `fix/bugs-messaging` | In review |
-| 10 Content and Admin | 20 | `fix/bugs-content-admin` | Not started |
+| 10 Content and Admin | 20 | `fix/bugs-content-admin` | In review |
 
 ### Phase 1: Serious bugs
 

@@ -2,9 +2,10 @@
 
 namespace App\Http\Requests\Content;
 
-use Illuminate\Foundation\Http\FormRequest;
+use App\Http\Requests\BaseFormRequest;
+use App\Support\Helpers\UploadRules;
 
-class UpdateSubCategoryRequest extends FormRequest
+class UpdateSubCategoryRequest extends BaseFormRequest
 {
     /**
      * Determine if the user is authorized to make this request.
@@ -24,8 +25,8 @@ class UpdateSubCategoryRequest extends FormRequest
         return [
             'title_en' => 'sometimes|string|max:255',
             'title_ar' => 'sometimes|string|max:255',
-            'image' => 'sometimes|file|image|max:5048',
-            'bg_color' => 'sometimes|regex:/^#(?:[0-9a-fA-F]{3}){1,2}$/',
+            'image' => 'sometimes|'.UploadRules::image(),
+            'bg_color' => ['sometimes', 'regex:/^#(?:[0-9a-fA-F]{3}){1,2}$/'],
             'icon_name' => 'sometimes|string|max:255',
             'parent_id' => 'sometimes|exists:categories,id',
         ];

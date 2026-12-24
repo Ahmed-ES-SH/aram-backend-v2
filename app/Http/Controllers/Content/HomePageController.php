@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Content;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Content\UpdateHomeSectionRequest;
 use App\Models\HomePage;
 use App\Models\WebsiteVideo;
 use App\Services\Media\ImageService;
@@ -52,114 +53,41 @@ class HomePageController extends Controller
         $section = HomePage::findOrFail($id);
 
         if ($request->boolean('main_page')) {
-
-            $Mainvideo = WebsiteVideo::where('video_id', 'main_page')->first();
-            $demovideo = WebsiteVideo::where('video_id', 'demo_video')->first();
-
-            $data = [
-                'id' => $section->id,
-                'main_video' => $Mainvideo,
-                'demo_video' => $demovideo,
+            $media = [
+                'main_video' => WebsiteVideo::where('video_id', 'main_page')->first(),
+                'demo_video' => WebsiteVideo::where('video_id', 'demo_video')->first(),
             ];
-
-            for ($i = 1; $i <= $limit; $i++) {
-                $column = 'column_'.$i;
-                $value = $section->$column;
-
-                $data[$column] = $this->isJson($value)
-                    ? json_decode($value, true)
-                    : $value;
-            }
-
-            return $this->successResponse($data, 200);
+        } else {
+            $media = $section->only(['video', 'image']);
         }
 
-        $data = [
-            'id' => $section->id,
-            'video' => $section->video, // always string (link)
-            'image' => $section->image, // always string (link)
-        ];
-
-        // Add dynamic columns
-        for ($i = 1; $i <= $limit; $i++) {
-            $column = 'column_'.$i;
-            $value = $section->$column;
-
-            if ($this->isJson($value)) {
-                $data[$column] = json_decode($value, true);
-            } else {
-                $data[$column] = $value;
-            }
-        }
-
-        return $this->successResponse($data, 200);
+        return $this->successResponse(['id' => $section->id, ...$media, ...$section->decodedColumns((int) $limit)], 200);
     }
 
     /**
-     * Update a home page section, creating it if it does not exist.
+     * Update a home page section.
      *
-     * Admin only. `limit_number` in the query sets how many `column_N` fields are required.
+     * Admin only. Answers 404 when the section does not exist. `limit_number` in the query sets
+     * how many `column_N` fields are required. `column_30` is `swiper` or `video`. `video` is a
+     * file or a link.
      */
-    public function updateSection(Request $request, $id)
+    public function updateSection(UpdateHomeSectionRequest $request, $id)
     {
-        // تحقق أساسي من الصورة
-        $rules = [
-            'image' => 'nullable|file|image|max:5048', // 5048 KB ≈ 5 MB
-            'video' => 'nullable|max:30720', // 30 MB
-        ];
+        $section = HomePage::findOrFail($id);
+        $section->fill(HomePage::encodeColumns($request->input()));
 
-        // لو فيه limit_number نضيف قواعد تحقق للأعمدة المطلوبة
-        $limit = $request->query('limit_number', 0);
-
-        for ($i = 1; $i <= $limit; $i++) {
-            $rules['column_'.$i] = ['required']; // أي محتوى غير فاضي
-        }
-
-        $request->validate($rules);
-
-        // تجهيز البيانات (استثناء الصورة لأنها هتتعامل لوحدها)
-        $data = $request->except(['image', 'video']);
-
-        // Update or Create
-        $section = HomePage::updateOrCreate(
-            ['id' => $id],
-            $data
-        );
-
-        // معالجة الصورة إذا تم رفعها
         if ($request->hasFile('image')) {
-            $this->imageservice->ImageUploaderwithvariable(
-                $request,
-                $section,
-                'images/homepage',
-                'image'
-            );
+            $this->imageservice->ImageUploaderwithvariable($request, $section, 'images/homepage', 'image');
         }
 
-        // معالجة الصورة إذا تم رفعها
         if ($request->hasFile('video')) {
-            $this->imageservice->ImageUploaderwithvariable(
-                $request,
-                $section,
-                'videos/homepage',
-                'video'
-            );
+            $this->imageservice->ImageUploaderwithvariable($request, $section, 'videos/homepage', 'video');
         } elseif ($request->has('video')) {
-            $section->video = $request->video;
+            $section->video = $request->input('video');
         }
 
         $section->save();
 
-        return $this->successResponse($section, 200);
-    }
-
-    private function isJson($string): bool
-    {
-        if (! is_string($string)) {
-            return false;
-        }
-        json_decode($string);
-
-        return json_last_error() === JSON_ERROR_NONE;
+        return $this->successResponse([...$section->attributesToArray(), ...$section->decodedColumns()], 200);
     }
 }

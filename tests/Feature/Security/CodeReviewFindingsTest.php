@@ -104,5 +104,5 @@ it('refuses a user who has used up their own allowance of a coupon', function ()
 
     $usage->apply($user, $coupon);
 
-    expect(fn () => $usage->apply($user, $coupon))->toThrow(Exception::class, 'لقد استخدمت هذا الكوبون الحد الأقصى المسموح لك');
+    expect(fn () => $usage->apply($user, $coupon))->toThrow(Exception::class, 'You have used this coupon as many times as you may.');
 });

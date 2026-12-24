@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 
@@ -29,8 +30,13 @@ class PromotionActivity extends Model
     ];
 
     /**
-     * Relation to promoter
+     * Purchases whose payment arrived. A purchase is logged at checkout and becomes active once it is paid.
      */
+    public function scopePaidPurchases(Builder $query): Builder
+    {
+        return $query->where('activity_type', 'purchase')->where('is_active', true);
+    }
+
     /**
      * The user or organization credited with this activity.
      */

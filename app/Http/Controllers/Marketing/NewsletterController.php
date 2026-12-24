@@ -64,11 +64,12 @@ class NewsletterController extends Controller
     }
 
     /**
-     * Delete a newsletter.
+     * Delete a newsletter and its images.
      */
     public function destroy(Newsletter $newsletter)
     {
         $newsletter->delete();
+        $this->images->deleteStored($newsletter->only(StoreNewsletterRequest::imageFields()), self::IMAGE_FOLDER);
 
         return $this->successResponse(null, 200);
     }

@@ -22,13 +22,14 @@ function statsPromoter(?User $account = null, string $code = 'CODE'): Promoter
     ]);
 }
 
-function statsActivity(Promoter $promoter, string $type, float $amount = 0): PromotionActivity
+function statsActivity(Promoter $promoter, string $type, float $amount = 0, bool $active = true): PromotionActivity
 {
     return PromotionActivity::create([
         'promoter_type' => $promoter->promoter_type,
         'promoter_id' => $promoter->promoter_id,
         'activity_type' => $type,
         'commission_amount' => $amount,
+        'is_active' => $active,
         'activity_at' => now(),
     ]);
 }
@@ -75,4 +76,35 @@ it('gives each top promoter their own sales total', function () {
         ->and($rows[0]['trend'])->toHaveCount(2)
         ->and((float) $rows[1]['sales'])->toBe(5.0)
         ->and($rows[1]['trend'])->toHaveCount(1);
+});
+
+it('leaves unpaid purchases and unverified sign-ups out of a promoter\'s totals (MKT-6)', function () {
+    $account = User::factory()->create();
+    $promoter = statsPromoter($account);
+    foreach ([true, false] as $active) {
+        statsActivity($promoter, 'purchase', 10, $active);
+        statsActivity($promoter, 'signup', 2, $active);
+    }
+
+    actingAsAccount($account)->getJson('/api/auth/me')->assertOk();
+
+    expect($promoter->refresh())
+        ->total_purchases->toBe(1)
+        ->total_earnings->toEqual(12);
+});
+
+it('leaves unpaid purchases out of the admin reports (MKT-6)', function () {
+    $promoter = statsPromoter();
+    $buyer = User::factory()->create();
+    foreach ([[10, true], [90, false]] as [$amount, $active]) {
+        statsActivity($promoter, 'purchase', $amount, $active)->update(['member_id' => $buyer->id, 'member_type' => 'user']);
+    }
+    $admin = actingAsAccount(User::factory()->create(['role' => 'admin']));
+
+    expect($admin->getJson('/api/dashboard/promoters/top')->assertOk()->json('data.data.0'))
+        ->sales->toEqual(10)
+        ->trend->toHaveCount(1);
+    expect($admin->getJson("/api/dashboard/promoters/top-buyers?promoter_type=user&promoter_id={$promoter->promoter_id}")->json('data.0'))
+        ->purchases->toBe(1)
+        ->total_commission->toEqual(10);
 });

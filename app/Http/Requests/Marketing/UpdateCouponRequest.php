@@ -3,6 +3,8 @@
 namespace App\Http\Requests\Marketing;
 
 use App\Http\Requests\BaseFormRequest;
+use App\Models\Coupon;
+use App\Support\Helpers\UploadRules;
 use Illuminate\Validation\Rule;
 
 class UpdateCouponRequest extends BaseFormRequest
@@ -22,17 +24,23 @@ class UpdateCouponRequest extends BaseFormRequest
      */
     public function rules(): array
     {
+        /** @var Coupon|null $coupon */
+        $coupon = $this->route('coupon');
+        // Either date can be changed alone; the other one is then the saved one, if there is one.
+        $start = $this->has('start_date') ? 'start_date' : $coupon?->start_date;
+        $end = $this->has('end_date') ? 'end_date' : $coupon?->end_date;
+
         return [
-            'code' => ['sometimes', 'string', 'max:50', Rule::unique('coupons', 'code')->ignore($this->route('coupon'))],
+            'code' => ['sometimes', 'string', 'max:50', Rule::unique('coupons', 'code')->ignore($coupon)],
             'title' => 'sometimes|string|max:255',
             'description' => 'sometimes|string',
-            'image' => 'nullable|image|max:5048',
+            'image' => 'nullable|'.UploadRules::image(),
             'type' => 'sometimes|in:user,organization,general',
             'benefit_type' => 'sometimes|in:percentage,fixed,free_card',
             'discount_value' => 'nullable|numeric|min:0',
-            'start_date' => 'sometimes|date|before_or_equal:end_date',
-            'end_date' => 'sometimes|date|after_or_equal:start_date',
-            'category_id' => 'nullable|exists:categories,id',
+            'start_date' => ['sometimes', 'date', ...($end ? ['before_or_equal:'.$end] : [])],
+            'end_date' => ['sometimes', 'date', ...($start ? ['after_or_equal:'.$start] : [])],
+            'category_id' => 'sometimes|required|integer|exists:categories,id',
             'usage_limit' => 'nullable|integer|min:1',
             'status' => 'sometimes|in:active,inactive,expired',
             // Replaces the coupon's sub-categories when given.
@@ -43,7 +51,6 @@ class UpdateCouponRequest extends BaseFormRequest
 
     protected function prepareForValidation(): void
     {
-
         // Multipart clients send arrays as JSON strings.
         if (is_string($this->input('sub_categories'))) {
             $this->merge(['sub_categories' => json_decode($this->input('sub_categories'), true)]);

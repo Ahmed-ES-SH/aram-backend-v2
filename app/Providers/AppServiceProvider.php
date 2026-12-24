@@ -72,7 +72,6 @@ class AppServiceProvider extends ServiceProvider
             Limit::perMinute(20)->by('login-ip:'.$request->ip()),
         ]);
 
-        // Public newsletter sign-ups, so a script can't fill the members list.
         // The one-time code has no account in the request to key on, so the limit is per IP.
         RateLimiter::for('google-exchange', fn (Request $request) => Limit::perMinute(10)->by('google-exchange-ip:'.$request->ip()));
 
@@ -82,7 +81,7 @@ class AppServiceProvider extends ServiceProvider
         // New orders, checkouts and their uploads, per account: each one stores files and may open a Stripe session.
         RateLimiter::for('orders', fn (Request $request) => Limit::perMinute(10)->by('orders:'.AccountAccess::type($request->user()).':'.$request->user()?->getKey()));
 
-        // Visits pay promoters a commission, so one visitor and one referral code are both capped.
+        // Visits add to a promoter's totals, so one visitor and one referral code are both capped.
         RateLimiter::for('promoter-visits', fn (Request $request) => [
             Limit::perMinute(10)->by('visit-ip:'.VisitorAddress::of((string) $request->ip())),
             Limit::perDay(500)->by('visit-code:'.mb_strtolower((string) $request->input('ref_code'))),

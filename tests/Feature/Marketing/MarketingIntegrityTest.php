@@ -81,7 +81,7 @@ it('refuses a coupon use past its limit even when applied without the controller
     $usage->apply(User::factory()->create(), $coupon);
 
     expect(fn () => $usage->apply(User::factory()->create(), $coupon))
-        ->toThrow(Exception::class, 'تجاوز هذا الكوبون الحد الأقصى للاستخدام');
+        ->toThrow(Exception::class, 'This coupon has reached its usage limit.');
 });
 
 // Regression: a referral sign-up stored promoters.id as the activity's promoter, and no member.

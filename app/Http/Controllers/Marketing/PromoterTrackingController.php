@@ -18,10 +18,16 @@ class PromoterTrackingController extends Controller
      * Count a visit through a promoter's referral link.
      *
      * Adds one to the promoter's visit total and logs the visit with its referer and device.
+     * Answers 403 for a disabled promoter.
      */
     public function __invoke(TrackVisitRequest $request)
     {
         $promoter = $this->promotions->promoterByCode($request->validated('ref_code'));
+
+        if ($promoter->status === 'disabled') {
+            return $this->errorResponse('Promoter is disabled.', 403);
+        }
+
         $visitor = VisitorAddress::of((string) $request->ip());
 
         // A repeat visit within two days is answered the same way but not counted again.

@@ -12,15 +12,16 @@ class PromoterStatsService
 {
     /**
      * Recounts signups, purchases and earnings from the activity log and saves them
-     * on the promoter, in one query.
+     * on the promoter, in one query. An activity is active once the member verified their
+     * email or the purchase was paid; only active ones earn, and only paid purchases count.
      */
     public function refresh(Promoter $promoter, string $promoterType): void
     {
         $totals = PromotionActivity::where('promoter_id', $promoter->promoter_id)
             ->where('promoter_type', $promoterType)
             ->selectRaw("COALESCE(SUM(activity_type = 'signup'), 0) AS signups")
-            ->selectRaw("COALESCE(SUM(activity_type = 'purchase'), 0) AS purchases")
-            ->selectRaw('COALESCE(SUM(commission_amount), 0) AS earnings')
+            ->selectRaw("COALESCE(SUM(activity_type = 'purchase' AND is_active), 0) AS purchases")
+            ->selectRaw('COALESCE(SUM(IF(is_active, commission_amount, 0)), 0) AS earnings')
             ->first();
 
         $promoter->update([

@@ -4,11 +4,8 @@ namespace App\Services\Organizations;
 
 use App\Mail\VerifyEmail;
 use App\Models\Organization;
-use App\Models\Promoter;
-use App\Models\PromoterRatio;
-use App\Models\PromotionActivity;
-use App\Models\Referral;
 use App\Services\Auth\EmailVerificationTokenService;
+use App\Services\Marketing\ReferralSignupService;
 use App\Services\Media\ImageService;
 use Exception;
 use Illuminate\Support\Facades\DB;
@@ -24,6 +21,7 @@ class CreateOrganizationService
     public function __construct(
         ImageService $imageService,
         private readonly EmailVerificationTokenService $verificationTokens,
+        private readonly ReferralSignupService $referrals,
     ) {
         $this->imageservice = $imageService;
     }
@@ -75,7 +73,7 @@ class CreateOrganizationService
 
                 // Handle Referral
                 if ($refCode) {
-                    $this->processReferral($organization, $refCode, $request->ip(), $request->device_type);
+                    $this->referrals->record($organization, $refCode, $request->ip(), $request->device_type);
                 }
 
                 if ($request['image']) {
@@ -256,31 +254,5 @@ class CreateOrganizationService
             ->toArray();
 
         $organization->keywords()->sync($keywordIds);
-    }
-
-    // Process Referral
-    private function processReferral(Organization $organization, string $refCode, ?string $ip, $device_type = null)
-    {
-        $promoter = Promoter::where('referral_code', $refCode)->first();
-        $ratios = PromoterRatio::find(1);
-
-        if ($promoter) {
-            // Increment Signups
-            $promoter->increment('total_signups');
-
-            // Log Activity
-            PromotionActivity::create([
-                'promoter_type' => $promoter->promoter_type,
-                'promoter_id' => $promoter->promoter_id,
-                'member_id' => $organization->id,
-                'member_type' => 'organization',
-                'activity_type' => 'signup',
-                'device_type' => $device_type,
-                'commission_amount' => $ratios->signup_ratio,
-                'metadata' => ['user_id' => $organization->id, 'account_type' => 'organization'],
-                'ip_address' => $ip,
-                'ref_code' => $refCode,
-            ]);
-        }
     }
 }

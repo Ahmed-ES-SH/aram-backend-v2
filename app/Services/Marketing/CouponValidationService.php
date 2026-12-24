@@ -26,16 +26,16 @@ class CouponValidationService
 
         // 1. Status Check
         if ($coupon->status !== 'active') {
-            throw new Exception('هذا الكوبون غير مفعل', Response::HTTP_BAD_REQUEST);
+            throw new Exception(__('coupons.inactive'), Response::HTTP_BAD_REQUEST);
         }
 
         // 2. Date Checks
         if ($coupon->start_date && $coupon->start_date > $now) {
-            throw new Exception('لم يبدأ تاريخ صلاحية هذا الكوبون بعد', Response::HTTP_BAD_REQUEST);
+            throw new Exception(__('coupons.not_started'), Response::HTTP_BAD_REQUEST);
         }
 
         if ($coupon->end_date && $coupon->end_date < $now) {
-            throw new Exception('انتهت صلاحية هذا الكوبون', Response::HTTP_BAD_REQUEST);
+            throw new Exception(__('coupons.expired'), Response::HTTP_BAD_REQUEST);
         }
 
         // 3. Global Usage Limit Check
@@ -43,7 +43,7 @@ class CouponValidationService
         if ($coupon->usage_limit) {
             $globalUsageCount = CouponUsage::where('coupon_id', $coupon->id)->count();
             if ($globalUsageCount >= $coupon->usage_limit) {
-                throw new Exception('تجاوز هذا الكوبون الحد الأقصى للاستخدام', Response::HTTP_BAD_REQUEST);
+                throw new Exception(__('coupons.used_up'), Response::HTTP_BAD_REQUEST);
             }
         }
 
@@ -63,7 +63,7 @@ class CouponValidationService
         $assignment = CouponUser::where('coupon_id', $coupon->id)->where('user_id', $user->id)->first();
 
         if ($assignment?->usage_limit !== null && $assignment->current_usage >= $assignment->usage_limit) {
-            throw new Exception('لقد استخدمت هذا الكوبون الحد الأقصى المسموح لك', Response::HTTP_BAD_REQUEST);
+            throw new Exception(__('coupons.used_up_by_you'), Response::HTTP_BAD_REQUEST);
         }
     }
 
@@ -84,7 +84,7 @@ class CouponValidationService
                 ->count();
 
             if ($totalOrgUsage >= $orgRelation->usage_limit) {
-                throw new Exception('تم الوصول إلى الحد الأقصى لاستخدام الكوبون لهذه المنظمة', Response::HTTP_BAD_REQUEST);
+                throw new Exception(__('coupons.used_up_by_organization'), Response::HTTP_BAD_REQUEST);
             }
         }
     }

@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Marketing;
 
 use App\Http\Requests\BaseFormRequest;
+use App\Support\Helpers\UploadRules;
 
 class StoreCouponRequest extends BaseFormRequest
 {
@@ -25,7 +26,7 @@ class StoreCouponRequest extends BaseFormRequest
             'code' => 'required|string|max:50|unique:coupons,code',
             'title' => 'required|string|max:255',
             'description' => 'required|string',
-            'image' => 'nullable|image|max:5048',
+            'image' => 'nullable|'.UploadRules::image(),
             'type' => 'required|in:user,organization,general',
             'benefit_type' => 'required|in:percentage,fixed,free_card',
             'discount_value' => 'nullable|numeric|min:0',

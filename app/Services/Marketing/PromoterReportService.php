@@ -84,7 +84,7 @@ class PromoterReportService
     {
         return PromotionActivity::query()
             ->selectRaw('promoter_id, promoter_type, SUM(commission_amount) as sales')
-            ->where('activity_type', 'purchase')
+            ->paidPurchases()
             ->groupBy('promoter_id', 'promoter_type')
             ->orderByDesc('sales')
             ->limit(5)
@@ -101,7 +101,7 @@ class PromoterReportService
                     'avatar' => $account?->image ?? '/defaults/male-noimage.jpg',
                     'trend' => PromotionActivity::where('promoter_id', $row->promoter_id)
                         ->where('promoter_type', $row->promoter_type)
-                        ->where('activity_type', 'purchase')
+                        ->paidPurchases()
                         ->orderBy('activity_at')
                         ->pluck('commission_amount')
                         ->all(),
@@ -110,7 +110,7 @@ class PromoterReportService
     }
 
     /**
-     * The five members who bought the most through an account's referral link.
+     * The five members whose paid purchases earned an account the most commission.
      *
      * @return Collection<int, array<string, mixed>>
      */
@@ -118,7 +118,7 @@ class PromoterReportService
     {
         return PromotionActivity::where('promoter_id', $accountId)
             ->where('promoter_type', $type)
-            ->where('activity_type', 'purchase')
+            ->paidPurchases()
             ->whereNotNull('member_id')
             ->whereNotNull('member_type')
             ->get()
@@ -131,12 +131,11 @@ class PromoterReportService
                     'member_type' => $first->member_type,
                     'member' => $this->member($first->member_type, $first->member_id),
                     'purchases' => $items->count(),
-                    // The commission earned, which is what the activity stores for a purchase.
-                    'total_spent' => $items->sum('commission_amount'),
+                    'total_commission' => $items->sum('commission_amount'),
                     'last_purchase_at' => $items->max('activity_at'),
                 ];
             })
-            ->sortByDesc('total_spent')
+            ->sortByDesc('total_commission')
             ->take(5)
             ->values();
     }

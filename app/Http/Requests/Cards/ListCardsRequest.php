@@ -25,7 +25,7 @@ class ListCardsRequest extends FormRequest
             'active' => 'sometimes|boolean',
             'min_price' => 'nullable|numeric|min:0',
             'max_price' => 'nullable|numeric|min:0',
-            'duration' => 'nullable|string|max:255',
+            'duration' => 'nullable|integer|min:1',
             'number_of_promotional_purchases' => 'nullable|integer|min:0',
         ];
     }

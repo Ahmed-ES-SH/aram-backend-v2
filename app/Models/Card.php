@@ -46,6 +46,23 @@ class Card extends Model
     }
 
     /**
+     * Cards the public site lists: switched on, in a category that is switched on.
+     */
+    public function scopeOnPublicSite(Builder $query): Builder
+    {
+        return $query->where('active', true)
+            ->whereHas('category', fn (Builder $q) => $q->where('is_active', true));
+    }
+
+    /**
+     * By the admin's `order`, cards without one last, then newest first.
+     */
+    public function scopeInDisplayOrder(Builder $query): Builder
+    {
+        return $query->orderByRaw('`order` IS NULL')->orderBy('order')->latest();
+    }
+
+    /**
      * Match the term against the title or description. Both sides go through
      * TextNormalizer first, so Arabic diacritics and letter variants (alef forms,
      * alef maqsura, taa marbuta) don't stop a match.

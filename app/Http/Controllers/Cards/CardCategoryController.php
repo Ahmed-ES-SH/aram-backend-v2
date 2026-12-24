@@ -104,16 +104,16 @@ class CardCategoryController extends Controller
     /**
      * Create a card category.
      *
-     * Send as multipart form data; the image is required.
+     * Send as multipart form data; the image is required. The category stays off unless `is_active` is sent.
      */
     public function store(StoreCategoryRequest $request): JsonResponse
     {
-        $category = new CardCategory($request->validated());
+        $category = new CardCategory($request->safe()->except('image'));
         // The image column can't be empty, so the uploader sets it and saves the category.
         $this->images->ImageUploaderwithvariable($request, $category, self::IMAGE_FOLDER, 'image');
         $category->save();
 
-        return $this->successResponse($category, 201);
+        return $this->successResponse($category->refresh(), 201);
     }
 
     /**
@@ -131,7 +131,8 @@ class CardCategoryController extends Controller
      */
     public function update(UpdateCategoryRequest $request, CardCategory $category): JsonResponse
     {
-        $category->update($request->validated());
+        // The uploader sets the new image and deletes the old file, whose URL it reads from the category.
+        $category->update($request->safe()->except('image'));
         if ($request->hasFile('image')) {
             $this->images->ImageUploaderwithvariable($request, $category, self::IMAGE_FOLDER, 'image');
         }
@@ -150,7 +151,7 @@ class CardCategoryController extends Controller
     }
 
     /**
-     * Delete a card category and its image.
+     * Delete a card category, its cards and their images.
      *
      * The database deletes the category's cards too (cards.category_id cascades). Answers 409
      * once any of those cards has been bought: deactivate the category instead.
@@ -161,12 +162,12 @@ class CardCategoryController extends Controller
             return $this->errorResponse('A card in this category has been bought, so the category can only be deactivated.', 409);
         }
 
+        $cardImages = $category->cards()->pluck('image');
         $category->delete();
 
-        // After the row is gone, so a failed delete doesn't leave a category without its image.
-        if ($category->image) {
-            $this->images->deleteOldImage($category, self::IMAGE_FOLDER);
-        }
+        // After the rows are gone, so a failed delete doesn't leave a category or a card without its image.
+        $this->images->deleteStored([$category->image], self::IMAGE_FOLDER);
+        $this->images->deleteStored($cardImages, CardController::IMAGE_FOLDER);
 
         return $this->successResponse(['name' => $category->title_en], 200);
     }

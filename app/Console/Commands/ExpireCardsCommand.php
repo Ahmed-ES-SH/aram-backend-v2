@@ -19,7 +19,7 @@ class ExpireCardsCommand extends Command
      *
      * @var string
      */
-    protected $description = 'تحديث حالة البطاقات المنتهية الصلاحية يومياً';
+    protected $description = 'Mark active cards whose expiry date has passed as expired';
 
     /**
      * Execute the console command.

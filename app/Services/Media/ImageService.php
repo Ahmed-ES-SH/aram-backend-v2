@@ -83,6 +83,22 @@ class ImageService
         }
     }
 
+    /**
+     * Deletes images by their saved URLs. A URL with no file in the folder, such as an external one, is skipped.
+     *
+     * @param  iterable<string|null>  $urls
+     */
+    public function deleteStored(iterable $urls, string $storagePath): void
+    {
+        foreach ($urls as $url) {
+            $fileName = basename((string) parse_url((string) $url, PHP_URL_PATH));
+
+            if ($fileName !== '') {
+                File::delete(public_path($storagePath.'/'.$fileName));
+            }
+        }
+    }
+
     public function uploadChatAttachment(UploadedFile $file, $model, string $storagePath = 'attachments/messages', string $variable = 'attachment'): ?string
     {
         // حذف المرفق القديم إن وجد

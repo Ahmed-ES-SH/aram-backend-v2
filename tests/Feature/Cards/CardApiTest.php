@@ -51,6 +51,7 @@ function fakeCardImageUploads(): void
             $model->save();
         });
         $mock->shouldReceive('deleteOldImage');
+        $mock->shouldReceive('deleteStored');
     });
 }
 
@@ -116,7 +117,7 @@ it('keeps the admin card list from non-admins', function () {
         ->assertForbidden();
 });
 
-it('creates a card with its benefits and keywords', function () {
+it('creates a card with its benefits and keywords', function (string $keywordField) {
     fakeCardImageUploads();
     $category = makeCard()->category_id;
     $keyword = Keyword::create(['title' => 'dental']);
@@ -132,13 +133,38 @@ it('creates a card with its benefits and keywords', function () {
             'category_id' => $category,
             'image' => UploadedFile::fake()->create('card.png', 10, 'image/png'),
             'benefits' => json_encode([['title' => 'Free check-up']]),
-            'keywords' => json_encode([['keyword_id' => $keyword->id]]),
+            'keywords' => json_encode([[$keywordField => $keyword->id]]),
         ], ['Accept' => 'application/json'])
         ->assertCreated()
         ->assertJsonPath('data.title', 'Family card')
         ->assertJsonPath('data.benefits.0.title', 'Free check-up')
         ->assertJsonPath('data.keywords.0.id', $keyword->id);
+})->with(['id', 'the older keyword_id' => 'keyword_id']);
+
+it('lists only cards whose category is switched on', function () {
+    makeCard(['title' => 'Visible']);
+    makeCard(['title' => 'Hidden'])->category->update(['is_active' => false]);
+
+    foreach (['/api/cards', '/api/cards/featured'] as $url) {
+        $this->getJson($url)->assertOk()->assertJsonPath('data.*.title', ['Visible']);
+    }
 });
+
+it('lists cards without an order last', function () {
+    makeCard(['title' => 'No order']);
+    makeCard(['title' => 'Second', 'order' => 2]);
+    makeCard(['title' => 'First', 'order' => 1]);
+
+    $this->getJson('/api/cards')->assertOk()->assertJsonPath('data.*.title', ['First', 'Second', 'No order']);
+});
+
+it('filters the admin list by a value of zero', function (string $filter) {
+    makeCard(['title' => 'Free', 'price' => 0, 'number_of_promotional_purchases' => 0]);
+    makeCard(['title' => 'Paid', 'price' => 10, 'number_of_promotional_purchases' => 3]);
+
+    $this->actingAs(cardsAdmin(), 'sanctum')->getJson("/api/dashboard/cards?{$filter}=0")
+        ->assertOk()->assertJsonPath('data.*.title', ['Free']);
+})->with(['max_price', 'number_of_promotional_purchases']);
 
 it('updates a card and replaces its benefits', function () {
     $card = makeCard();

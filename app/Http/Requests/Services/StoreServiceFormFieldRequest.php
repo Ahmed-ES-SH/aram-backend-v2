@@ -21,9 +21,7 @@ class StoreServiceFormFieldRequest extends FormRequest
                 'string',
                 'max:100',
                 'regex:/^[a-z][a-z0-9_]*$/',
-                Rule::unique('service_form_fields')->where(function ($query) {
-                    return $query->where('service_form_id', $this->route('serviceForm') ?? $this->service_form_id);
-                }),
+                Rule::unique('service_form_fields')->where('service_form_id', $this->route('serviceForm')?->id),
             ],
             'field_type' => ['required', 'string', Rule::in(ServiceFormField::FIELD_TYPES)],
             'label_ar' => 'required|string|max:255',

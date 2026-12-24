@@ -3,6 +3,8 @@
 namespace App\Services\Billing;
 
 use App\Models\PendingServiceOrderFile;
+use App\Models\ServiceTracking;
+use App\Models\ServiceTrackingFile;
 use App\Support\Helpers\UploadExtension;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\File;
@@ -53,9 +55,36 @@ class PendingOrderFileStore
     }
 
     /**
+     * Publishes every pending file of the tracking's order and attaches it to the tracking.
+     */
+    public function attachTo(ServiceTracking $tracking): void
+    {
+        // Without an order there is nothing to attach: a null here would match files whose order was deleted.
+        if ($tracking->service_order_id === null) {
+            return;
+        }
+
+        foreach (PendingServiceOrderFile::where('service_order_id', $tracking->service_order_id)->get() as $pending) {
+            ServiceTrackingFile::create([
+                'service_tracking_id' => $tracking->id,
+                'disk' => 'public_path',
+                'path' => $this->publish($pending),
+                'file_type' => str_starts_with((string) $pending->mime_type, 'image/') ? 'design_file' : 'attachment',
+                'original_name' => $pending->original_name,
+                'mime_type' => $pending->mime_type,
+                'size' => $pending->size,
+                'uploaded_by' => $tracking->user_id,
+                'uploaded_by_type' => $tracking->user_type,
+            ]);
+
+            $pending->delete();
+        }
+    }
+
+    /**
      * Moves a pending file to the public uploads folder and returns its URL.
      */
-    public function publish(PendingServiceOrderFile $pending): string
+    private function publish(PendingServiceOrderFile $pending): string
     {
         if ($pending->disk !== self::DISK) {
             return $pending->file_path;

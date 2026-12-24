@@ -25,7 +25,7 @@ class UpdateServiceTrackingRequest extends FormRequest
             'service_id' => 'sometimes|exists:service_pages,id',
             'user_id' => 'sometimes|integer',
             'user_type' => ['sometimes', 'string', Rule::in(['user', 'organization'])],
-            'order_id' => 'nullable|exists:orders,id',
+            'service_order_id' => 'nullable|exists:service_orders,id',
             'invoice_id' => 'nullable|exists:invoices,id',
             'status' => ['sometimes', 'string', Rule::in(['pending', 'in_progress', 'completed', 'cancelled'])],
             'current_phase' => ['sometimes', 'string', Rule::in([

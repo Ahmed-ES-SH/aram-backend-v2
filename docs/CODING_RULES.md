@@ -376,7 +376,7 @@ app/Models/StripeEvent.php
 - Validate every uploaded file with a rule from `App\Support\Helpers\UploadRules` (`image()`, `document()`, `video()`), or a stricter `mimes` list. Never accept a bare `file`.
 - Name stored files `UploadExtension::safeBaseName($file).'_'.uniqid().'.'.UploadExtension::for($file)`. `UploadExtension::for()` keeps only image, document, audio and video extensions and saves anything else as `.bin`. Do not use `store()` or `hashName()`, which keep whatever extension Laravel guesses, such as `.svg` or `.html`.
 - Older code still saves into `public/` with `move()`, named the same way, until it moves to `Storage`.
-- Files uploaded for a service order go through `PendingOrderFileStore`: private until the order is paid or its tracking starts, then `publish()` moves them to the public folder.
+- Files uploaded for a service order go through `PendingOrderFileStore`: private until the order is paid or its tracking starts, then `attachTo()` moves them to the public folder and adds them to the tracking.
 - Save relative paths in the database, never full URLs. Build URLs at response time.
 - No uploads, backups or `.sql` dumps are ever committed to git.
 

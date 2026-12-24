@@ -137,7 +137,7 @@ class ServiceFormSubmissionController extends Controller
             $userType = (string) AccountAccess::type($user);
 
             $query = ServiceFormSubmission::forUser($user->id, $userType)
-                ->with(['form:id,name_ar,name_en', 'form.servicePage:id,slug']);
+                ->with(['form:id,name_ar,name_en,service_page_id', 'form.servicePage:id,slug']);
 
             // Filter by status
             if ($request->has('status')) {
@@ -303,7 +303,7 @@ class ServiceFormSubmissionController extends Controller
             ];
 
             // By form
-            $byForm = ServiceFormSubmission::selectRaw('service_form_id, count(*) as count')
+            $byForm = (clone $query)->selectRaw('service_form_id, count(*) as count')
                 ->groupBy('service_form_id')
                 ->with('form:id,name_en')
                 ->get();

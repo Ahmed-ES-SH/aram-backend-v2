@@ -7,7 +7,6 @@ use App\Http\Requests\Services\StoreServiceTrackingRequest;
 use App\Http\Requests\Services\UpdateServiceTrackingPhaseRequest;
 use App\Http\Requests\Services\UpdateServiceTrackingRequest;
 use App\Http\Requests\Services\UpdateServiceTrackingStatusRequest;
-use App\Models\PendingServiceOrderFile;
 use App\Models\ServicePage;
 use App\Models\ServiceTracking;
 use App\Models\ServiceTrackingFile;
@@ -97,7 +96,7 @@ class ServiceTrackingController extends Controller
     }
 
     /**
-     * Store a newly created service tracking (Admin).
+     * Store a newly created service tracking (Admin), with its files and the order's pending ones.
      */
     public function store(StoreServiceTrackingRequest $request): JsonResponse
     {
@@ -117,32 +116,10 @@ class ServiceTrackingController extends Controller
 
             $tracking = null;
 
-            // Without an order there is nothing to attach: a null here would match files whose order was deleted.
-            $pending_files = isset($data['service_order_id'])
-                ? PendingServiceOrderFile::where('service_order_id', $data['service_order_id'])->get()
-                : collect();
-
-            DB::transaction(function () use ($data, $pending_files, &$tracking) {
+            DB::transaction(function () use ($request, $data, &$tracking) {
                 $tracking = ServiceTracking::create($data);
-
-                foreach ($pending_files as $file) {
-                    $isImage = $file->mime_type && str_starts_with($file->mime_type, 'image/');
-                    $fileType = $isImage ? 'design_file' : 'attachment';
-                    ServiceTrackingFile::create([
-                        'service_tracking_id' => $tracking->id,
-                        'disk' => 'public_path',
-                        'path' => app(PendingOrderFileStore::class)->publish($file),
-                        'file_type' => $fileType,
-                        'original_name' => $file->original_name,
-                        'mime_type' => $file->mime_type,
-                        'size' => $file->size,
-                        'uploaded_by' => $data['user_id'],
-                        'uploaded_by_type' => $data['user_type'],
-                    ]);
-
-                    $file->delete();
-                }
-
+                app(PendingOrderFileStore::class)->attachTo($tracking);
+                $this->handleFileUploads($request, $tracking);
                 $tracking->load(['files']);
             });
 

@@ -137,7 +137,7 @@ class ServicePageController extends Controller
             return null;
         }
 
-        $form = ServiceForm::where('service_page_id', $servicePage->id)->with('fields')->first();
+        $form = ServiceForm::where('service_page_id', $servicePage->id)->active()->with('fields')->first();
         $service_video = WebsiteVideo::where('video_id', $this->formatTitle($servicePage->slug))->first();
 
         $servicePage->setRelation('video', $service_video);
@@ -238,23 +238,12 @@ class ServicePageController extends Controller
      */
     public function adminShow(int $id): JsonResponse
     {
-        try {
-            $servicePage = ServicePage::with($this->servicePageService->getEagerLoadRelations())
-                ->findOrFail($id);
+        $servicePage = ServicePage::with($this->servicePageService->getEagerLoadRelations())->findOrFail($id);
 
-            $service_video = WebsiteVideo::where('video_id', $this->formatTitle($servicePage->slug))->first();
+        $servicePage->setRelation('video', WebsiteVideo::where('video_id', $this->formatTitle($servicePage->slug))->first());
+        $servicePage->setRelation('form', ServiceForm::where('service_page_id', $servicePage->id)->with('fields')->first());
 
-            // Use setRelation to ensure the resource can access it via $this->video or $this->whenLoaded('video')
-            $servicePage->setRelation('video', $service_video);
-
-            $form = ServiceForm::where('service_page_id', $servicePage->id)->with('fields')->first();
-
-            $servicePage->setRelation('form', $form);
-
-            return $this->successResponse($servicePage);
-        } catch (Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
-        }
+        return $this->successResponse($servicePage);
     }
 
     /**
@@ -264,18 +253,11 @@ class ServicePageController extends Controller
      */
     public function store(StoreServicePageRequest $request): JsonResponse
     {
-        try {
-
-            if (ServicePage::where('order', $request->order)->exists()) {
-                return $this->errorResponse('هذا الترتيب موجود بالفعل', 400);
-            }
-
-            $servicePage = $this->servicePageService->create($request->validated(), $request);
-
-            return $this->successResponse($servicePage, 201);
-        } catch (Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
+        if (ServicePage::where('order', $request->order)->exists()) {
+            return $this->errorResponse(__('services.order_taken'), 400);
         }
+
+        return $this->successResponse($this->servicePageService->create($request->validated(), $request), 201);
     }
 
     /**
@@ -285,40 +267,32 @@ class ServicePageController extends Controller
      */
     public function update(UpdateServicePageRequest $request, int $id): JsonResponse
     {
-        try {
+        $servicePage = ServicePage::with($this->servicePageService->getEagerLoadRelations())->findOrFail($id);
 
-            if (
-                ServicePage::where('order', $request->order)
-                    ->where('id', '!=', $id)
-                    ->exists()
-            ) {
-                return $this->errorResponse('هذا الترتيب موجود بالفعل', 400);
-            }
-
-            $servicePage = ServicePage::with($this->servicePageService->getEagerLoadRelations())->findOrFail($id);
-            $updatedPage = $this->servicePageService->update($servicePage, $request->validated(), $request);
-
-            return $this->successResponse($updatedPage, 200);
-        } catch (Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
+        if (ServicePage::where('order', $request->order)->where('id', '!=', $id)->exists()) {
+            return $this->errorResponse(__('services.order_taken'), 400);
         }
+
+        return $this->successResponse($this->servicePageService->update($servicePage, $request->validated(), $request), 200);
     }
 
     /**
      * Delete a service page.
      *
-     * Admin only.
+     * Admin only. Answers 409 when the page has orders, because they would be deleted with it;
+     * set its `status` to `inactive` instead.
      */
     public function destroy(int $id): JsonResponse
     {
-        try {
-            $servicePage = ServicePage::findOrFail($id);
-            $this->servicePageService->delete($servicePage);
+        $servicePage = ServicePage::findOrFail($id);
 
-            return $this->successResponse([], 200, 'Service page deleted successfully');
-        } catch (Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
+        if ($servicePage->orders()->exists() || $servicePage->trackings()->exists()) {
+            return $this->errorResponse(__('services.page_has_orders'), 409);
         }
+
+        $this->servicePageService->delete($servicePage);
+
+        return $this->successResponse([], 200, 'Service page deleted successfully');
     }
 
     // =========================================================================

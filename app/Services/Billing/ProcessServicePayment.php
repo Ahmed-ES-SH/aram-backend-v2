@@ -3,12 +3,10 @@
 namespace App\Services\Billing;
 
 use App\Models\Invoice;
-use App\Models\PendingServiceOrderFile;
 use App\Models\ProvisionalData;
 use App\Models\ServiceOrder;
 use App\Models\ServicePage;
 use App\Models\ServiceTracking;
-use App\Models\ServiceTrackingFile;
 use App\Models\Transaction;
 use App\Models\User;
 use App\Services\Messaging\NotificationService;
@@ -76,22 +74,7 @@ class ProcessServicePayment
                 ]);
 
                 // 6. Attach files
-                $pendingOrderFiles = PendingServiceOrderFile::where('service_order_id', $order->id)->get();
-
-                foreach ($pendingOrderFiles as $file) {
-                    $isImage = in_array($file->mime_type, ['image/jpeg', 'image/png', 'image/jpg', 'image/gif', 'image/webp']);
-                    ServiceTrackingFile::create([
-                        'service_tracking_id' => $serviceTracking->id,
-                        'file_type' => $isImage ? 'design_file' : 'attachment',
-                        'path' => app(PendingOrderFileStore::class)->publish($file),
-                        'original_name' => $file->original_name,
-                        'mime_type' => $file->mime_type,
-                        'size' => $file->size,
-                        'uploaded_by' => $user->id,
-                        'uploaded_by_type' => $user->account_type,
-                    ]);
-                    $file->delete();
-                }
+                app(PendingOrderFileStore::class)->attachTo($serviceTracking);
 
                 // 7. Update order
                 $order->update([

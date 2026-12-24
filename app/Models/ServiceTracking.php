@@ -119,14 +119,6 @@ class ServiceTracking extends Model
     }
 
     /**
-     * Get the service order associated with this tracking.
-     */
-    public function serviceOrder(): BelongsTo
-    {
-        return $this->belongsTo(ServiceOrder::class, 'service_order_id');
-    }
-
-    /**
      * Get the user that owns this tracking (if user_type is 'user').
      */
     public function user(): BelongsTo
@@ -148,11 +140,11 @@ class ServiceTracking extends Model
     }
 
     /**
-     * Get the order associated with this tracking.
+     * The service order this tracking follows.
      */
     public function order(): BelongsTo
     {
-        return $this->belongsTo(Order::class);
+        return $this->belongsTo(ServiceOrder::class, 'service_order_id');
     }
 
     /**

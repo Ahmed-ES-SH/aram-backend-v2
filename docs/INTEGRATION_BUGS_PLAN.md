@@ -20,7 +20,7 @@ Writing the frontend integration plans on 2026-12-23 turned up 116 code problems
 | 4 Cards | 8 | `fix/bugs-cards` | In review |
 | 5 Billing | 8 | `fix/bugs-billing` | In review |
 | 6 Marketing | 13 | `fix/bugs-marketing` | In review |
-| 7 Services | 12 | `fix/bugs-services` | Not started |
+| 7 Services | 12 | `fix/bugs-services` | In review |
 | 8 Blog | 10 | `fix/bugs-blog` | Not started |
 | 9 Messaging | 7 | `fix/bugs-messaging` | Not started |
 | 10 Content and Admin | 20 | `fix/bugs-content-admin` | Not started |
@@ -127,11 +127,11 @@ Writing the frontend integration plans on 2026-12-23 turned up 116 code problems
 
 | Bug | Severity | Fix |
 | --- | --- | --- |
-| SVC-8 | High | Save the hero images, and apply the gallery rules to the field that is sent. |
+| SVC-8 | High | Save the hero images, apply the gallery rules to the field that is sent, and drop `service_id`, which has no column. |
 | SVC-15 | High | Refuse to delete a page that has orders; fix the smaller items in the finding. |
 | SVC-4 | Medium | Allow a page without a gallery image on the order detail. |
 | SVC-5 | Medium | Point `ServiceTracking::order()` at service orders. |
-| SVC-11 | Medium | Refuse orders on pages that are not published or are paid at checkout; accept `metadata` as an object. |
+| SVC-11 | Medium | Refuse orders on pages that are not published or are paid at checkout; accept `metadata` as an object. The answers are not checked against the page's form, because an order does not say which form they answer. |
 | SVC-14 | Medium | Publish an order's pending files when its deal is paid. |
 | SVC-6 | Low | Load the form's service page in a user's submissions. |
 | SVC-7 | Low | Answer 404 for a missing id. |

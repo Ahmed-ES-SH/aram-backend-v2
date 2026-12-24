@@ -90,6 +90,11 @@ class ServicePage extends Model
         return $this->hasOne(ServiceForm::class, 'service_page_id');
     }
 
+    public function orders(): HasMany
+    {
+        return $this->hasMany(ServiceOrder::class);
+    }
+
     // ========== SERVICE TRACKING ==========
 
     /**

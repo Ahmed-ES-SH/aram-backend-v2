@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Services;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Billing\CreateServiceOrderInvoiceRequest;
+use App\Http\Requests\Services\ListServiceOrdersRequest;
 use App\Http\Requests\Services\StoreServiceOrderRequest;
 use App\Http\Resources\Services\ServiceOrderResource;
 use App\Models\Organization;
@@ -40,12 +41,10 @@ class ServiceOrderController extends Controller
      *
      * Admin only. Filters come from the query string; `per_page` defaults to 15, at most 100. Answers 404 when there are none.
      */
-    public function index(Request $request)
+    public function index(ListServiceOrdersRequest $request)
     {
         try {
-            $filters = $request->all();
-
-            $orders = ServiceOrder::filter($filters)
+            $orders = ServiceOrder::filter($request->validated())
                 ->with([
                     'service',
                     'service.firstImage',
@@ -87,19 +86,18 @@ class ServiceOrderController extends Controller
     /**
      * Place a service order for the signed-in account.
      *
-     * The order belongs to the caller whatever owner the body names.
+     * The order belongs to the caller whatever owner the body names. Only a published service that
+     * is priced per order (`payment_type` is `after_deal`) can be ordered here.
      */
     public function StoreServiceOrder(StoreServiceOrderRequest $request)
     {
         try {
             $account = $request->user();
-            // The order service reads the owner from the request, so pin it to the caller.
-            $request->merge(['user_id' => $account->id, 'account_type' => AccountAccess::type($account)]);
-            $order = $this->storeServiceOrderService->store($request);
-
-            if (! $order) {
-                return $this->errorResponse('Order creation failed', 422);
-            }
+            $order = $this->storeServiceOrderService->store([
+                ...$request->validated(),
+                'user_id' => $account->id,
+                'account_type' => AccountAccess::type($account),
+            ]);
 
             $order->load('tracking', 'tracking.files', 'service:id,slug');
 

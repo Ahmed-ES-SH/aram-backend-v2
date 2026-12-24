@@ -15,7 +15,7 @@ class UpdateServiceFormFieldRequest extends FormRequest
 
     public function rules(): array
     {
-        $fieldId = $this->route('serviceFormField') ?? $this->route('id');
+        $field = $this->route('serviceFormField');
 
         return [
             'field_key' => [
@@ -23,7 +23,7 @@ class UpdateServiceFormFieldRequest extends FormRequest
                 'string',
                 'max:100',
                 'regex:/^[a-z][a-z0-9_]*$/',
-                Rule::unique('service_form_fields')->ignore($fieldId),
+                Rule::unique('service_form_fields')->where('service_form_id', $field?->service_form_id)->ignore($field),
             ],
             'field_type' => ['sometimes', 'string', Rule::in(ServiceFormField::FIELD_TYPES)],
             'label_ar' => 'sometimes|string|max:255',
@@ -46,7 +46,7 @@ class UpdateServiceFormFieldRequest extends FormRequest
     {
         return [
             'field_key.regex' => 'Field key must start with a letter and contain only lowercase letters, numbers, and underscores',
-            'field_key.unique' => 'Field key already exists',
+            'field_key.unique' => 'Field key already exists in this form',
             'field_type.in' => 'Invalid field type',
         ];
     }

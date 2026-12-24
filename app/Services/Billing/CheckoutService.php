@@ -41,7 +41,7 @@ class CheckoutService
         $cart = $this->cartBuilder->build($input, $payer);
 
         if ($cart->totalMinor() === 0) {
-            throw ValidationException::withMessages(['data_type' => 'There is nothing to pay for.']);
+            throw ValidationException::withMessages(['data_type' => __('billing.nothing_to_pay')]);
         }
 
         $invoice = DB::transaction(fn () => $this->recordPendingPurchase($cart, $input, $payer));

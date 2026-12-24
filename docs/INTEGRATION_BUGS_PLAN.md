@@ -1,6 +1,6 @@
 # Integration bug fix plan
 
-Writing the frontend integration plans on 2026-12-23 turned up 116 code problems. This plan lists every one, in the order it gets fixed. IDs are the ones in the findings list, which was written from reading the code, so each entry is confirmed in the code before it is changed.
+Writing the frontend integration plans on 2026-12-23 turned up 116 code problems, and fixing them turned up a few more (BILL-9). This plan lists every one, in the order it gets fixed. IDs are the ones in the findings list, which was written from reading the code, so each entry is confirmed in the code before it is changed.
 
 ## Rules for every phase
 
@@ -18,7 +18,7 @@ Writing the frontend integration plans on 2026-12-23 turned up 116 code problems
 | 2 Users | 15 | `fix/bugs-users` | In review |
 | 3 Organizations | 12 | `fix/bugs-organizations` | In review |
 | 4 Cards | 8 | `fix/bugs-cards` | In review |
-| 5 Billing | 7 | `fix/bugs-billing` | Not started |
+| 5 Billing | 8 | `fix/bugs-billing` | In review |
 | 6 Marketing | 13 | `fix/bugs-marketing` | Not started |
 | 7 Services | 12 | `fix/bugs-services` | Not started |
 | 8 Blog | 10 | `fix/bugs-blog` | Not started |
@@ -97,6 +97,7 @@ Writing the frontend integration plans on 2026-12-23 turned up 116 code problems
 | Bug | Severity | Fix |
 | --- | --- | --- |
 | BILL-1 | High | Record what was paid, after the referral discount. |
+| BILL-9 | Critical | Found while fixing BILL-1: a purchase with a referral code was paid for but never delivered, because crediting the promoter failed after the payment. Credit the promoter in one place, `FulfillInvoiceJob`, for every kind of purchase, bookings included. |
 | BILL-3 | Medium | Refuse a null `is_default`, and keep one default currency. |
 | BILL-7 | Medium | Move an invoice whose payment does not match to `needs_review`. |
 | BILL-2 | Low | Validate the rejection `note`. |

@@ -26,7 +26,7 @@ class StoreCurrencyRequest extends BaseFormRequest
             'code' => 'required|string|max:10|unique:currencies,code',
             'symbol' => 'required|string|max:10',
             'exchange_rate' => 'required|numeric|min:0',
-            'is_default' => 'nullable|boolean',
+            'is_default' => 'sometimes|required|boolean',
         ];
     }
 }

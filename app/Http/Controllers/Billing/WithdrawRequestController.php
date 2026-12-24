@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Billing;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Billing\ListWithdrawRequestsRequest;
+use App\Http\Requests\Billing\RejectWithdrawRequest;
 use App\Http\Requests\Billing\StoreWithdrawRequest;
 use App\Models\Transaction;
 use App\Models\Wallet;
@@ -11,7 +13,6 @@ use App\Services\Billing\WithdrawRequestService;
 use App\Support\Auth\AccountAccess;
 use App\Support\Http\ApiResponse;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -25,14 +26,16 @@ class WithdrawRequestController extends Controller
     /**
      * List withdraw requests, newest first.
      *
-     * Admin only. Filter by `status` and `user_id`; 20 per page.
+     * Admin only. Filter by `status`, and by one account with `user_id` and `account_type`
+     * together; 20 per page.
      */
-    public function index(Request $request): JsonResponse
+    public function index(ListWithdrawRequestsRequest $request): JsonResponse
     {
         $withdrawRequests = WithdrawRequest::query()
             ->with('account')
             ->when($request->filled('status'), fn ($query) => $query->where('status', $request->input('status')))
             ->when($request->filled('user_id'), fn ($query) => $query->where('user_id', $request->input('user_id')))
+            ->when($request->filled('account_type'), fn ($query) => $query->where('account_type', $request->input('account_type')))
             ->latest()
             ->paginate(20);
 
@@ -89,10 +92,10 @@ class WithdrawRequestController extends Controller
         });
 
         if ($data === null) {
-            return response()->json(['message' => 'Insufficient balance'], 422);
+            return response()->json(['message' => __('billing.balance_too_small')], 422);
         }
 
-        return $this->successResponse($data, 200, 'Withdrawal request submitted successfully.');
+        return $this->successResponse($data, 200, __('billing.withdrawal_requested'));
     }
 
     /**
@@ -116,7 +119,7 @@ class WithdrawRequestController extends Controller
             return $this->alreadyProcessed();
         }
 
-        return response()->json(['message' => 'Withdrawal request approved successfully.']);
+        return response()->json(['message' => __('billing.withdrawal_approved')]);
     }
 
     /**
@@ -125,17 +128,17 @@ class WithdrawRequestController extends Controller
      * Admin only. Returns the amount to the wallet and marks its transaction failed. An
      * optional `note` is saved for the account. Answers 422 when it was already handled.
      */
-    public function reject(Request $request, WithdrawRequest $withdrawRequest, WithdrawRequestService $decisions): JsonResponse
+    public function reject(RejectWithdrawRequest $request, WithdrawRequest $withdrawRequest, WithdrawRequestService $decisions): JsonResponse
     {
-        if (! $decisions->reject($withdrawRequest, $request->input('note'))) {
+        if (! $decisions->reject($withdrawRequest, $request->validated('note'))) {
             return $this->alreadyProcessed();
         }
 
-        return response()->json(['message' => 'Withdrawal request rejected and amount returned.']);
+        return response()->json(['message' => __('billing.withdrawal_rejected')]);
     }
 
     private function alreadyProcessed(): JsonResponse
     {
-        return response()->json(['message' => 'This request has already been processed.'], 422);
+        return response()->json(['message' => __('billing.withdrawal_already_decided')], 422);
     }
 }

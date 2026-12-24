@@ -108,7 +108,7 @@ class ProcessBookPaymentService
                 'account_type' => 'user',
                 'type' => 'book',
                 'direction' => 'out',
-                'amount' => $book['price'],
+                'amount' => $invoice->total_invoice,
                 'status' => 'completed',
             ]);
 
@@ -117,6 +117,7 @@ class ProcessBookPaymentService
                 'account_type' => 'organization',
                 'type' => 'book',
                 'direction' => 'in',
+                // The organization earns its full price, also when the buyer had a referral discount.
                 'amount' => $book['price'],
                 'status' => 'completed',
             ]);

@@ -43,7 +43,7 @@ class CartBuilder
         $items = [];
 
         foreach ($requested as $row) {
-            $card = $cards->get($row['id']) ?? throw ValidationException::withMessages(['items' => 'One of the cards is not available.']);
+            $card = $cards->get($row['id']) ?? throw ValidationException::withMessages(['items' => __('billing.card_unavailable')]);
             $quantity = (int) $row['quantity'];
             $lines[] = new CartLine($card->title, Money::toMinor($card->price, $currency), $quantity);
             $items[] = ['id' => $card->id, 'title' => $card->title, 'price' => $card->price, 'quantity' => $quantity, 'duration' => $card->duration];
@@ -57,7 +57,7 @@ class CartBuilder
         $organization = Organization::findOrFail($input['organization_id']);
 
         if (! $organization->booking_status || ! $organization->confirmation_price) {
-            throw ValidationException::withMessages(['organization_id' => 'This organization does not take paid bookings.']);
+            throw ValidationException::withMessages(['organization_id' => __('billing.no_paid_bookings')]);
         }
 
         // Refuse a time that can't be booked before the buyer pays for it.
@@ -65,7 +65,7 @@ class CartBuilder
         $refusal = $this->appointments->whyNotOffered($organization, $start)
             ?? $this->appointments->whyUnbookable($organization, $start, $start->copy()->addMinutes(Appointment::DEFAULT_MINUTES));
         if ($refusal !== null) {
-            throw ValidationException::withMessages(['start_time' => $refusal['en']]);
+            throw ValidationException::withMessages(['start_time' => $refusal[app()->getLocale()]]);
         }
 
         $items = [
@@ -87,7 +87,7 @@ class CartBuilder
 
         // 'after_deal' services are priced per order and paid through deal_service.
         if ($service->status !== 'active' || $service->payment_type !== 'direct') {
-            throw ValidationException::withMessages(['service_id' => 'This service cannot be bought directly.']);
+            throw ValidationException::withMessages(['service_id' => __('billing.not_sold_directly')]);
         }
         $items = ['service_id' => $service->id, 'slug' => $service->slug, 'price' => $service->price];
         $newOrder = [
@@ -109,7 +109,7 @@ class CartBuilder
         $service = ServicePage::findOrFail($order->service_page_id);
 
         if (! $order->is_deal || $order->payment_status !== 'pending' || $order->price_after_deal === null) {
-            throw ValidationException::withMessages(['order_id' => 'This order has nothing to pay.']);
+            throw ValidationException::withMessages(['order_id' => __('billing.order_not_payable')]);
         }
 
         $items = ['id' => $order->service_page_id, 'price' => $order->price_after_deal];

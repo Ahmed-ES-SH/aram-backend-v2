@@ -8,6 +8,7 @@ use App\Http\Requests\Billing\UpdateCurrencyRequest;
 use App\Models\Currency;
 use App\Support\Http\ApiResponse;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\DB;
 
 class CurrencyController extends Controller
 {
@@ -26,11 +27,11 @@ class CurrencyController extends Controller
     /**
      * Add a currency.
      *
-     * Admin only. The code must be unique.
+     * Admin only. The code must be unique. Making it the default replaces the previous default.
      */
     public function store(StoreCurrencyRequest $request): JsonResponse
     {
-        return $this->successResponse(Currency::create($request->validated()), 201);
+        return $this->successResponse($this->save(new Currency, $request->validated()), 201);
     }
 
     /**
@@ -46,13 +47,12 @@ class CurrencyController extends Controller
     /**
      * Update a currency.
      *
-     * Admin only. Send only the fields to change; the code must stay unique.
+     * Admin only. Send only the fields to change; the code must stay unique. Making it the
+     * default replaces the previous default.
      */
     public function update(UpdateCurrencyRequest $request, Currency $currency): JsonResponse
     {
-        $currency->update($request->validated());
-
-        return $this->successResponse($currency);
+        return $this->successResponse($this->save($currency, $request->validated()));
     }
 
     /**
@@ -65,5 +65,21 @@ class CurrencyController extends Controller
         $currency->delete();
 
         return $this->successResponse($currency);
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private function save(Currency $currency, array $data): Currency
+    {
+        DB::transaction(function () use ($currency, $data) {
+            if ($data['is_default'] ?? false) {
+                Currency::where('is_default', true)->update(['is_default' => false]);
+            }
+
+            $currency->fill($data)->save();
+        });
+
+        return $currency->refresh();
     }
 }

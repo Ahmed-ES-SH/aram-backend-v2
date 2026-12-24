@@ -23,7 +23,7 @@ class CheckoutController extends Controller
         } catch (ApiErrorException $e) {
             Log::error('Stripe refused to open a checkout session.', ['error' => $e->getMessage()]);
 
-            return response()->json(['message' => 'The payment page could not be opened. Please try again.'], 502);
+            return response()->json(['message' => __('billing.payment_page_failed')], 502);
         }
 
         return response()->json(['data' => $session], 201);

@@ -4,6 +4,7 @@ namespace App\Services\Marketing;
 
 use App\Models\Organization;
 use App\Models\Promoter;
+use App\Models\PromoterRatio;
 use App\Models\PromotionActivity;
 use App\Models\ProvisionalData;
 use App\Models\User;
@@ -42,6 +43,20 @@ class PromotionService
 
         $details['activity_id'] = $activity->id;
         $provisionalData->update(['metadata' => json_encode($details)]);
+    }
+
+    /**
+     * Pay the promoter the purchase commission for an activity that recordPurchase() logged.
+     * Call it once the payment is confirmed.
+     */
+    public function creditPurchase(int $activityId): void
+    {
+        PromotionActivity::whereKey($activityId)->update([
+            'is_active' => true,
+            // Commission ratios live in a single settings row.
+            'commission_amount' => PromoterRatio::findOrFail(1)->purchase_ratio,
+            'activity_at' => now(),
+        ]);
     }
 
     /**

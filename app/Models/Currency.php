@@ -13,4 +13,8 @@ class Currency extends Model
         'exchange_rate',
         'is_default',
     ];
+
+    protected $casts = [
+        'is_default' => 'boolean',
+    ];
 }

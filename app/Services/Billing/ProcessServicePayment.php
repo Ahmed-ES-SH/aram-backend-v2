@@ -4,8 +4,6 @@ namespace App\Services\Billing;
 
 use App\Models\Invoice;
 use App\Models\PendingServiceOrderFile;
-use App\Models\PromoterRatio;
-use App\Models\PromotionActivity;
 use App\Models\ProvisionalData;
 use App\Models\ServiceOrder;
 use App\Models\ServicePage;
@@ -55,16 +53,9 @@ class ProcessServicePayment
 
                 $decodedMetadata = json_decode($provisionalData['metadata'], true);
                 $service_id = $decodedMetadata['items']['service_id'];
-                $activityId = $decodedMetadata['activity_id'] ?? null;
 
                 $service = ServicePage::where('id', $service_id)->firstOrFail();
                 $order = ServiceOrder::where('id', $provisionalData->service_order_id)->firstOrFail();
-
-                $activity = $activityId
-                    ? PromotionActivity::where('id', $activityId)->firstOrFail()
-                    : null;
-
-                $ratios = PromoterRatio::find(1);
 
                 // 4. Update invoice → paid
                 $invoice->update([
@@ -120,26 +111,11 @@ class ProcessServicePayment
                     'account_type' => $user->account_type,
                     'type' => 'purchase',
                     'direction' => 'out',
-                    'amount' => $service->price,
+                    'amount' => $invoice->total_invoice,
                     'status' => 'completed',
                 ]);
 
-                // 11. Update activity
-                if ($activity) {
-                    $ip = $decodedMetadata['ip_address'] ?? ($data ? $data->ip() : null);
-                    $device = $decodedMetadata['device_type'] ?? ($data ? $data->header('User-Agent') : null);
-
-                    $activity->update([
-                        'is_active' => true,
-                        'commission_amount' => $ratios->purchase_ratio,
-                        'country' => $decodedMetadata['country'] ?? null,
-                        'ip_address' => $ip ?? null,
-                        'device_type' => $device ?? null,
-                        'activity_at' => now(),
-                    ]);
-                }
-
-                // 12. Delete provisional data
+                // 11. Delete provisional data
                 $provisionalData->delete();
 
                 // Prepare notification data for afterCommit

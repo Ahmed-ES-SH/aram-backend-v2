@@ -3,8 +3,6 @@
 namespace App\Services\Billing;
 
 use App\Models\Invoice;
-use App\Models\PromoterRatio;
-use App\Models\PromotionActivity;
 use App\Models\ProvisionalData;
 use App\Services\Cards\OwnedCardIssuer;
 use App\Support\Http\ApiResponse;
@@ -23,18 +21,9 @@ class ProcessCardsPaymentService
         try {
             $provisionalData = ProvisionalData::where('uniqueId', $data['provisionalData_id'])->firstOrFail();
 
-            // Retrieve activity_id from ProvisionalData details
             $metadata = json_decode($provisionalData->metadata, true);
 
-            $activityId = $metadata['activity_id'] ?? null;
-
-            $activity = $activityId
-                ? PromotionActivity::where('id', $activityId)->firstOrFail()
-                : null;
-
             $invoice = Invoice::where('invoice_number', $data['invoice_number'])->firstOrFail();
-
-            $ratios = PromoterRatio::find(1);
 
             if ($invoice->status == 'paid') {
                 return $this->errorResponse('This Invoice is already Finshied .');
@@ -72,26 +61,6 @@ class ProcessCardsPaymentService
             }
 
             $invoice->update(['status' => 'paid', 'payment_date' => now()]);
-
-            if ($activity) {
-
-                // Fallback IP
-                $ip = $metadata->ip_address
-                    ?? ($data ? $data->ip() : null);
-
-                // Fallback Device Type
-                $device = $metadata->device_type
-                    ?? ($data ? $data->header('User-Agent') : null);
-
-                $activity->update([
-                    'is_active' => true,
-                    'commission_amount' => $ratios->purchase_ratio,
-                    'country' => $metadata->country ?? null,
-                    'ip_address' => $ip ?? null,
-                    'device_type' => $device ?? null,
-                    'activity_at' => now(),
-                ]);
-            }
 
             $provisionalData->delete();
 

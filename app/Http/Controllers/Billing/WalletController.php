@@ -104,21 +104,21 @@ class WalletController extends Controller
     {
         $this->wallets->deposit($account, $amount);
 
-        return response()->json(['message' => 'Deposit successful']);
+        return response()->json(['message' => __('billing.deposit_done')]);
     }
 
     private function applyAddPending(User|Organization $account, float $amount): JsonResponse
     {
         $this->wallets->addPending($account, $amount);
 
-        return response()->json(['message' => 'Pending balance added']);
+        return response()->json(['message' => __('billing.pending_added')]);
     }
 
     private function applyRelease(User|Organization $account, float $amount): JsonResponse
     {
         return $this->wallets->releasePending($account, $amount)
-            ? response()->json(['message' => 'Pending balance released'])
-            : response()->json(['message' => 'Not enough pending balance.'], 422);
+            ? response()->json(['message' => __('billing.pending_released')])
+            : response()->json(['message' => __('billing.pending_too_small')], 422);
     }
 
     private function findAccount(string $type, int $accountId): User|Organization

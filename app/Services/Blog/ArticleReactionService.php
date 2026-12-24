@@ -66,7 +66,8 @@ class ArticleReactionService
             }
             $counts->increment(self::COLUMNS[$type]);
 
-            return ['counts' => $counts, 'created' => $reaction === null];
+            // The first reaction makes the row, and the other counters get their 0 from the database.
+            return ['counts' => $counts->refresh(), 'created' => $reaction === null];
         });
     }
 

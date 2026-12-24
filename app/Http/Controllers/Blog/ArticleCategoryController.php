@@ -124,10 +124,14 @@ class ArticleCategoryController extends Controller
     /**
      * Delete a category.
      *
-     * The database also deletes every article in it.
+     * Answers 409 while it has articles, because they would be deleted with it.
      */
     public function destroy(ArticleCategory $category): JsonResponse
     {
+        if ($category->articles()->exists()) {
+            return $this->errorResponse(__('blog.category_has_articles'), 409);
+        }
+
         $category->delete();
         // Delete the file only after the row is gone, so a failed delete keeps a working image.
         $this->images->deleteOldImage($category, self::IMAGE_FOLDER);

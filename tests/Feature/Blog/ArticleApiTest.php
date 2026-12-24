@@ -170,3 +170,27 @@ it('keeps the old article URLs working as deprecated aliases', function () {
         ->assertHeader('Deprecation', 'true')
         ->assertJsonPath('data.title_en', 'New');
 });
+
+it('refuses to delete a category that has articles (BLOG-9)', function () {
+    $article = makeArticle();
+
+    $this->actingAs(blogAdmin(), 'sanctum')->deleteJson("/api/dashboard/article-categories/{$article->category_id}")->assertStatus(409);
+
+    expect(Article::count())->toBe(1);
+});
+
+it('picks the random articles anew once the cached pick expires (BLOG-7)', function () {
+    foreach (range(1, 12) as $i) {
+        makeArticle();
+    }
+    $pick = fn (): array => array_column($this->getJson('/api/articles/random')->assertOk()->json('data'), 'id');
+
+    // Three equal picks of 8 out of 12 in a row would be a one in 10^14 accident.
+    $picks = collect(range(1, 3))->map(function () use ($pick) {
+        $this->travel(6)->minutes();
+
+        return implode(',', $pick());
+    });
+
+    expect($picks->unique()->count())->toBeGreaterThan(1);
+});

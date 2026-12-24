@@ -132,10 +132,9 @@ class ArticleController extends Controller
     }
 
     /**
-     * Up to 8 published articles.
+     * Up to 8 published articles, picked at random.
      *
-     * Despite the name, the order isn't shuffled: it is the database's default order.
-     * An empty list answers 200 with no articles.
+     * The pick stays the same for 5 minutes. An empty list answers 200 with no articles.
      *
      * @unauthenticated
      */
@@ -144,6 +143,7 @@ class ArticleController extends Controller
         $articles = VersionedCache::remember(Article::BLOG_CACHE, 'random', self::PUBLIC_CACHE_SECONDS, fn () => Article::published()
             ->with(['category', 'tags', 'author:id,name,image'])
             ->withCount('tags')
+            ->inRandomOrder()
             ->limit(8)
             ->get());
 

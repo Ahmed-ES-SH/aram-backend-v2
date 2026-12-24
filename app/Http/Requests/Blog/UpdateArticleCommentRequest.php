@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Blog;
 
 use App\Http\Requests\BaseFormRequest;
+use App\Models\ArticleComment;
 use App\Support\Auth\AccountAccess;
 
 class UpdateArticleCommentRequest extends BaseFormRequest
@@ -22,7 +23,7 @@ class UpdateArticleCommentRequest extends BaseFormRequest
     public function rules(): array
     {
         return [
-            'content' => 'required|string|max:500',
+            'content' => 'required|string|max:'.ArticleComment::MAX_LENGTH,
         ];
     }
 }

@@ -79,6 +79,10 @@ Controllers answer many business errors with a message only, in the request's la
 
 A missing record in the URL (route model binding) answers `404` with Laravel's message, which names the model, for example `{"message": "No query results for model [App\\Models\\Article] 999"}`. Show your own "not found" text instead of this message. Some controllers answer `404` with `{"status": false, "message": "Resource not found"}` (`ApiResponse::notFoundResponse`).
 
+### 404 for an empty list
+
+Many list routes answer an empty result with `404` and an empty JSON body (`ApiResponse::noContentResponse()` sends `response()->json(null, 404)`), not `200` with an empty list. Treat that 404 as "nothing to show", not as an error. The owner may change this to `200` later, so handle both.
+
 ### 429 too many requests
 
 A rate-limited route answers `429` with `{"message": "Too Many Attempts."}` and a `Retry-After` header in seconds. Wait that long before the next try. CORS exposes `Retry-After`, `Deprecation` and `Link` to the browser (`config/cors.php`, `exposed_headers`).
@@ -132,6 +136,7 @@ Some public `GET` routes use `cache.public:{group},{seconds}` (`App\Http\Middlew
 ## Files
 
 - Endpoints that take files expect `multipart/form-data`. Each plan lists the field names, types and size limits from the Form Request.
+- Most image fields use one shared rule: jpg, jpeg, png or webp, up to 5 MB (`App\Support\Helpers\UploadRules::image()`). Documents take pdf, doc, docx, xls, xlsx or those image types up to 5 MB, and videos take mp4, webm or mov up to 40 MB, unless a plan gives a field its own limit. Each plan names the rule of every file field.
 - PHP only parses `multipart/form-data` bodies on `POST`. Where a plan's route is `PUT` or `PATCH` and you send files, send `POST` with a `_method=PUT` (or `PATCH`) field in the form data; Laravel treats it as that method.
 
 ## Realtime

@@ -16,7 +16,7 @@ Organizations sign in through `POST /api/auth/login` (see [auth.md](auth.md)). T
 | Method | Path | Access | Rate limit |
 | --- | --- | --- | --- |
 | POST | `/api/organizations/email-check` | Public | none |
-| POST | `/api/organizations/sign-up` | Public | none |
+| POST | `/api/organizations/sign-up` | Public | `sign-ups` |
 | GET | `/api/organizations` | Public | none |
 | GET | `/api/organizations/top` | Public | none |
 | GET | `/api/organizations/active` | Public | none |
@@ -29,7 +29,7 @@ Organizations sign in through `POST /api/auth/login` (see [auth.md](auth.md)). T
 | GET | `/api/organizations/{organization}/categories` | Public | none |
 | GET | `/api/organizations/{organization}/working-hours` | Public | none |
 | PUT | `/api/organizations/{organization}` | Signed in: the organization itself or an admin | none |
-| POST | `/api/organizations/{organization}/password-check` | Signed in: the organization itself | none |
+| POST | `/api/organizations/{organization}/password-check` | Signed in: the organization itself | `password-checks` |
 | DELETE | `/api/organizations/{organization}` | Signed in: the organization itself or an admin | none |
 | GET | `/api/organizations/{organization}/available-times` | Public | none |
 | GET | `/api/organizations/{organization}/all-times` | Public | none |
@@ -76,8 +76,12 @@ Rate limits (`App\Providers\AppServiceProvider::configureRateLimiting`):
 
 | Name | Limit |
 | --- | --- |
+| `sign-ups` | 5 a minute and 50 a day per IP address |
+| `password-checks` | 5 a minute per account |
 | `reviews` | 10 an hour per account id |
 | `admin` | 300 a minute per admin |
+
+Past a limit the answer is `429` ([conventions.md](conventions.md#429-too-many-requests)).
 
 No route in this domain uses `cache.public`.
 
@@ -88,17 +92,17 @@ The domain mixes several 422 shapes. Each endpoint names its own.
 | Shape | Body | Used by |
 | --- | --- | --- |
 | `BaseFormRequest` | `{"errors": {"field": "message"}}` | Sign-up, profile update, admin create organization, create offer, admin update offer, create review ([conventions.md](conventions.md#422-validation-from-a-baseformrequest)) |
-| Laravel default | `{"message": "...", "errors": {"field": ["message"]}}` | Email check, `active`, password check, slot and appointment-list queries, offer page sizes, offer status, admin table, terms and policies ([conventions.md](conventions.md#422-validation-laravels-default)) |
-| Booking service | `{"message": {"field": ["message"]}}` | Book an appointment, respond to an appointment |
+| Laravel default | `{"message": "...", "errors": {"field": ["message"]}}` | Email check, the query fields of `GET /api/organizations`, `active`, `options`, `locations` and `GET /api/dashboard/organizations`, password check, slot and appointment-list queries, offer page sizes, offer status, admin table, terms and policies ([conventions.md](conventions.md#422-validation-laravels-default)) |
+| Booking service | `{"message": {"field": ["message"]}}` | Book an appointment, respond to an appointment. A booking refused because the organization is closed or the time has passed is also 422, with `{"message": {"ar": "...", "en": "..."}}` |
 
 Other patterns to handle once, in one place:
 
 - **Bilingual messages.** Many appointment answers put both languages in `message` (or in `data`), whatever `Accept-Language` says: `{"message": {"ar": "...", "en": "..."}}`. Pick the key for the current language.
 - **Arabic validation texts.** The Form Requests here set some custom messages in Arabic only (for example `email.unique` on sign-up). Rules without a custom message follow `Accept-Language`.
-- **Empty lists answer 404.** Several lists answer `404` with an empty body (`{}`) when nothing matches, instead of an empty list. Each one is marked. Treat that `404` as "no results", not as an error page.
-- **Validation turned into 500.** Four list routes validate their query inside a `try` block whose `catch` also catches the validation error, so a bad query value answers `500 {"message": "Something went wrong. Please try again later."}` instead of `422`: `GET /api/organizations`, `GET /api/organizations/options`, `GET /api/organizations/locations` and `GET /api/dashboard/organizations`. Check those filter values in the frontend before sending.
+- **Empty lists answer 404.** Several lists answer `404` with an empty body (`{}`) when nothing matches, instead of an empty list. Each one is marked. Treat that `404` as "no results", not as an error page. This may change to an empty list with 200 after the owner decides.
 - **Server errors.** Every `500` from `ApiResponse::errorResponse` reads `{"message": "Something went wrong. Please try again later."}`, even where the code passes a more specific text.
-- **Numbers and flags.** Decimal columns come as strings (`"confirmation_price": "5.00"`, `"rating": "4.50"`, `"discount_value": "20.00"`). Boolean columns read from the database come as `0` or `1`. Values the API has just saved from a multipart form come back as the strings you sent (`"1"`, `"5"`).
+- **Numbers and flags.** Decimal columns come as strings (`"confirmation_price": "5.00"`, `"rating": "4.50"`, `"discount_value": "20.00"`). Boolean columns read from the database come as `0` or `1`; the appointment `is_paid` is the exception and is always `true` or `false`. Values the API has just saved from a multipart form come back as the strings you sent (`"1"`, `"5"`).
+- **Times.** Appointment `start_time` and `end_time` are clock times in Oman (`Asia/Muscat`) without a zone, always `Y-m-d H:i:s`. Send them as Oman clock time too. Other timestamps (`created_at`, `confirmed_at` and the like) are ISO 8601 in UTC.
 - **File URLs.** `image`, `logo` and offer `image` are full URLs, for example `https://api.example.com/images/organizations/clinic_6769a1f2c3b4d.jpg`.
 
 ---
@@ -115,7 +119,7 @@ Most routes return organization rows. This is the full row; each route says whic
 | `description` | string | |
 | `accaptable_message` | string or null | Sent to the user as the notification text when the organization confirms a booking (spelling as in the database) |
 | `unaccaptable_message` | string or null | Sent when it rejects a booking |
-| `location` | object or null | Whatever JSON was saved. The seed data uses `{"address": "...", "coordinates": {"lat": 23.59, "lng": 58.43}}`, and `city` is worked out from `coordinates.lat` and `coordinates.lng` |
+| `location` | object, string or null | An object when it was sent as JSON, a string when it was sent as plain text. The seed data uses `{"address": "...", "coordinates": {"lat": 23.59, "lng": 58.43}}`, and `city` is worked out from `coordinates.lat` and `coordinates.lng` |
 | `city` | string or null | The nearest Omani city, in Arabic (`App\Support\Locations\OmanCities`). Set by the API whenever `location` changes; never sent by the frontend |
 | `phone_number` | string or null | Unique among organizations and users |
 | `confirmation_price` | string or null | Decimal. The booking price; copied into each new appointment's `price` |
@@ -131,7 +135,7 @@ Most routes return organization rows. This is the full row; each route says whic
 | `number_of_reservations` | integer | |
 | `booking_status` | 0 or 1 | |
 | `created_at`, `updated_at` | string | ISO 8601 |
-| `email_verified`, `email_verified_at`, `email_verification_expires_at`, `is_signed`, `failed_attempts`, `last_login_at`, `last_seen_at`, `account_type` | various | Private: `GET /api/organizations/{organization}` hides them from everyone except the organization itself and admins (`OrganizationController::PRIVATE_PROFILE_FIELDS`). `GET /api/organizations` does not hide them |
+| `email_verified`, `email_verified_at`, `email_verification_expires_at`, `is_signed`, `failed_attempts`, `last_login_at`, `last_seen_at`, `account_type` | various | Private (`Organization::PRIVATE_PROFILE_FIELDS`): `GET /api/organizations/{organization}` hides them from everyone except the organization itself and admins, and `GET /api/organizations` never returns them |
 
 `password`, `remember_token` and `email_verification_token` are never returned (`Organization::$hidden`).
 
@@ -174,13 +178,13 @@ Content-Type: application/json
 
 ### POST /api/organizations/sign-up
 
-Send `multipart/form-data`. Validation: `StoreOrganizationWithOfferRequest` (`BaseFormRequest` shape).
+Send `multipart/form-data`. Validation: `StoreOrganizationWithOfferRequest` (`BaseFormRequest` shape). Rate limit `sign-ups`: 5 a minute and 50 a day per IP address.
 
 | Field | Type | Rules | Notes |
 | --- | --- | --- | --- |
 | `email` | string | required, email, unique in `organizations.email` and `users.email` | |
 | `password` | string | required, min 8 | |
-| `title` | string | required | Must be unique in the database; a taken title fails as a server error, not 422 |
+| `title` | string | required, max 255, unique in `organizations.title` | |
 | `description` | string | required | |
 | `phone_number` | string | required, unique in `organizations.phone_number` and `users.phone` | |
 | `open_at` | string | required, format `H:i` | `09:00` |
@@ -192,10 +196,10 @@ Send `multipart/form-data`. Validation: `StoreOrganizationWithOfferRequest` (`Ba
 | `logo` | file | required, image, jpg/jpeg/png/webp, max 5120 KB | |
 | `categories` | array of integers | required, each must exist in `categories.id` | `categories[]=2`, or one JSON string `"[2,5]"` |
 | `subcategories` | array of integers | required, each must exist in `sub_categories.id` | Note the spelling: `subcategories` here, `sub_categories` in the update route. Array or JSON string |
-| `keywords` | array | not validated | Keyword ids, or objects with `id`. Array or JSON string |
-| `location` | JSON | not validated | A JSON string (decoded before saving) or an object |
+| `keywords` | array | optional, array | Keyword ids, or objects with `id`; the items are not checked. Array or JSON string |
+| `location` | JSON | not validated | A JSON string or an object. Plain text is saved as text |
 | `device_type` | string | optional | Saved with the referral |
-| `ref_code` | string | optional | A promoter's referral code: records a sign-up for that promoter (Marketing plan) |
+| `ref_code` | string | optional | A promoter's referral code: records a sign-up for that promoter (Marketing plan). An unknown or disabled code is ignored |
 | `category_id` | any | optional | Accepted and not used |
 | `offer[title]` | string | required | |
 | `offer[description]` | string | required | |
@@ -203,7 +207,7 @@ Send `multipart/form-data`. Validation: `StoreOrganizationWithOfferRequest` (`Ba
 | `offer[discount_value]` | number | required, numeric, min 0 | |
 | `offer[start_date]` | date | required, date | |
 | `offer[end_date]` | date | required, date, after `offer[start_date]` | |
-| `offer[code]` | string | required | Must be unique among offers; a taken code fails as a server error |
+| `offer[code]` | string | required, max 255, unique in `offers.code` | |
 | `offer[category_id]` | integer | required, exists in `categories.id` | The offer's main category |
 | `offer[categories]` | array of integers | required, each exists in `categories.id` | `offer[categories][]=2` |
 | `offer[image]` | file | required, image, jpg/jpeg/png/webp, max 5120 KB | |
@@ -299,8 +303,9 @@ offer[image]: (file) offer.jpg
 
 | Status | Body | When |
 | --- | --- | --- |
-| 422 | `{"errors": {"email": "هذا البريد الإلكتروني مستخدم بالفعل"}}` | A rule failed. Some rules have Arabic-only custom messages (`email.unique`, `password.min`, the `required` rule of most fields, several `offer.*` rules); the others follow `Accept-Language`. Offer fields are keyed `offer.title`, `offer.image` and so on |
-| 500 | `{"message": "Something went wrong. Please try again later."}` | A save failed, for example a taken `title` or `offer[code]`. The database changes are rolled back |
+| 422 | `{"errors": {"email": "هذا البريد الإلكتروني مستخدم بالفعل"}}` | A rule failed. Some rules have Arabic-only custom messages (`email.unique`, `password.min`, the `required` rule of most fields, several `offer.*` rules); the others follow `Accept-Language`, for example `{"errors": {"title": "The title has already been taken."}}`. Offer fields are keyed `offer.title`, `offer.code`, `offer.image` and so on |
+| 429 | `{"message": "Too Many Attempts."}` + `Retry-After` | More than 5 sign-ups a minute or 50 a day from one IP address |
+| 500 | `{"message": "Something went wrong. Please try again later."}` | A save failed. The database changes are rolled back |
 
 ---
 
@@ -348,21 +353,13 @@ Accept: application/json
       "url": "https://alnoor.example.com",
       "image": "https://api.example.com/images/organizations/clinic_6769a1f2c3b4d.jpg",
       "logo": "https://api.example.com/images/logo-organizations/logo_6769a1f2c3c11.png",
-      "email_verified": 1,
-      "email_verified_at": "2026-11-02T10:00:00.000000Z",
-      "email_verification_expires_at": null,
       "active": 1,
       "status": "published",
       "rating": "4.50",
       "reviews_count": 12,
       "order": 3,
       "number_of_reservations": 48,
-      "is_signed": 1,
-      "failed_attempts": 0,
-      "last_login_at": "2026-12-22T18:00:00.000000Z",
-      "last_seen_at": "2026-12-22T18:40:00.000000Z",
       "booking_status": 1,
-      "account_type": "organization",
       "created_at": "2026-10-01T08:00:00.000000Z",
       "updated_at": "2026-12-22T18:40:00.000000Z",
       "sub_categories_count": 2,
@@ -408,12 +405,12 @@ Accept: application/json
 }
 ```
 
-Each item is the whole organization row, including the private fields listed in [the organization object](#the-organization-object). Do not show those fields on public pages.
+Each item is the organization row without the private fields listed in [the organization object](#the-organization-object).
 
 | Status | Body | When |
 | --- | --- | --- |
 | 404 | `{}` | Nothing matches. Show an empty state |
-| 500 | `{"message": "Something went wrong. Please try again later."}` | A query value broke a rule above (see [validation turned into 500](#validation-and-error-shapes-for-this-domain)) |
+| 422 | `{"message": "...", "errors": {"rating": ["The rating may not be greater than 5."]}}` | A query value broke a rule above (Laravel default shape) |
 
 ### GET /api/organizations/top
 
@@ -544,7 +541,7 @@ Accept: application/json
 | Status | Body | When |
 | --- | --- | --- |
 | 404 | `{}` | Nothing matches |
-| 500 | `{"message": "Something went wrong. Please try again later."}` | `query` longer than 255 characters |
+| 422 | `{"message": "...", "errors": {"query": ["The query may not be greater than 255 characters."]}}` | `query` is not a string or is longer than 255 characters (Laravel default shape) |
 
 ### GET /api/organizations/ids
 
@@ -622,11 +619,11 @@ Accept: application/json
 }
 ```
 
-Skip items whose `location` is `null` or has no `coordinates` when drawing pins.
+Skip items whose `location` is `null`, a string, or has no `coordinates` when drawing pins.
 
 | Status | Body | When |
 | --- | --- | --- |
-| 500 | `{"message": "Something went wrong. Please try again later."}` | `category_id` does not exist |
+| 422 | `{"message": "...", "errors": {"category_id": ["The selected category id is invalid."]}}` | `category_id` does not exist (Laravel default shape) |
 
 ---
 
@@ -749,14 +746,14 @@ These three routes need a Bearer token.
 
 ### PUT /api/organizations/{organization}
 
-Updates an organization. Allowed for the organization itself or an admin (`UpdateOrganizationRequest::authorize`). Send JSON, or `multipart/form-data` as `POST` with `_method=PUT` when it carries `image` or `logo` ([conventions.md](conventions.md#files)). Send only the fields that change. Validation: `BaseFormRequest` shape.
+Updates an organization. Allowed for the organization itself or an admin (`UpdateOrganizationRequest::authorize`). Send JSON, or `multipart/form-data` as `POST` with `_method=PUT` when it carries `image` or `logo` ([conventions.md](conventions.md#files)). Validation: `BaseFormRequest` shape.
 
 | Field | Type | Rules | Notes |
 | --- | --- | --- | --- |
 | `email` | string | sometimes, required, email, max 255, unique in `organizations.email` (except this one), unique in `users.email` | A change needs `current_password` from the organization itself |
 | `password` | string | optional, nullable, min 8 | A change needs `current_password`. Empty or missing keeps the old one |
 | `current_password` | string | required when the organization itself changes `email` or `password`; must match | Not asked of an admin editing another account |
-| `title` | string | sometimes, required, max 255 | Unique in the database |
+| `title` | string | sometimes, required, max 255, unique in `organizations.title` (except this one) | |
 | `description` | string | sometimes, required | |
 | `accaptable_message` | string | nullable | |
 | `unaccaptable_message` | string | nullable | |
@@ -766,13 +763,12 @@ Updates an organization. Allowed for the organization itself or an admin (`Updat
 | `confirmation_status` | boolean | nullable | |
 | `open_at`, `close_at` | string | nullable | Keep the `H:i` format used at sign-up |
 | `url` | string | nullable, url | |
-| `image`, `logo` | file | nullable, image, jpg/jpeg/png/webp, max 5120 KB | Replaces the old file |
-| `is_signed` | boolean | | |
+| `image`, `logo` | file | nullable, image, jpg/jpeg/png/webp, max 5120 KB | Replaces the old file. Empty or missing keeps the old one |
 | `booking_status` | boolean | | |
-| `categories` | array of integers | not validated | Replaces the categories. Array or JSON string |
-| `sub_categories` | array of integers | not validated | Replaces the sub-categories |
-| `keywords` | array | not validated | Ids or objects with `id`; replaces the keywords |
-| `benefits` | array of `{"title": "..."}` | not validated | Replaces all benefits. Array or JSON string |
+| `categories` | array of integers | nullable, array; each an integer that exists in `categories.id` | Replaces the categories. Array or JSON string |
+| `sub_categories` | array of integers | nullable, array; each an integer that exists in `sub_categories.id` | Replaces the sub-categories. Array or JSON string |
+| `keywords` | array | nullable, array; the items are not checked | Ids or objects with `id`; replaces the keywords. Array or JSON string |
+| `benefits` | array of `{"title": "..."}` | nullable, array; each `title` required, string, max 255 | Replaces all benefits; `[]` or `null` removes them. Array or JSON string |
 | `email_verified`, `email_verification_token` | boolean, string | admin only | |
 | `active` | boolean | admin only | |
 | `status` | string | admin only, `published`, `not_published` or `under_review` | Publishing makes the organization public |
@@ -780,7 +776,7 @@ Updates an organization. Allowed for the organization itself or an admin (`Updat
 | `order` | integer | admin only, min 1, unique | |
 | `account_type` | string | admin only, `organization` | |
 
-Fields marked admin only are dropped without an error when the organization itself sends them. `rating` is never accepted. Do not send `features` or `cooperation_file`: the rules accept them, but the table has no such columns, so the save fails with a server error.
+Fields marked admin only are dropped without an error when the organization itself sends them. `rating`, `is_signed`, `features` and `cooperation_file` are ignored. A field that is not sent keeps its value, and unchanged values may be sent back.
 
 ```http
 PUT /api/organizations/7
@@ -831,7 +827,7 @@ Side effects:
 
 ### POST /api/organizations/{organization}/password-check
 
-Checks the signed-in organization's password, for example before a sensitive form. Only the organization itself; admins get 403.
+Checks the signed-in organization's password, for example before a sensitive form. Only the organization itself; admins get 403. Rate limit `password-checks`: 5 a minute per account.
 
 | Field | Type | Rules |
 | --- | --- | --- |
@@ -854,9 +850,10 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
 
 | Status | Body | When |
 | --- | --- | --- |
-| 401 | `{"message": "Incorrect Password"}` | Wrong password. The token is still valid: do not sign the organization out on this 401 |
-| 403 | `{"message": "You are not allowed to do this."}` | The caller is not this organization |
+| 422 | `{"message": "The password is incorrect.", "errors": {"password": ["The password is incorrect."]}}` | Wrong password. The message follows `Accept-Language` (Laravel default shape) |
 | 422 | `{"message": "...", "errors": {"password": ["The password field is required."]}}` | Missing password (Laravel default shape) |
+| 403 | `{"message": "You are not allowed to do this."}` | The caller is not this organization |
+| 429 | `{"message": "Too Many Attempts."}` + `Retry-After` | More than 5 checks a minute |
 
 ### DELETE /api/organizations/{organization}
 
@@ -887,12 +884,14 @@ When the organization deletes itself, clear the stored token and leave the organ
 
 Statuses (`appointments.status`): `pending`, `confirmed`, `rejected`, `cancelled_by_user`, `cancelled_by_org`, `done`. A time the organization blocks is stored as a `cancelled_by_org` row with `user_id` `null`.
 
-A slot is taken by `pending` and `confirmed` bookings and by blocked times. Cancelled and rejected bookings free their slot (`Appointment::scopeHoldingTheirTime`).
+A slot is taken by `pending` and `confirmed` bookings and by blocked times. Cancelled and rejected bookings free their slot (`Appointment::scopeHoldingTheirTime`). A row without `end_time` holds 30 minutes from `start_time`.
+
+All appointment times are clock times in Oman (`Asia/Muscat`), without a zone. "Today" and "now" below mean today and now in Oman.
 
 Flow for a user:
 
 1. Pick a date and show the free slots: `GET /api/organizations/{organization}/available-times` (or `all-times` to grey out taken ones).
-2. Book: `POST /api/organizations/{organization}/appointments`. The booking starts `pending`.
+2. Book: `POST /api/organizations/{organization}/appointments`. The booking starts `pending` and unpaid.
 3. The organization confirms or rejects it: `POST /api/organizations/{organization}/appointments/{appointment}/response`.
 4. Either side may cancel; past bookings can be deleted from the list.
 
@@ -903,22 +902,22 @@ Flow for a user:
 | `id` | integer | |
 | `user_id` | integer or null | `null` for a blocked time |
 | `organization_id` | integer | |
-| `start_time`, `end_time` | string | `"2026-12-24 10:00:00"` when read from the database. The booking answer gives ISO 8601 (`"2026-12-24T10:00:00.000000Z"`). The server time zone is UTC (`config/app.php`) |
+| `start_time`, `end_time` | string | Always `Y-m-d H:i:s`, clock time in Oman, for example `"2026-12-24 10:00:00"`. `end_time` can be `null` on older rows |
 | `price` | string or null | The organization's `confirmation_price` at booking time |
-| `is_paid` | 0 or 1 | |
+| `is_paid` | boolean | `true` only for a booking paid through the Billing checkout |
 | `status` | string | See above |
 | `user_notes`, `organization_notes` | string or null | |
-| `confirmed_at`, `rejected_at` | null | No route sets them, so they stay `null` |
-| `cancelled_at` | string or null | Set on cancel |
+| `confirmed_at`, `rejected_at` | string or null | ISO 8601. The time the organization confirmed or rejected the booking |
+| `cancelled_at` | string or null | ISO 8601. Set on cancel |
 | `created_at`, `updated_at` | string | ISO 8601 |
 
 ### GET /api/organizations/{organization}/available-times
 
-The free slots of one day, from `open_at` to `close_at`.
+The free slots of one day, from `open_at` to the last slot that ends by `close_at`.
 
 | Query | Type | Rules | Notes |
 | --- | --- | --- | --- |
-| `date` | string | optional, format `Y-m-d` | Default today (server date) |
+| `date` | string | optional, format `Y-m-d` | Default today in Oman |
 | `interval` | integer | optional, 5 to 240 | Slot length in minutes, default 30 |
 
 ```http
@@ -935,7 +934,7 @@ Accept: application/json
 }
 ```
 
-Slots earlier than now are not removed on today's date; hide them in the frontend.
+Slots that start before now are left out, and so are slots that would end after `close_at`.
 
 | Status | Body | When |
 | --- | --- | --- |
@@ -945,7 +944,7 @@ Slots earlier than now are not removed on today's date; hide them in the fronten
 
 ### GET /api/organizations/{organization}/all-times
 
-Every slot of one day, each marked `booked` or `available`. Same query fields and errors as `available-times`.
+Every slot of one day, each marked `booked` or `available`. Same query fields, slots and errors as `available-times`. A slot that starts before now is marked `booked`, because it can no longer be booked.
 
 ```http
 GET /api/organizations/7/all-times?date=2026-12-24
@@ -971,7 +970,7 @@ Accept: application/json
 
 ### GET /api/organizations/{organization}/booked-times
 
-Every appointment row of the organization, all statuses and all dates, grouped by day, oldest first. Public. No query fields.
+The organization's times that are held and have not ended yet, grouped by day, soonest first. Public. No query fields.
 
 ```http
 GET /api/organizations/7/booked-times
@@ -1002,22 +1001,24 @@ Accept: application/json
 }
 ```
 
-Only `pending`, `confirmed` and blocked rows (`cancelled_by_org`) hold their time. This list cannot tell a blocked time from a booking cancelled by the organization; use `available-times` or `all-times` to decide what can be booked.
+`status` is `pending` or `confirmed` for a booking and `cancelled_by_org` for a time the organization blocked. Cancelled, rejected and done bookings and times that have ended are left out. `time` is the start time, listed under the day it starts. Use `available-times` or `all-times` to decide what can be booked.
 
 | Status | Body | When |
 | --- | --- | --- |
-| 404 | `{}` | The organization has no appointments |
+| 404 | `{}` | The organization has no upcoming held times |
+| 404 | Laravel's model message | Unknown organization |
 
 ### POST /api/organizations/{organization}/appointments
 
-Books an appointment for the signed-in user, without payment; a paid booking goes through the Billing checkout. Organization tokens get 403.
+Books an appointment for the signed-in user, without payment; a paid booking goes through the Billing checkout. The booking is always saved unpaid (`"is_paid": false`). Organization tokens get 403.
 
 | Field | Type | Rules | Notes |
 | --- | --- | --- | --- |
-| `start_time` | string | required, format `Y-m-d H:i` | `"2026-12-24 10:00"` |
-| `end_time` | string | optional, format `Y-m-d H:i:s`, after `start_time` | Note the seconds. Default: `start_time` plus 30 minutes |
-| `user_notes` | string | optional | |
-| `is_paid` | any | required | Send `0` |
+| `start_time` | string | required, format `Y-m-d H:i` or `Y-m-d H:i:s` | Clock time in Oman, `"2026-12-24 10:00"`. Must not have passed |
+| `end_time` | string | optional, format `Y-m-d H:i` or `Y-m-d H:i:s`, after `start_time` | Default: `start_time` plus 30 minutes |
+| `user_notes` | string | optional, string | |
+
+Do not send `is_paid`; it is ignored.
 
 ```http
 POST /api/organizations/7/appointments
@@ -1025,7 +1026,7 @@ Accept: application/json
 Content-Type: application/json
 Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
 
-{ "start_time": "2026-12-24 10:00", "user_notes": "First visit.", "is_paid": 0 }
+{ "start_time": "2026-12-24 10:00", "user_notes": "First visit." }
 ```
 
 #### 201 Created
@@ -1038,11 +1039,11 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
     "appointment": {
       "user_id": 42,
       "organization_id": 7,
-      "start_time": "2026-12-24T10:00:00.000000Z",
-      "end_time": "2026-12-24T10:30:00.000000Z",
+      "start_time": "2026-12-24 10:00:00",
+      "end_time": "2026-12-24 10:30:00",
       "price": "5.00",
       "status": "pending",
-      "is_paid": 0,
+      "is_paid": false,
       "user_notes": "First visit.",
       "updated_at": "2026-12-23T09:15:02.000000Z",
       "created_at": "2026-12-23T09:15:02.000000Z",
@@ -1053,13 +1054,15 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
 }
 ```
 
-Side effects: the organization gets a notification (saved, and sent live as `NotificationSent` on the private channel `notifications.organization.{id}`; see the Messaging plan) and a "New Appointment Request" email. The API does not refuse a `start_time` in the past; stop it in the date picker.
+Side effects: the organization gets a notification (saved, and sent live as `NotificationSent` on the private channel `notifications.organization.{id}`; see the Messaging plan) and a "New Appointment Request" email.
 
 #### Errors
 
 | Status | Body | When |
 | --- | --- | --- |
 | 422 | `{"message": {"start_time": ["The start time does not match the format Y-m-d H:i."]}}` | A rule failed. Note the field errors sit in `message` |
+| 422 | `{"message": {"ar": "هذا المركز لا يستقبل الحجوزات حاليا.", "en": "This organization is not taking bookings."}}` | The organization's `booking_status` is off |
+| 422 | `{"message": {"ar": "لا يمكن الحجز في وقت مضى.", "en": "Selected time has already passed."}}` | `start_time` is before now in Oman |
 | 400 | `{"message": {"ar": "الوقت المحدد خارج ساعات العمل.", "en": "Selected time is outside working hours."}}` | The booking starts before `open_at` or ends after `close_at`, or the organization has no working hours |
 | 409 | `{"message": {"ar": "هذا الموعد محجوز بالفعل.", "en": "This time slot is already booked."}}` | Overlaps a pending or confirmed booking or a blocked time |
 | 403 | `{"message": {"ar": "غير مصرح لك بتنفيذ هذا الإجراء.", "en": "You are not allowed to do this."}}` | An organization token |
@@ -1139,11 +1142,11 @@ Authorization: Bearer 7|Lm2Qa9Vt4Rk8Wn1Pz6Xc3Hb5Jd0Fs7Gu2Ye
     "start_time": "2026-12-24 10:00:00",
     "end_time": "2026-12-24 10:30:00",
     "price": "5.00",
-    "is_paid": 0,
+    "is_paid": false,
     "status": "confirmed",
     "user_notes": "First visit.",
     "organization_notes": "Please arrive 10 minutes early.",
-    "confirmed_at": null,
+    "confirmed_at": "2026-12-23T11:40:10.000000Z",
     "rejected_at": null,
     "cancelled_at": null,
     "created_at": "2026-12-23T09:15:02.000000Z",
@@ -1152,6 +1155,8 @@ Authorization: Bearer 7|Lm2Qa9Vt4Rk8Wn1Pz6Xc3Hb5Jd0Fs7Gu2Ye
   "message": "Data Founded Successfully"
 }
 ```
+
+`confirmed_at` (on `confirmed`) or `rejected_at` (on `rejected`) is set to the time of the answer.
 
 Side effects: the user gets a notification whose text is the organization's `accaptable_message` or `unaccaptable_message` (or a default Arabic text), live on `notifications.user.{id}`, and an email titled "Your Appointment Has Been Confirmed" or "Your Appointment Has Been Rejected".
 
@@ -1193,7 +1198,7 @@ Authorization: Bearer 7|Lm2Qa9Vt4Rk8Wn1Pz6Xc3Hb5Jd0Fs7Gu2Ye
       "start_time": "2026-12-24 10:00:00",
       "end_time": "2026-12-24 10:30:00",
       "price": "5.00",
-      "is_paid": 0,
+      "is_paid": false,
       "status": "pending",
       "user_notes": "First visit.",
       "organization_notes": null,
@@ -1227,7 +1232,7 @@ Authorization: Bearer 7|Lm2Qa9Vt4Rk8Wn1Pz6Xc3Hb5Jd0Fs7Gu2Ye
 
 ### POST /api/appointments/{appointment}/cancel
 
-Cancels an appointment as the user or the organization in it. The status becomes `cancelled_by_user` or `cancelled_by_org` and `cancelled_at` is set. Admins who are not a party get 403. No body.
+Cancels a `pending` or `confirmed` booking as the user or the organization in it. The status becomes `cancelled_by_user` or `cancelled_by_org` and `cancelled_at` is set. Admins who are not a party get 403. No body.
 
 ```http
 POST /api/appointments/55/cancel
@@ -1241,12 +1246,12 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
 { "data": "The appointment was cancelled successfully.", "message": "Data Founded Successfully" }
 ```
 
-Side effects: the other party gets a notification (live on its `notifications.{type}.{id}` channel) and an email. The route does not check the current status, so show the cancel button only on `pending` and `confirmed` bookings. Do not offer cancel on blocked times (`user_id` `null`): delete them instead.
+Side effects: the other party gets a notification (live on its `notifications.{type}.{id}` channel) and an email. Show the cancel button only on `pending` and `confirmed` bookings. To free a blocked time (`user_id` `null`), delete it instead.
 
 | Status | Body | When |
 | --- | --- | --- |
-| 403 | `{"message": "You are not authorized to cancel this appointment."}` | The caller is not the appointment's user or organization |
-| 403 | `{"message": "..."}` | Any other failure is also answered 403, with the internal error text. Show a general message |
+| 409 | `{"message": {"ar": "لا يمكن إلغاء هذا الموعد لأنه لم يعد نشطا.", "en": "This appointment can no longer be cancelled."}}` | The booking is not `pending` or `confirmed` (already cancelled, rejected or done), or it is a blocked time |
+| 403 | `{"message": {"ar": "غير مصرح لك بتنفيذ هذا الإجراء.", "en": "You are not allowed to do this."}}` | The caller is not the appointment's user or organization |
 | 404 | Laravel's model message | Unknown appointment |
 
 ### DELETE /api/appointments/{appointment}
@@ -1278,7 +1283,7 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
 
 ## Offers
 
-Offer statuses: `waiting`, `active` (database default), `expired`. Only `active` offers are public.
+Offer statuses: `waiting`, `active` (database default), `expired`. The public sees an offer only while it is `active`, its `end_date` is today or later (the server's date, UTC), and its organization is `published` (`Offer::scopePubliclyVisible`).
 
 ### Offer row
 
@@ -1302,7 +1307,7 @@ Lists load `organization` (`id`, `title`, `description`, `image`, `rating`), `ca
 
 ### GET /api/offers
 
-Active offers, 10 a page.
+Offers the public may see (see above), 10 a page.
 
 | Query | Type | Rules | Notes |
 | --- | --- | --- | --- |
@@ -1364,7 +1369,7 @@ Accept: application/json
 }
 ```
 
-This list does not check `end_date` or the organization's `status`. An empty page is `"data": []` with 200.
+An empty page is `"data": []` with 200.
 
 | Status | Body | When |
 | --- | --- | --- |
@@ -1372,7 +1377,7 @@ This list does not check `end_date` or the organization's `status`. An empty pag
 
 ### GET /api/organizations/{organization}/offers
 
-One organization's active offers whose `end_date` is today or later, biggest discount first.
+One organization's offers that the public may see (active, `end_date` today or later, organization `published`), biggest discount first.
 
 | Query | Type | Rules | Notes |
 | --- | --- | --- | --- |
@@ -1413,13 +1418,13 @@ Accept: application/json
 
 | Status | Body | When |
 | --- | --- | --- |
-| 404 | `{}` | No current active offers |
+| 404 | `{}` | No offer the public may see, also when the organization is not published |
 | 422 | Laravel default shape | `limit` outside 1 to 100 |
 | 404 | Laravel's model message | Unknown organization |
 
 ### GET /api/organizations/{organization}/offers/all
 
-All of an organization's offers, every status, newest first, 12 a page. For the organization's "my offers" screen. Any signed-in account can call it; the route does not check ownership.
+All of an organization's offers, every status, newest first, 12 a page. For the organization's "my offers" screen. Only the organization itself or an admin.
 
 | Query | Type | Rules |
 | --- | --- | --- |
@@ -1435,6 +1440,7 @@ Authorization: Bearer 7|Lm2Qa9Vt4Rk8Wn1Pz6Xc3Hb5Jd0Fs7Gu2Ye
 
 | Status | Body | When |
 | --- | --- | --- |
+| 403 | `{"message": "You can only list your own offers."}` | The caller is neither this organization nor an admin |
 | 404 | `{}` | The organization has no offers |
 | 404 | Laravel's model message | Unknown organization |
 
@@ -1451,14 +1457,15 @@ Creates an offer. Allowed for the organization named in `organization_id` or an 
 | `discount_type` | string | required, `percentage` or `fixed` | |
 | `discount_value` | number | required, numeric, min 0 | |
 | `usage_limit` | integer | nullable, min 1 | |
-| `number_of_uses` | integer | nullable, min 0 | |
+| `number_of_uses` | integer | optional, integer, min 0 | Not `null` |
 | `start_date` | date | required, date, today or later | |
-| `end_date` | date | nullable, date, on or after `start_date` | Send it: the column cannot be empty, so a missing `end_date` fails as a server error |
-| `status` | string | nullable, `waiting`, `active` or `expired` | Default `active` |
+| `end_date` | date | required, date, on or after `start_date` | |
+| `status` | string | optional, `waiting`, `active` or `expired` | Not `null`. Default `active` |
 | `category_id` | integer | required, exists in `categories.id` | Main category |
-| `categories` | string | required: a JSON-encoded array of category ids, each existing in `categories.id` | Must be a string such as `"[2,5]"`. A real array (JSON array or `categories[]`) breaks the request with a server error |
+| `categories` | array of integers | required, array; each an integer that exists in `categories.id` | The extra categories. A list (JSON array or `categories[]=2`) or the same list as a JSON string such as `"[2,5]"` |
 | `code` | string | nullable, max 50, unique in `offers.code` | |
-| `per_user_limit` | integer | nullable, min 1 | Validated, but not saved |
+
+`per_user_limit`, `title_en` and `description_en` are ignored.
 
 ```http
 POST /api/offers
@@ -1475,7 +1482,8 @@ start_date: 2027-01-05
 end_date: 2027-03-31
 status: active
 category_id: 2
-categories: [2,5]
+categories[]: 2
+categories[]: 5
 code: CHECKUP10
 image: (file) checkup.jpg
 ```
@@ -1513,13 +1521,11 @@ The object holds the values as sent plus `categories`; fields not sent, such as 
 | Status | Body | When |
 | --- | --- | --- |
 | 403 | `{"message": "This action is unauthorized."}` | The caller is not the organization in `organization_id` and not an admin. Checked before validation, so a missing `organization_id` also answers 403 |
-| 422 | `{"errors": {"start_date": "The start date must be a date after or equal to today."}}` | A rule failed. `title`, `discount_type`, `discount_value`, `start_date`, `end_date` and `category_id` have Arabic-only custom messages for some rules |
-| 500 | `{"message": "Server Error"}` | `categories` sent as an array (it fails before the controller runs) |
-| 500 | `{"message": "Something went wrong. Please try again later."}` | No `end_date` |
+| 422 | `{"errors": {"end_date": "تاريخ نهاية العرض مطلوب"}}` | A rule failed. `title`, `discount_type`, `discount_value`, `start_date`, `end_date` and `category_id` have Arabic-only custom messages for some rules; the others follow `Accept-Language`, for example `{"errors": {"start_date": "The start date must be a date after or equal to today."}}`. A bad category id is keyed `categories.0` and so on |
 
 ### GET /api/offers/{offer}
 
-One offer for an edit form. Any signed-in account can read any offer. No query fields.
+One offer for an edit form. Any signed-in account can read an offer the public may see; an offer that is waiting, expired, past its `end_date` or of an unpublished organization is shown only to that organization and to admins. No query fields.
 
 ```http
 GET /api/offers/88
@@ -1562,7 +1568,11 @@ Authorization: Bearer 7|Lm2Qa9Vt4Rk8Wn1Pz6Xc3Hb5Jd0Fs7Gu2Ye
 }
 ```
 
-Errors: `404` with Laravel's model message for an unknown id.
+| Status | Body | When |
+| --- | --- | --- |
+| 404 | `{"message": "Offer not found."}` | The public may not see the offer, and the caller is neither its organization nor an admin |
+| 404 | Laravel's model message | Unknown offer |
+| 401 | `{"message": "Unauthenticated."}` | No valid token |
 
 ---
 
@@ -1712,7 +1722,7 @@ A new review's object has no `like_counts` (it starts at 0). An updated review's
 
 | Status | Body | When |
 | --- | --- | --- |
-| 422 | `{"errors": {"stars": "يجب تحديد التقييم بالنجوم."}}` | A rule failed. Most rules have Arabic-only custom messages; the `content.min` message says 10 characters, but the rule is 4 |
+| 422 | `{"errors": {"stars": "يجب تحديد التقييم بالنجوم."}}` | A rule failed. Most rules have Arabic-only custom messages |
 | 403 | `{"message": "This action is unauthorized."}` | An organization token |
 | 429 | `{"message": "Too Many Attempts."}` + `Retry-After` | More than 10 in an hour |
 
@@ -1883,8 +1893,7 @@ All organizations, any status, newest first, 12 a page, with relations.
 | `rating` | number | optional, 0 to 5 | Minimum |
 | `number_of_reservations` | number | optional, min 0 | Minimum |
 | `active` | boolean | optional | `true`/`false`/`1`/`0` |
-| `categories` | string | not validated | Comma-separated category ids |
-| `category_id` | string | optional | Validated, but not used as a filter; use `categories` |
+| `categories` | string | optional, string | Comma-separated category ids, `2,5` |
 | `page` | integer | optional | |
 
 ```http
@@ -1930,7 +1939,7 @@ Authorization: Bearer 3|Ad9Kq2Lm7Rt4Wx1Vb8Nc5Hp0Jz6Fs3Gy2Ue
 | Status | Body | When |
 | --- | --- | --- |
 | 404 | `{}` | Nothing matches |
-| 500 | `{"message": "Something went wrong. Please try again later."}` | A filter value broke a rule above |
+| 422 | `{"message": "...", "errors": {"status": ["The selected status is invalid."]}}` | A filter value broke a rule above (Laravel default shape) |
 
 #### POST /api/dashboard/organizations
 
@@ -1940,7 +1949,7 @@ Creates an organization from the dashboard, without an offer and without a verif
 | --- | --- | --- | --- |
 | `email` | string | required, email, max 255, unique in `organizations.email` and `users.email` | |
 | `password` | string | required, min 8 | |
-| `title` | string | required, max 255 | Unique in the database |
+| `title` | string | required, max 255, unique in `organizations.title` | |
 | `description` | string | required | |
 | `accaptable_message`, `unaccaptable_message` | string | nullable | |
 | `location` | string | nullable, valid JSON string | |
@@ -1955,14 +1964,13 @@ Creates an organization from the dashboard, without an offer and without a verif
 | `status` | string | `published`, `not_published` or `under_review` | Default `not_published` |
 | `number_of_reservations` | integer | min 0 | |
 | `email_verified` | boolean | | |
-| `is_signed` | boolean | | |
 | `account_type` | string | `organization` | |
-| `categories` | array | nullable | Category ids; array or JSON string |
-| `sub_categories` | array | nullable | Sub-category ids; array or JSON string |
-| `keywords` | array | not validated | Ids or objects with `id` |
-| `benefits` | array of `{"title": "..."}` | not validated | JSON string or array |
+| `categories` | array of integers | nullable, array; each an integer that exists in `categories.id` | Array or JSON string |
+| `sub_categories` | array of integers | nullable, array; each an integer that exists in `sub_categories.id` | Array or JSON string |
+| `keywords` | array | nullable, array; the items are not checked | Ids or objects with `id`. Array or JSON string |
+| `benefits` | array of `{"title": "..."}` | nullable, array; each `title` required, string, max 255 | Array or JSON string |
 
-`order` is accepted by the rules but replaced by the next free number. Do not send `features`, `cooperation_file` or `email_verification_token`: the first two have no column and fail the save.
+`order` is accepted by the rules but replaced by the next free number. `is_signed`, `features` and `cooperation_file` are ignored. Do not send `email_verification_token`.
 
 ```http
 POST /api/dashboard/organizations
@@ -2023,8 +2031,8 @@ location: {"address":"Al Seeb","coordinates":{"lat":23.6703,"lng":58.1891}}
 
 | Status | Body | When |
 | --- | --- | --- |
-| 422 | `{"errors": {"email": "البريد الإلكتروني مستخدم من قبل."}}` | A rule failed. Several fields have Arabic-only custom messages |
-| 201 | `{"data": { ... an error object ... }, "message": "Data Founded Successfully"}` | A save failure after validation is answered with 201 and an error response object inside `data`, because the service returns an error response that the controller wraps. Treat a 201 whose `data` has no `id` as a failure |
+| 422 | `{"errors": {"email": "البريد الإلكتروني مستخدم من قبل."}}` | A rule failed. Several fields have Arabic-only custom messages; the others follow `Accept-Language`, for example `{"errors": {"title": "The title has already been taken."}}` |
+| 500 | `{"message": "Server Error"}` | A save failed after validation. The database changes are rolled back |
 
 #### GET /api/dashboard/organizations/table
 
@@ -2162,15 +2170,16 @@ Updates an offer. Send JSON, or `multipart/form-data` as `POST` with `_method=PU
 | `discount_type` | string | sometimes, required, `percentage` or `fixed` | |
 | `discount_value` | number | sometimes, required, numeric, min 0 | |
 | `usage_limit` | integer | sometimes, nullable, min 1 | |
-| `number_of_uses` | integer | sometimes, nullable, min 0 | |
-| `start_date` | date | sometimes, required, today or later | |
-| `end_date` | date | sometimes, nullable, on or after `start_date` | Do not send `null`: the column cannot be empty |
-| `status` | string | sometimes, nullable, `waiting`, `active` or `expired` | |
+| `number_of_uses` | integer | sometimes, integer, min 0 | Not `null` |
+| `start_date` | date | sometimes, required, date; today or later, or on or after the saved `start_date` if that is earlier; on or before `end_date` | The saved start of a running offer can be sent back unchanged |
+| `end_date` | date | sometimes, required, date, on or after `start_date` | Not `null` |
+| `status` | string | sometimes, `waiting`, `active` or `expired` | Not `null` |
 | `organization_id` | integer | sometimes, nullable, exists in `organizations.id` | Moves the offer |
 | `category_id` | integer | sometimes, required, exists in `categories.id` | |
-| `categories` | string | a JSON-encoded array of category ids, each existing in `categories.id` | **Always send it**, for example `"[2,5]"`. When it is missing, the offer's extra categories are all removed. A real array breaks the request with a server error |
+| `categories` | array of integers | sometimes, array; each an integer that exists in `categories.id` | Replaces the extra categories. A list or a JSON string such as `"[2,5]"`. Left out, the offer keeps its categories; `[]` removes them |
 | `code` | string | sometimes, nullable, max 50, unique in `offers.code` (except this offer) | |
-| `title_en`, `description_en`, `per_user_limit` | | validated | Not saved |
+
+Either date can be sent alone: it is then checked against the saved value of the other one. `title_en`, `description_en` and `per_user_limit` are ignored.
 
 ```http
 PUT /api/dashboard/offers/88
@@ -2178,7 +2187,7 @@ Accept: application/json
 Content-Type: application/json
 Authorization: Bearer 3|Ad9Kq2Lm7Rt4Wx1Vb8Nc5Hp0Jz6Fs3Gy2Ue
 
-{ "title": "25% off your first cleaning", "discount_value": 25, "categories": "[2]" }
+{ "title": "25% off your first cleaning", "discount_value": 25, "categories": [2] }
 ```
 
 200 OK. The updated offer with `category`, `organization` and the reloaded `categories`:
@@ -2203,9 +2212,8 @@ Authorization: Bearer 3|Ad9Kq2Lm7Rt4Wx1Vb8Nc5Hp0Jz6Fs3Gy2Ue
 | Status | Body | When |
 | --- | --- | --- |
 | 422 | `{"errors": {"discount_type": "The selected discount type is invalid."}}` | A rule failed |
+| 422 | `{"errors": {"end_date": "تاريخ النهاية يجب أن يكون بعد أو يساوي تاريخ البداية"}}` | `end_date` is before the sent or saved `start_date` (Arabic-only custom message) |
 | 404 | Laravel's model message | Unknown offer |
-| 500 | `{"message": "Server Error"}` | `categories` sent as an array (it fails before the controller runs) |
-| 500 | `{"message": "Something went wrong. Please try again later."}` | `end_date` sent as `null` |
 
 #### PATCH /api/dashboard/offers/{offer}/status
 
@@ -2414,32 +2422,35 @@ Errors: `404` for an unknown id.
 - Read the organization id for "my" screens from `/api/auth/me` (`data.id` when `type` is `organization`) and put it in the path. The API checks that the path matches the token.
 - One client-side error reader handles this domain if it accepts `errors[field]` as a string or an array, and `message` as a string, an `{"ar", "en"}` object, or (booking and respond) an object of field arrays.
 - Treat `404` with `{}` on lists as an empty list. Treat the reviews `404` "No reviews Founded For THis Organization" the same way.
-- `POST /api/organizations/{organization}/password-check` answers `401` for a wrong password. Keep it out of the global "401 means signed out" handler.
-- Use `available-times` or `all-times` for booking pickers, not `booked-times`: the last one lists cancelled and rejected rows too.
-- Always send `is_paid: 0` when booking. Paid bookings go through the Billing checkout.
+- `POST /api/organizations/{organization}/password-check` answers `422` on `errors.password` for a wrong password, and `429` after 5 checks a minute.
+- Use `available-times` or `all-times` for booking pickers. They already leave out (or mark `booked`) times that have passed and slots that would end after closing.
+- Send and show appointment times as clock times in Oman (`Y-m-d H:i:s`, no zone), whatever the device's time zone is.
+- Do not send `is_paid` when booking: a direct booking is always unpaid. Paid bookings go through the Billing checkout. Handle the new 422 bilingual messages for a closed organization and a time that has passed.
 - After booking, responding or cancelling, the other party gets a live `NotificationSent` event on `notifications.{type}.{id}`; subscribe as the Messaging plan describes and refresh the appointment list when it arrives.
-- Offer `categories` must be a JSON string (`"[2,5]"`) on `POST /api/offers` and `PUT /api/dashboard/offers/{offer}`, and must always be sent on the update.
-- Organization `location` must be a JSON string on the update and admin create routes; sign-up also takes an object.
+- Offer `categories` may be a list or a JSON string (`"[2,5]"`) on `POST /api/offers` and `PUT /api/dashboard/offers/{offer}`. On the update, leave it out to keep the categories; `[]` removes them.
+- `end_date` is required on a new offer and cannot be `null` on an update.
+- Organization `location` must be a JSON string on the update and admin create routes; sign-up also takes an object. Read it back as an object, or as a string when it was saved as plain text.
 - Sign-up uses `subcategories`; the update and admin create routes use `sub_categories`.
-- `GET /api/organizations` returns private account fields (`last_login_at`, `failed_attempts` and others) for every organization. Do not render them.
+- A taken organization `title` answers 422 on sign-up, update and admin create, and a taken offer `code` answers 422 on sign-up and on offer create and update.
+- `GET /api/organizations/{organization}/offers/all` is for the organization itself and admins (403 for others); `GET /api/offers/{offer}` answers 404 to others for an offer that is not public.
 - Deprecated aliases; do not call them: `/api/public-organizations`, `/api/categories-for-org/{organization}`, `/api/top-public-organizations`, `/api/public-organizations-with-selected-data`, `/api/get-public-organizations-ids`, `/api/active-organizations`, `/api/organization-time-work/{organization}`, `/api/register-org`, `/api/validate-org-email`, `/api/organizations-points`, `/api/organiztions-terms`, `/api/org-reviews/{organization}`, `/api/org-reviews-numbers/{organization}`, `/api/active-offers`, `/api/active-offers/{organization}`, `/api/all-times/{organization}` (its successor is `booked-times`, not `all-times`), `/api/review-like-user/{organization}/{userId}`, `/api/pending-appointments/{organization}`, `GET /api/appointments/{type}/{id}`, `/api/cancel-appointment`, `/api/delete-appointment`, `/api/react-review`, `/api/review-like/{reviewId}/{userId}`, `/api/update-organization/{organization}`, `/api/delete-organization/{organization}`, `/api/add-review`, `/api/account-offers`, `/api/add-offer`, `/api/get-offer/{offer}`, `/api/add-organization`, `/api/dashboard/organizations-table`, `/api/organizations-for-selection-table`, `/api/dashboard/update-offer/{offer}`, `/api/dashboard/delete-offer/{offer}`, `/api/add-oranization-term`, `/api/update-oranization-term/{term}`, `/api/oranization-term/{term}`, `/api/add-organization-point`, `/api/update-organization-point/{policy}`, `/api/organization-point/{policy}`.
 
 ## Checklist for the frontend agent
 
-- [ ] Organization sign-up form: live email check, all organization fields, first offer, multipart upload, Arabic and English 422 messages; after 201, send to sign-in with a "check your email" note
+- [ ] Organization sign-up form: live email check, all organization fields, first offer, multipart upload, Arabic and English 422 messages (taken title and offer code included), 429 handling; after 201, send to sign-in with a "check your email" note
 - [ ] Organization terms and privacy points shown on the sign-up form
 - [ ] Public directory with search and filters (`GET /api/organizations`), empty state on 404
 - [ ] Home strips: top (`/top`), active (`/active`), map pins (`/locations`)
 - [ ] Organization picker or autocomplete from `/api/organizations/options`
 - [ ] Public organization page: profile, categories, working hours, offers, reviews with summary and like buttons
-- [ ] Booking flow: date picker (no past dates), slots from `available-times` or `all-times`, book, show 400/409 bilingual messages
-- [ ] "My appointments" for users and organizations: filters by status and date, cancel (pending/confirmed only), delete (others)
+- [ ] Booking flow: date picker (no past dates), slots from `available-times` or `all-times`, book without `is_paid`, Oman clock times, show 422/400/409 bilingual messages
+- [ ] "My appointments" for users and organizations: filters by status and date, cancel (pending/confirmed only, 409 otherwise), delete (others)
 - [ ] Organization requests screen: confirm or reject pending bookings with a note
 - [ ] Organization calendar: block times, unblock by deleting the row
-- [ ] Organization profile settings: edit fields and images, benefits, categories; email and password change with `current_password`; password check; delete account
-- [ ] Organization offers screen: list all (`/offers/all`), create with `categories` as a JSON string, view one
+- [ ] Organization profile settings: edit fields and images, benefits, categories; email and password change with `current_password`; password check (422 for a wrong password, 429); delete account
+- [ ] Organization offers screen: list all (`/offers/all`), create with `categories` as a list or JSON string and a required `end_date`, view one
 - [ ] Review form for users: create or update, 429 handling; delete own review
-- [ ] Admin organizations: list with filters, light table, create, edit (publish, activate, order), delete
-- [ ] Admin offers: list with filters, edit (always send `categories`), change status, delete
+- [ ] Admin organizations: list with filters (`categories`, 422 for bad values), light table, create (422 for a taken title), edit (publish, activate, order), delete
+- [ ] Admin offers: list with filters, edit (`categories` left out keeps them, `end_date` never `null`), change status, delete
 - [ ] Admin terms and privacy points: list, add, edit one language, delete
 - [ ] No deprecated URL from the list above is called

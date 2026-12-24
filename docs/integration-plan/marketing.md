@@ -22,7 +22,7 @@ Newsletter sign-up, confirmation and the member list are in the Content plan (`r
 | GET | `/api/coupons/account` | Signed in (own coupons, or admin) | none |
 | POST | `/api/coupons/check` | Signed in | none |
 | POST | `/api/coupons/distribute` | Signed in (organizations only) | none |
-| GET | `/api/coupons/{coupon}` | Signed in | none |
+| GET | `/api/coupons/{coupon}` | Signed in (accounts it was given to, or admin) | none |
 | GET | `/api/dashboard/promoters` | Admin | `admin` |
 | GET | `/api/dashboard/promoters/search` | Admin | `admin` |
 | POST | `/api/dashboard/promoters` | Admin | `admin` |
@@ -69,13 +69,13 @@ Every Marketing Form Request extends `App\Http\Requests\BaseFormRequest`, so a f
 
 One exception: `POST /api/dashboard/coupons/send` with neither `users` nor `organizations` answers Laravel's default shape, because that check runs in the service after validation (see [Send a coupon to accounts](#post-apidashboardcouponssend)).
 
-Laravel's default validation messages follow `Accept-Language`. The custom messages of the coupon create and update requests, and the controllers' and services' own messages, are fixed English or fixed Arabic texts and do not follow it; each error table quotes them as the code has them.
+Laravel's default validation messages follow `Accept-Language`, and so do the coupon messages of the coupon controller and services (`lang/en/coupons.php`, `lang/ar/coupons.php`); without the header they use `APP_LOCALE`, English by default (see [conventions.md](conventions.md#base-url-and-headers)). The custom messages of the coupon create and update requests, and the promoter, visit and newsletter messages, are fixed English texts and do not follow it. Each error table quotes the English text as the code has it, and the Arabic one where it follows the header.
 
 ---
 
 ## The promoter record
 
-A promoter profile belongs to one user or one organization. The same row is returned in several places: in `data.promoter` of `GET /api/auth/me` (the Auth plan points here), in `POST /api/promoters/check-code`, in `GET /api/promoters/{accountId}` and in the admin lists.
+A promoter profile belongs to one user or one organization. The same row is returned in several places: in `data.promoter` of `GET /api/auth/me` (the Auth plan points here), in `GET /api/promoters/{accountId}` and in the admin lists. `POST /api/promoters/check-code` returns only two of its fields.
 
 | Field | Type | Notes |
 | --- | --- | --- |
@@ -85,11 +85,11 @@ A promoter profile belongs to one user or one organization. The same row is retu
 | `discount_percentage` | string (decimal, 2 places) | Discount a buyer gets at checkout with this code, for example `"5.00"` |
 | `referral_code` | string | Unique |
 | `status` | string | `active` or `disabled` |
-| `total_visits` | integer | Visits counted by `POST /api/promoters/track-visit` only |
-| `total_signups` | integer | |
-| `total_purchases` | integer | |
-| `total_purchases_services` | integer | No code in the API changes it; it stays `0` |
-| `total_earnings` | string (decimal, 2 places) | Sum of `commission_amount` over the promoter's activities |
+| `total_visits` | integer | Visits counted by both visit routes (`POST /api/promotion-activities` and `POST /api/promoters/track-visit`) |
+| `total_signups` | integer | Every referred sign-up, verified or not |
+| `total_purchases` | integer | Paid purchases only |
+| `total_purchases_services` | integer | No code in the API changes it; it stays `0`. It may be removed after the owner decides on the unused fields |
+| `total_earnings` | string (decimal, 2 places) | Sum of `commission_amount` over the promoter's active activities: verified sign-ups and paid purchases |
 | `created_at`, `updated_at` | string (ISO 8601) | |
 
 Where the route loads the account (`withAccount`), the row also holds `promoter`: the account, with the same keys for both types:
@@ -107,7 +107,7 @@ Where the route loads the account (`withAccount`), the row also holds `promoter`
 
 For an organization, `name` is its `title`, `image` its `logo`, `phone` its `phone_number`, and there is no `role`.
 
-In `GET /api/auth/me`, the row has no nested `promoter`. For an `active` promoter, `total_signups`, `total_purchases` and `total_earnings` are recounted from the activity log before the answer (`PromoterStatsService::refresh`); `is_promoter` is `true` only then. A `disabled` promoter's row is returned as stored, with `is_promoter: false`.
+In `GET /api/auth/me`, the row has no nested `promoter`. For an `active` promoter, `total_signups`, `total_purchases` and `total_earnings` are recounted from the activity log before the answer (`PromoterStatsService::refresh`), with the rules in the table above; `is_promoter` is `true` only then. A `disabled` promoter's row is returned as stored, with `is_promoter: false`.
 
 ```json
 "promoter": {
@@ -142,7 +142,7 @@ Every visit, sign-up and purchase brought in by a code is one row in `promotion_
 | `ip_address` | string or null | |
 | `country`, `device_type` | string or null | |
 | `ref_code` | string or null | |
-| `commission_amount` | string (decimal) or null | `null` on a visit from `track-visit` and on a purchase not yet paid |
+| `commission_amount` | string (decimal) or null | `null` on a visit from `track-visit` and on a purchase not yet paid. A sign-up holds its amount from the start, but it counts in `total_earnings` only once `is_active` is `1` |
 | `activity_at` | string (ISO 8601) | |
 | `created_at`, `updated_at` | string (ISO 8601) | |
 
@@ -189,10 +189,10 @@ Promoter shares a frontend link that carries their code
 ```
 
 1. The link format is the frontend's choice. The API never builds a referral link; it only receives `ref_code`.
-2. Record the visit once, when the page with the code first loads. The same visitor address counts once in two days: `POST /api/promotion-activities` answers `403 IP already exists` for a repeat, `track-visit` answers `200` and does not count it. Treat both as done.
+2. Record the visit once, when the page with the code first loads. Both routes add one to the promoter's `total_visits`. The same visitor address counts once in two days: `POST /api/promotion-activities` answers `403 IP already exists` for a repeat, `track-visit` answers `200` and does not count it. Treat both as done. Both routes answer `403` for a disabled promoter.
 3. Keep the code until sign-up or checkout. A signed-in visitor can check it with `POST /api/promoters/check-code` and see `discount_percentage`; there is no public check route.
-4. Sign-up: send `ref_code` (and `device_type`, if you have it) in the sign-up body. The API logs a `signup` activity with the current `signup_ratio` as `commission_amount` and adds one to `total_signups`. The activity turns `is_active: 1` when the new member verifies their email. An unknown code is ignored; the sign-up goes through. The promoter's `status` is not checked here, so a disabled promoter is still credited.
-5. Checkout: send `ref_code` in `POST /api/payment/create-session`. For an `active` promoter, the buyer gets `discount_percentage` off the subtotal and a `purchase` activity is logged. When the payment is confirmed, the activity gets `purchase_ratio` as `commission_amount`. A promoter's own code gives them no discount and no commission. In checkout, `ref_code` must exist in `promoters.referral_code`, or the request answers 422.
+4. Sign-up: send `ref_code` (and `device_type`, if you have it) in the sign-up body of a user or an organization. For an `active` promoter, the API logs a `signup` activity with the current `signup_ratio` as `commission_amount` and adds one to `total_signups`. The activity turns `is_active: 1` when the new member verifies their email, and only then counts in `total_earnings`. An unknown code, or the code of a disabled promoter, is ignored; the sign-up goes through.
+5. Checkout: send `ref_code` in `POST /api/payment/create-session`. For an `active` promoter, the buyer gets `discount_percentage` off the subtotal and a `purchase` activity is logged. When the payment is confirmed and the order is delivered, the activity turns `is_active: 1` and gets `purchase_ratio` as `commission_amount`. An invoice that ends as `refund_due` or `needs_review` (Billing plan) earns nothing. A promoter's own code gives them no discount and no commission. In checkout, `ref_code` must exist in `promoters.referral_code`, or the request answers 422.
 
 Visits earn no commission. Commissions are amounts stored on activities and summed into `total_earnings`; the Marketing code does not credit a wallet.
 
@@ -259,7 +259,7 @@ The new activity, as saved. `commission_amount` is always `0`; any `commission_a
 }
 ```
 
-`country` and `device_type` appear at the top level only when sent. This route does not add to the promoter's `total_visits`.
+`country` and `device_type` appear at the top level only when sent. The visit adds one to the promoter's `total_visits`.
 
 ### Errors
 
@@ -305,15 +305,14 @@ The same answer whether the visit was counted or was a repeat within two days:
 | Status | Body | When |
 | --- | --- | --- |
 | 422 | `{"errors": {"ref_code": "The selected ref code is invalid."}}` | Unknown code, or `ref_code` missing |
+| 403 | `{"message": "Promoter is disabled."}` | The promoter's `status` is `disabled`. The visit is not counted |
 | 429 | `{"message": "Too Many Attempts."}` + `Retry-After` | `promoter-visits` limit |
-
-This route does not check the promoter's `status`: a disabled promoter's visit is still counted.
 
 ---
 
 ## POST /api/promoters/check-code
 
-Checks that a code belongs to an active promoter and returns the promoter row.
+Checks that a code belongs to an active promoter and returns the code and the discount it gives.
 
 | Field | Type | Rules |
 | --- | --- | --- |
@@ -328,25 +327,14 @@ Checks that a code belongs to an active promoter and returns the promoter row.
 ```json
 {
   "data": {
-    "id": 7,
-    "promoter_id": 42,
-    "promoter_type": "user",
-    "discount_percentage": "5.00",
     "referral_code": "MARIAM5",
-    "status": "active",
-    "total_visits": 31,
-    "total_signups": 4,
-    "total_purchases": 2,
-    "total_purchases_services": 0,
-    "total_earnings": "6.00",
-    "created_at": "2026-11-10T08:00:00.000000Z",
-    "updated_at": "2026-12-23T09:15:02.000000Z"
+    "discount_percentage": "5.00"
   },
   "message": "Data Founded Successfully"
 }
 ```
 
-Use `discount_percentage` to show the buyer their discount. Do not show the totals to anyone but the promoter.
+Use `discount_percentage` to show the buyer their discount. The promoter's account and totals are not in this answer.
 
 ### Errors
 
@@ -484,8 +472,10 @@ A coupon has a `type` that says who may use it, and a `benefit_type` that says w
 
 | `benefit_type` | What `POST /api/coupons/check` does |
 | --- | --- |
-| `free_card` | Issues the card in `card_id` to the account and answers `201` |
+| `free_card` | Issues the card in `card_id` to the account and answers `201`. Any card on sale may be chosen: an active card in an active card category |
 | `percentage`, `fixed` | Records one use and answers `200` with the coupon. The API does not apply `discount_value` to any order or checkout; the frontend shows it |
+
+Both rows may change after the owner decides which card a free-card coupon may give and how percentage and fixed coupons are applied.
 
 Limits, all checked when the coupon is used:
 
@@ -558,8 +548,8 @@ Only `status: active` coupons are listed; their dates are not checked here.
 | Status | Body | When |
 | --- | --- | --- |
 | 422 | `{"errors": {"type": "The selected type is invalid."}}` | A rule failed |
-| 403 | `{"message": "You can only view your own coupons."}` | Not this account and not an admin |
-| 404 | no data (`noContentResponse`) | The account has no active coupons. Show an empty state |
+| 403 | `{"message": "You can only view your own coupons."}` (`يمكنك عرض كوبوناتك فقط.`) | Not this account and not an admin |
+| 404 | no data (`noContentResponse`) | The account has no active coupons. Show an empty state. This may change to `200` with `[]` after the owner decides |
 
 ---
 
@@ -570,7 +560,7 @@ Checks a code and uses it at once. There is no dry run: a successful call counts
 | Field | Type | Rules | Notes |
 | --- | --- | --- | --- |
 | `code` | string | required, max 50 | |
-| `card_id` | integer | optional, must exist in `cards.id` | Required in practice for a `free_card` coupon: the card to issue |
+| `card_id` | integer | optional, must exist in `cards.id` | Required in practice for a `free_card` coupon: the card to issue. It must be on sale (active, in an active card category) |
 
 ```json
 { "code": "WINTER26", "card_id": 12 }
@@ -581,8 +571,10 @@ Checks a code and uses it at once. There is no dry run: a successful call counts
 The card is issued to the signed-in account (user or organization) at once, valid for the card's duration in months (12 when it has none).
 
 ```json
-{ "data": [], "message": "تم تطبيق الكوبون بنجاح" }
+{ "data": [], "message": "Code is valid and applied" }
 ```
+
+With `Accept-Language: ar` the message of both success answers is `تم تطبيق الكوبون بنجاح`.
 
 ### 200 OK, percentage or fixed
 
@@ -611,21 +603,22 @@ The card is issued to the signed-in account (user or organization) at once, vali
 
 ### Errors
 
-The refusals from the coupon services are fixed Arabic texts. Show them as they come, or map them by status and text.
+The refusals follow `Accept-Language`. Show `message` as it comes, and branch on the status, not on the text. A refused call uses nothing up.
 
-| Status | Body | When |
-| --- | --- | --- |
-| 422 | `{"errors": {"code": "The code field is required."}}` | A rule failed |
-| 404 | `{"message": "Coupon code is invalid."}` | No coupon has this code |
-| 403 | `{"message": "غير مصرح لك باستخدام هذا الكوبون"}` | The user was not given this coupon (or an organization tried a `user` coupon) |
-| 403 | `{"message": "هذه المنظمة غير مصرح لها باستخدام هذا الكوبون"}` | The organization was not given this coupon |
-| 400 | `{"message": "هذا الكوبون غير مفعل"}` | `status` is not `active` |
-| 400 | `{"message": "لم يبدأ تاريخ صلاحية هذا الكوبون بعد"}` | Before `start_date` |
-| 400 | `{"message": "انتهت صلاحية هذا الكوبون"}` | After `end_date` |
-| 400 | `{"message": "تجاوز هذا الكوبون الحد الأقصى للاستخدام"}` | The coupon's total `usage_limit` is used up |
-| 400 | `{"message": "تم الوصول إلى الحد الأقصى لاستخدام الكوبون لهذه المنظمة"}` | The organization's limit is used up |
-| 400 | `{"message": "لقد استخدمت هذا الكوبون الحد الأقصى المسموح لك"}` | This user's own limit is used up |
-| 400 | `{"message": "بيانات البطاقة مطلوبة"}` | A `free_card` coupon without `card_id` |
+| Status | Body (English) | Arabic `message` | When |
+| --- | --- | --- | --- |
+| 422 | `{"errors": {"code": "The code field is required."}}` | Laravel's Arabic text | A rule failed (`card_id` that is not a card answers `The selected card id is invalid.`) |
+| 404 | `{"message": "Coupon code is invalid."}` | `رمز الكوبون غير صحيح.` | No coupon has this code |
+| 403 | `{"message": "You are not allowed to use this coupon."}` | `غير مصرح لك باستخدام هذا الكوبون` | The user was not given this coupon (or an organization tried a `user` coupon) |
+| 403 | `{"message": "This organization is not allowed to use this coupon."}` | `هذه المنظمة غير مصرح لها باستخدام هذا الكوبون` | The organization was not given this coupon |
+| 400 | `{"message": "This coupon is not active."}` | `هذا الكوبون غير مفعل` | `status` is not `active` |
+| 400 | `{"message": "This coupon is not valid yet."}` | `لم يبدأ تاريخ صلاحية هذا الكوبون بعد` | Before `start_date` |
+| 400 | `{"message": "This coupon has expired."}` | `انتهت صلاحية هذا الكوبون` | After `end_date` |
+| 400 | `{"message": "This coupon has reached its usage limit."}` | `تجاوز هذا الكوبون الحد الأقصى للاستخدام` | The coupon's total `usage_limit` is used up |
+| 400 | `{"message": "This organization has reached its usage limit for this coupon."}` | `تم الوصول إلى الحد الأقصى لاستخدام الكوبون لهذه المنظمة` | The organization's limit is used up |
+| 400 | `{"message": "You have used this coupon as many times as you may."}` | `لقد استخدمت هذا الكوبون الحد الأقصى المسموح لك` | This user's own limit is used up |
+| 400 | `{"message": "Choose the free card."}` | `بيانات البطاقة مطلوبة` | A `free_card` coupon without `card_id` |
+| 400 | `{"message": "This card is not available."}` | `هذه البطاقة غير متاحة` | A `free_card` coupon whose `card_id` is a card that is not on sale |
 
 ---
 
@@ -649,19 +642,19 @@ An organization passes one of its coupons to a user. Any signed-in account can c
 { "data": [], "message": "Coupon distributed successfully to the user." }
 ```
 
-The user's link to the coupon is created or replaced: it now points to this organization, and the user's use count starts again at 0. The user's uses count against the organization's limit.
+The messages follow `Accept-Language` (Arabic: `تم توزيع الكوبون على المستخدم بنجاح.`). The user's link to the coupon is created or replaced: it now points to this organization, and the user's use count starts again at 0. The user's uses count against the organization's limit.
 
-| Status | Body | When |
-| --- | --- | --- |
-| 422 | `{"errors": {"user_id": "The selected user id is invalid."}}` | A rule failed |
-| 403 | `{"message": "Only organizations can distribute coupons."}` | A user token |
-| 403 | `{"message": "You do not have this coupon to distribute."}` | The organization was not given this coupon |
+| Status | Body (English) | Arabic `message` | When |
+| --- | --- | --- | --- |
+| 422 | `{"errors": {"user_id": "The selected user id is invalid."}}` | Laravel's Arabic text | A rule failed |
+| 403 | `{"message": "Only organizations can distribute coupons."}` | `يمكن للمنظمات فقط توزيع الكوبونات.` | A user token |
+| 403 | `{"message": "You do not have this coupon to distribute."}` | `ليس لديك هذا الكوبون لتوزيعه.` | The organization was not given this coupon |
 
 ---
 
 ## GET /api/coupons/{coupon}
 
-One coupon with its category and sub-categories. Any signed-in account can read it. Admins also get the accounts it was given to.
+One coupon with its category and sub-categories. Only an admin, or an account the coupon was given to, can read it: a user with a link to it (from an admin or from an organization) or an organization that holds it. Admins also get the accounts it was given to.
 
 ### 200 OK, admin
 
@@ -716,7 +709,12 @@ One coupon with its category and sub-categories. Any signed-in account can read 
 }
 ```
 
-For any other account, `users` and `organizations` are left out. A missing id answers `404` with Laravel's model message.
+For an account it was given to, `users` and `organizations` are left out.
+
+| Status | Body | When |
+| --- | --- | --- |
+| 403 | `{"message": "You can only view your own coupons."}` (`يمكنك عرض كوبوناتك فقط.`) | Not an admin, and the coupon was not given to this account |
+| 404 | Laravel's model message | No coupon with this id |
 
 ---
 
@@ -724,7 +722,7 @@ For any other account, `users` and `organizations` are left out. A missing id an
 
 ### GET /api/dashboard/promoters
 
-Promoters whose account is a user with `role: user`, 15 a page, each with its account in `promoter`. Organization promoters and admin accounts are not in this list; find them with the search route.
+All promoters, user and organization, 15 a page, each with its account in `promoter`. A promoter whose account was deleted is left out. `promoter.role` is the user's role (`user`, `admin` or `super_admin`) and is missing for an organization.
 
 ```json
 {
@@ -758,7 +756,7 @@ Promoters whose account is a user with `role: user`, 15 a page, each with its ac
 }
 ```
 
-`404` with no data (`noContentResponse`) when there are none. The totals are the stored ones.
+`404` with no data (`noContentResponse`) when there are none. The totals are the stored ones: `total_purchases` and `total_earnings` are recounted only when the promoter reads `GET /api/auth/me`.
 
 ### GET /api/dashboard/promoters/search
 
@@ -776,8 +774,8 @@ Gives a user or an organization a promoter profile.
 | --- | --- | --- | --- |
 | `promoter_type` | string | required, in: `user`, `organization` | |
 | `promoter_id` | integer | required | The account id. The account must exist |
-| `referral_code` | string | required, max 255 | Must be unused; the request has no uniqueness rule, so check it in the form (see Errors) |
-| `discount_percentage` | string | required, decimal with 1 to 5 decimal places | Send as a string such as `"5.0"` or `"7.50"`, as the tests do. `"5"` fails the rule. Stored with 2 decimals |
+| `referral_code` | string | required, max 255, unique among promoters | |
+| `discount_percentage` | number | required, numeric, at most 2 decimal places, between 0 and 100 | A number or a numeric string: `5`, `7.5` and `"7.50"` all work. Stored with 2 decimals |
 | `status` | string | required, in: `active`, `disabled` | |
 
 ```json
@@ -785,7 +783,7 @@ Gives a user or an organization a promoter profile.
   "promoter_type": "organization",
   "promoter_id": 7,
   "referral_code": "ALNOOR",
-  "discount_percentage": "5.0",
+  "discount_percentage": 5,
   "status": "active"
 }
 ```
@@ -800,7 +798,7 @@ Gives a user or an organization a promoter profile.
       "promoter_type": "organization",
       "promoter_id": 7,
       "referral_code": "ALNOOR",
-      "discount_percentage": "5.0",
+      "discount_percentage": 5,
       "status": "active",
       "updated_at": "2026-12-23T10:30:00.000000Z",
       "created_at": "2026-12-23T10:30:00.000000Z",
@@ -811,14 +809,15 @@ Gives a user or an organization a promoter profile.
 }
 ```
 
-The totals are not in this answer; they start at 0.
+The fields come back as sent (`5` here); later reads give `"5.00"`. The totals are not in this answer; they start at 0.
 
 | Status | Body | When |
 | --- | --- | --- |
 | 422 | `{"errors": {"promoter_type": "The selected promoter type is invalid."}}` | A rule failed |
+| 422 | `{"errors": {"referral_code": "The referral code has already been taken."}}` | `referral_code` already belongs to another promoter |
+| 422 | `{"errors": {"discount_percentage": "The discount percentage must be between 0 and 100."}}` | Below 0 or above 100. More than 2 decimal places fails too |
 | 404 | Laravel's model message | No user or organization with `promoter_id` |
 | 409 | `{"message": "This account already has a promoter profile."}` | The account is already a promoter |
-| 500 | Server error message | `referral_code` already belongs to another promoter (database unique key) |
 
 ### PUT /api/dashboard/promoters/{promoter}
 
@@ -827,8 +826,8 @@ The totals are not in this answer; they start at 0.
 | Field | Type | Rules |
 | --- | --- | --- |
 | `status` | string | in: `active`, `disabled` |
-| `discount_percentage` | number | numeric, min 0, max 100 |
-| `referral_code` | string | max 255; must be unused (no uniqueness rule, same 500 as above) |
+| `discount_percentage` | number | numeric, at most 2 decimal places, between 0 and 100 |
+| `referral_code` | string | max 255, unique among promoters; sending this promoter's own code back is fine |
 
 ```json
 { "status": "disabled" }
@@ -854,7 +853,7 @@ The totals are not in this answer; they start at 0.
 }
 ```
 
-A disabled code gets no checkout discount and no purchase commission, and `check-code` and `promotion-activities` refuse it.
+422 answers as in create, and `404` for an unknown `{promoter}`. A disabled code gets no checkout discount, no purchase commission and no sign-up credit, and `check-code`, `promotion-activities` and `track-visit` refuse it.
 
 ### DELETE /api/dashboard/promoters/{promoter}
 
@@ -917,7 +916,7 @@ Same pagination shape as above. `member` is `{id, name, email, image, role}` for
 
 ### GET /api/dashboard/promoters/top
 
-The five promoters with the highest sum of purchase commissions. No query.
+The five promoters with the highest sum of commissions from paid purchases. Purchases not yet paid are left out. No query.
 
 ```json
 {
@@ -939,12 +938,12 @@ The five promoters with the highest sum of purchase commissions. No query.
 
 - `id` is the promoter's account id. `sales` is the sum of purchase commissions, not sales value.
 - `avatar` is `/defaults/male-noimage.jpg` (a path, not a URL) when the account has no image. `name` is `null` when the account was deleted.
-- `trend` lists each purchase commission, oldest first; use it for a sparkline.
+- `trend` lists each paid purchase's commission, oldest payment first; use it for a sparkline.
 - `total` counts all promoters.
 
 ### GET /api/dashboard/promoters/top-buyers
 
-The five members who brought one promoter the most purchase commission.
+The five members whose paid purchases earned one promoter the most commission. Purchases not yet paid are left out.
 
 | Query | Type | Rules |
 | --- | --- | --- |
@@ -965,7 +964,7 @@ The five members who brought one promoter the most purchase commission.
         "phone": "+96899887766"
       },
       "purchases": 3,
-      "total_spent": 3.0,
+      "total_commission": 3.0,
       "last_purchase_at": "2026-12-20T16:05:00.000000Z"
     }
   ],
@@ -973,7 +972,7 @@ The five members who brought one promoter the most purchase commission.
 }
 ```
 
-`total_spent` is the sum of the commissions those purchases earned, not what the member paid. Label it as commission. An empty list answers `200` with `"data": []`.
+`purchases` counts the member's paid purchases. `total_commission` is the sum of the commissions they earned the promoter, as a number, not what the member paid. An empty list answers `200` with `"data": []`.
 
 ---
 
@@ -983,12 +982,12 @@ One settings row holds the amount stored as `commission_amount` on new activitie
 
 | Field | Used for |
 | --- | --- |
-| `signup_ratio` | Each referred sign-up (user or organization) |
+| `signup_ratio` | Each referred sign-up (user or organization), earned once the member verifies their email |
 | `purchase_ratio` | Each paid purchase: cards, services and service deals |
 | `visit_ratio` | Not used: visits earn nothing |
 | `service_ratio` | Not used: service purchases use `purchase_ratio` |
 
-Changing a ratio does not change commissions already stored. A sign-up takes the ratio in force when it is logged; a purchase takes the one in force when its payment is confirmed.
+The two unused ratios may be removed after the owner decides. Changing a ratio does not change commissions already stored. A sign-up takes the ratio in force when it is logged; a purchase takes the one in force when its payment is confirmed.
 
 ### GET /api/dashboard/promoter-ratios
 
@@ -1058,7 +1057,7 @@ Newest first, 12 a page, each with `category` and `sub_categories_count`.
 }
 ```
 
-`404` with no data when nothing matches. `next_page_url` does not keep the filters; add them yourself.
+`404` with no data when nothing matches. `next_page_url` does not keep the filters; add them yourself. The list also reads `benefitType` as an older name of `benefit_type`; send `benefit_type`.
 
 ### GET /api/dashboard/coupons/active
 
@@ -1079,7 +1078,7 @@ Creates a coupon. Send `multipart/form-data` when it has an image; then send the
 | `code` | string | required, max 50, unique | |
 | `title` | string | required, max 255 | |
 | `description` | string | required | |
-| `image` | file | optional, image, max 5048 KB | |
+| `image` | file | optional, image: jpg, jpeg, png or webp, max 5120 KB (5 MB) | |
 | `type` | string | required, in: `user`, `organization`, `general` | |
 | `benefit_type` | string | required, in: `percentage`, `fixed`, `free_card` | |
 | `discount_value` | number | optional, numeric, min 0 | Not required by the API even for `percentage` and `fixed`; require it in the form |
@@ -1151,7 +1150,7 @@ Multipart values come back as strings (`"3"`); a JSON body keeps its types.
 | 422 | `{"errors": {"start_date": "Start date must be before or equal to end date."}}` | Dates reversed (`end_date` gets its own message too) |
 | 422 | `{"errors": {"category_id": "Selected category does not exist."}}` | Unknown category |
 | 422 | `{"errors": {"status": "Status must be active, inactive, or expired."}}` | Bad `status` |
-| 422 | `{"errors": {"image": "The image must be an image."}}` | Not an image, or over 5048 KB (`The image may not be greater than 5048 kilobytes.`) |
+| 422 | `{"errors": {"image": "The image must be an image."}}` | Not an image (svg counts as not an image). Another image type, such as gif, answers `The image must be a file of type: jpg, jpeg, png, webp.`; over 5 MB answers `The image may not be greater than 5120 kilobytes.` |
 
 ### POST /api/dashboard/coupons/send
 
@@ -1179,12 +1178,12 @@ Gives a coupon to users and organizations, with a per-account limit.
 { "data": [], "message": "Coupon successfully assigned." }
 ```
 
-Sending again to an account updates its link: the new limit applies and its use count starts again at 0. No email or notification goes out; tell the accounts some other way if needed.
+The messages follow `Accept-Language` (Arabic: `تم إرسال الكوبون بنجاح.`). Sending again to an account updates its link: the new limit applies and its use count starts again at 0. No email or notification goes out; tell the accounts some other way if needed.
 
 | Status | Body | When |
 | --- | --- | --- |
 | 422 | `{"errors": {"users.0.id": "The selected users.0.id is invalid."}}` | A rule failed (BaseFormRequest shape) |
-| 422 | `{"message": "At least one user or organization must be selected.", "errors": {"targets": ["At least one user or organization must be selected."]}}` | Neither `users` nor `organizations` given (Laravel default shape) |
+| 422 | `{"message": "At least one user or organization must be selected.", "errors": {"targets": ["At least one user or organization must be selected."]}}` | Neither `users` nor `organizations` given (Laravel default shape). Arabic: `يجب اختيار مستخدم أو منظمة واحدة على الأقل.` |
 
 ### PUT /api/dashboard/coupons/{coupon}
 
@@ -1195,13 +1194,13 @@ All fields optional. Send `POST` with `_method=PUT` in multipart form data when 
 | `code` | string | max 50, unique except this coupon | Sending the current code back is fine |
 | `title` | string | max 255 | |
 | `description` | string | | |
-| `image` | file | image, max 5048 KB | Replaces the old file |
+| `image` | file | image: jpg, jpeg, png or webp, max 5120 KB (5 MB) | Replaces the old file |
 | `type` | string | in: `user`, `organization`, `general` | |
 | `benefit_type` | string | in: `percentage`, `fixed`, `free_card` | |
 | `discount_value` | number | numeric, min 0 | |
-| `start_date` | date | on or before `end_date` | Send `start_date` and `end_date` together: each rule compares with the other field of the same request |
+| `start_date` | date | on or before `end_date` | Either date can be sent alone: it is then checked against the other, saved date |
 | `end_date` | date | on or after `start_date` | |
-| `category_id` | integer | must exist in `categories.id` | |
+| `category_id` | integer | integer, must exist in `categories.id`; may not be `null` | `null` answers `422 {"errors": {"category_id": "The category id field is required."}}` |
 | `usage_limit` | integer | min 1 | |
 | `status` | string | in: `active`, `inactive`, `expired` | |
 | `sub_categories` | array of integers | each must exist in `sub_categories.id` | Replaces the list when it is not empty. An empty list leaves it as it is |
@@ -1231,6 +1230,8 @@ Deletes the coupon, its image, its links to accounts and sub-categories, and its
 ```json
 { "success": true, "message": "Coupon deleted successfully." }
 ```
+
+The message follows `Accept-Language` (Arabic: `تم حذف الكوبون بنجاح.`). `404` for an unknown coupon.
 
 ---
 
@@ -1288,9 +1289,9 @@ Send `multipart/form-data` when it has images.
 | `content` | string | optional |
 | `section_1_title`, `section_2_title`, `section_3_title` | string | optional, max 255 |
 | `section_1_description`, `section_2_description`, `section_3_description` | string | optional |
-| `section_1_image`, `section_2_image`, `section_3_image` | file | optional, image, max 5096 KB |
+| `section_1_image`, `section_2_image`, `section_3_image` | file | optional, image: jpg, jpeg, png or webp, max 5120 KB (5 MB) |
 
-201 Created with the newsletter, image fields as full URLs. `422 {"errors": {"subject": "The subject field is required."}}` without a subject.
+201 Created with the newsletter, image fields as full URLs. `422 {"errors": {"subject": "The subject field is required."}}` without a subject; a bad image answers on its own field, for example `{"errors": {"section_1_image": "The section 1 image must be a file of type: jpg, jpeg, png, webp."}}`.
 
 ### GET /api/dashboard/newsletters/{newsletter}
 
@@ -1302,7 +1303,7 @@ Same fields as create, all optional; `subject`, when sent, may not be empty. Sen
 
 ### DELETE /api/dashboard/newsletters/{newsletter}
 
-200 OK:
+Deletes the newsletter and its section images. 200 OK:
 
 ```json
 { "data": null, "message": "Data Founded Successfully" }
@@ -1341,13 +1342,15 @@ Emails the newsletter to the given addresses that belong to confirmed members. E
 
 - Ids: `GET /api/promoters/{accountId}` and the report queries take the account id plus a type. The dashboard update and delete routes take the promoter row `id`. Keep both in the admin table.
 - Read `GET /api/auth/me` for the signed-in promoter's own card: `is_promoter`, `data.promoter.referral_code` and the recounted totals. Build the share link from `referral_code`.
-- Record a referral visit once per landing. Use `POST /api/promotion-activities` for guests and `POST /api/promoters/track-visit` for signed-in visitors. Ignore `403 IP already exists` and `429`: the visit is already counted or the visitor is over the limit, and neither should block the page.
+- Record a referral visit once per landing. Use `POST /api/promotion-activities` for guests and `POST /api/promoters/track-visit` for signed-in visitors. Ignore `403` (`IP already exists` or a disabled promoter) and `429`: the visit is already counted, the code earns nothing, or the visitor is over the limit, and none of these should block the page.
 - Keep the code and send it as `ref_code` at sign-up and at checkout. At checkout, drop it if the API answers 422 on `ref_code`.
 - `POST /api/coupons/check` uses the coupon. Ask the person to confirm before you call it, and for a `free_card` coupon let them pick the card first and send `card_id`.
-- Coupon refusals come in Arabic whatever `Accept-Language` says. Map them by status and text, or show them as they are.
-- Several lists answer `404` with no data when they are empty (`noContentResponse`): `GET /api/coupons/account`, `GET /api/dashboard/coupons`, `GET /api/dashboard/promoters`, `GET /api/dashboard/promoters/search`, `GET /api/dashboard/promoters/activities-by-type`. Show an empty state for these, not an error.
+- Coupon messages follow `Accept-Language`; send the header so the person gets their language, and branch on the status, not on the text.
+- Coupon images and newsletter section images take jpg, jpeg, png or webp up to 5 MB. Check type and size in the form before upload.
+- Several lists answer `404` with no data when they are empty (`noContentResponse`): `GET /api/coupons/account`, `GET /api/dashboard/coupons`, `GET /api/dashboard/promoters`, `GET /api/dashboard/promoters/search`, `GET /api/dashboard/promoters/activities-by-type`. Show an empty state for these, not an error. This may change to `200` with an empty list after the owner decides, so treat both as empty.
 - Paged answers in this domain build `next_page_url` and `prev_page_url` with `page` only. Search and filter queries (`query`, `status`, `account_id` and so on) are not in them; add them yourself.
-- `discount_percentage` on promoter create must be a string with decimals (`"5.0"`).
+- `discount_percentage` on promoter create and update is a number from 0 to 100 with at most 2 decimals; a plain `5` works. A taken `referral_code` answers 422 on that field.
+- The promoter totals count paid purchases only, and `total_earnings` counts sign-ups only once the member verified their email. The top promoters and top buyers reports count paid purchases only.
 - Decimal fields (`discount_percentage`, `total_earnings`, `commission_amount`, `discount_value`, the ratios) come as strings such as `"5.00"`. Parse before doing math.
 - The old URLs `/api/promotion-visit`, `/api/get-promoter/{accountId}`, `/api/check-promoter-code`, `/api/promoter-activities`, `/api/account-coupons`, `/api/check-coupon`, `/api/distribute-coupon`, `/api/get-coupon/{coupon}`, `/api/newsletters...`, `/api/get-ratios`, `/api/update-ratios`, `/api/promoter-data`, `/api/top-promoters-data`, `/api/promoter-activities-by-type`, `/api/top-referred-buyers`, `/api/promoters` (admin list), `/api/search-for-promoter`, `/api/add-promoter`, `/api/update-promoter/{promoter}`, `/api/delete-promoter/{promoter}`, `/api/dashboard/active-coupons`, `/api/dashboard/add-coupon`, `/api/dashboard/send-coupon`, `/api/dashboard/update-coupon/{coupon}` and `/api/dashboard/delete-coupon/{coupon}` are deprecated aliases. Do not call them.
 
@@ -1357,11 +1360,11 @@ Emails the newsletter to the given addresses that belong to confirmed members. E
 - [ ] Sign-up forms (user and organization) send the kept `ref_code` and a `device_type`
 - [ ] Checkout sends the kept `ref_code`; a signed-in buyer can see the discount from `check-code`
 - [ ] Promoter area: card from `/api/auth/me`, share link, own activities from `/api/promoters/me/activities` with paging
-- [ ] "My coupons" page from `/api/coupons/account`, with an empty state on 404
-- [ ] Coupon redeem flow with confirmation, card picker for `free_card`, and the 400/403/404 messages
+- [ ] "My coupons" page from `/api/coupons/account`, with an empty state on 404; coupon details from `/api/coupons/{coupon}`, with 403 handled
+- [ ] Coupon redeem flow with confirmation, card picker for `free_card` (cards on sale only), and the 400/403/404 messages in the request's language
 - [ ] Organization screen to pass a coupon to a user (`/api/coupons/distribute`)
-- [ ] Admin promoters: list, search, create (string `discount_percentage`), enable/disable, delete
-- [ ] Admin promoter reports: activities, activities by type, top promoters (with `trend`), top buyers (labelled as commission)
+- [ ] Admin promoters: list (user and organization promoters, `role` only for users), search, create (number `discount_percentage`, 422 on a taken code), enable/disable, delete
+- [ ] Admin promoter reports: activities, activities by type, top promoters (with `trend`), top buyers (`total_commission`)
 - [ ] Admin commission ratios form (signup and purchase are the ones in use)
-- [ ] Admin coupons: filtered list with paging, active list, create/edit with image and sub-categories, send to accounts with a limit, delete
+- [ ] Admin coupons: filtered list with paging, active list, create/edit with image (jpg, jpeg, png or webp, 5 MB) and sub-categories, either date editable alone, send to accounts with a limit, delete
 - [ ] Admin newsletters: list, create/edit with three illustrated sections, delete, send to confirmed member emails and show `sent`/`skipped`

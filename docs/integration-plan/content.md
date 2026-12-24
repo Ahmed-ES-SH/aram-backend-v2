@@ -114,10 +114,10 @@ The domain mixes both 422 shapes. Each endpoint section names its shape; in shor
 
 | Shape | Endpoints |
 | --- | --- |
-| [`BaseFormRequest`](conventions.md#422-validation-from-a-baseformrequest): `{"errors": {"field": "message"}}` | Category create, update and state; sub-category state; FAQ create and update; social accounts update |
-| [Laravel default](conventions.md#422-validation-laravels-default): `{"message": "...", "errors": {"field": ["message"]}}` | Everything else that validates: home sections, variable data, website videos, About update, slides, sub-category create and update, sub-categories by parent, footer links, privacy and terms points, keywords, newsletter sign-up, members list |
+| [`BaseFormRequest`](conventions.md#422-validation-from-a-baseformrequest): `{"errors": {"field": "message"}}` | Category and sub-category create, update and state; FAQ create and update; social accounts update |
+| [Laravel default](conventions.md#422-validation-laravels-default): `{"message": "...", "errors": {"field": ["message"]}}` | Everything else that validates: home sections, variable data, website videos, About and cooperation file updates, slides, category and sub-category search, sub-categories by parent, footer links, privacy and terms points, keywords, newsletter sign-up, members list |
 
-Laravel shows a field name with spaces for underscores, so `title_en` reads `The title en field is required.`.
+Laravel shows a field name with spaces for underscores, so `title_en` reads `The title en field is required.`. Validation messages follow `Accept-Language` (`en` or `ar`).
 
 ## Translated fields
 
@@ -125,13 +125,13 @@ The API never picks a language for Content. Every answer carries both languages,
 
 - Paired columns: `title_en` and `title_ar` (categories, sub-categories), `link_title_en` and `link_title_ar` (footer links), `content_en` and `content_ar` (privacy and terms points), `first_section_title_en` and `first_section_title_ar` and so on (About).
 - A JSON object with `en` and `ar` keys: slide `title` and `description`.
-- Free JSON inside `column_N` fields (home sections and variable data). The admin stores a JSON string; public reads decode it into objects and arrays, commonly `{"en": "...", "ar": "..."}`. The shape inside each column is set by whoever writes it, not by the API.
+- Free JSON inside `column_N` fields (home sections and variable data). The admin sends an object, an array or a JSON string, which is stored as JSON; every answer, public or admin, decodes it into objects and arrays, commonly `{"en": "...", "ar": "..."}`. The shape inside each column is set by whoever writes it, not by the API.
 
 FAQs (`question`, `answer`), keywords (`title`) and footer list titles (`title`) are single-language text.
 
 ## Files and image URLs
 
-Uploads in this domain are saved under the API's `public/` folder, and the stored value is a full URL built from the API host, such as `https://api.example.com/images/categories/health_6769a1f2c3b4d.png` (`App\Services\Media\ImageService::ImageUploaderwithvariable`). The saved extension comes from the file's content; a type outside the API's allow list is saved as `.bin` (`App\Support\Helpers\UploadExtension`). Seeded rows can hold other values, such as a relative path (`/about.png`) or an external image URL, so treat every image field as a string to put in `src` as is.
+Uploads in this domain are saved under the API's `public/` folder, and the stored value is a full URL built from the API host, such as `https://api.example.com/images/categories/health_6769a1f2c3b4d.png` (`App\Services\Media\ImageService::ImageUploaderwithvariable`). Every file field has a type and size rule, given in its section; a file that breaks it answers 422 and nothing is saved. Most image fields share one rule: `jpg`, `jpeg`, `png` or `webp`, at most 5120 KB (5 MB) (`App\Support\Helpers\UploadRules::image`). The saved extension comes from the file's content, not its name (`App\Support\Helpers\UploadExtension`). Seeded rows can hold other values, such as a relative path (`/about.png`) or an external image URL, so treat every image field as a string to put in `src` as is.
 
 Every update route here is `PUT`. To send a file, send `POST` with `_method=PUT` in the multipart body ([conventions.md](conventions.md#files)).
 
@@ -227,14 +227,14 @@ With `?main_page=1`, `video` and `image` are left out and two keys are added, ea
 
 ### PUT /api/dashboard/home-sections/{id}
 
-Admin. Updates the section. When no section has that id, it creates one (`updateOrCreate`), but `id` is not a fillable field, so the new section gets the next free id, not the one in the URL. Read `data.id` from the answer.
+Admin. Updates an existing section. Only the fields sent change.
 
 | Field | In | Type | Rules | Notes |
 | --- | --- | --- | --- | --- |
-| `limit_number` | query | integer | optional | When set, `column_1` up to `column_{limit_number}` are all required. It only adds rules; it is not saved |
-| `column_1` … `column_30` | body | string | required only up to `limit_number` | Stored as sent. To store translated text or a list, send a JSON string such as `"{\"en\":\"Hello\",\"ar\":\"مرحبا\"}"`. `column_30` takes only `swiper` or `video` |
-| `image` | body | file | optional, an image (`image` rule), max 5048 KB | Replaces the old file |
-| `video` | body | file or string | optional, max 30720 (KB for a file, characters for a string) | A file is saved; a string (a link) is stored as is. No file type rule |
+| `limit_number` | query | integer | optional, 0 to 30 | When set, `column_1` up to `column_{limit_number}` are all required. It only adds rules; it is not saved |
+| `column_1` … `column_30` | body | string, object or array | required only up to `limit_number` | Text is stored as sent. An object or array (in a JSON body) is stored as JSON. In multipart, send a JSON string such as `"{\"en\":\"Hello\",\"ar\":\"مرحبا\"}"`. `column_30` takes only `swiper` or `video`, and cannot be empty when sent |
+| `image` | body | file | optional, `jpg`, `jpeg`, `png` or `webp`, max 5120 KB | Replaces the old file. Send it only as a file; a text value answers 422 |
+| `video` | body | file or string | optional | A file (`mp4`, `webm` or `mov`, max 30720 KB) is saved under `videos/homepage`. A string (a link, max 2048 characters) is stored as is |
 
 Validation errors use Laravel's default shape. Other body fields are ignored.
 
@@ -251,15 +251,15 @@ column_30=video
 image=<hero.jpg>
 ```
 
-200 OK. `data` is the saved row as stored: the `column_N` values are the raw strings, not decoded as in the public read.
+200 OK. `data` is the whole saved row, with every `column_N` from 1 to 30 decoded the same way as the public read (`null` when empty):
 
 ```json
 {
   "data": {
     "id": 1,
-    "column_1": "{\"en\":\"Premium Cards & Booking\",\"ar\":\"بطاقات متميزة وحجز\"}",
-    "column_2": "{\"en\":\"Book in a few taps.\",\"ar\":\"احجز بلمسات قليلة.\"}",
-    "column_3": "[{\"number\":\"50K+\",\"en\":\"Happy Customers\",\"ar\":\"عملاء سعداء\"}]",
+    "column_1": { "en": "Premium Cards & Booking", "ar": "بطاقات متميزة وحجز" },
+    "column_2": { "en": "Book in a few taps.", "ar": "احجز بلمسات قليلة." },
+    "column_3": [ { "number": "50K+", "en": "Happy Customers", "ar": "عملاء سعداء" } ],
     "column_4": null,
     "...": "column_5 to column_29",
     "column_30": "video",
@@ -272,12 +272,10 @@ image=<hero.jpg>
 }
 ```
 
-When the call creates a new section, `data` holds only the fields sent plus `id` and the timestamps.
-
 | Status | Body | When |
 | --- | --- | --- |
-| 422 | Laravel default shape, for example `{"message": "...", "errors": {"column_2": ["The column 2 field is required."]}}` | A column under `limit_number` is missing, or `image` or `video` breaks its rule |
-| 500 | `{"message": "Server Error"}` | `column_30` is not `swiper` or `video` (the database refuses it) |
+| 422 | Laravel default shape, for example `{"message": "...", "errors": {"column_30": ["The selected column 30 is invalid."]}}` | A column under `limit_number` is missing, `column_30` is not `swiper` or `video`, `limit_number` is outside 0 to 30, or `image` or `video` breaks its rule |
+| 404 | `{"message": "No query results for model [App\\Models\\HomePage] 9"}` | No section with that id. Nothing is created |
 
 ---
 
@@ -290,7 +288,7 @@ Rows of `variable_data`, each a block of up to 30 free `column_N` text fields. B
 | Query | Type | Rules | Notes |
 | --- | --- | --- | --- |
 | `id` | integer | required, must exist in `variable_data.id` | The block |
-| `limit` | integer | optional | How many columns to read, from `column_1`. Default 30 |
+| `limit` | integer | optional, 1 to 100 | How many columns to read, from `column_1`. Default 30. There are 30 columns, so a higher value reads them all |
 
 Validation errors use Laravel's default shape.
 
@@ -321,7 +319,7 @@ Accept: application/json
 
 | Status | Body | When |
 | --- | --- | --- |
-| 422 | `{"message": "...", "errors": {"id": ["The selected id is invalid."]}}` | `id` missing or unknown, or `limit` not an integer |
+| 422 | `{"message": "...", "errors": {"id": ["The selected id is invalid."]}}` | `id` missing or unknown, or `limit` not an integer from 1 to 100 |
 
 ### GET /api/main-sections
 
@@ -370,9 +368,9 @@ Admin. Updates the columns sent in one block. Columns not sent stay as they are.
 | --- | --- | --- | --- |
 | `id` | integer | required, must exist in `variable_data.id` | The block |
 | `limit` | integer | optional, 1 to 30 | Only `column_1` to `column_{limit}` are read. Default 30 |
-| `column_1` … `column_30` | string or file | none | Text is stored as sent; send JSON as a string, never as a nested JSON array or object (that fails with 500). A file is saved and its URL stored, replacing the old file |
+| `column_1` … `column_30` | string, object, array or file | a file must pass the file rules below | Text is stored as sent. An object or array (in a JSON body) is stored as JSON; a JSON string works too, and is the way to send one in multipart. `null` empties the column. A file is saved and its URL stored, replacing the old file |
 
-Files: the saved type must be `jpg`, `jpeg`, `png`, `gif` or `webp` (saved under `images/variablesData`) or `mp4` or `mov` (saved under `videos/variablesData`). There is no size rule beyond the server's upload limit.
+Files: an image must be `jpg`, `jpeg`, `png` or `webp`, at most 5120 KB, and is saved under `images/variablesData`. A video must be `mp4`, `webm` or `mov`, at most 40960 KB, and is saved under `videos/variablesData`. The API tells a video from an image by the file's content. Every file is checked before any is saved: when one file breaks its rule, the call answers 422 on that `column_N` and nothing in the block changes.
 
 Validation errors use Laravel's default shape.
 
@@ -385,16 +383,16 @@ Content-Type: application/json
 {
   "id": 1,
   "limit": 4,
-  "column_2": "{\"en\":\"Our Premium Cards\",\"ar\":\"بطاقاتنا المميزة\"}"
+  "column_2": { "en": "Our Premium Cards", "ar": "بطاقاتنا المميزة" }
 }
 ```
 
-200 OK. `data` holds only the columns that changed, as stored (raw strings, file URLs):
+200 OK. `data` holds only the columns sent (within `limit`), decoded the same way as the public read. A file column holds the new file's URL:
 
 ```json
 {
   "data": {
-    "column_2": "{\"en\":\"Our Premium Cards\",\"ar\":\"بطاقاتنا المميزة\"}"
+    "column_2": { "en": "Our Premium Cards", "ar": "بطاقاتنا المميزة" }
   },
   "message": "Data Founded Successfully"
 }
@@ -402,8 +400,7 @@ Content-Type: application/json
 
 | Status | Body | When |
 | --- | --- | --- |
-| 422 | Laravel default shape | `id` missing or unknown, `limit` outside 1 to 30 |
-| 200 | The plain text `File type not supported` (not JSON) | A file of another type was sent. Nothing is saved. Check the content type of the answer before reading it as JSON |
+| 422 | Laravel default shape, for example `{"message": "...", "errors": {"column_2": ["The column 2 must be an image."]}}` | `id` missing or unknown, `limit` outside 1 to 30, or a file of another type or too large |
 
 ---
 
@@ -468,15 +465,15 @@ Admin. Creates the video for `video_id`, or updates it when it exists.
 
 | Field | Type | Rules | Notes |
 | --- | --- | --- | --- |
-| `video_id` | string | nullable | Always send it. Without it a new record cannot be saved and the call answers 500 |
+| `video_id` | string | required, max 255 | The key of the video to create or update |
 | `video` | file | optional, `mp4`, `webm` or `mov`, max 40960 KB | Saved, and its URL becomes `video_url` |
-| `video_url` | string | optional, a URL | A YouTube link. A new record needs `video` or `video_url`, or the call answers 500 |
+| `video_url` | string | a URL; required for a new record sent without a `video` file | A YouTube link. An existing record keeps its link when this is left out |
 | `video_image` | file | optional, an image (`image` rule), max 5120 KB | Cover image; replaces the old one |
 | `aspect_ratio` | string | optional | For example `16:9` or `9:16` |
 | `video_type` | string | optional, `file` or `youtube` | The API does not set it from the upload; send it |
 | `is_file` | boolean | optional | The API does not set it from the upload; send it |
 
-Validation errors use Laravel's default shape. Whenever `video_url` changes, by upload or by link, the previously uploaded video file is deleted from the server.
+Validation errors use Laravel's default shape. A field left out, empty or `null` keeps its saved value. Whenever `video_url` changes, by upload or by link, the previously uploaded video file is deleted from the server.
 
 ```http
 POST /api/dashboard/website-videos
@@ -511,12 +508,13 @@ aspect_ratio=16:9
 }
 ```
 
-Fields just written come back as sent (here `is_file` is the string `"1"` from the form); a later read returns the stored value. A newly created record holds only the fields sent plus `id` and the timestamps.
+Fields just written come back as sent (here `is_file` is the string `"1"` from the form); a later read returns the stored value. A newly created record holds only `video_id`, the fields sent with a value, `id` and `id` and the timestamps.
 
 | Status | Body | When |
 | --- | --- | --- |
 | 422 | Laravel default shape, for example `{"message": "...", "errors": {"video": ["The video must be a file of type: mp4, webm, mov."]}}` | A rule failed |
-| 500 | `{"message": "Server Error"}` | A new record without `video_id`, or without both `video` and `video_url` |
+| 422 | `{"message": "...", "errors": {"video_id": ["The video id field is required."]}}` | No `video_id` |
+| 422 | `{"message": "...", "errors": {"video_url": ["The video url field is required."]}}` | A new record with neither a `video` file nor a `video_url` |
 
 ---
 
@@ -593,9 +591,8 @@ Admin. Updates row 1. Only the fields sent change. Send multipart (`POST` with `
 | --- | --- | --- | --- |
 | `first_section_title_en`, `first_section_title_ar`, and the same for `second_`, `thired_`, `fourth_` | string | optional (`sometimes`), string | |
 | `first_section_content_en`, `first_section_content_ar`, and the same for `second_`, `thired_`, `fourth_` | string | optional (`sometimes`), string | |
-| `first_section_image`, `second_section_image`, `thired_section_image`, `fourth_section_image` | file | nullable, no type or size rule | A file replaces the image. A string is stored as is |
-| `logo` | file | nullable, image, `jpg`, `jpeg`, `png` or `webp`, max 5120 KB | Replaces the logo |
-| `cooperation_pdf` | file | nullable, no type or size rule | Replaces the cooperation file. Send a PDF |
+| `first_section_image`, `second_section_image`, `thired_section_image`, `fourth_section_image`, `logo` | file or `null` | nullable, `jpg`, `jpeg`, `png` or `webp`, max 5120 KB | A file replaces the image. `null` (or an empty multipart value) clears it. A string, such as the current URL sent back, is ignored |
+| `cooperation_pdf` | file or string | a file: `pdf`, `doc`, `docx`, `xls`, `xlsx`, `jpg`, `jpeg`, `png` or `webp`, max 5120 KB; a string: nullable, max 2048 | A file replaces the cooperation file. A string (a link) is stored as is, and `null` clears it |
 | `main_video`, `link_video` | string | nullable, no rule | Send a link as text; these fields do not take file uploads |
 | `show_map` | boolean | optional | |
 | `address` | string | nullable, max 255 | |
@@ -625,11 +622,13 @@ logo=<logo.png>
 
 ### PUT /api/dashboard/about/cooperation-file
 
-Admin. Sets `cooperation_pdf` to the text sent. No validation.
+Admin. Sets `cooperation_pdf` to the link sent. Takes a link only.
 
 | Field | Type | Rules | Notes |
 | --- | --- | --- | --- |
-| `cooperation_pdf` | string | none | A link to the file. Sending nothing sets it to `null`. To upload the PDF itself, use `PUT /api/dashboard/about` with a `cooperation_pdf` file |
+| `cooperation_pdf` | string | nullable, string, max 2048 | A link to the file. Sending nothing sets it to `null`. A file answers 422; to upload the file itself, use `PUT /api/dashboard/about` with a `cooperation_pdf` file |
+
+Validation errors use Laravel's default shape.
 
 ```json
 { "cooperation_pdf": "https://files.example.com/aram-cooperation.pdf" }
@@ -640,6 +639,11 @@ Admin. Sets `cooperation_pdf` to the text sent. No validation.
 ```json
 { "data": "https://files.example.com/aram-cooperation.pdf", "message": "Data Founded Successfully" }
 ```
+
+| Status | Body | When |
+| --- | --- | --- |
+| 422 | `{"message": "...", "errors": {"cooperation_pdf": ["The cooperation pdf must be a string."]}}` | A file, or a link longer than 2048 characters |
+| 404 | Laravel's model message | Row 1 does not exist |
 
 ---
 
@@ -686,35 +690,56 @@ Admin. One slide: `{"data": { ...slide }, "message": "Data Founded Successfully"
 
 ### POST /api/dashboard/slides
 
-Admin.
+Admin. Multipart.
 
 | Field | Type | Rules | Notes |
 | --- | --- | --- | --- |
-| `image` | string | required, string, max 255 | See the warning below |
-| `title` | object | required | `{"en": "...", "ar": "..."}` |
-| `description` | object | required, array | `{"en": "...", "ar": "..."}` |
+| `image` | file | required, `jpg`, `jpeg`, `png` or `webp`, max 5120 KB | Saved under `images/slides` |
+| `title` | object | required | `{"en": "...", "ar": "..."}`. In multipart, send `title[en]` and `title[ar]`, or the object as one JSON string |
+| `description` | object | required | Same as `title` |
 | `circle_1_color` | string | nullable, max 20 | For example `#FF5733` |
 | `circle_2_color` | string | nullable, max 20 | |
 | `status` | string | required, `active` or `inactive` | |
 
 Validation errors use Laravel's default shape.
 
-Warning: as the code stands, this endpoint cannot create a slide. The rules accept `image` only as a string, the controller drops that string before saving, and it saves an image only from an uploaded file, which the `string` rule refuses. The `image` column cannot be empty, so the insert fails with `500 {"message": "Server Error"}` on MySQL. Build the form, but expect this call to fail until the backend is fixed.
+```http
+POST /api/dashboard/slides
+Accept: application/json
+Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
+Content-Type: multipart/form-data; boundary=----form
 
-The intended request:
+image=<slide.jpg>
+title={"en":"Exclusive Premium Cards","ar":"بطاقات متميزة حصرية"}
+description[en]=Discover our premium cards.
+description[ar]=اكتشف بطاقاتنا المتميزة.
+circle_1_color=#FF5733
+circle_2_color=#33C1FF
+status=active
+```
+
+201 Created. `data` holds the fields sent, the image URL, `id` and the timestamps:
 
 ```json
 {
-  "image": "https://api.example.com/images/slides/cards.jpg",
-  "title": { "en": "Exclusive Premium Cards", "ar": "بطاقات متميزة حصرية" },
-  "description": { "en": "Discover our premium cards.", "ar": "اكتشف بطاقاتنا المتميزة." },
-  "circle_1_color": "#FF5733",
-  "circle_2_color": "#33C1FF",
-  "status": "active"
+  "data": {
+    "title": { "en": "Exclusive Premium Cards", "ar": "بطاقات متميزة حصرية" },
+    "description": { "en": "Discover our premium cards.", "ar": "اكتشف بطاقاتنا المتميزة." },
+    "circle_1_color": "#FF5733",
+    "circle_2_color": "#33C1FF",
+    "status": "active",
+    "image": "https://api.example.com/images/slides/slide_6769a1f2c3b4d.jpg",
+    "updated_at": "2026-12-23T09:30:00.000000Z",
+    "created_at": "2026-12-23T09:30:00.000000Z",
+    "id": 4
+  },
+  "message": "Data Founded Successfully"
 }
 ```
 
-The code returns `201` with `{"data": { ...slide }, "message": "Data Founded Successfully"}` once the row saves.
+| Status | Body | When |
+| --- | --- | --- |
+| 422 | Laravel default shape, for example `{"message": "...", "errors": {"image": ["The image field is required."]}}` | A rule failed, including an image of another type, such as SVG |
 
 ### PUT /api/dashboard/slides/{id}
 
@@ -722,8 +747,8 @@ Admin. Only the fields sent change. Send multipart (`POST` with `_method=PUT`) t
 
 | Field | Type | Rules | Notes |
 | --- | --- | --- | --- |
-| `image` | file | optional, max 5048 (KB for a file) | Only a file is used, saved under `images/slides`, replacing the old one. No type rule; send an image. A string is ignored |
-| `title` | object | optional | `{"en": "...", "ar": "..."}`. In multipart, send `title[en]` and `title[ar]` |
+| `image` | file | optional, `jpg`, `jpeg`, `png` or `webp`, max 5120 KB | Only a file is used, saved under `images/slides`, replacing the old one. A string, such as the current URL sent back, is ignored |
+| `title` | object | optional | `{"en": "...", "ar": "..."}`. In multipart, send `title[en]` and `title[ar]`, or the object as one JSON string |
 | `description` | object | optional | Same as `title` |
 | `circle_1_color`, `circle_2_color` | string | nullable, max 20 | |
 | `status` | string | optional, `active` or `inactive` | |
@@ -780,7 +805,7 @@ Public list routes show only active categories to guests and non-admins, and eve
 
 All are newest first. `sub_categories` inside these lists follows the same active rule as the categories. The 404 body is an empty object (`ApiResponse::noContentResponse`).
 
-`/api/categories/by-state` takes `state`: `1` for active, `0` for inactive. Without `state`, nothing matches and it answers 404. For guests `state=0` always answers 404.
+`/api/categories/by-state` takes `state`: `1` for active, `0` for inactive. Without `state`, nothing matches and it answers 404. For guests `state=0` always answers 404. Its page links keep `state`.
 
 ```http
 GET /api/categories/featured?page=1
@@ -840,9 +865,10 @@ Admin. Multipart.
 | --- | --- | --- | --- |
 | `title_en` | string | required, max 255 | |
 | `title_ar` | string | required, max 255 | |
-| `bg_color` | string | required, max 255 | Any text here; the update route requires a hex color, so send one like `#E0F2FE` |
+| `bg_color` | string | required, a hex color: `#` and 3 or 6 hex digits | For example `#E0F2FE` |
 | `icon_name` | string | required, max 255 | An icon name the frontend knows, such as `FaHeartbeat` |
-| `image` | file | required, an image (`file`, `image` rules), max 5048 KB | Saved under `images/categories` |
+| `image` | file | required, `jpg`, `jpeg`, `png` or `webp`, max 5120 KB | Saved under `images/categories` |
+| `is_active` | boolean | optional, boolean | Left out, the category starts inactive |
 
 Validation errors use the `BaseFormRequest` shape.
 
@@ -857,31 +883,34 @@ title_ar=صحة
 bg_color=#E0F2FE
 icon_name=FaHeartbeat
 image=<health.png>
+is_active=1
 ```
 
-201 Created:
+201 Created. `data` is the saved row, read again, with every column:
 
 ```json
 {
   "data": {
+    "id": 8,
     "title_en": "Health",
     "title_ar": "صحة",
     "bg_color": "#E0F2FE",
     "icon_name": "FaHeartbeat",
     "image": "https://api.example.com/images/categories/health_6769a1f2c3b4d.png",
-    "updated_at": "2026-12-23T09:30:00.000000Z",
+    "is_active": 1,
     "created_at": "2026-12-23T09:30:00.000000Z",
-    "id": 8
+    "updated_at": "2026-12-23T09:30:00.000000Z"
   },
   "message": "Data Founded Successfully"
 }
 ```
 
-A new category is inactive (`is_active` defaults to `0`, and the answer leaves the field out). Turn it on with the state route before it shows on the public site.
+Without `is_active`, the new category is inactive (`"is_active": 0`) and does not show on the public site until it is turned on with the state route.
 
 | Status | Body | When |
 | --- | --- | --- |
 | 422 | `{"errors": {"image": "The image field is required."}}` | A rule failed |
+| 422 | `{"errors": {"bg_color": "The bg color format is invalid."}}` | `bg_color` is not a hex color |
 
 ### GET /api/dashboard/categories/search
 
@@ -889,14 +918,14 @@ Admin. Title search in Arabic and English; Arabic letter variants such as ة and
 
 | Query | Type | Rules |
 | --- | --- | --- |
-| `query` | string | required |
+| `query` | string | required, max 255 |
 | `page` | integer | optional |
 
-200 OK: pagination, 30 per page, each category with `sub_categories_count`, `organizations_count` and `sub_categories` (all states), same item shape as `/api/categories/featured`.
+200 OK: pagination, 30 per page, each category with `sub_categories_count`, `organizations_count` and `sub_categories` (all states), same item shape as `/api/categories/featured`. The page links keep `query`.
 
 | Status | Body | When |
 | --- | --- | --- |
-| 422 | `{"message": {"message": "يرجى إدخال كلمة البحث."}}` | `query` missing or empty. Note that `message` is an object here, and the text is Arabic whatever the language |
+| 422 | Laravel default shape, `{"message": "The query field is required.", "errors": {"query": ["The query field is required."]}}`, in the language of the request | `query` missing, empty or longer than 255 characters |
 
 ### GET /api/dashboard/categories/{id}
 
@@ -940,7 +969,7 @@ Admin. Only the fields sent change. Send multipart (`POST` with `_method=PUT`) t
 | `title_ar` | string | optional, max 255 |
 | `bg_color` | string | optional, a hex color: `#` and 3 or 6 hex digits |
 | `icon_name` | string | optional, max 255 |
-| `image` | file | optional, an image (`file`, `image` rules), max 5048 KB |
+| `image` | file | optional, `jpg`, `jpeg`, `png` or `webp`, max 5120 KB. Send it only as a file; a text value answers 422 |
 
 Validation errors use the `BaseFormRequest` shape, for example `{"errors": {"bg_color": "The bg color format is invalid."}}`.
 
@@ -993,7 +1022,7 @@ Turning a category off does not turn off its sub-categories.
 
 ### DELETE /api/dashboard/categories/{id}
 
-Admin. Deletes the category and its image file. The database also deletes its sub-categories and its links to organizations (foreign keys with `cascade`). The sub-categories' image files stay on disk.
+Admin. Deletes the category and its image file. The database also deletes its sub-categories and its links to organizations (foreign keys with `cascade`), and the API deletes the sub-categories' image files.
 
 ```json
 { "data": { "name": "Health" }, "message": "Data Founded Successfully" }
@@ -1069,7 +1098,7 @@ Accept: application/json
 }
 ```
 
-`next_page_url` and `prev_page_url` carry only `page`, not `parent_id` or `query` (the paginator is not told to keep the query string). Build the next request yourself from your own filters and `current_page + 1`.
+`next_page_url` and `prev_page_url` keep `parent_id` and `query`, so they can be called as they are.
 
 ### POST /api/dashboard/sub-categories
 
@@ -1081,20 +1110,21 @@ Admin. Multipart.
 | `title_ar` | string | required, max 255 |
 | `bg_color` | string | required, a hex color: `#` and 3 or 6 hex digits |
 | `icon_name` | string | required, max 255 |
-| `image` | file | required, an image (`file`, `image` rules), max 5048 KB |
+| `image` | file | required, `jpg`, `jpeg`, `png` or `webp`, max 5120 KB |
 | `parent_id` | integer | required, must exist in `categories.id` |
+| `is_active` | boolean | optional, boolean. Left out, the sub-category starts inactive |
 
-Validation errors use Laravel's default shape.
+Validation errors use the `BaseFormRequest` shape, for example `{"errors": {"parent_id": "The selected parent id is invalid."}}`.
 
-201 Created: `{"data": {...}, "message": "Data Founded Successfully"}` with the fields sent (the `image` as its URL), `updated_at`, `created_at` and `id`, as in the category create answer. A new sub-category is inactive (`is_active` defaults to `0` and is not in the answer).
+201 Created: `{"data": {...}, "message": "Data Founded Successfully"}` with the saved row, read again, with every column (`id`, `title_en`, `title_ar`, `bg_color`, `icon_name`, `image`, `is_active`, `parent_id`, `created_at`, `updated_at`), as in the category create answer. Without `is_active`, the new sub-category is inactive (`"is_active": 0`).
 
 ### GET /api/dashboard/sub-categories/search
 
-Admin. Same as the category search: `query` required, 30 per page, every state, each item with its whole `parent`. The 422 answer is `{"message": {"message": "يرجى إدخال كلمة البحث."}}`.
+Admin. Same as the category search: `query` required (max 255), 30 per page, every state, each item with its whole `parent`. The page links keep `query`. The 422 answer is Laravel's default shape on `query`, in the language of the request.
 
 ### GET /api/dashboard/sub-categories/by-state
 
-Admin. `state` (`1` or `0`) in the query, 30 per page, newest first, no relations. Without `state`, or with no match, it answers 404 with an empty object.
+Admin. `state` (`1` or `0`) in the query, 30 per page, newest first, no relations. The page links keep `state`. Without `state`, or with no match, it answers 404 with an empty object.
 
 ### GET /api/dashboard/sub-categories/{id}
 
@@ -1108,14 +1138,14 @@ Admin. Only the fields sent change. Send multipart (`POST` with `_method=PUT`) t
 | --- | --- | --- |
 | `title_en` | string | optional, max 255 |
 | `title_ar` | string | optional, max 255 |
-| `bg_color` | string | optional, a hex color |
+| `bg_color` | string | optional, a hex color: `#` and 3 or 6 hex digits |
 | `icon_name` | string | optional, max 255 |
-| `image` | file | optional, an image (`file`, `image` rules), max 5048 KB |
+| `image` | file | optional, `jpg`, `jpeg`, `png` or `webp`, max 5120 KB. Send it only as a file; a text value answers 422 |
 | `parent_id` | integer | optional, must exist in `categories.id` |
 
-Validation errors use Laravel's default shape.
+Validation errors use the `BaseFormRequest` shape, for example `{"errors": {"bg_color": "The bg color format is invalid."}}`.
 
-200 OK: the sub-category read again, no relations.
+200 OK: the sub-category read again, no relations. `404` with Laravel's model message for an unknown id.
 
 ### PUT /api/dashboard/sub-categories/{id}/state
 
@@ -1356,10 +1386,16 @@ Admin. Only the languages sent change.
 
 ### DELETE /api/dashboard/user-policies/{id} and DELETE /api/dashboard/user-terms/{id}
 
-Admin. Both answer the same text:
+Admin. A privacy point delete answers:
 
 ```json
 { "message": "Policy deleted successfully" }
+```
+
+A terms point delete answers:
+
+```json
+{ "message": "Terms point deleted successfully" }
 ```
 
 `404` with Laravel's model message for an unknown id.
@@ -1581,7 +1617,7 @@ Admin. 20 per page, in table order.
 }
 ```
 
-No members, or no match for `query`, answers `404` with an empty object. `next_page_url` does not carry `query`.
+No members, or no match for `query`, answers `404` with an empty object. The page links keep `query`.
 
 ### GET /api/dashboard/members/emails
 
@@ -1606,15 +1642,13 @@ Admin.
 ## Frontend notes
 
 - Most success messages here are the fixed text `Data Founded Successfully`. Do not show them to people; use your own texts.
-- Several lists answer `404` with an empty object instead of an empty list (category and sub-category lists except `with-sub-categories`, `/api/website-videos`, `/api/dashboard/members`). Treat that 404 as "no items" and show an empty state, not an error page.
+- Several lists answer `404` with an empty object instead of an empty list (category and sub-category lists except `with-sub-categories`, `/api/website-videos`, `/api/dashboard/members`). Treat that 404 as "no items" and show an empty state, not an error page. This may change to `200` with an empty list after the owner decides.
 - The admin screens for categories and sub-categories list rows through the public routes (`/api/categories`, `/api/sub-categories`, `/api/categories/by-state`) with the admin token; the token makes them show inactive rows and skip the guest cache.
-- New categories and sub-categories start inactive. After creating one, offer the on/off switch, or call the state route.
-- Category `bg_color` is free text on create but must be a hex color on update. Use a color picker that sends `#RRGGBB` for both.
-- For `column_N` fields (home sections and variable data), keep one agreed JSON shape per column, send it as a JSON string, and parse the read side as already decoded. Remember the admin write answers return the raw strings.
-- `/api/variable-data` can answer `200` with the plain text `File type not supported`; check the response's content type before parsing.
-- `POST /api/dashboard/slides` currently fails with 500 (see [Slides](#slides)). Slide editing and deleting work.
-- Pagination links on filtered lists (`/api/sub-categories/by-parent`, `/api/dashboard/members`) drop the filters; build page requests from your own state.
-- The search 422 for categories and sub-categories has an object in `message` (`{"message": {"message": "..."}}`); read `message.message` there.
+- New categories and sub-categories start inactive unless the create form sends `is_active`. Offer the on/off switch in the create form, or call the state route afterwards.
+- Category and sub-category `bg_color` must be a hex color on create and on update. Use a color picker that sends `#RRGGBB`.
+- For `column_N` fields (home sections and variable data), keep one agreed JSON shape per column. Send it as an object in a JSON body, or as a JSON string in multipart. Every answer, admin writes included, returns the columns decoded.
+- Image fields that already hold a URL (About images, slide `image`) ignore the URL when it is sent back, so an edit form can post every field. Category and sub-category `image`, home section `image` and website video `video_image` refuse a text value with 422: send them only when a new file is picked.
+- Pagination links keep their filters (`parent_id`, `query`, `state`), so `next_page_url` and `prev_page_url` can be called as they are.
 - The newsletter confirm and unsubscribe links land on the home page with `?newsletter=confirmed` or `?newsletter=unsubscribed`. Show a short notice for each and remove the parameter from the address bar.
 - Every public read in this domain can be served from the guest cache for up to 10 minutes, but any admin edit to Content clears it, so an admin's change shows on the public site at once.
 - These old URLs are deprecated aliases. Do not call them: `/api/all-lists`, `/api/get-variable-data`, `/api/get-main-sections`, `/api/social-contact-info`, `/api/get-whatsapp-number`, `/api/get-video`, `/api/get-main-page-videos`, `/api/get-section/{id}`, `/api/active-hero-section`, `/api/active-slides`, `/api/public-categories`, `/api/all-public-categories`, `/api/categories-by-state`, `/api/categories-with-subcategories`, `/api/sub-categories-by-parent`, `/api/public-sub-categories`, `/api/all-public-sub-categories`, `/api/users-points`, `/api/users-terms`, `/api/details`, `/api/get-logo`, `/api/get-cooperation-file`, `/api/approvedQuestions`, `/api/subscribe`, and the admin ones `/api/update-variable-data`, `/api/update-video`, `/api/update-section/{id}`, `/api/update-social-contact-info`, `/api/update-details`, `/api/update-uploadcooperation-file`, `/api/add-keyword`, `/api/delete-keyword`, `GET /api/slides`, `/api/add-slide`, `/api/get-slide/{id}`, `/api/update-slide/{id}`, `/api/delete-slide/{id}`, `/api/add-category`, `POST /api/categories/search`, `/api/category/{id}`, `/api/update-category/{id}`, `/api/update-category-state/{id}`, `/api/delete-category/{id}`, `/api/add-sub-category`, `POST /api/sub-categories/search`, `/api/sub-categories-by-state`, `/api/sub-category/{id}`, `/api/update-sub-category/{id}`, `/api/update-sub-category-state/{id}`, `/api/delete-sub-category/{id}`, `/api/all-faqs`, `/api/add-faq`, `/api/get-faq/{id}`, `/api/update-faq/{id}`, `/api/delete-faq/{id}`, `/api/add-link`, `/api/get-link/{id}`, `/api/update-link/{id}`, `/api/delete-link/{id}`, `/api/add-user-point`, `/api/update-user-point/{id}`, `/api/user-point/{id}`, `/api/add-user-term`, `/api/update-user-term/{id}`, `/api/user-term/{id}`, `GET /api/members`, `/api/get-members-emails`, `/api/unsubscribe/{id}`.
@@ -1630,11 +1664,11 @@ Admin.
 - [ ] Category and sub-category browsing (`featured`, `with-sub-categories`, `by-parent` with search), treating 404 as an empty list
 - [ ] Keyword picker with search from `/api/keywords?query=`
 - [ ] Newsletter sign-up form (202 message, 422 errors, 429 wait) and the `?newsletter=` notice on the home page
-- [ ] Dashboard: home section and page block editors (JSON strings per column, file uploads with `_method=PUT`)
-- [ ] Dashboard: website video editor (`video_id` always sent; file or YouTube link)
-- [ ] Dashboard: About editor and cooperation file upload
-- [ ] Dashboard: slides list, edit and delete (create blocked by the backend bug)
-- [ ] Dashboard: categories and sub-categories: list, search, create, edit, on/off switch, delete with a warning that sub-categories go too
+- [ ] Dashboard: home section and page block editors (an object or a JSON string per column, file uploads with `_method=PUT`, 404 for an unknown section, 422 per `column_N` for a bad file)
+- [ ] Dashboard: website video editor (`video_id` required; a file or a YouTube link for a new video)
+- [ ] Dashboard: About editor (image files or `null` to clear; cooperation file as a file or a link)
+- [ ] Dashboard: slides list, create (multipart with an image file), edit and delete
+- [ ] Dashboard: categories and sub-categories: list, search, create (with an optional `is_active`), edit, on/off switch, delete with a warning that sub-categories go too
 - [ ] Dashboard: FAQs, footer links, privacy points, terms points, keywords CRUD
 - [ ] Dashboard: social accounts form with the phone and Gmail rules
 - [ ] Dashboard: newsletter members list with search, delete, and the confirmed-emails list

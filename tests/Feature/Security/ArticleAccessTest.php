@@ -21,9 +21,12 @@ function article(): Article
 
 it('records an article reaction for the caller, whatever user the request names', function () {
     [$caller, $impersonated] = User::factory()->count(2)->create();
+    // Only published articles take reactions.
+    $article = article();
+    $article->forceFill(['status' => 'published'])->save();
 
     actingAsAccount($caller)->postJson('/api/add-article-interaction', [
-        'article_id' => article()->id, 'interaction_type' => 'like', 'user_id' => $impersonated->id,
+        'article_id' => $article->id, 'interaction_type' => 'like', 'user_id' => $impersonated->id,
     ])->assertSuccessful();
 
     expect(UserArticleInteraction::sole()->user_id)->toBe($caller->id);

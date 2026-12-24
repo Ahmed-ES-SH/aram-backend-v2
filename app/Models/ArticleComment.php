@@ -9,6 +9,8 @@ class ArticleComment extends Model
 {
     use HasFactory;
 
+    public const MAX_LENGTH = 500;
+
     protected $fillable = [
         'content',
         'user_id',

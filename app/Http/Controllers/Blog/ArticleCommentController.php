@@ -16,11 +16,14 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Comments on articles and likes on comments. All of it needs a signed-in account.
- * Like messages come in Arabic and English, as the site shows both.
+ * A like that went through answers in Arabic and English, as the site shows both.
  */
 class ArticleCommentController extends Controller
 {
     use ApiResponse;
+
+    /** What each comment carries beside its own fields. */
+    private const RELATIONS = ['parent', 'user:id,name,image'];
 
     /**
      * An article's comments, 8 per page, each with its parent and author.
@@ -31,7 +34,7 @@ class ArticleCommentController extends Controller
     public function index(ListArticleCommentsRequest $request): JsonResponse
     {
         $comments = ArticleComment::where('article_id', $request->validated('article_id'))
-            ->with(['parent', 'user:id,name,image'])
+            ->with(self::RELATIONS)
             ->paginate(8);
 
         if ($comments->total() === 0) {
@@ -44,13 +47,13 @@ class ArticleCommentController extends Controller
     /**
      * Comment on an article, or reply to a comment with `parent_id`.
      *
-     * Only user accounts can comment.
+     * Only user accounts can comment. Answers with the comment as the list shows it.
      */
     public function store(StoreArticleComment $request): JsonResponse
     {
         $comment = ArticleComment::create($request->validated() + ['user_id' => $request->user()->id]);
 
-        return $this->successResponse($comment, 201);
+        return $this->successResponse($comment->refresh()->load(self::RELATIONS), 201);
     }
 
     /**
@@ -60,16 +63,20 @@ class ArticleCommentController extends Controller
     {
         $comment->update($request->validated());
 
-        return $this->successResponse($comment, 200);
+        return $this->successResponse($comment->load(self::RELATIONS), 200);
     }
 
     /**
-     * Like a comment.
+     * Like a comment on an article the caller can read.
      */
     public function like(Request $request, ArticleComment $comment): JsonResponse
     {
         if (! $this->callerIsUser($request)) {
             return $this->errorResponse('Only user accounts can like comments.', 403);
+        }
+
+        if ($comment->article->status !== 'published' && ! AccountAccess::isAdmin($request->user())) {
+            return $this->errorResponse(__('blog.comment_not_found'), 404);
         }
 
         try {
@@ -79,10 +86,7 @@ class ArticleCommentController extends Controller
                 $comment->increment('likes_count');
             });
         } catch (UniqueConstraintViolationException) {
-            return $this->errorResponse([
-                'ar' => 'لقد سجلت إعجابك بهذا التعليق من قبل.',
-                'en' => 'You have already liked this comment.',
-            ], 400);
+            return $this->errorResponse(__('blog.already_liked'), 400);
         }
 
         return $this->successResponse([
@@ -110,10 +114,7 @@ class ArticleCommentController extends Controller
         });
 
         if (! $removed) {
-            return $this->errorResponse([
-                'ar' => 'لم تسجل إعجابك بهذا التعليق من قبل.',
-                'en' => 'You have not liked this comment before.',
-            ], 400);
+            return $this->errorResponse(__('blog.not_liked'), 400);
         }
 
         return $this->successResponse([

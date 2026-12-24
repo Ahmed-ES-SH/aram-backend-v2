@@ -55,3 +55,22 @@ it('reads, sets and removes the caller\'s reaction at the new URLs', function ()
     actingAsAccount($user)->deleteJson($url)->assertNotFound();
     actingAsAccount($user)->putJson($url, ['interaction_type' => 'shrug'])->assertUnprocessable();
 });
+
+it('returns every counter on the first reaction (BLOG-1)', function () {
+    $article = reactionArticle();
+
+    actingAsAccount(User::factory()->create())->putJson("/api/articles/{$article->id}/reaction", ['interaction_type' => 'like'])
+        ->assertCreated()
+        ->assertJson(['data' => ['likes' => 1, 'loves' => 0, 'dislikes' => 0, 'laughters' => 0, 'total_reactions' => 1]]);
+});
+
+it('takes reactions on published articles only, and lets a reader take one back later (BLOG-2)', function () {
+    $article = reactionArticle();
+    $url = "/api/articles/{$article->id}/reaction";
+    $user = User::factory()->create();
+    actingAsAccount($user)->putJson($url, ['interaction_type' => 'like'])->assertCreated();
+    $article->update(['status' => 'draft']);
+
+    actingAsAccount($user)->putJson($url, ['interaction_type' => 'love'])->assertUnprocessable();
+    actingAsAccount($user)->deleteJson($url)->assertOk();
+});

@@ -21,7 +21,7 @@ Writing the frontend integration plans on 2026-12-23 turned up 116 code problems
 | 5 Billing | 8 | `fix/bugs-billing` | In review |
 | 6 Marketing | 13 | `fix/bugs-marketing` | In review |
 | 7 Services | 12 | `fix/bugs-services` | In review |
-| 8 Blog | 10 | `fix/bugs-blog` | Not started |
+| 8 Blog | 10 | `fix/bugs-blog` | In review |
 | 9 Messaging | 7 | `fix/bugs-messaging` | Not started |
 | 10 Content and Admin | 20 | `fix/bugs-content-admin` | Not started |
 

@@ -22,7 +22,7 @@ Route::controller(OrganizationController::class)->prefix('organizations')->name(
     Route::get('/count', 'count')->name('count');
     Route::get('/without-working-hours', 'withoutWorkingHours')->name('without-working-hours');
     Route::get('/locations', 'locations')->name('locations');
-    Route::post('/sign-up', 'signUp')->name('sign-up');
+    Route::post('/sign-up', 'signUp')->middleware('throttle:sign-ups')->name('sign-up');
     Route::post('/email-check', 'checkEmail')->name('email-check');
     Route::get('/{organization}', 'show')->whereNumber('organization')->name('show');
     Route::get('/{organization}/categories', 'categories')->whereNumber('organization')->name('categories');
@@ -52,7 +52,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::controller(OrganizationController::class)->prefix('organizations/{organization}')->whereNumber('organization')->name('organizations.')->group(function () {
         Route::put('/', 'update')->name('update');
         Route::delete('/', 'destroy')->name('destroy');
-        Route::post('/password-check', 'checkPassword')->name('password-check');
+        Route::post('/password-check', 'checkPassword')->middleware('throttle:password-checks')->name('password-check');
     });
 
     Route::controller(AppointmentController::class)->group(function () {
@@ -118,7 +118,7 @@ Route::controller(OrganizationController::class)->group(function () use ($deprec
     Route::get('/get-public-organizations-ids', 'publicIds')->middleware($deprecated('organizations/ids'));
     Route::get('/active-organizations', 'active')->middleware($deprecated('organizations/active'));
     Route::get('/organization-time-work/{organization}', 'workingHours')->whereNumber('organization')->middleware($deprecated('organizations/{organization}/working-hours'));
-    Route::post('/register-org', 'signUp')->middleware($deprecated('organizations/sign-up'));
+    Route::post('/register-org', 'signUp')->middleware(['throttle:sign-ups', $deprecated('organizations/sign-up')]);
     Route::post('/validate-org-email', 'checkEmail')->middleware($deprecated('organizations/email-check'));
 });
 

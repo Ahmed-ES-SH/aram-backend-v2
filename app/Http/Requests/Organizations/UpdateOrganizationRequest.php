@@ -4,6 +4,7 @@ namespace App\Http\Requests\Organizations;
 
 use App\Http\Requests\BaseFormRequest;
 use App\Http\Requests\Concerns\ConfirmsCurrentPassword;
+use App\Http\Requests\Concerns\DecodesJsonFields;
 use App\Models\Organization;
 use App\Support\Auth\AccountAccess;
 use App\Support\Helpers\UploadRules;
@@ -11,7 +12,7 @@ use Illuminate\Validation\Rule;
 
 class UpdateOrganizationRequest extends BaseFormRequest
 {
-    use ConfirmsCurrentPassword;
+    use ConfirmsCurrentPassword, DecodesJsonFields;
 
     /** Fields only an admin may change. */
     private const ADMIN_ONLY = [
@@ -43,9 +44,8 @@ class UpdateOrganizationRequest extends BaseFormRequest
             'email' => 'sometimes|required|email|max:255|unique:organizations,email,'.$orgId.'|unique:users,email',
             'password' => 'sometimes|nullable|string|min:8',
             'current_password' => $this->currentPasswordRules(Organization::find($orgId)),
-            'title' => 'sometimes|required|string|max:255',
+            'title' => ['sometimes', 'required', 'string', 'max:255', Rule::unique('organizations', 'title')->ignore($orgId)],
             'description' => 'sometimes|required|string',
-            'features' => 'nullable|string',
             'accaptable_message' => 'nullable|string',
             'unaccaptable_message' => 'nullable|string',
             'location' => 'nullable|json',
@@ -63,10 +63,15 @@ class UpdateOrganizationRequest extends BaseFormRequest
             'status' => 'in:published,not_published,under_review',
             'number_of_reservations' => 'integer|min:0',
             'order' => 'integer|min:1|unique:organizations,order,'.$orgId,
-            'is_signed' => 'boolean',
             'booking_status' => 'boolean',
-            'cooperation_file' => 'nullable|string',
             'account_type' => 'string|in:organization',
+            'benefits' => 'nullable|array',
+            'benefits.*.title' => 'required|string|max:255',
+            'keywords' => 'nullable|array',
+            'categories' => 'nullable|array',
+            'categories.*' => 'integer|exists:categories,id',
+            'sub_categories' => 'nullable|array',
+            'sub_categories.*' => 'integer|exists:sub_categories,id',
         ];
 
         return AccountAccess::isAdmin($this->user())
@@ -74,32 +79,9 @@ class UpdateOrganizationRequest extends BaseFormRequest
             : array_diff_key($rules, array_flip(self::ADMIN_ONLY));
     }
 
-    protected function prepareForValidation()
+    protected function prepareForValidation(): void
     {
-
-        if ($this->has('benefits') && is_string($this->benefits)) {
-            $this->merge([
-                'benefits' => json_decode($this->benefits, true),
-            ]);
-        }
-
-        if ($this->has('sub_categories') && is_string($this->sub_categories)) {
-            $this->merge([
-                'sub_categories' => json_decode($this->sub_categories, true),
-            ]);
-        }
-
-        if ($this->has('categories') && is_string($this->categories)) {
-            $this->merge([
-                'categories' => json_decode($this->categories, true),
-            ]);
-        }
-
-        if ($this->has('keywords') && is_string($this->keywords)) {
-            $this->merge([
-                'keywords' => json_decode($this->keywords, true),
-            ]);
-        }
+        $this->decodeJsonFields('benefits', 'sub_categories', 'categories', 'keywords');
     }
 
     public function messages(): array

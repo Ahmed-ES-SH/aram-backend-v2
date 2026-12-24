@@ -4,6 +4,8 @@ use App\Models\Category;
 use App\Models\Organization;
 use App\Models\OrganizationPrivacyPolicy;
 use App\Models\User;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\File;
 
 /*
  * Bugs found while cleaning up the Organizations domain, each with the request that showed it.
@@ -91,3 +93,50 @@ it('answers 422, not 500, for bad list filters', function (string $uri) {
     'locations' => 'organizations/locations?category_id=999',
     'admin list' => 'dashboard/organizations?status=unknown',
 ]);
+
+function organizationForm(array $changes = []): array
+{
+    return [
+        'email' => 'clinic@example.com', 'password' => 'long-enough-1', 'title' => 'Clinic', 'description' => 'Text',
+        'confirmation_status' => 1, 'booking_status' => 1, 'open_at' => '09:00', 'close_at' => '17:00',
+        'image' => UploadedFile::fake()->image('cover.png'), 'logo' => UploadedFile::fake()->image('logo.png'), ...$changes,
+    ];
+}
+
+it('creates an organization from the admin screen with its relations', function () {
+    $category = organizationCategory('Dental');
+
+    $created = actingAsAccount(User::factory()->create(['role' => 'admin']))
+        ->post('/api/dashboard/organizations', organizationForm([
+            'categories' => json_encode([$category->id]), 'benefits' => json_encode([['title' => 'Parking']]),
+            'location' => json_encode(['address' => 'Muscat']),
+        ]), ['Accept' => 'application/json'])
+        ->assertCreated()->assertJsonPath('data.location.address', 'Muscat')->json('data');
+
+    foreach (['image', 'logo'] as $file) {
+        File::delete(public_path(parse_url($created[$file], PHP_URL_PATH)));
+    }
+    $organization = Organization::sole();
+    expect($organization->categories->pluck('id')->all())->toBe([$category->id])
+        ->and($organization->benefits->pluck('title')->all())->toBe(['Parking']);
+});
+
+// Regression: a failure while saving answered 201 with the error inside data.
+it('answers an error status when an organization cannot be created', function () {
+    Organization::factory()->create(['title' => 'Clinic']);
+
+    actingAsAccount(User::factory()->create(['role' => 'admin']))
+        ->post('/api/dashboard/organizations', organizationForm(), ['Accept' => 'application/json'])
+        ->assertUnprocessable();
+
+    expect(Organization::count())->toBe(1);
+});
+
+it('filters the admin list by the categories parameter', function () {
+    [$listed, $other] = Organization::factory()->count(2)->create();
+    $category = organizationCategory('Dental');
+    $listed->categories()->attach($category->id);
+
+    actingAsAccount(User::factory()->create(['role' => 'admin']))->getJson("/api/dashboard/organizations?categories={$category->id}")
+        ->assertOk()->assertJsonPath('data.*.id', [$listed->id]);
+});

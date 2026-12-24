@@ -7,6 +7,7 @@ use App\Models\Appointment;
 use App\Models\Organization;
 use App\Services\Organizations\AppointmentResponseService;
 use App\Services\Organizations\AppointmentService;
+use App\Services\Organizations\AppointmentSlots;
 use App\Services\Organizations\CancelAppointmentService;
 use App\Support\Auth\AccountAccess;
 use App\Support\Http\ApiResponse;
@@ -19,10 +20,13 @@ class AppointmentController extends Controller
 {
     use ApiResponse;
 
+    public function __construct(private readonly AppointmentSlots $slots) {}
+
     /**
      * List the free time slots of an organization on one day.
      *
-     * date is Y-m-d, today by default; interval is the slot length in minutes, 30 by default.
+     * date is Y-m-d, today in Oman by default; interval is the slot length in minutes, 30 by default.
+     * Times that have passed are left out.
      *
      * @unauthenticated
      */
@@ -30,64 +34,21 @@ class AppointmentController extends Controller
     {
         $this->validateSlotQuery($request);
 
-        try {
-            $date = $request->input('date', now()->toDateString());
-            $interval = (int) $request->input('interval', 30); // minutes
-
-            $openAt = $organization->open_at;
-            $closeAt = $organization->close_at;
-
-            if (! $openAt || ! $closeAt) {
-                return $this->errorResponse([
-                    'ar' => 'لم يتم تحديد ساعات العمل لهذا المركز.',
-                    'en' => 'Working hours are not set for this organization.',
-                ], 400);
-            }
-
-            $start = Carbon::parse("$date $openAt");
-            $end = Carbon::parse("$date $closeAt");
-
-            // Fetch booked times
-            $dayStart = Carbon::parse($date)->startOfDay();
-            $bookedAppointments = Appointment::where('organization_id', $organization->id)
-                ->holdingTheirTime()
-                ->whereBetween('start_time', [$dayStart, $dayStart->copy()->endOfDay()])
-                ->get(['start_time', 'end_time']);
-
-            $available = [];
-            $current = $start->copy();
-
-            while ($current < $end) {
-                $slotStart = $current->copy();
-                $slotEnd = $current->copy()->addMinutes($interval);
-
-                // check if the slot overlaps with any existing appointment
-                $isBooked = $bookedAppointments->contains(function ($appointment) use ($slotStart, $slotEnd) {
-                    return ! ($slotEnd <= $appointment->start_time || $slotStart >= $appointment->end_time);
-                });
-
-                if (! $isBooked) {
-                    $available[] = $slotStart->format('H:i');
-                }
-
-                $current->addMinutes($interval);
-            }
-
-            $data = [
-                'date' => $date,
-                'available_times' => $available,
-            ];
-
-            return $this->successResponse($data, 200);
-        } catch (Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
+        if (! $organization->open_at || ! $organization->close_at) {
+            return $this->workingHoursMissing();
         }
+
+        $date = $this->slotDate($request);
+        $free = $this->slots->forDay($organization, $date, $this->slotMinutes($request))->where('free', true);
+
+        return $this->successResponse(['date' => $date, 'available_times' => $free->pluck('time')->values()], 200);
     }
 
     /**
      * List every time slot of an organization on one day, each marked booked or available.
      *
-     * date is Y-m-d, today by default; interval is the slot length in minutes, 30 by default.
+     * date is Y-m-d, today in Oman by default; interval is the slot length in minutes, 30 by default.
+     * A time that has passed is marked booked, because it cannot be booked any more.
      *
      * @unauthenticated
      */
@@ -95,135 +56,47 @@ class AppointmentController extends Controller
     {
         $this->validateSlotQuery($request);
 
-        try {
-            $date = $request->input('date', now()->toDateString());
-            $interval = (int) $request->input('interval', 30);
-
-            $openAt = $organization->open_at;
-            $closeAt = $organization->close_at;
-
-            if (! $openAt || ! $closeAt) {
-                return $this->errorResponse([
-                    'ar' => 'لم يتم تحديد ساعات العمل لهذا المركز.',
-                    'en' => 'Working hours are not set for this organization.',
-                ], 400);
-            }
-
-            $start = Carbon::parse("$date $openAt");
-            $end = Carbon::parse("$date $closeAt");
-
-            // جلب المواعيد التي قد تتداخل مع نافذة العمل
-            // Same rule as the booking check: cancelled and rejected bookings free their slot.
-            $bookedAppointments = Appointment::where('organization_id', $organization->id)
-                ->holdingTheirTime()
-                ->where('start_time', '<', $end) // يبدأ قبل نهاية العمل
-                ->where(function ($q) use ($start) {
-                    // وينتهي بعد بداية العمل أو ليس له end_time
-                    $q->where('end_time', '>', $start)
-                        ->orWhereNull('end_time');
-                })
-                ->get(['id', 'start_time', 'end_time', 'user_id']);
-
-            // حوّل إلى Carbons واعتبر end_time = start + 1 hour إذا كانت null
-            $booked = $bookedAppointments->map(function ($a) use ($end) {
-                $s = Carbon::parse($a->start_time);
-                // إذا لم يوجد end_time نفترض ساعة واحدة فقط
-                $e = $a->end_time
-                    ? Carbon::parse($a->end_time)
-                    : $s->copy()->addHour();
-
-                // لا نجعل الانتهاء يتجاوز وقت إغلاق المركز (clamp)
-                if ($e->greaterThan($end)) {
-                    $e = $end->copy();
-                }
-
-                return [
-                    'id' => $a->id,
-                    'start' => $s,
-                    'end' => $e,
-                ];
-            });
-
-            $all = [];
-            $current = $start->copy();
-
-            while ($current < $end) {
-                $slotStart = $current->copy();
-                $slotEnd = $current->copy()->addMinutes($interval);
-
-                if ($slotStart >= $end) {
-                    break;
-                }
-
-                if ($slotEnd > $end) {
-                    $slotEnd = $end->copy();
-                }
-
-                // التداخل: NOT (slotEnd <= appt.start OR slotStart >= appt.end)
-                $isBooked = $booked->first(function ($appt) use ($slotStart, $slotEnd) {
-                    return ! ($slotEnd <= $appt['start'] || $slotStart >= $appt['end']);
-                }) !== null;
-
-                $all[] = [
-                    'time' => $slotStart->format('H:i'),
-                    'status' => $isBooked ? 'booked' : 'available',
-                ];
-
-                $current->addMinutes($interval);
-            }
-
-            return $this->successResponse([
-                'date' => $date,
-                'all_times' => $all,
-            ], 200);
-        } catch (Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
+        if (! $organization->open_at || ! $organization->close_at) {
+            return $this->workingHoursMissing();
         }
+
+        $date = $this->slotDate($request);
+        $slots = $this->slots->forDay($organization, $date, $this->slotMinutes($request))
+            ->map(fn (array $slot) => ['time' => $slot['time'], 'status' => $slot['free'] ? 'available' : 'booked']);
+
+        return $this->successResponse(['date' => $date, 'all_times' => $slots], 200);
     }
 
     /**
-     * List an organization's booked times, grouped by day.
+     * List an organization's upcoming booked and blocked times, grouped by day.
      *
-     * Each time has its status. Answers 404 with no body when there are none.
+     * status is pending or confirmed for a booking and cancelled_by_org for a time the organization
+     * blocked. Answers 404 with no body when there are none.
      *
      * @unauthenticated
      */
     public function calendar(Organization $organization)
     {
-        try {
-            $organizationId = $organization->id;
+        $appointments = Appointment::where('organization_id', $organization->id)
+            ->holdingTheirTime()
+            ->endingAfter(AppointmentService::nowInOman())
+            ->orderBy('start_time')
+            ->get(['start_time', 'status']);
 
-            // جلب جميع المواعيد الخاصة بالمركز المحدد
-            $appointments = Appointment::where('organization_id', $organizationId)
-                ->orderBy('start_time', 'asc')
-                ->get();
-
-            if ($appointments->isEmpty()) {
-                return $this->noContentResponse();
-            }
-
-            // تحويل البيانات إلى شكل منسّق (grouped by day)
-            $grouped = $appointments->groupBy(function ($appointment) {
-                return Carbon::parse($appointment->start_time)->format('Y-m-d');
-            })->map(function ($items, $day) {
-                return [
-                    'book_day' => $day,
-                    'times' => $items->map(function ($item) {
-                        return [
-                            'time' => Carbon::parse($item->start_time)->format('H:i'),
-                            'status' => $item->status ?? 'pending',
-                        ];
-                    })->values(),
-                ];
-            })->values();
-
-            return $this->successResponse([
-                'data' => $grouped,
-                'count' => $appointments->count(),
-            ], 200);
-        } catch (Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
+        if ($appointments->isEmpty()) {
+            return $this->noContentResponse();
         }
+
+        $days = $appointments->groupBy(fn (Appointment $appointment) => $appointment->start_time->toDateString())
+            ->map(fn ($times, string $day) => [
+                'book_day' => $day,
+                'times' => $times->map(fn (Appointment $appointment) => [
+                    'time' => $appointment->start_time->format('H:i'),
+                    'status' => $appointment->status,
+                ])->values(),
+            ])->values();
+
+        return $this->successResponse(['data' => $days, 'count' => $appointments->count()], 200);
     }
 
     /**
@@ -410,23 +283,37 @@ class AppointmentController extends Controller
     }
 
     /**
-     * Cancel an appointment as the user or the organization in it.
+     * Cancel a pending or confirmed appointment as the user or the organization in it.
+     *
+     * Answers 409 when it is already cancelled, rejected or done. To free a time the organization
+     * blocked, delete it instead.
      */
-    public function cancel(Request $request, Appointment $appointment, CancelAppointmentService $appointmentService)
+    public function cancel(Request $request, Appointment $appointment, CancelAppointmentService $cancellation)
     {
-        return $this->cancelById($request, $appointment->id, $appointmentService);
+        if (! $this->isParty($request->user(), $appointment)) {
+            return $this->forbidden();
+        }
+
+        if (! $cancellation->cancel($appointment, $request->user())) {
+            return $this->errorResponse([
+                'ar' => 'لا يمكن إلغاء هذا الموعد لأنه لم يعد نشطا.',
+                'en' => 'This appointment can no longer be cancelled.',
+            ], 409);
+        }
+
+        return $this->successResponse('The appointment was cancelled successfully.', 200);
     }
 
     /**
      * Deprecated shape of cancel(): the appointment id comes in the body.
      */
-    public function cancelLegacy(Request $request, CancelAppointmentService $appointmentService)
+    public function cancelLegacy(Request $request, CancelAppointmentService $cancellation)
     {
         $validated = $request->validate([
             'appointment_id' => 'required|exists:appointments,id',
         ]);
 
-        return $this->cancelById($request, (int) $validated['appointment_id'], $appointmentService);
+        return $this->cancel($request, Appointment::findOrFail($validated['appointment_id']), $cancellation);
     }
 
     /**
@@ -451,22 +338,6 @@ class AppointmentController extends Controller
         return $this->deleteAppointment($request, Appointment::findOrFail($validated['appointment_id']));
     }
 
-    private function cancelById(Request $request, int $appointmentId, CancelAppointmentService $appointmentService)
-    {
-        $account = $request->user();
-        $result = $appointmentService->cancelAppointment([
-            'appointment_id' => $appointmentId,
-            'cancler_id' => $account->id,
-            'cancler_type' => AccountAccess::type($account),
-        ]);
-
-        if ($result['success']) {
-            return $this->successResponse($result['message'], 200);
-        }
-
-        return $this->errorResponse($result['message'], 403);
-    }
-
     private function deleteAppointment(Request $request, Appointment $appointment)
     {
         try {
@@ -475,7 +346,7 @@ class AppointmentController extends Controller
             }
 
             // ✅ Optional: Prevent deletion of active (pending/confirmed) appointments
-            if (in_array($appointment->status, ['pending', 'confirmed'])) {
+            if (in_array($appointment->status, Appointment::OPEN_STATUSES, true)) {
                 return $this->errorResponse([
                     'ar' => 'لا يمكن حذف المواعيد النشطة، قم بإلغائها أولاً.',
                     'en' => 'You cannot delete active appointments. Please cancel them first.',
@@ -505,6 +376,24 @@ class AppointmentController extends Controller
             'date' => 'nullable|date_format:Y-m-d',
             'interval' => 'nullable|integer|min:5|max:240',
         ]);
+    }
+
+    private function slotDate(Request $request): string
+    {
+        return $request->input('date') ?? AppointmentService::nowInOman()->toDateString();
+    }
+
+    private function slotMinutes(Request $request): int
+    {
+        return (int) ($request->input('interval') ?? Appointment::DEFAULT_MINUTES);
+    }
+
+    private function workingHoursMissing(): JsonResponse
+    {
+        return $this->errorResponse([
+            'ar' => 'لم يتم تحديد ساعات العمل لهذا المركز.',
+            'en' => 'Working hours are not set for this organization.',
+        ], 400);
     }
 
     private function isParty(mixed $account, Appointment $appointment): bool

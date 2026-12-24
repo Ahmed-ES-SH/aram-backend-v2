@@ -16,6 +16,7 @@ use App\Support\Http\ApiResponse;
 use Exception;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\ValidationException;
 
 class OrganizationController extends Controller
 {
@@ -221,7 +222,7 @@ class OrganizationController extends Controller
     /**
      * Check the signed-in organization's password.
      *
-     * Answers 401 when it does not match.
+     * Answers 422 when it does not match.
      */
     public function checkPassword(Request $request, Organization $organization)
     {
@@ -232,7 +233,7 @@ class OrganizationController extends Controller
         $request->validate(['password' => 'required|string']);
 
         if (! Hash::check($request->password, $organization->password)) {
-            return $this->errorResponse('Incorrect Password', 401);
+            throw ValidationException::withMessages(['password' => __('account_auth.password_mismatch')]);
         }
 
         return $this->successResponse(['Message' => 'Password is Correct'], 200);
@@ -268,11 +269,7 @@ class OrganizationController extends Controller
      */
     public function store(StoreOrganizationRequest $request)
     {
-        try {
-            return $this->successResponse($this->creator->store($request), 201);
-        } catch (Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
-        }
+        return $this->successResponse($this->creator->store($request), 201);
     }
 
     /**

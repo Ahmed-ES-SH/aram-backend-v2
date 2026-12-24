@@ -3,10 +3,13 @@
 namespace App\Http\Requests\Organizations;
 
 use App\Http\Requests\BaseFormRequest;
+use App\Http\Requests\Concerns\DecodesJsonFields;
 use App\Support\Helpers\UploadRules;
 
 class StoreOrganizationRequest extends BaseFormRequest
 {
+    use DecodesJsonFields;
+
     /**
      * Determine if the user is authorized to make this request.
      */
@@ -25,9 +28,8 @@ class StoreOrganizationRequest extends BaseFormRequest
         return [
             'email' => 'required|email|max:255|unique:organizations,email|unique:users,email',
             'password' => 'required|min:8',
-            'title' => 'required|string|max:255',
+            'title' => 'required|string|max:255|unique:organizations,title',
             'description' => 'required|string',
-            'features' => 'nullable|string',
             'accaptable_message' => 'nullable|string',
             'unaccaptable_message' => 'nullable|string',
             'location' => 'nullable|json',
@@ -44,42 +46,22 @@ class StoreOrganizationRequest extends BaseFormRequest
             'active' => 'nullable|boolean',
             'status' => 'in:published,not_published,under_review',
             'number_of_reservations' => 'integer|min:0',
-            'is_signed' => 'boolean',
             'order' => 'integer|min:1',
             'booking_status' => 'required|boolean',
-            'cooperation_file' => 'nullable|string',
             'account_type' => 'string|in:organization',
+            'benefits' => 'nullable|array',
+            'benefits.*.title' => 'required|string|max:255',
+            'keywords' => 'nullable|array',
             'categories' => 'nullable|array',
+            'categories.*' => 'integer|exists:categories,id',
             'sub_categories' => 'nullable|array',
+            'sub_categories.*' => 'integer|exists:sub_categories,id',
         ];
     }
 
-    protected function prepareForValidation()
+    protected function prepareForValidation(): void
     {
-
-        if ($this->has('benefits') && is_string($this->benefits)) {
-            $this->merge([
-                'benefits' => json_decode($this->benefits, true),
-            ]);
-        }
-
-        if ($this->has('sub_categories') && is_string($this->sub_categories)) {
-            $this->merge([
-                'sub_categories' => json_decode($this->sub_categories, true),
-            ]);
-        }
-
-        if ($this->has('categories') && is_string($this->categories)) {
-            $this->merge([
-                'categories' => json_decode($this->categories, true),
-            ]);
-        }
-
-        if ($this->has('keywords') && is_string($this->keywords)) {
-            $this->merge([
-                'keywords' => json_decode($this->keywords, true),
-            ]);
-        }
+        $this->decodeJsonFields('benefits', 'sub_categories', 'categories', 'keywords');
     }
 
     public function messages(): array

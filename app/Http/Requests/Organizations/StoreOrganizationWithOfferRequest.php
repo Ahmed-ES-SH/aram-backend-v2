@@ -3,10 +3,13 @@
 namespace App\Http\Requests\Organizations;
 
 use App\Http\Requests\BaseFormRequest;
+use App\Http\Requests\Concerns\DecodesJsonFields;
 use App\Support\Helpers\UploadRules;
 
 class StoreOrganizationWithOfferRequest extends BaseFormRequest
 {
+    use DecodesJsonFields;
+
     /**
      * Determine if the user is authorized to make this request.
      */
@@ -26,7 +29,7 @@ class StoreOrganizationWithOfferRequest extends BaseFormRequest
             // Organization fields
             'email' => 'required|email|unique:organizations,email|unique:users,email',
             'password' => 'required|string|min:8',
-            'title' => 'required|string',
+            'title' => 'required|string|max:255|unique:organizations,title',
             'description' => 'required|string',
             'phone_number' => 'required|string|unique:organizations,phone_number|unique:users,phone',
             'open_at' => 'required|date_format:H:i',
@@ -42,6 +45,7 @@ class StoreOrganizationWithOfferRequest extends BaseFormRequest
             'subcategories' => 'required|array',
             'subcategories.*' => 'integer|exists:sub_categories,id',
             'device_type' => 'nullable|string',
+            'keywords' => 'nullable|array',
 
             // Offer fields
             'offer.title' => 'required|string',
@@ -50,7 +54,7 @@ class StoreOrganizationWithOfferRequest extends BaseFormRequest
             'offer.discount_value' => 'required|numeric|min:0',
             'offer.start_date' => 'required|date',
             'offer.end_date' => 'required|date|after:offer.start_date',
-            'offer.code' => 'required|string',
+            'offer.code' => 'required|string|max:255|unique:offers,code',
             'offer.category_id' => 'required|integer|exists:categories,id',
             'offer.categories' => 'required|array',
             'offer.categories.*' => 'integer|exists:categories,id',
@@ -59,32 +63,9 @@ class StoreOrganizationWithOfferRequest extends BaseFormRequest
         ];
     }
 
-    protected function prepareForValidation()
+    protected function prepareForValidation(): void
     {
-
-        if ($this->has('benefits') && is_string($this->benefits)) {
-            $this->merge([
-                'benefits' => json_decode($this->benefits, true),
-            ]);
-        }
-
-        if ($this->has('subcategories') && is_string($this->subcategories)) {
-            $this->merge([
-                'subcategories' => json_decode($this->subcategories, true),
-            ]);
-        }
-
-        if ($this->has('categories') && is_string($this->categories)) {
-            $this->merge([
-                'categories' => json_decode($this->categories, true),
-            ]);
-        }
-
-        if ($this->has('keywords') && is_string($this->keywords)) {
-            $this->merge([
-                'keywords' => json_decode($this->keywords, true),
-            ]);
-        }
+        $this->decodeJsonFields('benefits', 'subcategories', 'categories', 'keywords');
     }
 
     public function messages(): array

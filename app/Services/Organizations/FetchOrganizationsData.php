@@ -90,7 +90,7 @@ class FetchOrganizationsData
             'status' => 'nullable|in:published,not_published,under_review',
             'rating' => 'nullable|numeric|min:0|max:5',
             'number_of_reservations' => 'nullable|numeric|min:0',
-            'category_id' => 'nullable|string',
+            'categories' => 'nullable|string',
             'active' => 'nullable',
         ]);
 
@@ -155,11 +155,6 @@ class FetchOrganizationsData
             $orgs->getCollection()->transform(function ($org) {
                 // ✅ Add main category
                 $org->category = $org->categories->first();
-
-                // ✅ Decode location (new)
-                if (isset($org->location)) {
-                    $org->location = $this->decodeLocation($org->location);
-                }
 
                 return $org;
             });
@@ -408,38 +403,9 @@ class FetchOrganizationsData
                 $orgsQuery->whereHas('categories', fn ($query) => $query->where('categories.id', $categoryId));
             }
 
-            $locations = $orgsQuery->get()->map(function ($org) {
-                $location = $org->location;
-
-                // Decode only if it's a string
-                if (is_string($location)) {
-                    $decoded = json_decode($location, true);
-                    if (json_last_error() === JSON_ERROR_NONE) {
-                        $location = $decoded;
-                    }
-                }
-
-                return [
-                    'id' => $org->id,
-                    'location' => $location, // decoded array or original
-                ];
-            });
-
-            return $this->successResponse($locations, 200);
+            return $this->successResponse($orgsQuery->get(), 200);
         } catch (Exception $e) {
             return $this->errorResponse($e->getMessage(), 500);
         }
-    }
-
-    private function decodeLocation($location)
-    {
-        if (is_string($location)) {
-            $decoded = json_decode($location, true);
-            if (json_last_error() === JSON_ERROR_NONE) {
-                $location = $decoded;
-            }
-        }
-
-        return $location;
     }
 }

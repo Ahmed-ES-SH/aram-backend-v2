@@ -8,6 +8,7 @@ use App\Http\Requests\Organizations\UpdateOfferRequest;
 use App\Models\Offer;
 use App\Models\Organization;
 use App\Services\Media\ImageService;
+use App\Support\Auth\AccountAccess;
 use App\Support\Helpers\TextNormalizer;
 use App\Support\Http\ApiResponse;
 use Illuminate\Http\Request;
@@ -97,7 +98,7 @@ class OfferController extends Controller
     }
 
     /**
-     * List active offers, 10 a page.
+     * List the current offers of published organizations, 10 a page.
      *
      * query searches title and description; category filters by category; sort_by is newest, popular,
      * expiring or discount. per_page is at most 100.
@@ -121,7 +122,7 @@ class OfferController extends Controller
 
             // ✅ Start building the query
             $builder = Offer::with(['organization:id,title,description,image,rating', 'category:id,title_en,title_ar,bg_color,icon_name', 'categories'])
-                ->where('status', 'active') // ✅ تثبيت الحالة على active فقط
+                ->publiclyVisible()
                 ->when($query, function ($q) use ($normalizedQuery, $normalizedTitle, $normalizedDescription) {
                     $q->where(function ($subQ) use ($normalizedQuery, $normalizedTitle, $normalizedDescription) {
                         $subQ->whereRaw("$normalizedTitle LIKE ?", ["%$normalizedQuery%"])
@@ -192,8 +193,7 @@ class OfferController extends Controller
 
             // Get active offers for the organization
             $offers = Offer::where('organization_id', $id)
-                ->where('status', 'active')
-                ->whereDate('end_date', '>=', now()) // ✅ Check that offer is still active (not expired)
+                ->publiclyVisible()
                 ->with(['organization:id,title,description,image,rating', 'category:id,title_en,title_ar,bg_color,icon_name', 'categories'])
                 ->orderByRaw("
                 CASE
@@ -223,11 +223,11 @@ class OfferController extends Controller
     /**
      * List all of an organization's offers, whatever their status, 12 a page.
      *
-     * Answers 404 with no body when there are none.
+     * Only the organization itself or an admin may read them. Answers 404 with no body when there are none.
      */
-    public function allForOrganization(Organization $organization)
+    public function allForOrganization(Request $request, Organization $organization)
     {
-        return $this->organizationOffers($organization->id);
+        return $this->organizationOffers($request, $organization->id);
     }
 
     /**
@@ -239,11 +239,15 @@ class OfferController extends Controller
             'id' => 'required|exists:organizations,id',
         ]);
 
-        return $this->organizationOffers((int) $request->id);
+        return $this->organizationOffers($request, (int) $request->id);
     }
 
-    private function organizationOffers(int $organizationId)
+    private function organizationOffers(Request $request, int $organizationId)
     {
+        if (! AccountAccess::canManage($request->user(), 'organization', $organizationId)) {
+            return $this->errorResponse('You can only list your own offers.', 403);
+        }
+
         try {
             $offers = Offer::with(['category', 'categories', 'organization:id,title,description,image,rating'])
                 ->where('organization_id', $organizationId)
@@ -269,7 +273,7 @@ class OfferController extends Controller
     {
         try {
 
-            $data = $request->validated();
+            $data = $request->safe()->except('image');
 
             $offer = Offer::create($data);
 
@@ -278,8 +282,8 @@ class OfferController extends Controller
                 $this->imageservice->ImageUploaderwithvariable($request, $offer, 'images/offers', 'image');
             }
 
-            if ($request->has('categories')) {
-                $offer->categories()->sync($request->categories);
+            if (isset($data['categories'])) {
+                $offer->categories()->sync($data['categories']);
             }
 
             return $this->successResponse($offer->load('categories'), 201);
@@ -290,9 +294,17 @@ class OfferController extends Controller
 
     /**
      * Show one offer with its category ids and organization.
+     *
+     * An offer the public cannot see answers 404, except to its organization and to admins.
      */
-    public function show(Offer $offer)
+    public function show(Request $request, Offer $offer)
     {
+        $managesIt = AccountAccess::canManage($request->user(), 'organization', (int) $offer->organization_id);
+
+        if (! $managesIt && ! Offer::publiclyVisible()->whereKey($offer->id)->exists()) {
+            return $this->errorResponse('Offer not found.', 404);
+        }
+
         try {
             $offer->load([
                 'category',
@@ -320,7 +332,7 @@ class OfferController extends Controller
     {
         try {
             $offer->load(['category', 'categories', 'organization:id,title,description,image,rating']);
-            $data = $request->validated();
+            $data = $request->safe()->except('image');
 
             $offer->update($data);
 
@@ -329,8 +341,8 @@ class OfferController extends Controller
                 $this->imageservice->ImageUploaderwithvariable($request, $offer, 'images/offers', 'image');
             }
 
-            if ($request->has('categories')) {
-                $offer->categories()->sync($request->categories);
+            if (isset($data['categories'])) {
+                $offer->categories()->sync($data['categories']);
             }
 
             return $this->successResponse($offer->load('categories'), 200);

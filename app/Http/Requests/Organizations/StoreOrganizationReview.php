@@ -44,7 +44,7 @@ class StoreOrganizationReview extends BaseFormRequest
 
             'content.required' => 'يجب إدخال محتوى المراجعة.',
             'content.string' => 'يجب أن يكون المحتوى نصًا.',
-            'content.min' => 'يجب ألا يقل المحتوى عن 10 أحرف.',
+            'content.min' => 'يجب ألا يقل المحتوى عن 4 أحرف.',
 
             'like_counts.integer' => 'يجب أن يكون عدد الإعجابات رقمًا صحيحًا.',
             'like_counts.min' => 'يجب ألا يكون عدد الإعجابات أقل من 0.',

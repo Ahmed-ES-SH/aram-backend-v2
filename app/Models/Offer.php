@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
 class Offer extends Model
@@ -35,6 +36,16 @@ class Offer extends Model
     public function organization()
     {
         return $this->belongsTo(Organization::class);
+    }
+
+    /**
+     * Offers the public may see: active, not past their end date, from a published organization.
+     */
+    public function scopePubliclyVisible(Builder $query): Builder
+    {
+        return $query->where('status', 'active')
+            ->whereDate('end_date', '>=', now())
+            ->whereHas('organization', fn (Builder $q) => $q->where('status', 'published'));
     }
 
     public function scopeFilterByCategories($query, $categories)

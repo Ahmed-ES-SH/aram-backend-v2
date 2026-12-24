@@ -23,7 +23,7 @@ class StoreFamilyMemberRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'family_member_id' => ['required', 'integer', Rule::notIn([$this->user()->id]), 'exists:users,id'],
+            'family_member_id' => ['required', 'integer', Rule::notIn([$this->user()?->id]), 'exists:users,id'],
             'relationship' => 'nullable|string|max:50',
         ];
     }

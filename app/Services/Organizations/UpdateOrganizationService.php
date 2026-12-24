@@ -21,18 +21,14 @@ class UpdateOrganizationService
     public function updateOrganization($request, $id)
     {
 
-        $data = $request->validated();
+        // The uploader saves the image and logo itself and deletes the old files, whose URLs it reads from the row.
+        $data = $request->safe()->except(['image', 'logo', 'benefits', 'keywords', 'categories', 'sub_categories']);
         $org = Organization::findOrFail($id);
         // تحديث كلمة المرور بعد التحقق من وجودها
         if ($request->filled('password')) {
             $data['password'] = Hash::make($request->password);
         } else {
             unset($data['password']);
-        }
-
-        // Decode location if sent as JSON string
-        if ($request->has('location') && is_string($request->location)) {
-            $data['location'] = json_decode($request->location, true);
         }
 
         $org->update($data);
@@ -53,7 +49,7 @@ class UpdateOrganizationService
             $org->benefits()->delete();
 
             // Insert new benefits
-            foreach ($request->benefits as $benefit) {
+            foreach ($request->benefits ?? [] as $benefit) {
                 $org->benefits()->create([
                     'title' => $benefit['title'],
                 ]);

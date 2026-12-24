@@ -16,9 +16,6 @@ use Illuminate\Support\Facades\Validator;
 
 class AppointmentService
 {
-    /** A booking without an end time lasts this long. */
-    public const DEFAULT_MINUTES = 30;
-
     private const OUTSIDE_HOURS = [
         'ar' => 'الوقت المحدد خارج ساعات العمل.',
         'en' => 'Selected time is outside working hours.',
@@ -55,8 +52,8 @@ class AppointmentService
             // 1. Validate
             $validator = Validator::make($data, [
                 'user_id' => 'required|exists:users,id',
-                'start_time' => 'required|date_format:Y-m-d H:i',
-                'end_time' => 'nullable|date_format:Y-m-d H:i:s|after:start_time',
+                'start_time' => 'required|date_format:Y-m-d H:i,Y-m-d H:i:s',
+                'end_time' => 'nullable|date_format:Y-m-d H:i,Y-m-d H:i:s|after:start_time',
                 'user_notes' => 'nullable|string',
             ]);
 
@@ -73,7 +70,7 @@ class AppointmentService
             $start = Carbon::parse($validated['start_time']);
             $end = isset($validated['end_time'])
                 ? Carbon::parse($validated['end_time'])
-                : $start->copy()->addMinutes(self::DEFAULT_MINUTES);
+                : $start->copy()->addMinutes(Appointment::DEFAULT_MINUTES);
 
             if ($refusal = $this->whyNotOffered($organization, $start)) {
                 return ['success' => false, 'code' => 422, 'errors' => $refusal];
@@ -157,9 +154,15 @@ class AppointmentService
             return self::CLOSED;
         }
 
-        $startInOman = Carbon::parse($start->toDateTimeString(), config('app.booking_timezone'));
+        return $start < self::nowInOman() ? self::PAST : null;
+    }
 
-        return $startInOman->isPast() ? self::PAST : null;
+    /**
+     * The clock time in Oman right now, comparable with saved appointment times, which have no zone.
+     */
+    public static function nowInOman(): Carbon
+    {
+        return Carbon::parse(now(config('app.booking_timezone'))->toDateTimeString());
     }
 
     /**
@@ -194,14 +197,7 @@ class AppointmentService
         return Appointment::where('organization_id', $organizationId)
             ->holdingTheirTime()
             ->where('start_time', '<', $end)
-            ->where(function ($query) use ($start) {
-                // Older rows may lack end_time; bookings default to 30 minutes.
-                $query->where('end_time', '>', $start)
-                    ->orWhere(function ($query) use ($start) {
-                        $query->whereNull('end_time')
-                            ->where('start_time', '>', $start->copy()->subMinutes(30));
-                    });
-            })
+            ->endingAfter($start)
             ->exists();
     }
 }

@@ -2,11 +2,14 @@
 
 namespace App\Http\Requests\Content;
 
+use App\Http\Requests\Concerns\DecodesJsonFields;
 use App\Support\Helpers\UploadRules;
 use Illuminate\Foundation\Http\FormRequest;
 
 class StoreSlideRequest extends FormRequest
 {
+    use DecodesJsonFields;
+
     /**
      * Determine if the user is authorized to make this request.
      */
@@ -17,12 +20,7 @@ class StoreSlideRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
-        // Multipart forms send these as JSON strings.
-        foreach (['title', 'description'] as $field) {
-            if (is_string($this->input($field))) {
-                $this->merge([$field => json_decode($this->input($field), true) ?? $this->input($field)]);
-            }
-        }
+        $this->decodeJsonFields('title', 'description');
     }
 
     /**

@@ -34,7 +34,6 @@ class Organization extends Model
         'title',
         'description',
         'location',
-        'features',
         'accaptable_message',
         'unaccaptable_message',
         'confirmation_price',
@@ -54,7 +53,6 @@ class Organization extends Model
         'is_signed',
         'number_of_reservations',
         'account_type',
-        'cooperation_file',
         'active',
     ];
 

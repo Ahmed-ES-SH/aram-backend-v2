@@ -10,7 +10,6 @@ use App\Models\PromotionActivity;
 use App\Models\Referral;
 use App\Services\Auth\EmailVerificationTokenService;
 use App\Services\Media\ImageService;
-use App\Support\Http\ApiResponse;
 use Exception;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
@@ -20,8 +19,6 @@ use Illuminate\Support\Facades\Mail;
 
 class CreateOrganizationService
 {
-    use ApiResponse;
-
     protected $imageservice;
 
     public function __construct(
@@ -64,10 +61,7 @@ class CreateOrganizationService
                 $organizationData['password'] = Hash::make($request['password']);
             }
 
-            // Decode location if sent as JSON string
-            if ($request->has('location') && is_string($request->location)) {
-                $organizationData['location'] = json_decode($request->location, true);
-            } elseif ($request->has('location')) {
+            if ($request->has('location')) {
                 $organizationData['location'] = $request->location;
             }
 
@@ -183,25 +177,16 @@ class CreateOrganizationService
 
     public function store($request)
     {
-        try {
-            $data = $request->validated();
+        return DB::transaction(function () use ($request) {
+            // The uploader saves the image and logo itself.
+            $data = $request->safe()->except(['image', 'logo', 'benefits', 'keywords', 'categories', 'sub_categories']);
 
             // 🔐 Encrypt password if provided
             if ($request->filled('password')) {
                 $data['password'] = Hash::make($request->password);
             }
 
-            // Decode location if sent as JSON string
-            if ($request->has('location') && is_string($request->location)) {
-                $data['location'] = json_decode($request->location, true);
-            }
-
-            // ✅ Safe unique "order" generation
-            $organization = DB::transaction(function () use ($data) {
-                return Organization::create(array_merge($data, [
-                    'order' => Organization::generateUniqueOrder(),
-                ]));
-            });
+            $organization = Organization::create([...$data, 'order' => Organization::generateUniqueOrder()]);
 
             // 🖼️ Handle image upload
             if ($request->hasFile('image')) {
@@ -224,7 +209,7 @@ class CreateOrganizationService
             }
 
             // 🧩 Create related benefits
-            if ($request->has('benefits')) {
+            if ($request->filled('benefits')) {
                 foreach ($request->benefits as $benefit) {
                     $organization->benefits()->create([
                         'title' => $benefit['title'],
@@ -233,23 +218,21 @@ class CreateOrganizationService
             }
 
             // 🧭 Sync main & sub categories
-            if ($request->has('categories')) {
+            if ($request->filled('categories')) {
                 $organization->categories()->sync($request->categories);
             }
 
-            if ($request->has('sub_categories')) {
+            if ($request->filled('sub_categories')) {
                 $organization->subCategories()->sync($request->sub_categories);
             }
 
             // 🏷️ Sync keywords (accepts IDs or objects)
-            if ($request->has('keywords')) {
+            if ($request->filled('keywords')) {
                 $this->syncKeywords($organization, $request->keywords);
             }
 
             return $organization;
-        } catch (Exception $e) {
-            return $this->errorResponse($e->getMessage(), 500);
-        }
+        });
     }
 
     // ///////////////////////////////////////////////////////////////////////////////////////////////

@@ -16,7 +16,7 @@ Writing the frontend integration plans on 2026-12-23 turned up 116 code problems
 | --- | --- | --- | --- |
 | 1 Serious bugs | 12 | `fix/serious-bugs` | In review |
 | 2 Users | 15 | `fix/bugs-users` | In review |
-| 3 Organizations | 12 | `fix/bugs-organizations` | Not started |
+| 3 Organizations | 12 | `fix/bugs-organizations` | In review |
 | 4 Cards | 8 | `fix/bugs-cards` | Not started |
 | 5 Billing | 7 | `fix/bugs-billing` | Not started |
 | 6 Marketing | 13 | `fix/bugs-marketing` | Not started |

@@ -62,26 +62,26 @@ class AppointmentResponseService
                 ];
             }
 
-            // 3. Ensure appointment is still pending
-            if ($appointment->status !== 'pending') {
-                return [
-                    'success' => false,
-                    'code' => 409,
-                    'errors' => [
-                        'ar' => 'تم الرد على هذا الموعد مسبقًا.',
-                        'en' => 'This appointment has already been responded to.',
-                    ],
-                ];
-            }
-
-            // 4. Start transaction
             return DB::transaction(function () use ($appointment, $validated, $organization) {
+                // Locked, so an answer and a cancellation sent at once cannot both go through.
+                $appointment = Appointment::whereKey($appointment->id)->lockForUpdate()->firstOrFail();
+
+                if ($appointment->status !== 'pending') {
+                    return [
+                        'success' => false,
+                        'code' => 409,
+                        'errors' => [
+                            'ar' => 'تم الرد على هذا الموعد مسبقًا.',
+                            'en' => 'This appointment has already been responded to.',
+                        ],
+                    ];
+                }
 
                 // 4.1 Update appointment status
                 $appointment->update([
                     'status' => $validated['status'],
                     'organization_notes' => $validated['organization_notes'] ?? null,
-                    'responded_at' => now(),
+                    $validated['status'] === 'confirmed' ? 'confirmed_at' : 'rejected_at' => now(),
                 ]);
 
                 // 4.2 Send internal notification to user

@@ -7,100 +7,57 @@ use App\Models\Appointment;
 use App\Models\Organization;
 use App\Models\User;
 use App\Services\Messaging\NotificationService;
-use Exception;
+use App\Support\Auth\AccountAccess;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 
 class CancelAppointmentService
 {
-    protected $notificationService;
-
-    public function __construct(NotificationService $notificationService)
-    {
-        $this->notificationService = $notificationService;
-    }
+    public function __construct(private readonly NotificationService $notifications) {}
 
     /**
-     * Cancel an appointment safely and send notification.
+     * Cancels a booking for one of its two parties, and tells the other by notification and mail.
+     *
+     * @return bool false when the booking is no longer pending or confirmed, or is a time the organization blocked
      */
-    public function cancelAppointment(array $data)
+    public function cancel(Appointment $appointment, User|Organization $canceller): bool
     {
-        DB::beginTransaction();
+        return DB::transaction(function () use ($appointment, $canceller) {
+            // Locked, so the organization's answer and a cancellation cannot both go through.
+            $appointment = Appointment::whereKey($appointment->id)->lockForUpdate()->firstOrFail();
 
-        try {
-            $appointment = Appointment::findOrFail($data['appointment_id']);
-
-            // Validate that the canceler is one of the parties
-            if (
-                ($data['cancler_type'] === 'user' && $appointment->user_id !== $data['cancler_id']) ||
-                ($data['cancler_type'] === 'organization' && $appointment->organization_id !== $data['cancler_id'])
-            ) {
-                throw new Exception('You are not authorized to cancel this appointment.');
+            if (! in_array($appointment->status, Appointment::OPEN_STATUSES, true)) {
+                return false;
             }
 
-            // Determine the new status
-            $newStatus = $data['cancler_type'] == 'user'
-                ? 'cancelled_by_user'
-                : 'cancelled_by_org';
-
-            // Update the appointment status
             $appointment->update([
-                'status' => $newStatus,
+                'status' => $canceller instanceof User ? 'cancelled_by_user' : 'cancelled_by_org',
                 'cancelled_at' => now(),
             ]);
 
-            // Format date safely
-            $dateFormatted = \Carbon\Carbon::parse($appointment->start_time)->format('Y-m-d H:i');
+            $this->tellOtherParty($appointment, $canceller);
 
-            // Prepare notification data
-            if ($data['cancler_type'] == 'user') {
-                $organization = Organization::find($appointment->organization_id);
-                $user = User::find($appointment->user_id);
+            return true;
+        });
+    }
 
-                $notificationData = [
-                    'sender_type' => 'user',
-                    'sender_id' => $user->id,
-                    'recipient_type' => 'organization',
-                    'recipient_id' => $organization->id,
-                    'content' => "قام المستخدم {$user->name} بإلغاء الحجز بتاريخ {$dateFormatted}",
-                ];
+    private function tellOtherParty(Appointment $appointment, User|Organization $canceller): void
+    {
+        $recipient = $canceller instanceof User ? $appointment->organization : $appointment->user;
+        $recipientType = (string) AccountAccess::type($recipient);
+        $time = $appointment->start_time->format('Y-m-d H:i');
 
-                $this->notificationService->sendNotification($notificationData, $user);
+        $this->notifications->sendNotification([
+            'sender_type' => AccountAccess::type($canceller),
+            'sender_id' => $canceller->id,
+            'recipient_type' => $recipientType,
+            'recipient_id' => $recipient->id,
+            'content' => $canceller instanceof User
+                ? "قام المستخدم {$canceller->name} بإلغاء الحجز بتاريخ {$time}"
+                : "قام المركز {$canceller->title} بإلغاء الحجز بتاريخ {$time}",
+        ], $canceller);
 
-                Mail::to($organization->email)
-                    ->send(new AppointmentCancelledMail($organization, $user, $appointment, 'organization'));
-            } else {
-                $organization = Organization::find($appointment->organization_id);
-                $user = User::find($appointment->user_id);
-
-                $notificationData = [
-                    'sender_type' => 'organization',
-                    'sender_id' => $organization->id,
-                    'recipient_type' => 'user',
-                    'recipient_id' => $user->id,
-                    'content' => "قام المركز {$organization->title} بإلغاء الحجز بتاريخ {$dateFormatted}",
-                ];
-
-                $this->notificationService->sendNotification($notificationData, $organization);
-
-                Mail::to($user->email)
-                    ->send(new AppointmentCancelledMail($organization, $user, $appointment, 'user'));
-            }
-
-            DB::commit();
-
-            return [
-                'success' => true,
-                'message' => 'The appointment was cancelled successfully.',
-                'appointment' => $appointment,
-            ];
-        } catch (Exception $e) {
-            DB::rollBack();
-
-            return [
-                'success' => false,
-                'message' => $e->getMessage(),
-            ];
-        }
+        Mail::to($recipient->email)
+            ->send(new AppointmentCancelledMail($appointment->organization, $appointment->user, $appointment, $recipientType));
     }
 }

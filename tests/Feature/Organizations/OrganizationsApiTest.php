@@ -1,7 +1,6 @@
 <?php
 
 use App\Models\Appointment;
-use App\Models\Category;
 use App\Models\Offer;
 use App\Models\Organization;
 use App\Models\OrganizationReview;
@@ -17,17 +16,6 @@ use Illuminate\Support\Facades\Event;
 function organizationsAdmin(): Tests\TestCase
 {
     return actingAsAccount(User::factory()->create(['role' => 'admin']));
-}
-
-function offerFor(Organization $organization, array $attributes = []): Offer
-{
-    $category = Category::create(['title_en' => 'Dental', 'title_ar' => 'Dental', 'bg_color' => '#fff', 'icon_name' => 'tooth', 'image' => 'x.png']);
-
-    return Offer::create([
-        'title' => 'Ten off', 'discount_type' => 'percentage', 'discount_value' => 10, 'status' => 'active',
-        'start_date' => now()->toDateString(), 'end_date' => now()->addMonth()->toDateString(),
-        'organization_id' => $organization->id, 'category_id' => $category->id, ...$attributes,
-    ]);
 }
 
 it('serves the public organization lists at the new URLs', function () {
@@ -59,7 +47,7 @@ it('lets an organization update, check the password of and delete itself', funct
     expect($organization->fresh()->title)->toBe('New name');
 
     actingAsAccount($organization)->postJson("/api/organizations/{$organization->id}/password-check", ['password' => 'password'])->assertOk();
-    actingAsAccount($organization)->postJson("/api/organizations/{$organization->id}/password-check", ['password' => 'wrong'])->assertUnauthorized();
+    actingAsAccount($organization)->postJson("/api/organizations/{$organization->id}/password-check", ['password' => 'wrong'])->assertJsonValidationErrorFor('password');
 
     actingAsAccount(User::factory()->create())->deleteJson("/api/organizations/{$organization->id}")->assertForbidden();
     actingAsAccount($organization)->deleteJson("/api/organizations/{$organization->id}")->assertOk();
@@ -109,7 +97,7 @@ it('lets an organization block times in its calendar', function () {
 });
 
 it('serves offers at the new URLs and caps the page size', function () {
-    $organization = Organization::factory()->create();
+    $organization = Organization::factory()->create(['status' => 'published']);
     $offer = offerFor($organization);
 
     $this->getJson('/api/offers')->assertOk()->assertJsonPath('data.0.id', $offer->id);

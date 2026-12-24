@@ -116,3 +116,17 @@ function chatBetween(App\Models\User $one, App\Models\User $two): App\Models\Con
         'participant_two_type' => App\Models\User::class, 'participant_two_id' => $two->id,
     ]);
 }
+
+/**
+ * A current offer of an organization, for the Organizations tests.
+ */
+function offerFor(App\Models\Organization $organization, array $attributes = []): App\Models\Offer
+{
+    $category = App\Models\Category::create(['title_en' => 'Dental', 'title_ar' => 'Dental', 'bg_color' => '#fff', 'icon_name' => 'tooth', 'image' => 'x.png']);
+
+    return App\Models\Offer::create([
+        'title' => 'Ten off', 'discount_type' => 'percentage', 'discount_value' => 10, 'status' => 'active',
+        'start_date' => now()->toDateString(), 'end_date' => now()->addMonth()->toDateString(),
+        'organization_id' => $organization->id, 'category_id' => $category->id, ...$attributes,
+    ]);
+}

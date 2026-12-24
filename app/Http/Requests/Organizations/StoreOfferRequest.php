@@ -3,10 +3,13 @@
 namespace App\Http\Requests\Organizations;
 
 use App\Http\Requests\BaseFormRequest;
+use App\Http\Requests\Concerns\DecodesJsonFields;
 use App\Support\Auth\AccountAccess;
 
 class StoreOfferRequest extends BaseFormRequest
 {
+    use DecodesJsonFields;
+
     /**
      * Determine if the user is authorized to make this request.
      */
@@ -29,11 +32,10 @@ class StoreOfferRequest extends BaseFormRequest
             'discount_type' => 'required|in:percentage,fixed',
             'discount_value' => 'required|numeric|min:0',
             'usage_limit' => 'nullable|integer|min:1',
-            'per_user_limit' => 'nullable|integer|min:1',
-            'number_of_uses' => 'nullable|integer|min:0',
+            'number_of_uses' => 'sometimes|integer|min:0',
             'start_date' => 'required|date|after_or_equal:today',
-            'end_date' => 'nullable|date|after_or_equal:start_date',
-            'status' => 'nullable|in:waiting,active,expired',
+            'end_date' => 'required|date|after_or_equal:start_date',
+            'status' => 'sometimes|in:waiting,active,expired',
             'organization_id' => 'required|exists:organizations,id',
             'category_id' => 'required|exists:categories,id',
             'categories' => 'required|array',
@@ -42,11 +44,9 @@ class StoreOfferRequest extends BaseFormRequest
         ];
     }
 
-    public function prepareForValidation()
+    protected function prepareForValidation(): void
     {
-        $this->merge([
-            'categories' => json_decode($this->categories, true),
-        ]);
+        $this->decodeJsonFields('categories');
     }
 
     public function messages(): array
@@ -56,6 +56,7 @@ class StoreOfferRequest extends BaseFormRequest
             'discount_type.required' => 'نوع الخصم مطلوب',
             'discount_value.required' => 'قيمة الخصم مطلوبة',
             'start_date.required' => 'تاريخ بداية العرض مطلوب',
+            'end_date.required' => 'تاريخ نهاية العرض مطلوب',
             'end_date.after_or_equal' => 'تاريخ النهاية يجب أن يكون بعد أو يساوي تاريخ البداية',
             'category_id.required' => 'الفئة مطلوبة',
         ];

@@ -65,7 +65,7 @@ class ProcessBookPaymentService
             // may have booked it while this buyer was paying.
             Organization::whereKey($organization->id)->lockForUpdate()->first();
             $start = Carbon::parse($book['formatDate']);
-            $end = $start->copy()->addMinutes(AppointmentService::DEFAULT_MINUTES);
+            $end = $start->copy()->addMinutes(Appointment::DEFAULT_MINUTES);
 
             if ($this->appointments->whyUnbookable($organization, $start, $end) !== null) {
                 $this->holdForRefund($invoice, $provisionalData);

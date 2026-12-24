@@ -75,7 +75,8 @@ class AccountLoginService
             ->where('recipient_type', self::accountType($account))
             ->where('is_read', false)
             ->with('sender')
-            ->get();
+            ->get()
+            ->each(fn (Notification $notification) => $notification->sender?->setVisible(AccountAccess::PUBLIC_FIELDS));
     }
 
     /**

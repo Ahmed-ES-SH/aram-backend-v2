@@ -1,11 +1,15 @@
 <?php
 
 use App\Events\Messaging\MessageSent;
+use App\Events\Messaging\NotificationSent;
 use App\Events\Messaging\UnreadMessageUpdated;
 use App\Models\Conversation;
 use App\Models\Message;
+use App\Models\Notification;
 use App\Models\User;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Http;
 
 /*
  * Regression tests for bugs fixed in the Messaging cleanup.
@@ -33,10 +37,10 @@ it('matches conversation participants by account type', function () {
     $namesake = App\Models\Organization::factory()->create();
     $namesake->forceFill(['id' => $one->id])->save();
 
-    actingAsAccount($namesake)->postJson('/api/conversation/mark-as-read', ['conversation_id' => $conversation->id])->assertForbidden();
+    actingAsAccount($namesake)->postJson('/api/conversation/mark-as-read', ['conversation_id' => $conversation->id])->assertNotFound();
     actingAsAccount($namesake)->postJson("/api/conversations/{$conversation->id}/block", [
         'conversation_id' => $conversation->id, 'blocked_user' => $two->id,
-    ])->assertForbidden();
+    ])->assertNotFound();
     expect($message->fresh()->is_read)->toBeFalsy();
 
     actingAsAccount($one)->postJson('/api/conversation/mark-as-read', ['conversation_id' => $conversation->id])->assertOk();
@@ -119,4 +123,86 @@ it('shows an organization participant with its name and logo in the conversation
     actingAsAccount($user)->getJson('/api/conversations')->assertOk()
         ->assertJsonPath('data.0.participant.name', $organization->title)
         ->assertJsonPath('data.0.participant.image', $organization->logo);
+});
+
+it('answers a notification without text with one message (MSG-3)', function () {
+    actingAsAccount(User::factory()->create(['role' => 'admin']))
+        ->postJson('/api/notifications', ['recipient_id' => User::factory()->create()->id, 'recipient_type' => 'user'], ['Accept-Language' => 'ar'])
+        ->assertStatus(422)->assertJsonPath('errors.content', 'محتوى الإشعار مطلوب.');
+});
+
+it('refuses a notification to an account that does not exist (MSG-5)', function () {
+    $user = User::factory()->create();
+
+    // The id is a real user, but the notification is for an organization.
+    actingAsAccount(User::factory()->create(['role' => 'admin']))
+        ->postJson('/api/notifications', ['recipient_id' => $user->id, 'recipient_type' => 'organization', 'content' => 'Hi'])
+        ->assertStatus(422);
+
+    expect(Notification::count())->toBe(0);
+});
+
+it('sends a bulk notification once to each account (MSG-6)', function () {
+    $user = User::factory()->create();
+    $body = ['recipient_type' => 'user', 'user_ids' => [$user->id, (string) $user->id], 'content' => 'Hi'];
+    $admin = actingAsAccount(User::factory()->create(['role' => 'admin']));
+
+    $admin->postJson('/api/dashboard/notifications/bulk', $body + ['sender_type' => 'organization'])->assertStatus(422);
+    $admin->postJson('/api/dashboard/notifications/bulk', $body)->assertOk();
+
+    expect(Notification::count())->toBe(1);
+});
+
+it('lets only a participant open a conversation as the active one (MSG-8)', function () {
+    [$one, $two] = User::factory()->count(2)->create();
+    $body = ['conversation_id' => chatBetween($one, $two)->id];
+
+    actingAsAccount(User::factory()->create())->putJson('/api/conversations/active', $body)->assertNotFound();
+    actingAsAccount($one)->putJson('/api/conversations/active', $body)->assertOk();
+});
+
+it('answers a sent message with the types the live event has (MSG-9)', function () {
+    [$one, $two] = User::factory()->count(2)->create();
+    $conversation = chatBetween($one, $two);
+
+    // A multipart form sends every value as text.
+    $sent = actingAsAccount($one)->post('/api/messages', [
+        'conversation_id' => (string) $conversation->id, 'message' => 'hi', 'message_type' => 'text',
+    ])->assertCreated()->json('data');
+    $listed = actingAsAccount($one)->getJson("/api/conversations/{$conversation->id}/messages")->json('data.0');
+
+    expect($sent['conversation_id'])->toBe($conversation->id)->and($listed['is_read'])->toBeFalse();
+});
+
+it('answers 502 when the SMS gateway fails (MSG-4)', function (Closure $gateway, int $status) {
+    Http::fake(['*' => $gateway]);
+
+    actingAsAccount(User::factory()->create(['role' => 'admin']))
+        ->postJson('/api/dashboard/sms', ['message' => 'Hi', 'numbers' => ['96890000000']])
+        ->assertStatus($status);
+})->with([
+    'sent' => [fn () => Http::response('1'), 200],
+    'refused by the gateway' => [fn () => Http::response('down', 503), 502],
+    'gateway not reachable' => [fn () => throw new ConnectionException('timed out'), 502],
+]);
+
+it('shows a notification\'s recipient only public details of the sender (MSG-10)', function () {
+    $sender = User::factory()->create(['phone' => '0999888777', 'birth_date' => '1990-01-02']);
+    $recipient = User::factory()->create();
+    $notification = Notification::forceCreate([
+        'content' => 'Hello', 'is_read' => false, 'recipient_type' => 'user', 'recipient_id' => $recipient->id,
+        'sender_type' => 'user', 'sender_id' => $sender->id,
+    ]);
+    $client = actingAsAccount($recipient);
+
+    $senders = [
+        'live event' => (new NotificationSent($notification, $sender))->broadcastWith()['sender'],
+        'login answer' => $this->postJson('/api/auth/login', ['login' => $recipient->email, 'password' => 'password'])->assertOk()->json('notifications.0.sender'),
+        'list' => $client->getJson("/api/accounts/user/{$recipient->id}/notifications")->assertOk()->json('data.0.sender'),
+    ];
+
+    foreach ($senders as $place => $shown) {
+        expect(array_diff(array_keys($shown), ['id', 'name', 'image', 'account_type']))->toBe([], $place)
+            ->and($shown['id'])->toBe($sender->id);
+    }
 });

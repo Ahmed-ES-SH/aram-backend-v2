@@ -1,6 +1,6 @@
 # Integration bug fix plan
 
-Writing the frontend integration plans on 2026-12-23 turned up 116 code problems, and fixing them turned up a few more (BILL-9). This plan lists every one, in the order it gets fixed. IDs are the ones in the findings list, which was written from reading the code, so each entry is confirmed in the code before it is changed.
+Writing the frontend integration plans on 2026-12-23 turned up 116 code problems, and fixing them turned up two more (BILL-9 and MSG-10). This plan lists every one, in the order it gets fixed. IDs are the ones in the findings list, which was written from reading the code, so each entry is confirmed in the code before it is changed.
 
 ## Rules for every phase
 
@@ -22,7 +22,7 @@ Writing the frontend integration plans on 2026-12-23 turned up 116 code problems
 | 6 Marketing | 13 | `fix/bugs-marketing` | In review |
 | 7 Services | 12 | `fix/bugs-services` | In review |
 | 8 Blog | 10 | `fix/bugs-blog` | In review |
-| 9 Messaging | 7 | `fix/bugs-messaging` | Not started |
+| 9 Messaging | 8 | `fix/bugs-messaging` | In review |
 | 10 Content and Admin | 20 | `fix/bugs-content-admin` | Not started |
 
 ### Phase 1: Serious bugs
@@ -159,6 +159,7 @@ Writing the frontend integration plans on 2026-12-23 turned up 116 code problems
 
 | Bug | Severity | Fix |
 | --- | --- | --- |
+| MSG-10 | High | Found while reviewing the fixes: a notification gave its recipient the sender's email, phone, birth date and location. Show only the sender's public fields. |
 | MSG-4 | Medium | Answer 502 when the SMS gateway fails. |
 | MSG-3 | Low | Move the notification texts to `lang/`. |
 | MSG-5 | Low | Refuse a recipient that does not exist. |

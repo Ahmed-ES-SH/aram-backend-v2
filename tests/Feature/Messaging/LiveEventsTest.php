@@ -54,7 +54,7 @@ it('sends the unread count on the receiver\'s account channel', function () {
         ->and($event->broadcastWith())->toMatchArray(['conversation_id' => $message->conversation_id, 'unread_count' => 3])
         ->and($event->broadcastWith()['message'])->toMatchArray([
             'id' => $message->id, 'message' => 'hi', 'is_read' => false,
-            'created_at' => $message->created_at->toDateTimeString(),
+            'created_at' => $message->created_at,
         ]);
 });
 
@@ -70,7 +70,7 @@ it('sends a notification with its sender on the recipient\'s notification channe
         ->and($event->broadcastAs())->toBe('NotificationSent')
         ->and($event->broadcastWith())->toMatchArray([
             'content' => 'Hello', 'recipient_id' => 7, 'recipient_type' => 'organization',
-            'sender_id' => $sender->id, 'sender_type' => 'user', 'is_read' => 0,
+            'sender_id' => $sender->id, 'sender_type' => 'user', 'is_read' => false,
         ])
         ->and($event->broadcastWith()['sender']['id'])->toBe($sender->id);
 });

@@ -5,6 +5,7 @@ namespace App\Http\Requests\Messaging;
 use App\Http\Requests\BaseFormRequest;
 use App\Models\Conversation;
 use App\Support\Auth\AccountAccess;
+use Illuminate\Validation\Rule;
 
 class SendNotificationRequest extends BaseFormRequest
 {
@@ -29,7 +30,7 @@ class SendNotificationRequest extends BaseFormRequest
     {
         return [
             'content' => 'required|string|max:500',
-            'recipient_id' => 'required|integer',
+            'recipient_id' => ['required', 'integer', Rule::exists($this->input('recipient_type') === 'organization' ? 'organizations' : 'users', 'id')],
             'recipient_type' => 'required|in:user,organization',
         ];
     }
@@ -37,12 +38,9 @@ class SendNotificationRequest extends BaseFormRequest
     public function messages()
     {
         return [
-            'content.required' => ['ar' => 'محتوى الإشعار مطلوب.', 'en' => 'Notification content is required.'],
-            'content.string' => ['ar' => 'يجب أن يكون محتوى الإشعار نصًا.', 'en' => 'Notification content must be a string.'],
-            'user_id.required' => ['ar' => 'حقل معرف المستخدم مطلوب.', 'en' => 'User ID field is required.'],
-            'user_id.exists' => ['ar' => 'المستخدم المحدد غير موجود.', 'en' => 'The selected user does not exist.'],
-            'sender_id.required' => ['ar' => 'حقل معرف المرسل مطلوب.', 'en' => 'Sender ID field is required.'],
-            'sender_id.exists' => ['ar' => 'المرسل المحدد غير موجود.', 'en' => 'The selected sender does not exist.'],
+            'content.required' => __('messaging.content_required'),
+            'content.string' => __('messaging.content_not_text'),
+            'recipient_id.exists' => __('messaging.recipient_not_found'),
         ];
     }
 }

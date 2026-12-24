@@ -18,6 +18,14 @@ class Message extends Model
         'is_read',
     ];
 
+    // Multipart requests send ids as text; every answer and live event has them as numbers.
+    protected $casts = [
+        'conversation_id' => 'integer',
+        'sender_id' => 'integer',
+        'receiver_id' => 'integer',
+        'is_read' => 'boolean',
+    ];
+
     public function conversation()
     {
         return $this->belongsTo(Conversation::class, 'conversation_id');

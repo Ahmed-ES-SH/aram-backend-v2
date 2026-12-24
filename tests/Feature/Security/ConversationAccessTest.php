@@ -54,7 +54,7 @@ it('refuses to post into a conversation the caller is not part of', function () 
         'receiver_type' => 'user', 'receiver_id' => $two->id,
     ];
 
-    actingAsAccount($outsider)->postJson('/api/send-message', $message($one))->assertForbidden();
+    actingAsAccount($outsider)->postJson('/api/send-message', $message($one))->assertNotFound();
     expect(Message::count())->toBe(0);
 
     actingAsAccount($one)->postJson('/api/send-message', $message($one))->assertCreated();

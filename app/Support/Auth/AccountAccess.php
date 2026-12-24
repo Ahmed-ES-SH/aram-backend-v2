@@ -17,6 +17,12 @@ final class AccountAccess
      */
     public const ADMIN_ROLES = ['admin', 'super_admin'];
 
+    /**
+     * What one account may see of another in a chat or a notification: users have name and
+     * image, organizations title and logo.
+     */
+    public const PUBLIC_FIELDS = ['id', 'name', 'image', 'title', 'logo', 'account_type'];
+
     public static function isAdmin(mixed $account): bool
     {
         return $account instanceof User && in_array($account->role, self::ADMIN_ROLES, true);

@@ -106,10 +106,16 @@ class ConversationController extends Controller
      * Mark a conversation as the one the caller has open.
      *
      * While it is open, new messages in it don't send the caller an unread-count update.
+     * Answers 404 when the caller is not a participant.
      */
     public function setActive(SetActiveConversationRequest $request)
     {
         $account = $request->user();
+
+        if (! Conversation::findOrFail($request->conversation_id)->hasParticipant($account)) {
+            return $this->notParticipant();
+        }
+
         $this->conversations->setActive($account->id, $account->account_type, $request->conversation_id);
 
         return response()->json([
@@ -206,8 +212,11 @@ class ConversationController extends Controller
         }
     }
 
+    /**
+     * The same answer as for a conversation that does not exist, so ids can't be probed.
+     */
     private function notParticipant()
     {
-        return $this->errorResponse('You are not a participant in this conversation.', 403);
+        return $this->errorResponse(__('messaging.conversation_not_found'), 404);
     }
 }

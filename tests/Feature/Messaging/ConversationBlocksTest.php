@@ -37,7 +37,7 @@ it('refuses a block from a user who only shares the organization\'s id', functio
     $organization = Organization::factory()->create(['id' => $namesake->id]);
     $conversation = userOrganizationChat(User::factory()->create(), $organization);
 
-    actingAsAccount($namesake)->postJson("/api/conversations/{$conversation->id}/block")->assertForbidden();
+    actingAsAccount($namesake)->postJson("/api/conversations/{$conversation->id}/block")->assertNotFound();
 
     expect(ConversationBlock::count())->toBe(0);
 });

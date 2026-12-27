@@ -72,6 +72,8 @@ Organizations sign in through `POST /api/auth/login` (see [auth.md](auth.md)). T
 
 "Signed in: ..." routes use `auth:sanctum` only; the controller or Form Request checks who the caller is and answers `403` to anyone else. Each section names the exact check and message. Every `{organization}`, `{appointment}`, `{offer}`, `{review}`, `{policy}`, `{term}`, `{id}` and `{userId}` is a number; a missing record answers `404` with Laravel's "No query results for model ..." message ([conventions.md](conventions.md#404)).
 
+The error tables below leave out what every protected route shares: `401 {"message": "Unauthenticated."}` without a valid token, and on admin routes `403 {"message": "Access denied. Admins only."}` and the `admin` limit's `429`.
+
 Rate limits (`App\Providers\AppServiceProvider::configureRateLimiting`):
 
 | Name | Limit |
@@ -99,11 +101,14 @@ Other patterns to handle once, in one place:
 
 - **Bilingual messages.** Many appointment answers put both languages in `message` (or in `data`), whatever `Accept-Language` says: `{"message": {"ar": "...", "en": "..."}}`. Pick the key for the current language.
 - **Arabic validation texts.** The Form Requests here set some custom messages in Arabic only (for example `email.unique` on sign-up). Rules without a custom message follow `Accept-Language`.
-- **Empty lists answer 404.** Several lists answer `404` with an empty body (`{}`) when nothing matches, instead of an empty list. Each one is marked. Treat that `404` as "no results", not as an error page. This may change to an empty list with 200 after the owner decides.
+- **Empty lists answer 404.** Several lists answer `404` with an empty body (`{}`) when nothing matches, instead of an empty list. Each one is marked. `GET /api/organizations`, `GET /api/dashboard/organizations` and the reviews list also answer `404` for a page past the last one; the other lists answer that with `"data": []` and 200. Treat that `404` as "no results", not as an error page. This may change to an empty list with 200 after the owner decides.
+- **Page links drop the filters.** `next_page_url` and `prev_page_url` carry only `page`, never `query`, `categories`, `status` or the other query fields. Build the next request from your own filters plus `page`, and stop at `last_page`.
 - **Server errors.** Every `500` from `ApiResponse::errorResponse` reads `{"message": "Something went wrong. Please try again later."}`, even where the code passes a more specific text.
 - **Numbers and flags.** Decimal columns come as strings (`"confirmation_price": "5.00"`, `"rating": "4.50"`, `"discount_value": "20.00"`). Boolean columns read from the database come as `0` or `1`; the appointment `is_paid` is the exception and is always `true` or `false`. Values the API has just saved from a multipart form come back as the strings you sent (`"1"`, `"5"`).
 - **Times.** Appointment `start_time` and `end_time` are clock times in Oman (`Asia/Muscat`) without a zone, always `Y-m-d H:i:s`. Send them as Oman clock time too. Other timestamps (`created_at`, `confirmed_at` and the like) are ISO 8601 in UTC.
-- **File URLs.** `image`, `logo` and offer `image` are full URLs, for example `https://api.example.com/images/organizations/clinic_6769a1f2c3b4d.jpg`.
+- **File URLs.** `image`, `logo` and offer `image` are full URLs, for example `https://api.example.com/images/organizations/clinic_6769a1f2c3b4d.jpg`. On an update, send `image` or `logo` only when there is a new file: the saved URL sent back as text answers 422 (`The image must be an image.`).
+- **Empty form values.** An empty value in a form or JSON body reaches the rules as `null`. In `multipart/form-data`, send an empty list as the JSON string `[]`.
+- **Dates.** Send offer dates as `Y-m-d`. "Today" in the offer rules is the server's date in UTC, which is a day behind Oman between 00:00 and 04:00 Oman time.
 
 ---
 
@@ -141,6 +146,19 @@ Most routes return organization rows. This is the full row; each route says whic
 
 Loaded relations use snake_case keys: `categories`, `sub_categories`, `keywords`, `benefits`. Many-to-many items carry a `pivot` object. `category` is set by the controller to the first item of `categories`.
 
+### Rows inside an organization
+
+The whole rows, as `GET /api/organizations/{organization}` returns them. Some lists return fewer category columns; their examples show which.
+
+| Row | Fields |
+| --- | --- |
+| Category (`categories[]`, `category`) | `id`, `title_en`, `title_ar`, `bg_color`, `icon_name`, `image` (URL), `is_active` (0 or 1), `created_at`, `updated_at`, `pivot: {organization_id, category_id}` |
+| Sub-category (`sub_categories[]`) | The category fields plus `parent_id` (its category), `pivot: {organization_id, subcategory_id}` |
+| Keyword (`keywords[]`) | `id`, `title`, `created_at`, `updated_at`, `pivot: {organization_id, keyword_id, created_at, updated_at}` |
+| Benefit (`benefits[]`) | `id`, `title`, `organization_id`, `created_at`, `updated_at` |
+
+Category and sub-category ids for the forms come from the Content plan's lists, and so do keyword ids.
+
 ---
 
 ## Organization sign-up
@@ -174,7 +192,7 @@ Content-Type: application/json
 | Status | Body | When |
 | --- | --- | --- |
 | 422 | `{"message": "The email has already been taken.", "errors": {"email": ["The email has already been taken."]}}` | A user or an organization already uses it (Laravel default shape) |
-| 422 | Laravel default shape | Missing or malformed email |
+| 422 | `{"message": "The email must be a valid email address.", "errors": {"email": ["The email must be a valid email address."]}}` | Malformed email. A missing one reads `The email field is required.` |
 
 ### POST /api/organizations/sign-up
 
@@ -196,12 +214,12 @@ Send `multipart/form-data`. Validation: `StoreOrganizationWithOfferRequest` (`Ba
 | `logo` | file | required, image, jpg/jpeg/png/webp, max 5120 KB | |
 | `categories` | array of integers | required, each must exist in `categories.id` | `categories[]=2`, or one JSON string `"[2,5]"` |
 | `subcategories` | array of integers | required, each must exist in `sub_categories.id` | Note the spelling: `subcategories` here, `sub_categories` in the update route. Array or JSON string |
-| `keywords` | array | optional, array | Keyword ids, or objects with `id`; the items are not checked. Array or JSON string |
+| `keywords` | array | optional, array | Keyword ids, or objects with `id`. The items are not checked, and an id that does not exist answers 500. Array or JSON string |
 | `location` | JSON | not validated | A JSON string or an object. Plain text is saved as text |
 | `device_type` | string | optional | Saved with the referral |
 | `ref_code` | string | optional | A promoter's referral code: records a sign-up for that promoter (Marketing plan). An unknown or disabled code is ignored |
 | `category_id` | any | optional | Accepted and not used |
-| `offer[title]` | string | required | |
+| `offer[title]` | string | required | Keep it to 255 characters: the column holds no more, and the rule does not check it |
 | `offer[description]` | string | required | |
 | `offer[discount_type]` | string | required, `percentage` or `fixed` | |
 | `offer[discount_value]` | number | required, numeric, min 0 | |
@@ -209,8 +227,10 @@ Send `multipart/form-data`. Validation: `StoreOrganizationWithOfferRequest` (`Ba
 | `offer[end_date]` | date | required, date, after `offer[start_date]` | |
 | `offer[code]` | string | required, max 255, unique in `offers.code` | |
 | `offer[category_id]` | integer | required, exists in `categories.id` | The offer's main category |
-| `offer[categories]` | array of integers | required, each exists in `categories.id` | `offer[categories][]=2` |
+| `offer[categories]` | array of integers | required, each exists in `categories.id` | `offer[categories][]=2`. A JSON string is refused here, unlike `categories` |
 | `offer[image]` | file | required, image, jpg/jpeg/png/webp, max 5120 KB | |
+
+Send no other `offer[...]` field. `offer[status]`, `offer[usage_limit]` and `offer[number_of_uses]` are saved without any check.
 
 One form part per line:
 
@@ -305,7 +325,7 @@ offer[image]: (file) offer.jpg
 | --- | --- | --- |
 | 422 | `{"errors": {"email": "هذا البريد الإلكتروني مستخدم بالفعل"}}` | A rule failed. Some rules have Arabic-only custom messages (`email.unique`, `password.min`, the `required` rule of most fields, several `offer.*` rules); the others follow `Accept-Language`, for example `{"errors": {"title": "The title has already been taken."}}`. Offer fields are keyed `offer.title`, `offer.code`, `offer.image` and so on |
 | 429 | `{"message": "Too Many Attempts."}` + `Retry-After` | More than 5 sign-ups a minute or 50 a day from one IP address |
-| 500 | `{"message": "Something went wrong. Please try again later."}` | A save failed. The database changes are rolled back |
+| 500 | `{"message": "Something went wrong. Please try again later."}` | A save failed, for example on a keyword id that does not exist. The database changes are rolled back |
 
 ---
 
@@ -325,6 +345,8 @@ Published organizations, 12 a page, ordered by `order`, then `rating` (high firs
 | `time` | string | optional, format `H:i:s` | Open at this time |
 | `open_time`, `close_time` | string | optional, format `H:i:s` | Used only when both are sent: opens at or after `open_time` and closes at or before `close_time` |
 | `page` | integer | optional | |
+
+The time filters compare text, and most working hours are saved as `09:00` without seconds, which counts as earlier than `09:00:00`. So `open_time=09:00:00` leaves out an organization that opens at 09:00, and `time=21:00:00` one that closes at 21:00. Send `open_time` one second early (`08:59:59`) to include that opening time.
 
 ```http
 GET /api/organizations?categories=2&rating=4&page=1
@@ -409,8 +431,8 @@ Each item is the organization row without the private fields listed in [the orga
 
 | Status | Body | When |
 | --- | --- | --- |
-| 404 | `{}` | Nothing matches. Show an empty state |
-| 422 | `{"message": "...", "errors": {"rating": ["The rating may not be greater than 5."]}}` | A query value broke a rule above (Laravel default shape) |
+| 404 | `{}` | Nothing matches, or a page past the last. Show an empty state |
+| 422 | `{"message": "The rating may not be greater than 5.", "errors": {"rating": ["The rating may not be greater than 5."]}}` | A query value broke a rule above (Laravel default shape) |
 
 ### GET /api/organizations/top
 
@@ -486,20 +508,52 @@ Accept: application/json
       "booking_status": 1,
       "sub_categories_count": 2,
       "benefits_count": 3,
-      "categories": [ { "id": 2, "title_en": "Dental", "title_ar": "أسنان", "...": "the category's other columns", "pivot": { "organization_id": 7, "category_id": 2 } } ],
-      "keywords": [ { "id": 4, "title": "Teeth whitening", "...": "as in GET /api/organizations" } ],
-      "category": { "id": 2, "title_en": "Dental", "title_ar": "أسنان", "...": "the category's other columns" }
+      "categories": [
+        {
+          "id": 2,
+          "title_en": "Dental",
+          "title_ar": "أسنان",
+          "bg_color": "#E6F4F1",
+          "icon_name": "tooth",
+          "image": "https://api.example.com/images/categories/dental_6769a1f2c3a10.png",
+          "is_active": 1,
+          "created_at": "2026-09-01T08:00:00.000000Z",
+          "updated_at": "2026-09-01T08:00:00.000000Z",
+          "pivot": { "organization_id": 7, "category_id": 2 }
+        }
+      ],
+      "keywords": [
+        {
+          "id": 4,
+          "title": "Teeth whitening",
+          "created_at": "2026-09-01T08:00:00.000000Z",
+          "updated_at": "2026-09-01T08:00:00.000000Z",
+          "pivot": { "organization_id": 7, "keyword_id": 4, "created_at": "2026-10-01T08:00:00.000000Z", "updated_at": "2026-10-01T08:00:00.000000Z" }
+        }
+      ],
+      "category": {
+        "id": 2,
+        "title_en": "Dental",
+        "title_ar": "أسنان",
+        "bg_color": "#E6F4F1",
+        "icon_name": "tooth",
+        "image": "https://api.example.com/images/categories/dental_6769a1f2c3a10.png",
+        "is_active": 1,
+        "created_at": "2026-09-01T08:00:00.000000Z",
+        "updated_at": "2026-09-01T08:00:00.000000Z",
+        "pivot": { "organization_id": 7, "category_id": 2 }
+      }
     }
   ],
   "message": "Data Founded Successfully"
 }
 ```
 
-`categories` here holds whole category rows (the category fields are in the Content plan). An empty result is `"data": []` with 200.
+`categories` and `category` here hold whole [category rows](#rows-inside-an-organization). An empty result is `"data": []` with 200.
 
 | Status | Body | When |
 | --- | --- | --- |
-| 422 | `{"message": "...", "errors": {"limit": ["The limit may not be greater than 100."]}}` | `limit` outside 1 to 100 (Laravel default shape) |
+| 422 | `{"message": "The limit may not be greater than 100.", "errors": {"limit": ["The limit may not be greater than 100."]}}` | `limit` outside 1 to 100 (Laravel default shape) |
 
 ### GET /api/organizations/options
 
@@ -541,7 +595,7 @@ Accept: application/json
 | Status | Body | When |
 | --- | --- | --- |
 | 404 | `{}` | Nothing matches |
-| 422 | `{"message": "...", "errors": {"query": ["The query may not be greater than 255 characters."]}}` | `query` is not a string or is longer than 255 characters (Laravel default shape) |
+| 422 | `{"message": "The query may not be greater than 255 characters.", "errors": {"query": ["The query may not be greater than 255 characters."]}}` | `query` is not a string or is longer than 255 characters (Laravel default shape) |
 
 ### GET /api/organizations/ids
 
@@ -623,7 +677,7 @@ Skip items whose `location` is `null`, a string, or has no `coordinates` when dr
 
 | Status | Body | When |
 | --- | --- | --- |
-| 422 | `{"message": "...", "errors": {"category_id": ["The selected category id is invalid."]}}` | `category_id` does not exist (Laravel default shape) |
+| 422 | `{"message": "The selected category id is invalid.", "errors": {"category_id": ["The selected category id is invalid."]}}` | `category_id` does not exist (Laravel default shape) |
 
 ---
 
@@ -672,24 +726,85 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
     "created_at": "2026-10-01T08:00:00.000000Z",
     "updated_at": "2026-12-22T18:40:00.000000Z",
     "sub_categories": [
-      { "id": 8, "title_en": "Cleaning", "title_ar": "تنظيف", "parent_id": 2, "...": "the sub-category's other columns", "pivot": { "organization_id": 7, "subcategory_id": 8 } }
+      {
+        "id": 8,
+        "title_en": "Cleaning",
+        "title_ar": "تنظيف",
+        "bg_color": "#FFFFFF",
+        "icon_name": "brush",
+        "image": "https://api.example.com/images/subcategories/cleaning_6769a1f2c3a35.png",
+        "is_active": 1,
+        "parent_id": 2,
+        "created_at": "2026-09-01T08:00:00.000000Z",
+        "updated_at": "2026-09-01T08:00:00.000000Z",
+        "pivot": { "organization_id": 7, "subcategory_id": 8 }
+      }
     ],
     "categories": [
-      { "id": 2, "title_en": "Dental", "title_ar": "أسنان", "...": "the category's other columns", "pivot": { "organization_id": 7, "category_id": 2 } }
+      {
+        "id": 2,
+        "title_en": "Dental",
+        "title_ar": "أسنان",
+        "bg_color": "#E6F4F1",
+        "icon_name": "tooth",
+        "image": "https://api.example.com/images/categories/dental_6769a1f2c3a10.png",
+        "is_active": 1,
+        "created_at": "2026-09-01T08:00:00.000000Z",
+        "updated_at": "2026-09-01T08:00:00.000000Z",
+        "pivot": { "organization_id": 7, "category_id": 2 }
+      }
     ],
     "keywords": [
-      { "id": 4, "title": "Teeth whitening", "created_at": "2026-09-01T08:00:00.000000Z", "updated_at": "2026-09-01T08:00:00.000000Z", "pivot": { "organization_id": 7, "keyword_id": 4, "created_at": "2026-10-01T08:00:00.000000Z", "updated_at": "2026-10-01T08:00:00.000000Z" } }
+      {
+        "id": 4,
+        "title": "Teeth whitening",
+        "created_at": "2026-09-01T08:00:00.000000Z",
+        "updated_at": "2026-09-01T08:00:00.000000Z",
+        "pivot": { "organization_id": 7, "keyword_id": 4, "created_at": "2026-10-01T08:00:00.000000Z", "updated_at": "2026-10-01T08:00:00.000000Z" }
+      }
     ],
     "benefits": [
-      { "id": 11, "title": "Free first check-up", "organization_id": 7, "created_at": "2026-10-01T08:00:00.000000Z", "updated_at": "2026-10-01T08:00:00.000000Z" }
+      {
+        "id": 11,
+        "title": "Free first check-up",
+        "organization_id": 7,
+        "created_at": "2026-10-01T08:00:00.000000Z",
+        "updated_at": "2026-10-01T08:00:00.000000Z"
+      }
     ],
-    "category": { "id": 2, "title_en": "Dental", "title_ar": "أسنان", "...": "the category's other columns", "pivot": { "organization_id": 7, "category_id": 2 } }
+    "category": {
+      "id": 2,
+      "title_en": "Dental",
+      "title_ar": "أسنان",
+      "bg_color": "#E6F4F1",
+      "icon_name": "tooth",
+      "image": "https://api.example.com/images/categories/dental_6769a1f2c3a10.png",
+      "is_active": 1,
+      "created_at": "2026-09-01T08:00:00.000000Z",
+      "updated_at": "2026-09-01T08:00:00.000000Z",
+      "pivot": { "organization_id": 7, "category_id": 2 }
+    }
   },
   "message": "Data Founded Successfully"
 }
 ```
 
-For the organization itself or an admin, `data` also holds `email_verified`, `email_verified_at`, `email_verification_expires_at`, `is_signed`, `failed_attempts`, `last_login_at`, `last_seen_at` and `account_type`. `category` is `null` when the organization has no category.
+For the organization itself or an admin, `data` also holds these fields:
+
+```json
+{
+  "email_verified": 1,
+  "email_verified_at": "2026-10-01T09:12:00.000000Z",
+  "email_verification_expires_at": null,
+  "is_signed": 0,
+  "failed_attempts": 0,
+  "last_login_at": "2026-12-23T09:58:20.000000Z",
+  "last_seen_at": "2026-12-23T10:01:05.000000Z",
+  "account_type": "organization"
+}
+```
+
+`category` is `null` when the organization has no category, and each of the four lists is `[]` when it is empty.
 
 | Status | Body | When |
 | --- | --- | --- |
@@ -761,13 +876,13 @@ Updates an organization. Allowed for the organization itself or an admin (`Updat
 | `phone_number` | string | sometimes, required, max 20, unique in `organizations.phone_number` (except this one) and `users.phone` | |
 | `confirmation_price` | number | nullable, numeric | |
 | `confirmation_status` | boolean | nullable | |
-| `open_at`, `close_at` | string | nullable | Keep the `H:i` format used at sign-up |
+| `open_at`, `close_at` | string | nullable | Keep the `H:i` format used at sign-up; the format is not checked. `null` clears the value, and with either one empty the slot routes answer 400 |
 | `url` | string | nullable, url | |
 | `image`, `logo` | file | nullable, image, jpg/jpeg/png/webp, max 5120 KB | Replaces the old file. Empty or missing keeps the old one |
-| `booking_status` | boolean | | |
-| `categories` | array of integers | nullable, array; each an integer that exists in `categories.id` | Replaces the categories. Array or JSON string |
-| `sub_categories` | array of integers | nullable, array; each an integer that exists in `sub_categories.id` | Replaces the sub-categories. Array or JSON string |
-| `keywords` | array | nullable, array; the items are not checked | Ids or objects with `id`; replaces the keywords. Array or JSON string |
+| `booking_status` | boolean | optional, boolean | Not `null`. Off means no new bookings |
+| `categories` | array of integers | nullable, array; each an integer that exists in `categories.id` | Replaces the categories; `[]` or `null` removes them. Array or JSON string |
+| `sub_categories` | array of integers | nullable, array; each an integer that exists in `sub_categories.id` | Replaces the sub-categories; `[]` or `null` removes them. Array or JSON string |
+| `keywords` | array | nullable, array; the items are not checked | Ids or objects with `id`. Replaces the keywords; `[]` or `null` removes them. An id that does not exist answers 500. Array or JSON string |
 | `benefits` | array of `{"title": "..."}` | nullable, array; each `title` required, string, max 255 | Replaces all benefits; `[]` or `null` removes them. Array or JSON string |
 | `email_verified`, `email_verification_token` | boolean, string | admin only | |
 | `active` | boolean | admin only | |
@@ -801,8 +916,34 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
     "email": "alnoor.clinic@example.com",
     "title": "Al Noor Dental Clinic",
     "description": "Family and children's dental care in Al Khuwair.",
+    "accaptable_message": "Your booking is confirmed. See you soon.",
+    "unaccaptable_message": "Sorry, this time is not available.",
+    "location": { "address": "Al Khuwair, Muscat", "coordinates": { "lat": 23.5957, "lng": 58.4305 } },
+    "city": "مسقط",
+    "phone_number": "+96824123456",
+    "confirmation_price": "5.00",
+    "confirmation_status": 1,
     "open_at": "08:30",
-    "...": "every other column of the organization object, private fields included",
+    "close_at": "21:00",
+    "url": "https://alnoor.example.com",
+    "image": "https://api.example.com/images/organizations/clinic_6769a1f2c3b4d.jpg",
+    "logo": "https://api.example.com/images/logo-organizations/logo_6769a1f2c3c11.png",
+    "email_verified": 1,
+    "email_verified_at": "2026-10-01T09:12:00.000000Z",
+    "email_verification_expires_at": null,
+    "active": 1,
+    "status": "published",
+    "rating": "4.50",
+    "reviews_count": 12,
+    "order": 3,
+    "number_of_reservations": 48,
+    "is_signed": 0,
+    "failed_attempts": 0,
+    "last_login_at": "2026-12-23T09:58:20.000000Z",
+    "last_seen_at": "2026-12-23T10:01:05.000000Z",
+    "booking_status": 1,
+    "account_type": "organization",
+    "created_at": "2026-10-01T08:00:00.000000Z",
     "updated_at": "2026-12-23T10:02:44.000000Z"
   },
   "message": "Data Founded Successfully"
@@ -824,6 +965,7 @@ Side effects:
 | 403 | `{"message": "This action is unauthorized."}` | The caller is neither this organization nor an admin |
 | 401 | `{"message": "Unauthenticated."}` | No valid token |
 | 404 | Laravel's model message | Unknown id |
+| 500 | `{"message": "Server Error"}` | A keyword id that does not exist. The other fields are already saved by then |
 
 ### POST /api/organizations/{organization}/password-check
 
@@ -851,7 +993,7 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
 | Status | Body | When |
 | --- | --- | --- |
 | 422 | `{"message": "The password is incorrect.", "errors": {"password": ["The password is incorrect."]}}` | Wrong password. The message follows `Accept-Language` (Laravel default shape) |
-| 422 | `{"message": "...", "errors": {"password": ["The password field is required."]}}` | Missing password (Laravel default shape) |
+| 422 | `{"message": "The password field is required.", "errors": {"password": ["The password field is required."]}}` | Missing password (Laravel default shape) |
 | 403 | `{"message": "You are not allowed to do this."}` | The caller is not this organization |
 | 429 | `{"message": "Too Many Attempts."}` + `Retry-After` | More than 5 checks a minute |
 
@@ -939,7 +1081,7 @@ Slots that start before now are left out, and so are slots that would end after 
 | Status | Body | When |
 | --- | --- | --- |
 | 400 | `{"message": {"ar": "لم يتم تحديد ساعات العمل لهذا المركز.", "en": "Working hours are not set for this organization."}}` | `open_at` or `close_at` is empty |
-| 422 | `{"message": "...", "errors": {"interval": ["The interval must be at least 5."]}}` | `date` or `interval` broke a rule (Laravel default shape) |
+| 422 | `{"message": "The interval must be at least 5.", "errors": {"interval": ["The interval must be at least 5."]}}` | `date` or `interval` broke a rule (Laravel default shape) |
 | 404 | Laravel's model message | Unknown organization |
 
 ### GET /api/organizations/{organization}/all-times
@@ -1010,7 +1152,7 @@ Accept: application/json
 
 ### POST /api/organizations/{organization}/appointments
 
-Books an appointment for the signed-in user, without payment; a paid booking goes through the Billing checkout. The booking is always saved unpaid (`"is_paid": false`). Organization tokens get 403.
+Books an appointment for the signed-in user, without payment; a paid booking goes through the Billing checkout. The booking is always saved unpaid (`"is_paid": false`). Organization tokens get 403. The route does not check the organization's `status`, so show the booking button only on a published organization.
 
 | Field | Type | Rules | Notes |
 | --- | --- | --- | --- |
@@ -1176,7 +1318,7 @@ An account's appointments, newest `start_time` first, 10 a page. `{type}` is `us
 | --- | --- | --- | --- |
 | `{type}` | path | `user` or `organization` | |
 | `{id}` | path | number | The account id |
-| `status` | query | optional, any value | Exact status, such as `pending` |
+| `status` | query | optional, any value | Exact status, such as `pending`. Leave it out for all: an empty `status=` finds nothing |
 | `date` | query | optional, format `Y-m-d` | Appointments starting that day |
 | `page` | query | optional | |
 
@@ -1223,12 +1365,12 @@ Authorization: Bearer 7|Lm2Qa9Vt4Rk8Wn1Pz6Xc3Hb5Jd0Fs7Gu2Ye
 }
 ```
 
-`user` is `null` on blocked times. An empty page is `"data": []` with 200.
+`user` is `null` on blocked times. An empty page is `"data": []` with 200, and so is an account id that does not exist, when an admin asks.
 
 | Status | Body | When |
 | --- | --- | --- |
 | 403 | `{"message": {"ar": "غير مصرح لك بتنفيذ هذا الإجراء.", "en": "You are not allowed to do this."}}` | The caller is not that account and not an admin |
-| 422 | `{"message": "...", "errors": {"date": ["The date does not match the format Y-m-d."]}}` | Bad `date` (Laravel default shape) |
+| 422 | `{"message": "The date does not match the format Y-m-d.", "errors": {"date": ["The date does not match the format Y-m-d."]}}` | Bad `date` (Laravel default shape) |
 
 ### POST /api/appointments/{appointment}/cancel
 
@@ -1256,7 +1398,7 @@ Side effects: the other party gets a notification (live on its `notifications.{t
 
 ### DELETE /api/appointments/{appointment}
 
-Deletes an appointment that is no longer active, as the user or the organization in it. No body.
+Deletes an appointment that is no longer active, as the user or the organization in it. Both sides share one row, so it disappears from the other side's list too. No body.
 
 ```http
 DELETE /api/appointments/55
@@ -1283,7 +1425,7 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
 
 ## Offers
 
-Offer statuses: `waiting`, `active` (database default), `expired`. The public sees an offer only while it is `active`, its `end_date` is today or later (the server's date, UTC), and its organization is `published` (`Offer::scopePubliclyVisible`).
+Offer statuses: `waiting`, `active` (database default), `expired`. The public sees an offer only while it is `active`, its `end_date` is today or later (the server's date, UTC), and its organization is `published` (`Offer::scopePubliclyVisible`). `start_date` is not checked, so an `active` offer shows before it starts: label it "starts on ..." or create it as `waiting`. Nothing changes an offer's `status` by itself when its dates pass.
 
 ### Offer row
 
@@ -1299,7 +1441,7 @@ Offer statuses: `waiting`, `active` (database default), `expired`. The public se
 | `code` | string or null | Unique |
 | `start_date`, `end_date` | string | `"2027-01-01"` |
 | `status` | string | |
-| `organization_id` | integer | |
+| `organization_id` | integer or null | `null` only after an admin cleared it |
 | `category_id` | integer | The main category |
 | `created_at`, `updated_at` | string | ISO 8601 |
 
@@ -1353,7 +1495,18 @@ Accept: application/json
       },
       "category": { "id": 2, "title_en": "Dental", "title_ar": "أسنان", "bg_color": "#E6F4F1", "icon_name": "tooth" },
       "categories": [
-        { "id": 2, "title_en": "Dental", "title_ar": "أسنان", "...": "the category's other columns", "pivot": { "offer_id": 88, "category_id": 2 } }
+        {
+          "id": 2,
+          "title_en": "Dental",
+          "title_ar": "أسنان",
+          "bg_color": "#E6F4F1",
+          "icon_name": "tooth",
+          "image": "https://api.example.com/images/categories/dental_6769a1f2c3a10.png",
+          "is_active": 1,
+          "created_at": "2026-09-01T08:00:00.000000Z",
+          "updated_at": "2026-09-01T08:00:00.000000Z",
+          "pivot": { "offer_id": 88, "category_id": 2 }
+        }
       ]
     }
   ],
@@ -1373,7 +1526,7 @@ An empty page is `"data": []` with 200.
 
 | Status | Body | When |
 | --- | --- | --- |
-| 422 | `{"message": "...", "errors": {"per_page": ["The per page may not be greater than 100."]}}` | `per_page` outside 1 to 100 (Laravel default shape) |
+| 422 | `{"message": "The per page may not be greater than 100.", "errors": {"per_page": ["The per page may not be greater than 100."]}}` | `per_page` outside 1 to 100 (Laravel default shape) |
 
 ### GET /api/organizations/{organization}/offers
 
@@ -1402,14 +1555,42 @@ Accept: application/json
     {
       "id": 88,
       "title": "20% off your first cleaning",
+      "description": "For new patients until the end of February.",
+      "image": "https://api.example.com/images/offers/offer_6769a1f2c3d02.jpg",
+      "number_of_uses": 3,
+      "usage_limit": 100,
       "discount_type": "percentage",
       "discount_value": "20.00",
+      "code": "ALNOOR20",
+      "start_date": "2027-01-01",
       "end_date": "2027-02-28",
       "status": "active",
-      "...": "the other offer columns",
-      "organization": { "id": 7, "title": "Al Noor Dental Clinic", "description": "Family dental care in Al Khuwair.", "image": "https://api.example.com/images/organizations/clinic_6769a1f2c3b4d.jpg", "rating": "4.50" },
+      "organization_id": 7,
+      "category_id": 2,
+      "created_at": "2026-12-23T09:15:02.000000Z",
+      "updated_at": "2026-12-23T09:15:02.000000Z",
+      "organization": {
+        "id": 7,
+        "title": "Al Noor Dental Clinic",
+        "description": "Family dental care in Al Khuwair.",
+        "image": "https://api.example.com/images/organizations/clinic_6769a1f2c3b4d.jpg",
+        "rating": "4.50"
+      },
       "category": { "id": 2, "title_en": "Dental", "title_ar": "أسنان", "bg_color": "#E6F4F1", "icon_name": "tooth" },
-      "categories": [ { "id": 2, "...": "the category's columns", "pivot": { "offer_id": 88, "category_id": 2 } } ]
+      "categories": [
+        {
+          "id": 2,
+          "title_en": "Dental",
+          "title_ar": "أسنان",
+          "bg_color": "#E6F4F1",
+          "icon_name": "tooth",
+          "image": "https://api.example.com/images/categories/dental_6769a1f2c3a10.png",
+          "is_active": 1,
+          "created_at": "2026-09-01T08:00:00.000000Z",
+          "updated_at": "2026-09-01T08:00:00.000000Z",
+          "pivot": { "offer_id": 88, "category_id": 2 }
+        }
+      ]
     }
   ],
   "message": "Data Founded Successfully"
@@ -1419,7 +1600,7 @@ Accept: application/json
 | Status | Body | When |
 | --- | --- | --- |
 | 404 | `{}` | No offer the public may see, also when the organization is not published |
-| 422 | Laravel default shape | `limit` outside 1 to 100 |
+| 422 | `{"message": "The limit may not be greater than 100.", "errors": {"limit": ["The limit may not be greater than 100."]}}` | `limit` outside 1 to 100 (Laravel default shape) |
 | 404 | Laravel's model message | Unknown organization |
 
 ### GET /api/organizations/{organization}/offers/all
@@ -1436,7 +1617,73 @@ Accept: application/json
 Authorization: Bearer 7|Lm2Qa9Vt4Rk8Wn1Pz6Xc3Hb5Jd0Fs7Gu2Ye
 ```
 
-200 OK: `paginationResponse` with offer rows, each with `category` (whole row), `categories` and `organization`, as in `GET /api/offers`.
+200 OK (`paginationResponse`). `category` is the whole category row here:
+
+```json
+{
+  "data": [
+    {
+      "id": 91,
+      "title": "Free X-ray with a check-up",
+      "description": null,
+      "image": null,
+      "number_of_uses": 0,
+      "usage_limit": null,
+      "discount_type": "fixed",
+      "discount_value": "15.00",
+      "code": null,
+      "start_date": "2027-03-01",
+      "end_date": "2027-04-30",
+      "status": "waiting",
+      "organization_id": 7,
+      "category_id": 2,
+      "created_at": "2026-12-23T09:15:02.000000Z",
+      "updated_at": "2026-12-23T09:15:02.000000Z",
+      "category": {
+        "id": 2,
+        "title_en": "Dental",
+        "title_ar": "أسنان",
+        "bg_color": "#E6F4F1",
+        "icon_name": "tooth",
+        "image": "https://api.example.com/images/categories/dental_6769a1f2c3a10.png",
+        "is_active": 1,
+        "created_at": "2026-09-01T08:00:00.000000Z",
+        "updated_at": "2026-09-01T08:00:00.000000Z"
+      },
+      "categories": [
+        {
+          "id": 2,
+          "title_en": "Dental",
+          "title_ar": "أسنان",
+          "bg_color": "#E6F4F1",
+          "icon_name": "tooth",
+          "image": "https://api.example.com/images/categories/dental_6769a1f2c3a10.png",
+          "is_active": 1,
+          "created_at": "2026-09-01T08:00:00.000000Z",
+          "updated_at": "2026-09-01T08:00:00.000000Z",
+          "pivot": { "offer_id": 91, "category_id": 2 }
+        }
+      ],
+      "organization": {
+        "id": 7,
+        "title": "Al Noor Dental Clinic",
+        "description": "Family dental care in Al Khuwair.",
+        "image": "https://api.example.com/images/organizations/clinic_6769a1f2c3b4d.jpg",
+        "rating": "4.50"
+      }
+    }
+  ],
+  "pagination": {
+    "total": 1,
+    "per_page": 12,
+    "current_page": 1,
+    "last_page": 1,
+    "next_page_url": null,
+    "prev_page_url": null
+  },
+  "message": ""
+}
+```
 
 | Status | Body | When |
 | --- | --- | --- |
@@ -1458,7 +1705,7 @@ Creates an offer. Allowed for the organization named in `organization_id` or an 
 | `discount_value` | number | required, numeric, min 0 | |
 | `usage_limit` | integer | nullable, min 1 | |
 | `number_of_uses` | integer | optional, integer, min 0 | Not `null` |
-| `start_date` | date | required, date, today or later | |
+| `start_date` | date | required, date, today (UTC) or later | |
 | `end_date` | date | required, date, on or after `start_date` | |
 | `status` | string | optional, `waiting`, `active` or `expired` | Not `null`. Default `active` |
 | `category_id` | integer | required, exists in `categories.id` | Main category |
@@ -1503,13 +1750,35 @@ image: (file) checkup.jpg
     "organization_id": "7",
     "category_id": "2",
     "code": "CHECKUP10",
-    "image": "https://api.example.com/images/offers/checkup_676a0b11c2e45.jpg",
     "updated_at": "2026-12-23T12:01:00.000000Z",
     "created_at": "2026-12-23T12:01:00.000000Z",
     "id": 89,
+    "image": "https://api.example.com/images/offers/checkup_676a0b11c2e45.jpg",
     "categories": [
-      { "id": 2, "title_en": "Dental", "title_ar": "أسنان", "...": "the category's other columns", "pivot": { "offer_id": 89, "category_id": 2 } },
-      { "id": 5, "title_en": "Cosmetic", "title_ar": "تجميل", "...": "the category's other columns", "pivot": { "offer_id": 89, "category_id": 5 } }
+      {
+        "id": 2,
+        "title_en": "Dental",
+        "title_ar": "أسنان",
+        "bg_color": "#E6F4F1",
+        "icon_name": "tooth",
+        "image": "https://api.example.com/images/categories/dental_6769a1f2c3a10.png",
+        "is_active": 1,
+        "created_at": "2026-09-01T08:00:00.000000Z",
+        "updated_at": "2026-09-01T08:00:00.000000Z",
+        "pivot": { "offer_id": 89, "category_id": 2 }
+      },
+      {
+        "id": 5,
+        "title_en": "Cosmetic",
+        "title_ar": "تجميل",
+        "bg_color": "#FCE7F3",
+        "icon_name": "sparkles",
+        "image": "https://api.example.com/images/categories/cosmetic_6769a1f2c3a22.png",
+        "is_active": 1,
+        "created_at": "2026-09-01T08:00:00.000000Z",
+        "updated_at": "2026-09-01T08:00:00.000000Z",
+        "pivot": { "offer_id": 89, "category_id": 5 }
+      }
     ]
   },
   "message": "Data Founded Successfully"
@@ -1554,7 +1823,17 @@ Authorization: Bearer 7|Lm2Qa9Vt4Rk8Wn1Pz6Xc3Hb5Jd0Fs7Gu2Ye
     "category_id": 2,
     "created_at": "2026-12-23T09:15:02.000000Z",
     "updated_at": "2026-12-23T09:15:02.000000Z",
-    "category": { "id": 2, "title_en": "Dental", "title_ar": "أسنان", "...": "the category's other columns" },
+    "category": {
+      "id": 2,
+      "title_en": "Dental",
+      "title_ar": "أسنان",
+      "bg_color": "#E6F4F1",
+      "icon_name": "tooth",
+      "image": "https://api.example.com/images/categories/dental_6769a1f2c3a10.png",
+      "is_active": 1,
+      "created_at": "2026-09-01T08:00:00.000000Z",
+      "updated_at": "2026-09-01T08:00:00.000000Z"
+    },
     "categories": [2],
     "organization": {
       "id": 7,
@@ -1693,7 +1972,7 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
 }
 ```
 
-201 Created for a new review, 200 OK when it updated the user's earlier review. `user` is the author's whole account row without its hidden fields, as `account` in the Auth plan's login answer:
+201 Created for a new review, 200 OK when it updated the user's earlier review. `user` is the author's own whole account row ([the user object](users.md#the-user-object)):
 
 ```json
 {
@@ -1710,15 +1989,32 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
       "id": 42,
       "name": "Mariam Al Hinai",
       "email": "mariam.alhinai@example.com",
+      "role": "user",
+      "status": "active",
+      "failed_attempts": 0,
+      "last_login_at": "2026-12-23T09:15:02.000000Z",
+      "last_seen_at": "2026-12-23T12:09:40.000000Z",
+      "account_type": "user",
       "image": "https://api.example.com/images/users/mariam_6769a1f2c3b4d.jpg",
-      "...": "the user's other columns"
+      "location": { "lat": 23.588, "lng": 58.3829 },
+      "phone": "+96891234567",
+      "country": "Oman",
+      "gender": "female",
+      "birth_date": "1995-04-12",
+      "social_id": null,
+      "social_type": null,
+      "is_signed": 1,
+      "email_verified_at": "2026-11-02T10:00:00.000000Z",
+      "email_verification_expires_at": null,
+      "created_at": "2026-11-02T09:58:41.000000Z",
+      "updated_at": "2026-12-23T09:15:02.000000Z"
     }
   },
   "message": "Data Founded Successfully"
 }
 ```
 
-A new review's object has no `like_counts` (it starts at 0). An updated review's object is the whole row.
+A new review's object has no `like_counts` (it starts at 0). An updated review's object has the same fields plus `like_counts`, and keeps its `id` and `created_at`.
 
 | Status | Body | When |
 | --- | --- | --- |
@@ -1911,17 +2207,89 @@ Authorization: Bearer 3|Ad9Kq2Lm7Rt4Wx1Vb8Nc5Hp0Jz6Fs3Gy2Ue
       "id": 41,
       "email": "alnoor.clinic@example.com",
       "title": "Al Noor Dental Clinic",
-      "status": "under_review",
-      "active": 0,
+      "description": "Family dental care in Al Khuwair.",
+      "accaptable_message": null,
+      "unaccaptable_message": null,
       "location": { "address": "Al Khuwair, Muscat", "coordinates": { "lat": 23.5957, "lng": 58.4305 } },
-      "...": "every other column of the organization object",
-      "sub_categories_count": 2,
+      "city": "مسقط",
+      "phone_number": "+96824123456",
+      "confirmation_price": "5.00",
+      "confirmation_status": 1,
+      "open_at": "09:00",
+      "close_at": "21:00",
+      "url": null,
+      "image": "https://api.example.com/images/organizations/clinic_6769a1f2c3b4d.jpg",
+      "logo": "https://api.example.com/images/logo-organizations/logo_6769a1f2c3c11.png",
+      "email_verified": 0,
+      "email_verified_at": null,
+      "email_verification_expires_at": "2026-12-25T09:15:02.000000Z",
+      "active": 0,
+      "status": "under_review",
+      "rating": "0.00",
+      "reviews_count": 0,
+      "order": 41,
+      "number_of_reservations": 0,
+      "is_signed": 0,
+      "failed_attempts": 0,
+      "last_login_at": null,
+      "last_seen_at": null,
+      "booking_status": 1,
+      "account_type": "organization",
+      "created_at": "2026-12-23T09:15:02.000000Z",
+      "updated_at": "2026-12-23T09:15:02.000000Z",
+      "sub_categories_count": 1,
       "benefits_count": 0,
-      "keywords": [ { "id": 4, "title": "Teeth whitening", "...": "as in the public profile" } ],
-      "categories": [ { "id": 2, "title_en": "Dental", "...": "as in the public profile" } ],
-      "sub_categories": [ { "id": 8, "title_en": "Cleaning", "...": "as in the public profile" } ],
+      "keywords": [
+        {
+          "id": 4,
+          "title": "Teeth whitening",
+          "created_at": "2026-09-01T08:00:00.000000Z",
+          "updated_at": "2026-09-01T08:00:00.000000Z",
+          "pivot": { "organization_id": 41, "keyword_id": 4, "created_at": "2026-10-01T08:00:00.000000Z", "updated_at": "2026-10-01T08:00:00.000000Z" }
+        }
+      ],
+      "categories": [
+        {
+          "id": 2,
+          "title_en": "Dental",
+          "title_ar": "أسنان",
+          "bg_color": "#E6F4F1",
+          "icon_name": "tooth",
+          "image": "https://api.example.com/images/categories/dental_6769a1f2c3a10.png",
+          "is_active": 1,
+          "created_at": "2026-09-01T08:00:00.000000Z",
+          "updated_at": "2026-09-01T08:00:00.000000Z",
+          "pivot": { "organization_id": 41, "category_id": 2 }
+        }
+      ],
+      "sub_categories": [
+        {
+          "id": 8,
+          "title_en": "Cleaning",
+          "title_ar": "تنظيف",
+          "bg_color": "#FFFFFF",
+          "icon_name": "brush",
+          "image": "https://api.example.com/images/subcategories/cleaning_6769a1f2c3a35.png",
+          "is_active": 1,
+          "parent_id": 2,
+          "created_at": "2026-09-01T08:00:00.000000Z",
+          "updated_at": "2026-09-01T08:00:00.000000Z",
+          "pivot": { "organization_id": 41, "subcategory_id": 8 }
+        }
+      ],
       "benefits": [],
-      "category": { "id": 2, "title_en": "Dental", "...": "as in the public profile" }
+      "category": {
+        "id": 2,
+        "title_en": "Dental",
+        "title_ar": "أسنان",
+        "bg_color": "#E6F4F1",
+        "icon_name": "tooth",
+        "image": "https://api.example.com/images/categories/dental_6769a1f2c3a10.png",
+        "is_active": 1,
+        "created_at": "2026-09-01T08:00:00.000000Z",
+        "updated_at": "2026-09-01T08:00:00.000000Z",
+        "pivot": { "organization_id": 41, "category_id": 2 }
+      }
     }
   ],
   "pagination": {
@@ -1938,8 +2306,8 @@ Authorization: Bearer 3|Ad9Kq2Lm7Rt4Wx1Vb8Nc5Hp0Jz6Fs3Gy2Ue
 
 | Status | Body | When |
 | --- | --- | --- |
-| 404 | `{}` | Nothing matches |
-| 422 | `{"message": "...", "errors": {"status": ["The selected status is invalid."]}}` | A filter value broke a rule above (Laravel default shape) |
+| 404 | `{}` | Nothing matches, or a page past the last |
+| 422 | `{"message": "The selected status is invalid.", "errors": {"status": ["The selected status is invalid."]}}` | A filter value broke a rule above (Laravel default shape) |
 
 #### POST /api/dashboard/organizations
 
@@ -1961,13 +2329,13 @@ Creates an organization from the dashboard, without an offer and without a verif
 | `image`, `logo` | file | required, image, jpg/jpeg/png/webp, max 5120 KB | |
 | `booking_status` | boolean | required | |
 | `active` | boolean | nullable | |
-| `status` | string | `published`, `not_published` or `under_review` | Default `not_published` |
-| `number_of_reservations` | integer | min 0 | |
-| `email_verified` | boolean | | |
-| `account_type` | string | `organization` | |
+| `status` | string | optional, `published`, `not_published` or `under_review` | Default `not_published` |
+| `number_of_reservations` | integer | optional, min 0 | |
+| `email_verified` | boolean | optional, boolean | |
+| `account_type` | string | optional, `organization` | |
 | `categories` | array of integers | nullable, array; each an integer that exists in `categories.id` | Array or JSON string |
 | `sub_categories` | array of integers | nullable, array; each an integer that exists in `sub_categories.id` | Array or JSON string |
-| `keywords` | array | nullable, array; the items are not checked | Ids or objects with `id`. Array or JSON string |
+| `keywords` | array | nullable, array; the items are not checked | Ids or objects with `id`. An id that does not exist answers 500. Array or JSON string |
 | `benefits` | array of `{"title": "..."}` | nullable, array; each `title` required, string, max 255 | Array or JSON string |
 
 `order` is accepted by the rules but replaced by the next free number. `is_signed`, `features` and `cooperation_file` are ignored. Do not send `email_verification_token`.
@@ -2032,7 +2400,7 @@ location: {"address":"Al Seeb","coordinates":{"lat":23.6703,"lng":58.1891}}
 | Status | Body | When |
 | --- | --- | --- |
 | 422 | `{"errors": {"email": "البريد الإلكتروني مستخدم من قبل."}}` | A rule failed. Several fields have Arabic-only custom messages; the others follow `Accept-Language`, for example `{"errors": {"title": "The title has already been taken."}}` |
-| 500 | `{"message": "Server Error"}` | A save failed after validation. The database changes are rolled back |
+| 500 | `{"message": "Server Error"}` | A save failed after validation, for example on a keyword id that does not exist. The database changes are rolled back |
 
 #### GET /api/dashboard/organizations/table
 
@@ -2081,7 +2449,7 @@ No match answers 200 with `{"data": [], "message": "No organizations found."}` a
 
 | Status | Body | When |
 | --- | --- | --- |
-| 422 | Laravel default shape | `query` longer than 255 characters |
+| 422 | `{"message": "The query may not be greater than 255 characters.", "errors": {"query": ["The query may not be greater than 255 characters."]}}` | `query` longer than 255 characters (Laravel default shape) |
 
 #### GET /api/dashboard/organizations/ids
 
@@ -2099,6 +2467,8 @@ Authorization: Bearer 3|Ad9Kq2Lm7Rt4Wx1Vb8Nc5Hp0Jz6Fs3Gy2Ue
 { "data": [3, 7, 12, 41, 42], "message": "Data Founded Successfully" }
 ```
 
+Errors: none besides `500`.
+
 #### GET /api/dashboard/organizations/options
 
 Published organizations with `id`, `title` and `logo`, newest first, for admin pickers.
@@ -2108,7 +2478,7 @@ Published organizations with `id`, `title` and `logo`, newest first, for admin p
 | `query` | string | optional | Searches as in the public list |
 | `page` | integer | optional | Only with `query` |
 
-Without `query`: every published organization in one list, cached for 3 seconds:
+Without `query`, 200 OK with every published organization in one list, cached for 3 seconds:
 
 ```http
 GET /api/dashboard/organizations/options
@@ -2126,7 +2496,34 @@ Authorization: Bearer 3|Ad9Kq2Lm7Rt4Wx1Vb8Nc5Hp0Jz6Fs3Gy2Ue
 }
 ```
 
-With `query`: `paginationResponse`, 20 a page, same three fields per item.
+With `query`, 200 OK as a `paginationResponse`, 20 a page, with the same three fields per item. No match answers 200 with `"data": []`:
+
+```http
+GET /api/dashboard/organizations/options?query=noor&page=1
+Accept: application/json
+Authorization: Bearer 3|Ad9Kq2Lm7Rt4Wx1Vb8Nc5Hp0Jz6Fs3Gy2Ue
+```
+
+```json
+{
+  "data": [
+    {
+      "id": 7,
+      "title": "Al Noor Dental Clinic",
+      "logo": "https://api.example.com/images/logo-organizations/logo_6769a1f2c3c11.png"
+    }
+  ],
+  "pagination": {
+    "total": 1,
+    "per_page": 20,
+    "current_page": 1,
+    "last_page": 1,
+    "next_page_url": null,
+    "prev_page_url": null
+  },
+  "message": ""
+}
+```
 
 Errors: none besides `500`.
 
@@ -2134,7 +2531,7 @@ Errors: none besides `500`.
 
 #### GET /api/dashboard/offers
 
-All offers, any status, 12 a page.
+All offers, any status, 12 a page. The API sets no order, so do not rely on the newest offer coming first.
 
 | Query | Type | Rules | Notes |
 | --- | --- | --- | --- |
@@ -2152,11 +2549,79 @@ Accept: application/json
 Authorization: Bearer 3|Ad9Kq2Lm7Rt4Wx1Vb8Nc5Hp0Jz6Fs3Gy2Ue
 ```
 
-200 OK: `paginationResponse` with offer rows, each with `organization` (`id`, `title`, `description`, `image`, `rating`), `category` (whole row) and `categories`, as in [GET /api/offers](#get-apioffers). An empty page is `"data": []`.
+200 OK (`paginationResponse`). `category` is the whole category row here:
+
+```json
+{
+  "data": [
+    {
+      "id": 91,
+      "title": "Free X-ray with a check-up",
+      "description": null,
+      "image": null,
+      "number_of_uses": 0,
+      "usage_limit": null,
+      "discount_type": "fixed",
+      "discount_value": "15.00",
+      "code": null,
+      "start_date": "2027-03-01",
+      "end_date": "2027-04-30",
+      "status": "waiting",
+      "organization_id": 7,
+      "category_id": 2,
+      "created_at": "2026-12-23T09:15:02.000000Z",
+      "updated_at": "2026-12-23T09:15:02.000000Z",
+      "organization": {
+        "id": 7,
+        "title": "Al Noor Dental Clinic",
+        "description": "Family dental care in Al Khuwair.",
+        "image": "https://api.example.com/images/organizations/clinic_6769a1f2c3b4d.jpg",
+        "rating": "4.50"
+      },
+      "category": {
+        "id": 2,
+        "title_en": "Dental",
+        "title_ar": "أسنان",
+        "bg_color": "#E6F4F1",
+        "icon_name": "tooth",
+        "image": "https://api.example.com/images/categories/dental_6769a1f2c3a10.png",
+        "is_active": 1,
+        "created_at": "2026-09-01T08:00:00.000000Z",
+        "updated_at": "2026-09-01T08:00:00.000000Z"
+      },
+      "categories": [
+        {
+          "id": 2,
+          "title_en": "Dental",
+          "title_ar": "أسنان",
+          "bg_color": "#E6F4F1",
+          "icon_name": "tooth",
+          "image": "https://api.example.com/images/categories/dental_6769a1f2c3a10.png",
+          "is_active": 1,
+          "created_at": "2026-09-01T08:00:00.000000Z",
+          "updated_at": "2026-09-01T08:00:00.000000Z",
+          "pivot": { "offer_id": 91, "category_id": 2 }
+        }
+      ]
+    }
+  ],
+  "pagination": {
+    "total": 1,
+    "per_page": 20,
+    "current_page": 1,
+    "last_page": 1,
+    "next_page_url": null,
+    "prev_page_url": null
+  },
+  "message": ""
+}
+```
+
+An empty page is `"data": []` with 200.
 
 | Status | Body | When |
 | --- | --- | --- |
-| 422 | Laravel default shape | `per_page` outside 1 to 100 |
+| 422 | `{"message": "The per page may not be greater than 100.", "errors": {"per_page": ["The per page may not be greater than 100."]}}` | `per_page` outside 1 to 100 (Laravel default shape) |
 
 #### PUT /api/dashboard/offers/{offer}
 
@@ -2171,10 +2636,10 @@ Updates an offer. Send JSON, or `multipart/form-data` as `POST` with `_method=PU
 | `discount_value` | number | sometimes, required, numeric, min 0 | |
 | `usage_limit` | integer | sometimes, nullable, min 1 | |
 | `number_of_uses` | integer | sometimes, integer, min 0 | Not `null` |
-| `start_date` | date | sometimes, required, date; today or later, or on or after the saved `start_date` if that is earlier; on or before `end_date` | The saved start of a running offer can be sent back unchanged |
+| `start_date` | date | sometimes, required, date; today (UTC) or later, or on or after the saved `start_date` if that is earlier; on or before `end_date` | The saved start of a running offer can be sent back unchanged |
 | `end_date` | date | sometimes, required, date, on or after `start_date` | Not `null` |
 | `status` | string | sometimes, `waiting`, `active` or `expired` | Not `null` |
-| `organization_id` | integer | sometimes, nullable, exists in `organizations.id` | Moves the offer |
+| `organization_id` | integer | sometimes, nullable, exists in `organizations.id` | Moves the offer. `null` leaves it without an organization, and the public no longer sees it |
 | `category_id` | integer | sometimes, required, exists in `categories.id` | |
 | `categories` | array of integers | sometimes, array; each an integer that exists in `categories.id` | Replaces the extra categories. A list or a JSON string such as `"[2,5]"`. Left out, the offer keeps its categories; `[]` removes them |
 | `code` | string | sometimes, nullable, max 50, unique in `offers.code` (except this offer) | |
@@ -2190,18 +2655,59 @@ Authorization: Bearer 3|Ad9Kq2Lm7Rt4Wx1Vb8Nc5Hp0Jz6Fs3Gy2Ue
 { "title": "25% off your first cleaning", "discount_value": 25, "categories": [2] }
 ```
 
-200 OK. The updated offer with `category`, `organization` and the reloaded `categories`:
+200 OK. The updated offer (sent values come back as sent) with `category`, `organization` and the reloaded `categories`:
 
 ```json
 {
   "data": {
     "id": 88,
     "title": "25% off your first cleaning",
+    "description": "For new patients until the end of February.",
+    "image": "https://api.example.com/images/offers/offer_6769a1f2c3d02.jpg",
+    "number_of_uses": 3,
+    "usage_limit": 100,
+    "discount_type": "percentage",
     "discount_value": 25,
-    "...": "the other offer columns",
-    "category": { "id": 2, "title_en": "Dental", "...": "the category's other columns" },
-    "categories": [ { "id": 2, "...": "the category's columns", "pivot": { "offer_id": 88, "category_id": 2 } } ],
-    "organization": { "id": 7, "title": "Al Noor Dental Clinic", "description": "Family dental care in Al Khuwair.", "image": "https://api.example.com/images/organizations/clinic_6769a1f2c3b4d.jpg", "rating": "4.50" }
+    "code": "ALNOOR20",
+    "start_date": "2027-01-01",
+    "end_date": "2027-02-28",
+    "status": "active",
+    "organization_id": 7,
+    "category_id": 2,
+    "created_at": "2026-12-23T09:15:02.000000Z",
+    "updated_at": "2026-12-23T12:35:00.000000Z",
+    "category": {
+      "id": 2,
+      "title_en": "Dental",
+      "title_ar": "أسنان",
+      "bg_color": "#E6F4F1",
+      "icon_name": "tooth",
+      "image": "https://api.example.com/images/categories/dental_6769a1f2c3a10.png",
+      "is_active": 1,
+      "created_at": "2026-09-01T08:00:00.000000Z",
+      "updated_at": "2026-09-01T08:00:00.000000Z"
+    },
+    "categories": [
+      {
+        "id": 2,
+        "title_en": "Dental",
+        "title_ar": "أسنان",
+        "bg_color": "#E6F4F1",
+        "icon_name": "tooth",
+        "image": "https://api.example.com/images/categories/dental_6769a1f2c3a10.png",
+        "is_active": 1,
+        "created_at": "2026-09-01T08:00:00.000000Z",
+        "updated_at": "2026-09-01T08:00:00.000000Z",
+        "pivot": { "offer_id": 88, "category_id": 2 }
+      }
+    ],
+    "organization": {
+      "id": 7,
+      "title": "Al Noor Dental Clinic",
+      "description": "Family dental care in Al Khuwair.",
+      "image": "https://api.example.com/images/organizations/clinic_6769a1f2c3b4d.jpg",
+      "rating": "4.50"
+    }
   },
   "message": "Data Founded Successfully"
 }
@@ -2234,14 +2740,31 @@ Authorization: Bearer 3|Ad9Kq2Lm7Rt4Wx1Vb8Nc5Hp0Jz6Fs3Gy2Ue
 
 ```json
 {
-  "data": { "id": 88, "title": "25% off your first cleaning", "status": "expired", "...": "the other offer columns" },
+  "data": {
+    "id": 88,
+    "title": "25% off your first cleaning",
+    "description": "For new patients until the end of February.",
+    "image": "https://api.example.com/images/offers/offer_6769a1f2c3d02.jpg",
+    "number_of_uses": 3,
+    "usage_limit": 100,
+    "discount_type": "percentage",
+    "discount_value": "25.00",
+    "code": "ALNOOR20",
+    "start_date": "2027-01-01",
+    "end_date": "2027-02-28",
+    "status": "expired",
+    "organization_id": 7,
+    "category_id": 2,
+    "created_at": "2026-12-23T09:15:02.000000Z",
+    "updated_at": "2026-12-23T12:38:00.000000Z"
+  },
   "message": "Offer status updated successfully."
 }
 ```
 
 | Status | Body | When |
 | --- | --- | --- |
-| 422 | `{"message": "...", "errors": {"status": ["The selected status is invalid."]}}` | Laravel default shape |
+| 422 | `{"message": "The selected status is invalid.", "errors": {"status": ["The selected status is invalid."]}}` | Laravel default shape |
 | 404 | Laravel's model message | Unknown offer |
 
 #### DELETE /api/dashboard/offers/{offer}
@@ -2298,7 +2821,7 @@ Authorization: Bearer 3|Ad9Kq2Lm7Rt4Wx1Vb8Nc5Hp0Jz6Fs3Gy2Ue
 
 | Status | Body | When |
 | --- | --- | --- |
-| 422 | `{"message": "...", "errors": {"content_ar": ["The arabic content field is required."]}}` | A field is missing |
+| 422 | `{"message": "The arabic content field is required.", "errors": {"content_ar": ["The arabic content field is required."]}}` | A field is missing |
 
 #### PUT /api/dashboard/organization-policies/{policy}
 
@@ -2323,7 +2846,10 @@ Authorization: Bearer 3|Ad9Kq2Lm7Rt4Wx1Vb8Nc5Hp0Jz6Fs3Gy2Ue
 }
 ```
 
-Errors: 422 (Laravel default shape) for a non-string value, `404` for an unknown id.
+| Status | Body | When |
+| --- | --- | --- |
+| 422 | `{"message": "The english content must be a string.", "errors": {"content_en": ["The english content must be a string."]}}` | A sent field is `null`, empty or not text |
+| 404 | Laravel's model message | Unknown id |
 
 #### DELETE /api/dashboard/organization-policies/{policy}
 
@@ -2369,7 +2895,7 @@ Authorization: Bearer 3|Ad9Kq2Lm7Rt4Wx1Vb8Nc5Hp0Jz6Fs3Gy2Ue
 
 | Status | Body | When |
 | --- | --- | --- |
-| 422 | `{"message": "...", "errors": {"content_en": ["The english content field is required."]}}` | A field is missing |
+| 422 | `{"message": "The english content field is required.", "errors": {"content_en": ["The english content field is required."]}}` | A field is missing |
 
 #### PUT /api/dashboard/organization-terms/{term}
 
@@ -2397,7 +2923,10 @@ Authorization: Bearer 3|Ad9Kq2Lm7Rt4Wx1Vb8Nc5Hp0Jz6Fs3Gy2Ue
 }
 ```
 
-Errors: 422 (Laravel default shape) for a non-string value, `404` for an unknown id.
+| Status | Body | When |
+| --- | --- | --- |
+| 422 | `{"message": "The english content must be a string.", "errors": {"content_en": ["The english content must be a string."]}}` | A sent field is `null`, empty or not text |
+| 404 | Laravel's model message | Unknown id |
 
 #### DELETE /api/dashboard/organization-terms/{term}
 
@@ -2422,6 +2951,8 @@ Errors: `404` for an unknown id.
 - Read the organization id for "my" screens from `/api/auth/me` (`data.id` when `type` is `organization`) and put it in the path. The API checks that the path matches the token.
 - One client-side error reader handles this domain if it accepts `errors[field]` as a string or an array, and `message` as a string, an `{"ar", "en"}` object, or (booking and respond) an object of field arrays.
 - Treat `404` with `{}` on lists as an empty list. Treat the reviews `404` "No reviews Founded For THis Organization" the same way.
+- Do not follow `next_page_url` from a filtered or searched list: it drops the filters. Send your own query fields plus `page`.
+- On edit forms, leave `image` and `logo` out unless the person picked a new file.
 - `POST /api/organizations/{organization}/password-check` answers `422` on `errors.password` for a wrong password, and `429` after 5 checks a minute.
 - Use `available-times` or `all-times` for booking pickers. They already leave out (or mark `booked`) times that have passed and slots that would end after closing.
 - Send and show appointment times as clock times in Oman (`Y-m-d H:i:s`, no zone), whatever the device's time zone is.
@@ -2439,7 +2970,7 @@ Errors: `404` for an unknown id.
 
 - [ ] Organization sign-up form: live email check, all organization fields, first offer, multipart upload, Arabic and English 422 messages (taken title and offer code included), 429 handling; after 201, send to sign-in with a "check your email" note
 - [ ] Organization terms and privacy points shown on the sign-up form
-- [ ] Public directory with search and filters (`GET /api/organizations`), empty state on 404
+- [ ] Public directory with search and filters (`GET /api/organizations`), paging that keeps the filters, empty state on 404
 - [ ] Home strips: top (`/top`), active (`/active`), map pins (`/locations`)
 - [ ] Organization picker or autocomplete from `/api/organizations/options`
 - [ ] Public organization page: profile, categories, working hours, offers, reviews with summary and like buttons

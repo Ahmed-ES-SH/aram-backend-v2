@@ -31,6 +31,37 @@ Both answers are cached on the server for 5 minutes (`DashboardMainPageControlle
 | 401 | `{"message": "Unauthenticated."}` | Token missing, expired or revoked |
 | 403 | `{"message": "Access denied. Admins only."}` | A user whose `role` is `user`, or any organization token |
 | 429 | `{"message": "Too Many Attempts."}` + `Retry-After` | More than 300 admin requests in a minute |
+| 500 | `{"message": "Server Error"}` | An unexpected failure, such as the database being down |
+
+Neither route adds an error of its own, and every `message` here is English in every language. The rate limit is checked before the role, so an account that is not an admin also gets 429 instead of 403 once it passes the limit.
+
+No token, or one that no longer works:
+
+```http
+HTTP/1.1 401 Unauthorized
+Content-Type: application/json
+
+{"message": "Unauthenticated."}
+```
+
+A signed-in account that is not an admin:
+
+```http
+HTTP/1.1 403 Forbidden
+Content-Type: application/json
+
+{"message": "Access denied. Admins only."}
+```
+
+Too many requests, here with 42 seconds left to wait:
+
+```http
+HTTP/1.1 429 Too Many Requests
+Content-Type: application/json
+Retry-After: 42
+
+{"message": "Too Many Attempts."}
+```
 
 ---
 
@@ -39,6 +70,8 @@ Both answers are cached on the server for 5 minutes (`DashboardMainPageControlle
 Six totals for the dashboard cards.
 
 ### Request
+
+No path parameters, query parameters or body.
 
 ```http
 GET /api/dashboard/stats
@@ -62,13 +95,13 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
 }
 ```
 
-Every value is an integer: a plain count of all rows in one table, with no filter on status, role or date. None of these models uses soft deletes, so a deleted record is no longer counted. Which accounts and statuses each total counts may change after the owner decides.
+Every value is an integer: a plain count of all rows in one table, with no filter on status, role or date. A deleted record is no longer counted, with one exception: deleting a user or an organization leaves its row in `promoters`. Which accounts and statuses each total counts may change after the owner decides.
 
 | Key | Type | Counts |
 | --- | --- | --- |
 | `usersCount` | integer | All rows in `users`: every role (`user`, `admin`, `super_admin`) and every status (`active`, `inactive`, `banned`). Organizations are not included. |
 | `organizationsCount` | integer | All rows in `organizations`, whatever their `status` (`published`, `not_published`, `under_review`). |
-| `promotersCount` | integer | All rows in `promoters`: user and organization promoters, `active` and `disabled`. |
+| `promotersCount` | integer | All rows in `promoters`: user and organization promoters, `active` and `disabled`. It includes promoters whose account was deleted, which the promoter list in [marketing.md](marketing.md) leaves out, so this total can be higher than the list's. |
 | `servicesCount` | integer | All rows in `service_pages`, active or not. |
 | `offersCount` | integer | All rows in `offers`: `waiting`, `active` and `expired`. |
 | `couponsCount` | integer | All rows in `coupons`: `active`, `inactive` and `expired`. |
@@ -86,6 +119,8 @@ See [Shared errors](#shared-errors).
 Data for three charts: user sign-ups per month this year, paid orders per service, and organizations per city.
 
 ### Request
+
+No path parameters, query parameters or body. `Accept-Language` picks the language of the month and city names.
 
 ```http
 GET /api/dashboard/charts
@@ -117,13 +152,13 @@ With `Accept-Language: en`:
     ],
     "services": [
       { "id": 1, "slug": "nfc-cards", "service": "nfc-cards", "usage": 152 },
-      { "id": 2, "slug": "web-development", "service": "web-develo...", "usage": 37 },
-      { "id": 3, "slug": "mobile-apps", "service": "mobile-app...", "usage": 29 },
+      { "id": 5, "slug": "web-development", "service": "web-develo...", "usage": 37 },
+      { "id": 2, "slug": "mobile-app-development", "service": "mobile-app...", "usage": 29 },
       { "id": 4, "slug": "digital-marketing", "service": "digital-ma...", "usage": 21 },
-      { "id": 5, "slug": "ecommerce-solutions", "service": "ecommerce-...", "usage": 14 },
-      { "id": 6, "slug": "graphic-design", "service": "graphic-de...", "usage": 9 },
-      { "id": 7, "slug": "video-production", "service": "video-prod...", "usage": 3 },
-      { "id": 8, "slug": "web-development-v2", "service": "web-develo...", "usage": 0 }
+      { "id": 3, "slug": "ecommerce-solutions", "service": "ecommerce-...", "usage": 14 },
+      { "id": 7, "slug": "graphic-design", "service": "graphic-de...", "usage": 9 },
+      { "id": 8, "slug": "video-production", "service": "video-prod...", "usage": 3 },
+      { "id": 6, "slug": "web-development-v2", "service": "web-develo...", "usage": 0 }
     ],
     "organizations": [
       { "name": "Muscat", "value": 48, "color": "#FF5733" },
@@ -140,7 +175,77 @@ With `Accept-Language: en`:
 }
 ```
 
-With `Accept-Language: ar` the shape is the same, and only `month` and `name` change: `"month": "يناير"`, `"name": "مسقط"`, `"name": "مدينة غير محددة"` and so on. `message` is always the English text `Data Founded Successfully`, whatever `Accept-Language` says. Do not show it.
+With `Accept-Language: ar` the shape is the same, and only `month` and `name` change:
+
+```json
+{
+  "data": {
+    "users": [
+      { "month": "يناير", "users": 18 },
+      { "month": "فبراير", "users": 22 },
+      { "month": "مارس", "users": 27 },
+      { "month": "أبريل", "users": 31 },
+      { "month": "مايو", "users": 29 },
+      { "month": "يونيو", "users": 35 },
+      { "month": "يوليو", "users": 40 },
+      { "month": "أغسطس", "users": 38 },
+      { "month": "سبتمبر", "users": 44 },
+      { "month": "أكتوبر", "users": 41 },
+      { "month": "نوفمبر", "users": 46 },
+      { "month": "ديسمبر", "users": 41 }
+    ],
+    "services": [
+      { "id": 1, "slug": "nfc-cards", "service": "nfc-cards", "usage": 152 },
+      { "id": 5, "slug": "web-development", "service": "web-develo...", "usage": 37 },
+      { "id": 2, "slug": "mobile-app-development", "service": "mobile-app...", "usage": 29 },
+      { "id": 4, "slug": "digital-marketing", "service": "digital-ma...", "usage": 21 },
+      { "id": 3, "slug": "ecommerce-solutions", "service": "ecommerce-...", "usage": 14 },
+      { "id": 7, "slug": "graphic-design", "service": "graphic-de...", "usage": 9 },
+      { "id": 8, "slug": "video-production", "service": "video-prod...", "usage": 3 },
+      { "id": 6, "slug": "web-development-v2", "service": "web-develo...", "usage": 0 }
+    ],
+    "organizations": [
+      { "name": "مسقط", "value": 48, "color": "#FF5733" },
+      { "name": "صلالة", "value": 11, "color": "#33C1FF" },
+      { "name": "صحار", "value": 9, "color": "#8D33FF" },
+      { "name": "نزوى", "value": 6, "color": "#33FF8A" },
+      { "name": "صور", "value": 4, "color": "#FF33A8" },
+      { "name": "بركاء", "value": 3, "color": "#1F77B4" },
+      { "name": "البريمي", "value": 2, "color": "#9467BD" },
+      { "name": "مدينة غير محددة", "value": 8, "color": "#9CA3AF" }
+    ]
+  },
+  "message": "Data Founded Successfully"
+}
+```
+
+On a new site with no service pages and no organizations, `services` and `organizations` are empty arrays with status 200, not a 404. `users` still has its 12 months (the one sign-up below is the admin's own account):
+
+```json
+{
+  "data": {
+    "users": [
+      { "month": "January", "users": 0 },
+      { "month": "February", "users": 0 },
+      { "month": "March", "users": 0 },
+      { "month": "April", "users": 0 },
+      { "month": "May", "users": 0 },
+      { "month": "June", "users": 0 },
+      { "month": "July", "users": 0 },
+      { "month": "August", "users": 0 },
+      { "month": "September", "users": 0 },
+      { "month": "October", "users": 0 },
+      { "month": "November", "users": 0 },
+      { "month": "December", "users": 1 }
+    ],
+    "services": [],
+    "organizations": []
+  },
+  "message": "Data Founded Successfully"
+}
+```
+
+`message` is always the English text `Data Founded Successfully`, whatever `Accept-Language` says. Do not show it.
 
 ### `data.users`: sign-ups per month, this year
 
@@ -240,15 +345,15 @@ This plan covers only the dashboard home page. The other admin screens, also und
 ## Frontend notes
 
 - Load both routes when the dashboard opens. There is no point refreshing them more often than every 5 minutes (see [Caching](#caching)). A "last updated" note on the page helps admins understand why a record they just added is not counted yet.
-- Send `Accept-Language: ar` or `Accept-Language: en` with the charts request, matching the interface. Without it (or with any other value) the names come in the server's default language, `APP_LOCALE`, which is `en` in `.env.example`. Refetch the charts when the admin switches language.
+- Send `Accept-Language: ar` or `Accept-Language: en` with the charts request, matching the interface. Set it yourself: a browser that sends its own value, such as `ar-OM,ar;q=0.9`, does not match. Without `ar` or `en` the names come in the server's default language, `APP_LOCALE`, which is `en` in `.env.example`. Refetch the charts when the admin switches language.
 - Only the organizations chart carries colors, and each city keeps its own. Pick your own colors for the other two charts.
 - The services chart carries slugs, not service titles. Key the bars by `id`; `service` is a ready-made short label that can repeat. To show titles, match `id` against the service list in [services.md](services.md).
-- Show the 401, 403 and 429 cases as for any admin screen: sign-in on 401, an "admins only" page on 403, and a wait from `Retry-After` on 429.
+- Show the error cases as for any admin screen: sign-in on 401, an "admins only" page on 403, a wait from `Retry-After` on 429, and a retry button on 500.
 - The old URLs `/api/dashboard-main-page-stats` and `/api/charts-data` are deprecated aliases. Do not call them.
 
 ## Checklist for the frontend agent
 
-- [ ] Dashboard page reachable only for accounts with `role` `admin` or `super_admin`; handles 401, 403 and 429
+- [ ] Dashboard page reachable only for accounts with `role` `admin` or `super_admin`; handles 401, 403, 429 and 500
 - [ ] Six total cards from `/api/dashboard/stats`, one per key
 - [ ] Sign-ups bar or line chart from `data.users` (12 months, January to December)
 - [ ] Services bar chart from `data.services`, keyed by `id`, in the order given, with the full `slug` in tooltips

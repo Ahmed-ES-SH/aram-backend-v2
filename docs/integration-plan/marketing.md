@@ -58,6 +58,14 @@ Rate limits (`App\Providers\AppServiceProvider::configureRateLimiting`):
 
 A visitor address is the IPv4 address, or the /64 network of an IPv6 address (`App\Support\Http\VisitorAddress`). Both visit routes share the `promoter-visits` counters, because the limits are keyed by address and code, not by route.
 
+These answers are the same on every route here, so the error tables below leave them out:
+
+| Status | Body | When |
+| --- | --- | --- |
+| 401 | `{"message": "Unauthenticated."}` | Any route but `POST /api/promotion-activities`, without a valid token |
+| 403 | `{"message": "Access denied. Admins only."}` | A `/api/dashboard/...` route called by anyone but an admin, whatever id is in the URL |
+| 429 | `{"message": "Too Many Attempts."}` + `Retry-After` | Over the `admin` limit on a `/api/dashboard/...` route |
+
 Two ids are easy to mix up:
 
 - `{accountId}`, `promoter_id`, `account_id`: the id of the user or organization that promotes. Always paired with a type (`user` or `organization`), because a user and an organization with the same id can each have a promoter profile.
@@ -151,7 +159,7 @@ Every visit, sign-up and purchase brought in by a code is one row in `promotion_
 - Visit from `POST /api/promotion-activities`: `ip_address`, `country`, `device_type`, `ref_code`, `activity_type`, `browser`.
 - Visit from `POST /api/promoters/track-visit`: `url` (the `Referer` header) and `user_agent`.
 - Sign-up: `user_id` (the new account's id) and `account_type`.
-- Purchase: the checkout's own metadata. Its keys come from the Billing checkout and are not listed here.
+- Purchase: `data_type`, `items`, `country`, `device_type`, `total_invoice`, `before_discount`, `discount`, `invoice_id` (the invoice number) and `service_order_id`. `items` is the buyer's cart: a list of cards for `cards`, one object for the other types. For a booking it holds the organization, the time and the buyer's `notes`. The promoter's own routes return it too, so do not show `items` or `invoice_id` on the promoter's screens.
 
 ```json
 {
@@ -192,7 +200,7 @@ Promoter shares a frontend link that carries their code
 2. Record the visit once, when the page with the code first loads. Both routes add one to the promoter's `total_visits`. The same visitor address counts once in two days: `POST /api/promotion-activities` answers `403 IP already exists` for a repeat, `track-visit` answers `200` and does not count it. Treat both as done. Both routes answer `403` for a disabled promoter.
 3. Keep the code until sign-up or checkout. A signed-in visitor can check it with `POST /api/promoters/check-code` and see `discount_percentage`; there is no public check route.
 4. Sign-up: send `ref_code` (and `device_type`, if you have it) in the sign-up body of a user or an organization. For an `active` promoter, the API logs a `signup` activity with the current `signup_ratio` as `commission_amount` and adds one to `total_signups`. The activity turns `is_active: 1` when the new member verifies their email, and only then counts in `total_earnings`. An unknown code, or the code of a disabled promoter, is ignored; the sign-up goes through.
-5. Checkout: send `ref_code` in `POST /api/payment/create-session`. For an `active` promoter, the buyer gets `discount_percentage` off the subtotal and a `purchase` activity is logged. When the payment is confirmed and the order is delivered, the activity turns `is_active: 1` and gets `purchase_ratio` as `commission_amount`. An invoice that ends as `refund_due` or `needs_review` (Billing plan) earns nothing. A promoter's own code gives them no discount and no commission. In checkout, `ref_code` must exist in `promoters.referral_code`, or the request answers 422.
+5. Checkout: send `ref_code` in `POST /api/payment/create-session`. For an `active` promoter, the buyer gets `discount_percentage` off the subtotal and a `purchase` activity is logged. When the payment is confirmed and the order is delivered, the activity turns `is_active: 1` and gets `purchase_ratio` as `commission_amount`. An invoice that ends as `refund_due` or `needs_review` (Billing plan) earns nothing. A promoter's own code gives them no discount and no commission. A code with `discount_percentage` 100 brings the total to 0, and checkout then answers 422 on `data_type` (`There is nothing to pay for.`). For an after-deal service order, send `ref_code` in the checkout call itself: a code that an admin put on the order's invoice gives no discount. In checkout, `ref_code` must exist in `promoters.referral_code`, or the request answers 422.
 
 Visits earn no commission. Commissions are amounts stored on activities and summed into `total_earnings`; the Marketing code does not credit a wallet.
 
@@ -265,7 +273,8 @@ The new activity, as saved. `commission_amount` is always `0`; any `commission_a
 
 | Status | Body | When |
 | --- | --- | --- |
-| 422 | `{"errors": {"activity_type": "The selected activity type is invalid."}}` | A rule failed |
+| 422 | `{"errors": {"ref_code": "The ref code field is required."}}` | No `ref_code` |
+| 422 | `{"errors": {"activity_type": "The selected activity type is invalid."}}` | `activity_type` is not `visit` |
 | 404 | `{"message": "Promoter not found"}` | No promoter has this code |
 | 403 | `{"message": "Promoter is disabled"}` | The promoter's `status` is `disabled` |
 | 403 | `{"message": "IP already exists"}` | This visitor address already has an activity for this promoter in the last two days |
@@ -304,7 +313,8 @@ The same answer whether the visit was counted or was a repeat within two days:
 
 | Status | Body | When |
 | --- | --- | --- |
-| 422 | `{"errors": {"ref_code": "The selected ref code is invalid."}}` | Unknown code, or `ref_code` missing |
+| 422 | `{"errors": {"ref_code": "The selected ref code is invalid."}}` | Unknown code |
+| 422 | `{"errors": {"ref_code": "The ref code field is required."}}` | No `ref_code` |
 | 403 | `{"message": "Promoter is disabled."}` | The promoter's `status` is `disabled`. The visit is not counted |
 | 429 | `{"message": "Too Many Attempts."}` + `Retry-After` | `promoter-visits` limit |
 
@@ -318,7 +328,12 @@ Checks that a code belongs to an active promoter and returns the code and the di
 | --- | --- | --- |
 | `ref_code` | string | required, must exist in `promoters.referral_code` |
 
-```json
+```http
+POST /api/promoters/check-code
+Accept: application/json
+Content-Type: application/json
+Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
+
 { "ref_code": "MARIAM5" }
 ```
 
@@ -341,6 +356,7 @@ Use `discount_percentage` to show the buyer their discount. The promoter's accou
 | Status | Body | When |
 | --- | --- | --- |
 | 422 | `{"errors": {"ref_code": "The selected ref code is invalid."}}` | Unknown code |
+| 422 | `{"errors": {"ref_code": "The ref code field is required."}}` | No `ref_code` |
 | 403 | `{"message": "Promoter is disabled."}` | The promoter's `status` is `disabled` |
 
 ---
@@ -390,7 +406,26 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
       }
     },
     "activities": {
-      "data": [ { "id": 318, "activity_type": "signup", "...": "an activity record" } ],
+      "data": [
+        {
+          "id": 318,
+          "promoter_type": "user",
+          "promoter_id": 42,
+          "activity_type": "signup",
+          "metadata": { "user_id": 77, "account_type": "user" },
+          "is_active": 1,
+          "member_id": 77,
+          "member_type": "user",
+          "ip_address": "203.0.113.25",
+          "country": null,
+          "device_type": "mobile",
+          "ref_code": "MARIAM5",
+          "commission_amount": "1.00",
+          "activity_at": "2026-12-21T14:02:10.000000Z",
+          "created_at": "2026-12-21T14:02:10.000000Z",
+          "updated_at": "2026-12-21T14:30:45.000000Z"
+        }
+      ],
       "last_page": 4,
       "total": 37,
       "per_page": 10
@@ -400,21 +435,28 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
 }
 ```
 
-Without `activities`, `data` holds only `promoter`. The activities page uses `?page=N` and has no set order. The totals here are the stored ones; `/api/auth/me` recounts them first.
+Without `activities`, `data` holds only `promoter`. The activities page uses `?page=N` and has no set order; `GET /api/promoters/me/activities` gives the same rows newest first. The totals here are the stored ones; `/api/auth/me` recounts them first.
 
 ### Errors
 
 | Status | Body | When |
 | --- | --- | --- |
-| 422 | `{"errors": {"type": "The type field is required."}}` | A rule failed |
+| 422 | `{"errors": {"type": "The type field is required."}}` | No `type`. Another value answers `The selected type is invalid.` |
+| 422 | `{"errors": {"activities": "The activities field must be true or false."}}` | `activities` is not `1` or `0` |
 | 403 | `{"message": "You can only view your own promoter profile."}` | Not this account and not an admin |
-| 404 | Laravel's model message | The account has no promoter profile |
+| 404 | `{"message": "No query results for model [App\\Models\\Promoter]."}` | The account has no promoter profile |
 
 ---
 
 ## GET /api/promoters/me/activities
 
 The signed-in account's own activities, newest first, 15 a page. No query besides `page`.
+
+```http
+GET /api/promoters/me/activities?page=1
+Accept: application/json
+Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
+```
 
 ### 200 OK
 
@@ -452,6 +494,8 @@ The signed-in account's own activities, newest first, 15 a page. No query beside
 }
 ```
 
+A promoter with no activities gets `200` with `"data": []`. A disabled promoter can still read theirs.
+
 ### Errors
 
 | Status | Body | When |
@@ -475,7 +519,9 @@ A coupon has a `type` that says who may use it, and a `benefit_type` that says w
 | `free_card` | Issues the card in `card_id` to the account and answers `201`. Any card on sale may be chosen: an active card in an active card category |
 | `percentage`, `fixed` | Records one use and answers `200` with the coupon. The API does not apply `discount_value` to any order or checkout; the frontend shows it |
 
-Both rows may change after the owner decides which card a free-card coupon may give and how percentage and fixed coupons are applied.
+An `organization` coupon that an admin gives straight to a user shows in that user's list, but `POST /api/coupons/check` refuses it with 403, because no organization passed it on. Give `organization` coupons to organizations only.
+
+Both `benefit_type` rows may change after the owner decides which card a free-card coupon may give and how percentage and fixed coupons are applied.
 
 Limits, all checked when the coupon is used:
 
@@ -494,7 +540,7 @@ Limits, all checked when the coupon is used:
 | `type` | string | `user`, `organization` or `general` |
 | `benefit_type` | string | `percentage`, `fixed` or `free_card` |
 | `discount_value` | string (decimal, 2 places) or null | |
-| `start_date`, `end_date` | string or null | `"2026-12-01 00:00:00"` format |
+| `start_date`, `end_date` | string or null | `"2026-12-01 00:00:00"` format, in UTC. A coupon stops working at `end_date` itself, so one saved with the date alone ends as that day begins (see [create](#post-apidashboardcoupons)) |
 | `usage_limit` | integer or null | |
 | `status` | string | `active`, `inactive` or `expired` |
 | `category_id` | integer | |
@@ -513,6 +559,8 @@ The active coupons given to one account, each with how many times that account u
 
 ```http
 GET /api/coupons/account?type=user&id=42
+Accept: application/json
+Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
 ```
 
 ### 200 OK
@@ -543,13 +591,14 @@ GET /api/coupons/account?type=user&id=42
 }
 ```
 
-Only `status: active` coupons are listed; their dates are not checked here.
+Only `status: active` coupons are listed; their dates and limits are not checked here, so compare `end_date` with the current time before you offer one. The list is not paginated.
 
 | Status | Body | When |
 | --- | --- | --- |
-| 422 | `{"errors": {"type": "The selected type is invalid."}}` | A rule failed |
+| 422 | `{"errors": {"id": "The id field is required."}}` | No `id` |
+| 422 | `{"errors": {"type": "The selected type is invalid."}}` | `type` is not `user` or `organization` |
 | 403 | `{"message": "You can only view your own coupons."}` (`يمكنك عرض كوبوناتك فقط.`) | Not this account and not an admin |
-| 404 | no data (`noContentResponse`) | The account has no active coupons. Show an empty state. This may change to `200` with `[]` after the owner decides |
+| 404 | `{}` | The account has no active coupons. Show an empty state. This may change to `200` with `[]` after the owner decides |
 
 ---
 
@@ -562,13 +611,31 @@ Checks a code and uses it at once. There is no dry run: a successful call counts
 | `code` | string | required, max 50 | |
 | `card_id` | integer | optional, must exist in `cards.id` | Required in practice for a `free_card` coupon: the card to issue. It must be on sale (active, in an active card category) |
 
-```json
+For a free-card coupon:
+
+```http
+POST /api/coupons/check
+Accept: application/json
+Content-Type: application/json
+Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
+
 { "code": "WINTER26", "card_id": 12 }
+```
+
+For a percentage or fixed coupon:
+
+```http
+POST /api/coupons/check
+Accept: application/json
+Content-Type: application/json
+Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
+
+{ "code": "SAVE10" }
 ```
 
 ### 201 Created, free card
 
-The card is issued to the signed-in account (user or organization) at once, valid for the card's duration in months (12 when it has none).
+The card is issued to the signed-in account (user or organization) at once, valid for the card's duration in months (12 when it has none). The answer does not hold the card; read the account's cards again to show it (Cards plan).
 
 ```json
 { "data": [], "message": "Code is valid and applied" }
@@ -607,7 +674,8 @@ The refusals follow `Accept-Language`. Show `message` as it comes, and branch on
 
 | Status | Body (English) | Arabic `message` | When |
 | --- | --- | --- | --- |
-| 422 | `{"errors": {"code": "The code field is required."}}` | Laravel's Arabic text | A rule failed (`card_id` that is not a card answers `The selected card id is invalid.`) |
+| 422 | `{"errors": {"code": "The code field is required."}}` | Laravel's Arabic text | No `code` |
+| 422 | `{"errors": {"card_id": "The selected card id is invalid."}}` | Laravel's Arabic text | No card has this `card_id` |
 | 404 | `{"message": "Coupon code is invalid."}` | `رمز الكوبون غير صحيح.` | No coupon has this code |
 | 403 | `{"message": "You are not allowed to use this coupon."}` | `غير مصرح لك باستخدام هذا الكوبون` | The user was not given this coupon (or an organization tried a `user` coupon) |
 | 403 | `{"message": "This organization is not allowed to use this coupon."}` | `هذه المنظمة غير مصرح لها باستخدام هذا الكوبون` | The organization was not given this coupon |
@@ -632,7 +700,12 @@ An organization passes one of its coupons to a user. Any signed-in account can c
 | `user_id` | integer | required, must exist in `users.id` | |
 | `usage_limit` | integer | optional, min 1 | The user's own limit. Defaults to the coupon's `usage_limit` |
 
-```json
+```http
+POST /api/coupons/distribute
+Accept: application/json
+Content-Type: application/json
+Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
+
 { "coupon_id": 5, "user_id": 42, "usage_limit": 2 }
 ```
 
@@ -646,7 +719,8 @@ The messages follow `Accept-Language` (Arabic: `تم توزيع الكوبون �
 
 | Status | Body (English) | Arabic `message` | When |
 | --- | --- | --- | --- |
-| 422 | `{"errors": {"user_id": "The selected user id is invalid."}}` | Laravel's Arabic text | A rule failed |
+| 422 | `{"errors": {"user_id": "The selected user id is invalid."}}` | Laravel's Arabic text | No user has this id. An unknown `coupon_id` answers `The selected coupon id is invalid.` |
+| 422 | `{"errors": {"usage_limit": "The usage limit must be at least 1."}}` | Laravel's Arabic text | `usage_limit` below 1 |
 | 403 | `{"message": "Only organizations can distribute coupons."}` | `يمكن للمنظمات فقط توزيع الكوبونات.` | A user token |
 | 403 | `{"message": "You do not have this coupon to distribute."}` | `ليس لديك هذا الكوبون لتوزيعه.` | The organization was not given this coupon |
 
@@ -655,6 +729,12 @@ The messages follow `Accept-Language` (Arabic: `تم توزيع الكوبون �
 ## GET /api/coupons/{coupon}
 
 One coupon with its category and sub-categories. Only an admin, or an account the coupon was given to, can read it: a user with a link to it (from an admin or from an organization) or an organization that holds it. Admins also get the accounts it was given to.
+
+```http
+GET /api/coupons/5
+Accept: application/json
+Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
+```
 
 ### 200 OK, admin
 
@@ -681,11 +761,27 @@ One coupon with its category and sub-categories. Only an admin, or an account th
         "id": 14,
         "title_en": "Dental",
         "title_ar": "أسنان",
-        "...": "the sub-category's other columns",
+        "bg_color": "#E6F4F1",
+        "icon_name": "FaTooth",
+        "image": "https://api.example.com/images/subcategories/dental_6769a1f2c3a35.png",
+        "is_active": 1,
+        "parent_id": 3,
+        "created_at": "2026-09-01T08:00:00.000000Z",
+        "updated_at": "2026-09-01T08:00:00.000000Z",
         "pivot": { "coupon_id": 5, "subcategory_id": 14 }
       }
     ],
-    "category": { "id": 3, "title_en": "Health", "title_ar": "صحة", "...": "the category's other columns" },
+    "category": {
+      "id": 3,
+      "title_en": "Health",
+      "title_ar": "صحة",
+      "bg_color": "#E0F2FE",
+      "icon_name": "FaHeartbeat",
+      "image": "https://api.example.com/images/categories/health_6769a1f2c3a10.png",
+      "is_active": 1,
+      "created_at": "2026-09-01T08:00:00.000000Z",
+      "updated_at": "2026-09-01T08:00:00.000000Z"
+    },
     "users": [
       {
         "id": 42,
@@ -709,12 +805,65 @@ One coupon with its category and sub-categories. Only an admin, or an account th
 }
 ```
 
-For an account it was given to, `users` and `organizations` are left out.
+### 200 OK, an account it was given to
+
+The same without `users` and `organizations`:
+
+```json
+{
+  "data": {
+    "id": 5,
+    "title": "Winter check-up",
+    "description": "A free basic card for the winter season.",
+    "image": "https://api.example.com/images/coupons/winter_6769b2e4a1c3f.png",
+    "code": "WINTER26",
+    "type": "user",
+    "benefit_type": "free_card",
+    "discount_value": null,
+    "start_date": "2026-12-01 00:00:00",
+    "end_date": "2027-02-28 23:59:59",
+    "usage_limit": 100,
+    "status": "active",
+    "category_id": 3,
+    "created_at": "2026-11-28T10:00:00.000000Z",
+    "updated_at": "2026-11-28T10:00:00.000000Z",
+    "sub_categories": [
+      {
+        "id": 14,
+        "title_en": "Dental",
+        "title_ar": "أسنان",
+        "bg_color": "#E6F4F1",
+        "icon_name": "FaTooth",
+        "image": "https://api.example.com/images/subcategories/dental_6769a1f2c3a35.png",
+        "is_active": 1,
+        "parent_id": 3,
+        "created_at": "2026-09-01T08:00:00.000000Z",
+        "updated_at": "2026-09-01T08:00:00.000000Z",
+        "pivot": { "coupon_id": 5, "subcategory_id": 14 }
+      }
+    ],
+    "category": {
+      "id": 3,
+      "title_en": "Health",
+      "title_ar": "صحة",
+      "bg_color": "#E0F2FE",
+      "icon_name": "FaHeartbeat",
+      "image": "https://api.example.com/images/categories/health_6769a1f2c3a10.png",
+      "is_active": 1,
+      "created_at": "2026-09-01T08:00:00.000000Z",
+      "updated_at": "2026-09-01T08:00:00.000000Z"
+    }
+  },
+  "message": "Data Founded Successfully"
+}
+```
+
+### Errors
 
 | Status | Body | When |
 | --- | --- | --- |
 | 403 | `{"message": "You can only view your own coupons."}` (`يمكنك عرض كوبوناتك فقط.`) | Not an admin, and the coupon was not given to this account |
-| 404 | Laravel's model message | No coupon with this id |
+| 404 | `{"message": "No query results for model [App\\Models\\Coupon] 999"}` | No coupon with this id |
 
 ---
 
@@ -722,7 +871,15 @@ For an account it was given to, `users` and `organizations` are left out.
 
 ### GET /api/dashboard/promoters
 
-All promoters, user and organization, 15 a page, each with its account in `promoter`. A promoter whose account was deleted is left out. `promoter.role` is the user's role (`user`, `admin` or `super_admin`) and is missing for an organization.
+All promoters, user and organization, 15 a page, each with its account in `promoter`. A promoter whose account was deleted is left out. `promoter.role` is the user's role (`user`, `admin` or `super_admin`) and is missing for an organization. The rows have no set order. No query besides `page`.
+
+```http
+GET /api/dashboard/promoters?page=1
+Accept: application/json
+Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
+```
+
+200 OK:
 
 ```json
 {
@@ -756,19 +913,71 @@ All promoters, user and organization, 15 a page, each with its account in `promo
 }
 ```
 
-`404` with no data (`noContentResponse`) when there are none. The totals are the stored ones: `total_purchases` and `total_earnings` are recounted only when the promoter reads `GET /api/auth/me`.
+`404 {}` when there are none. A page past the last one answers `200` with `"data": []`. The totals are the stored ones: `total_purchases` and `total_earnings` are recounted only when the promoter reads `GET /api/auth/me`.
 
 ### GET /api/dashboard/promoters/search
 
 | Query | Type | Rules | Notes |
 | --- | --- | --- | --- |
 | `query` | string | required, max 255 | Matches the referral code, or the account's name, email or phone. Arabic letter variants match each other |
+| `page` | integer | optional | |
 
-Same answer shape as the list, 15 a page, user and organization promoters. `404` with no data when nothing matches; `422 {"errors": {"query": "The query field is required."}}` without `query`.
+```http
+GET /api/dashboard/promoters/search?query=noor&page=1
+Accept: application/json
+Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
+```
+
+200 OK, 15 a page, user and organization promoters, in no set order. This one is an organization, so its `promoter` has no `role`:
+
+```json
+{
+  "data": [
+    {
+      "id": 12,
+      "promoter_id": 7,
+      "promoter_type": "organization",
+      "discount_percentage": "5.00",
+      "referral_code": "ALNOOR",
+      "status": "active",
+      "total_visits": 0,
+      "total_signups": 0,
+      "total_purchases": 0,
+      "total_purchases_services": 0,
+      "total_earnings": "0.00",
+      "created_at": "2026-12-23T10:30:00.000000Z",
+      "updated_at": "2026-12-23T10:30:00.000000Z",
+      "promoter": {
+        "id": 7,
+        "name": "Al Noor Clinic",
+        "email": "info@alnoor.example.com",
+        "image": "https://api.example.com/images/organizations/alnoor_6760c1d2e3f4a.png",
+        "phone": "+96824567890"
+      }
+    }
+  ],
+  "pagination": {
+    "total": 1,
+    "per_page": 15,
+    "current_page": 1,
+    "last_page": 1,
+    "next_page_url": null,
+    "prev_page_url": null
+  },
+  "message": ""
+}
+```
+
+Unlike the list, a search that matches the referral code also returns a promoter whose account was deleted, with `"promoter": null`. Handle that row.
+
+| Status | Body | When |
+| --- | --- | --- |
+| 422 | `{"errors": {"query": "The query field is required."}}` | No `query` |
+| 404 | `{}` | Nothing matches |
 
 ### POST /api/dashboard/promoters
 
-Gives a user or an organization a promoter profile.
+Gives a user or an organization a promoter profile. To pick a user, use `GET /api/dashboard/users/options?for_promoters=1` (Users plan), which lists only users with the role `user` who are not promoters yet. To pick an organization, use `GET /api/dashboard/organizations/options` (Organizations plan); it does not leave out promoters, so handle the 409 below.
 
 | Field | Type | Rules | Notes |
 | --- | --- | --- | --- |
@@ -778,7 +987,12 @@ Gives a user or an organization a promoter profile.
 | `discount_percentage` | number | required, numeric, at most 2 decimal places, between 0 and 100 | A number or a numeric string: `5`, `7.5` and `"7.50"` all work. Stored with 2 decimals |
 | `status` | string | required, in: `active`, `disabled` | |
 
-```json
+```http
+POST /api/dashboard/promoters
+Accept: application/json
+Content-Type: application/json
+Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
+
 {
   "promoter_type": "organization",
   "promoter_id": 7,
@@ -813,10 +1027,11 @@ The fields come back as sent (`5` here); later reads give `"5.00"`. The totals a
 
 | Status | Body | When |
 | --- | --- | --- |
-| 422 | `{"errors": {"promoter_type": "The selected promoter type is invalid."}}` | A rule failed |
+| 422 | `{"errors": {"promoter_type": "The selected promoter type is invalid."}}` | `promoter_type` is not `user` or `organization`. A bad `status` answers `The selected status is invalid.` |
+| 422 | `{"errors": {"promoter_id": "The promoter id field is required."}}` | No `promoter_id`. Every other field left out answers the same way |
 | 422 | `{"errors": {"referral_code": "The referral code has already been taken."}}` | `referral_code` already belongs to another promoter |
 | 422 | `{"errors": {"discount_percentage": "The discount percentage must be between 0 and 100."}}` | Below 0 or above 100. More than 2 decimal places fails too |
-| 404 | Laravel's model message | No user or organization with `promoter_id` |
+| 404 | `{"message": "No query results for model [App\\Models\\Organization] 999"}` | No account of that type has this `promoter_id` (`App\\Models\\User` for a user) |
 | 409 | `{"message": "This account already has a promoter profile."}` | The account is already a promoter |
 
 ### PUT /api/dashboard/promoters/{promoter}
@@ -829,11 +1044,16 @@ The fields come back as sent (`5` here); later reads give `"5.00"`. The totals a
 | `discount_percentage` | number | numeric, at most 2 decimal places, between 0 and 100 |
 | `referral_code` | string | max 255, unique among promoters; sending this promoter's own code back is fine |
 
-```json
+```http
+PUT /api/dashboard/promoters/7
+Accept: application/json
+Content-Type: application/json
+Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
+
 { "status": "disabled" }
 ```
 
-200 OK, the whole updated row under `data.data`:
+200 OK, the whole updated row under `data.data`, without the account. The fields you sent come back as you sent them (`"discount_percentage": 7.5`, not `"7.50"`):
 
 ```json
 {
@@ -846,24 +1066,45 @@ The fields come back as sent (`5` here); later reads give `"5.00"`. The totals a
       "discount_percentage": "5.00",
       "referral_code": "MARIAM5",
       "status": "disabled",
-      "...": "the other promoter columns"
+      "total_visits": 31,
+      "total_signups": 4,
+      "total_purchases": 2,
+      "total_purchases_services": 0,
+      "total_earnings": "6.00",
+      "created_at": "2026-11-10T08:00:00.000000Z",
+      "updated_at": "2026-12-23T10:35:00.000000Z"
     }
   },
   "message": "Data Founded Successfully"
 }
 ```
 
-422 answers as in create, and `404` for an unknown `{promoter}`. A disabled code gets no checkout discount, no purchase commission and no sign-up credit, and `check-code`, `promotion-activities` and `track-visit` refuse it.
+| Status | Body | When |
+| --- | --- | --- |
+| 422 | `{"errors": {"referral_code": "The referral code has already been taken."}}` | Another promoter has this code |
+| 422 | `{"errors": {"discount_percentage": "The discount percentage must be between 0 and 100."}}` | Below 0 or above 100 |
+| 422 | `{"errors": {"status": "The selected status is invalid."}}` | `status` is not `active` or `disabled` |
+| 404 | `{"message": "No query results for model [App\\Models\\Promoter] 999"}` | No promoter row has this id |
+
+A disabled code gets no checkout discount, no purchase commission and no sign-up credit, and `check-code`, `promotion-activities` and `track-visit` refuse it.
 
 ### DELETE /api/dashboard/promoters/{promoter}
 
-Deletes the profile, all its activities and its referral rows. 200 OK:
+Deletes the profile, all its activities and its referral rows. There is no undo; to stop a code and keep its history, set `status` to `disabled` instead.
+
+```http
+DELETE /api/dashboard/promoters/7
+Accept: application/json
+Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
+```
+
+200 OK:
 
 ```json
 { "data": "Promoter deleted successfully.", "message": "Data Founded Successfully" }
 ```
 
-`404` for an unknown `{promoter}`.
+An unknown `{promoter}` answers `404 {"message": "No query results for model [App\\Models\\Promoter] 999"}`.
 
 ---
 
@@ -879,13 +1120,34 @@ One promoter's activities, newest first, 15 a page. Each activity also has `memb
 | `account_id` | integer | required |
 | `page` | integer | optional, min 1 |
 
+```http
+GET /api/dashboard/promoters/activities?account_type=user&account_id=42&page=1
+Accept: application/json
+Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
+```
+
+200 OK:
+
 ```json
 {
   "data": [
     {
       "id": 318,
+      "promoter_type": "user",
+      "promoter_id": 42,
       "activity_type": "signup",
-      "...": "the other activity fields",
+      "metadata": { "user_id": 77, "account_type": "user" },
+      "is_active": 1,
+      "member_id": 77,
+      "member_type": "user",
+      "ip_address": "203.0.113.25",
+      "country": null,
+      "device_type": "mobile",
+      "ref_code": "MARIAM5",
+      "commission_amount": "1.00",
+      "activity_at": "2026-12-21T14:02:10.000000Z",
+      "created_at": "2026-12-21T14:02:10.000000Z",
+      "updated_at": "2026-12-21T14:30:45.000000Z",
       "member": {
         "id": 77,
         "name": "Salim Al Busaidi",
@@ -900,23 +1162,105 @@ One promoter's activities, newest first, 15 a page. Each activity also has `memb
 }
 ```
 
-For an organization member, `name` is its title, `image` its logo and `phone` its phone number. `404 {"message": "Promoter profile not found."}` when the account is not a promoter. `next_page_url` and `prev_page_url` carry only `page`, not `account_type` and `account_id`, so build the next request yourself.
+For an organization member, `name` is its title, `image` its logo and `phone` its phone number. On a `purchase` row `member` is `null` here, though `member_id` and `member_type` are set; the next report gives the buyer. A promoter with no activities gets `200` with `"data": []`. `next_page_url` and `prev_page_url` carry only `page`, not `account_type` and `account_id`, so build the next request yourself.
+
+| Status | Body | When |
+| --- | --- | --- |
+| 422 | `{"errors": {"account_id": "The account id field is required."}}` | No `account_id` |
+| 422 | `{"errors": {"account_type": "The selected account type is invalid."}}` | `account_type` is not `user` or `organization` |
+| 404 | `{"message": "Promoter profile not found."}` | The account is not a promoter |
 
 ### GET /api/dashboard/promoters/activities-by-type
 
-One promoter's activities of one type, 15 a page, each with its `member`.
+One promoter's activities of one type, 15 a page, each with its `member`. The rows have no set order.
 
 | Query | Type | Rules |
 | --- | --- | --- |
 | `promoter_id` | integer | required, must exist in `promoters.promoter_id` |
 | `promoter_type` | string | required, in: `user`, `organization` |
 | `activity_type` | string | required, in: `signup`, `purchase`, `visit` |
+| `page` | integer | optional |
 
-Same pagination shape as above. `member` is `{id, name, email, image, role}` for a user, `{id, name, email, image}` for an organization, or `null`. `404` with no data when there are none.
+```http
+GET /api/dashboard/promoters/activities-by-type?promoter_type=user&promoter_id=42&activity_type=purchase&page=1
+Accept: application/json
+Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
+```
+
+200 OK. Here a paid card purchase:
+
+```json
+{
+  "data": [
+    {
+      "id": 322,
+      "promoter_type": "user",
+      "promoter_id": 42,
+      "activity_type": "purchase",
+      "metadata": {
+        "data_type": "cards",
+        "items": [{ "id": 12, "title": "Gold card", "price": "20.00", "quantity": 1, "duration": "12" }],
+        "country": "Oman",
+        "device_type": "mobile",
+        "total_invoice": "19.000",
+        "before_discount": "20.000",
+        "discount": "1.000",
+        "invoice_id": "7d0f3c1e-5b1a-4a57-9d0e-2f4b8c6a1e93",
+        "service_order_id": null
+      },
+      "is_active": 1,
+      "member_id": 77,
+      "member_type": "user",
+      "ip_address": null,
+      "country": "Oman",
+      "device_type": "mobile",
+      "ref_code": "MARIAM5",
+      "commission_amount": "1.00",
+      "activity_at": "2026-12-20T16:05:00.000000Z",
+      "created_at": "2026-12-20T16:01:30.000000Z",
+      "updated_at": "2026-12-20T16:05:00.000000Z",
+      "member": {
+        "id": 77,
+        "name": "Salim Al Busaidi",
+        "email": "salim.busaidi@example.com",
+        "image": null,
+        "role": "user"
+      }
+    }
+  ],
+  "pagination": {
+    "total": 2,
+    "per_page": 15,
+    "current_page": 1,
+    "last_page": 1,
+    "next_page_url": null,
+    "prev_page_url": null
+  },
+  "message": ""
+}
+```
+
+- `member` is `{id, name, email, image, role}` for a user and `{id, name, email, image}` for an organization. There is no `phone` here. It is `null` on a visit, and when the member's account was deleted.
+- A purchase not yet paid is listed too, with `is_active: 0` and `commission_amount: null`.
+- Page links carry only `page`; add the other three queries yourself.
+
+| Status | Body | When |
+| --- | --- | --- |
+| 422 | `{"errors": {"promoter_id": "The selected promoter id is invalid."}}` | No promoter has this account id |
+| 422 | `{"errors": {"activity_type": "The selected activity type is invalid."}}` | `activity_type` is not one of the three |
+| 404 | `{}` | No activity of this type |
 
 ### GET /api/dashboard/promoters/top
 
 The five promoters with the highest sum of commissions from paid purchases. Purchases not yet paid are left out. No query.
+
+```http
+GET /api/dashboard/promoters/top
+Accept: application/json
+Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
+```
+
+200 OK:
 
 ```json
 {
@@ -925,9 +1269,9 @@ The five promoters with the highest sum of commissions from paid purchases. Purc
       {
         "id": 42,
         "name": "Mariam Al Hinai",
-        "sales": "50.00",
+        "sales": "2.00",
         "avatar": "https://api.example.com/images/users/mariam_6769a1f2c3b4d.jpg",
-        "trend": ["30.00", "20.00"]
+        "trend": ["1.00", "1.00"]
       }
     ],
     "total": 23
@@ -940,6 +1284,8 @@ The five promoters with the highest sum of commissions from paid purchases. Purc
 - `avatar` is `/defaults/male-noimage.jpg` (a path, not a URL) when the account has no image. `name` is `null` when the account was deleted.
 - `trend` lists each paid purchase's commission, oldest payment first; use it for a sparkline.
 - `total` counts all promoters.
+- With no paid purchase yet, the inner `data` is `[]`, still with 200.
+- The row does not say whether the promoter is a user or an organization, so `id` alone is not enough to link to a profile.
 
 ### GET /api/dashboard/promoters/top-buyers
 
@@ -949,6 +1295,14 @@ The five members whose paid purchases earned one promoter the most commission. P
 | --- | --- | --- |
 | `promoter_id` | integer | required (the account id) |
 | `promoter_type` | string | required, in: `user`, `organization` |
+
+```http
+GET /api/dashboard/promoters/top-buyers?promoter_type=user&promoter_id=42
+Accept: application/json
+Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
+```
+
+200 OK:
 
 ```json
 {
@@ -963,8 +1317,8 @@ The five members whose paid purchases earned one promoter the most commission. P
         "image": null,
         "phone": "+96899887766"
       },
-      "purchases": 3,
-      "total_commission": 3.0,
+      "purchases": 2,
+      "total_commission": 2,
       "last_purchase_at": "2026-12-20T16:05:00.000000Z"
     }
   ],
@@ -972,7 +1326,12 @@ The five members whose paid purchases earned one promoter the most commission. P
 }
 ```
 
-`purchases` counts the member's paid purchases. `total_commission` is the sum of the commissions they earned the promoter, as a number, not what the member paid. An empty list answers `200` with `"data": []`.
+`purchases` counts the member's paid purchases. `total_commission` is the sum of the commissions they earned the promoter, as a number, not what the member paid. `member` is `null` when that account was deleted. An empty list answers `200` with `"data": []`, also for an account that is not a promoter.
+
+| Status | Body | When |
+| --- | --- | --- |
+| 422 | `{"errors": {"promoter_id": "The promoter id field is required."}}` | No `promoter_id` |
+| 422 | `{"errors": {"promoter_type": "The selected promoter type is invalid."}}` | `promoter_type` is not `user` or `organization` |
 
 ---
 
@@ -991,6 +1350,14 @@ The two unused ratios may be removed after the owner decides. Changing a ratio d
 
 ### GET /api/dashboard/promoter-ratios
 
+```http
+GET /api/dashboard/promoter-ratios
+Accept: application/json
+Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
+```
+
+200 OK:
+
 ```json
 {
   "data": {
@@ -1006,7 +1373,7 @@ The two unused ratios may be removed after the owner decides. Changing a ratio d
 }
 ```
 
-`404` with Laravel's model message when the settings row has not been seeded.
+`404 {"message": "No query results for model [App\\Models\\PromoterRatio] 1"}` when the settings row has not been seeded.
 
 ### PUT /api/dashboard/promoter-ratios
 
@@ -1017,11 +1384,37 @@ The two unused ratios may be removed after the owner decides. Changing a ratio d
 | `visit_ratio` | number | optional, numeric, min 0 |
 | `service_ratio` | number | optional, numeric, min 0 |
 
-```json
+```http
+PUT /api/dashboard/promoter-ratios
+Accept: application/json
+Content-Type: application/json
+Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
+
 { "signup_ratio": 4 }
 ```
 
-200 OK with the same row. The fields you sent come back as you sent them (`"signup_ratio": 4`); the others keep the `"1.00"` format. Read the row again if you need one format. `422 {"errors": {"signup_ratio": "The signup ratio must be at least 0."}}` for a negative value.
+200 OK with the whole row. The fields you sent come back as you sent them (`4`); the others keep the `"1.00"` format. Read the row again if you need one format.
+
+```json
+{
+  "data": {
+    "id": 1,
+    "visit_ratio": "1.00",
+    "signup_ratio": 4,
+    "purchase_ratio": "1.00",
+    "service_ratio": "1.00",
+    "created_at": "2026-08-26T02:08:14.000000Z",
+    "updated_at": "2026-12-23T10:42:00.000000Z"
+  },
+  "message": "Data Founded Successfully"
+}
+```
+
+| Status | Body | When |
+| --- | --- | --- |
+| 422 | `{"errors": {"signup_ratio": "The signup ratio must be at least 0."}}` | A negative value |
+| 422 | `{"errors": {"signup_ratio": "The signup ratio must be a number."}}` | Not a number, or an empty field |
+| 404 | `{"message": "No query results for model [App\\Models\\PromoterRatio] 1"}` | The settings row has not been seeded |
 
 ---
 
@@ -1038,8 +1431,16 @@ Newest first, 12 a page, each with `category` and `sub_categories_count`.
 | `benefit_type` | string | optional, in: `percentage`, `fixed`, `free_card` | |
 | `status` | string | optional, in: `active`, `inactive`, `expired` | |
 | `category_id` | string | optional, max 255 | One id, or several separated by commas: `3,5` |
-| `dateFrom`, `dateTo` | date | optional | Keeps coupons whose `start_date` or `end_date` falls in the range |
-| `page` | integer | | |
+| `dateFrom`, `dateTo` | date | optional | Keeps coupons whose `start_date` or `end_date` falls in the range. A coupon that starts before the range and ends after it is left out. With one of the two, keeps coupons that start or end on that side of it |
+| `page` | integer | optional | |
+
+```http
+GET /api/dashboard/coupons?status=active&benefit_type=fixed&category_id=3,5&page=1
+Accept: application/json
+Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
+```
+
+200 OK:
 
 ```json
 {
@@ -1047,9 +1448,31 @@ Newest first, 12 a page, each with `category` and `sub_categories_count`.
     {
       "id": 9,
       "title": "Ten off",
-      "...": "the other coupon fields",
+      "description": "10 OMR off a service booking.",
+      "image": null,
+      "code": "SAVE10",
+      "type": "general",
+      "benefit_type": "fixed",
+      "discount_value": "10.00",
+      "start_date": "2026-12-01 00:00:00",
+      "end_date": "2026-12-31 23:59:59",
+      "usage_limit": null,
+      "status": "active",
+      "category_id": 3,
+      "created_at": "2026-11-30T12:00:00.000000Z",
+      "updated_at": "2026-11-30T12:00:00.000000Z",
       "sub_categories_count": 2,
-      "category": { "id": 3, "title_en": "Health", "title_ar": "صحة", "...": "the category's other columns" }
+      "category": {
+        "id": 3,
+        "title_en": "Health",
+        "title_ar": "صحة",
+        "bg_color": "#E0F2FE",
+        "icon_name": "FaHeartbeat",
+        "image": "https://api.example.com/images/categories/health_6769a1f2c3a10.png",
+        "is_active": 1,
+        "created_at": "2026-09-01T08:00:00.000000Z",
+        "updated_at": "2026-09-01T08:00:00.000000Z"
+      }
     }
   ],
   "pagination": { "total": 14, "per_page": 12, "current_page": 1, "last_page": 2, "next_page_url": "https://api.example.com/api/dashboard/coupons?page=2", "prev_page_url": null },
@@ -1057,17 +1480,67 @@ Newest first, 12 a page, each with `category` and `sub_categories_count`.
 }
 ```
 
-`404` with no data when nothing matches. `next_page_url` does not keep the filters; add them yourself. The list also reads `benefitType` as an older name of `benefit_type`; send `benefit_type`.
+`next_page_url` does not keep the filters; add them yourself. The list also reads `benefitType` as an older name of `benefit_type`; send `benefit_type`.
+
+| Status | Body | When |
+| --- | --- | --- |
+| 422 | `{"errors": {"status": "The selected status is invalid."}}` | A filter value is not in its list |
+| 422 | `{"errors": {"dateFrom": "The date from is not a valid date."}}` | A bad date |
+| 404 | `{}` | Nothing matches, or a page past the last one |
 
 ### GET /api/dashboard/coupons/active
 
-Coupons with `status: active` whose dates include today, each with `category`. Not paginated.
+Coupons with `status: active` that have started and not yet ended at the moment of the call, each with `category`. Not paginated, in no set order.
 
 | Query | Type | Rules |
 | --- | --- | --- |
 | `query` | string | optional, max 255 (plain match on code, title and description) |
 
-`{"data": [ ...coupons with category... ], "message": "Data Founded Successfully"}`. An empty result is `200` with `[]`.
+```http
+GET /api/dashboard/coupons/active?query=winter
+Accept: application/json
+Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
+```
+
+200 OK:
+
+```json
+{
+  "data": [
+    {
+      "id": 5,
+      "title": "Winter check-up",
+      "description": "A free basic card for the winter season.",
+      "image": "https://api.example.com/images/coupons/winter_6769b2e4a1c3f.png",
+      "code": "WINTER26",
+      "type": "user",
+      "benefit_type": "free_card",
+      "discount_value": null,
+      "start_date": "2026-12-01 00:00:00",
+      "end_date": "2027-02-28 23:59:59",
+      "usage_limit": 100,
+      "status": "active",
+      "category_id": 3,
+      "created_at": "2026-11-28T10:00:00.000000Z",
+      "updated_at": "2026-11-28T10:00:00.000000Z",
+      "category": {
+        "id": 3,
+        "title_en": "Health",
+        "title_ar": "صحة",
+        "bg_color": "#E0F2FE",
+        "icon_name": "FaHeartbeat",
+        "image": "https://api.example.com/images/categories/health_6769a1f2c3a10.png",
+        "is_active": 1,
+        "created_at": "2026-09-01T08:00:00.000000Z",
+        "updated_at": "2026-09-01T08:00:00.000000Z"
+      }
+    }
+  ],
+  "message": "Data Founded Successfully"
+}
+```
+
+An empty result is `200` with `"data": []`. `422 {"errors": {"query": "The query may not be greater than 255 characters."}}` for a longer `query`.
 
 ### POST /api/dashboard/coupons
 
@@ -1078,12 +1551,12 @@ Creates a coupon. Send `multipart/form-data` when it has an image; then send the
 | `code` | string | required, max 50, unique | |
 | `title` | string | required, max 255 | |
 | `description` | string | required | |
-| `image` | file | optional, image: jpg, jpeg, png or webp, max 5120 KB (5 MB) | |
+| `image` | file | optional, image: jpg, jpeg, png or webp, max 5120 KB (5 MB) | A text value, such as an image URL, answers 422 |
 | `type` | string | required, in: `user`, `organization`, `general` | |
 | `benefit_type` | string | required, in: `percentage`, `fixed`, `free_card` | |
 | `discount_value` | number | optional, numeric, min 0 | Not required by the API even for `percentage` and `fixed`; require it in the form |
 | `start_date` | date | required, on or before `end_date` | |
-| `end_date` | date | required, on or after `start_date` | |
+| `end_date` | date | required, on or after `start_date` | Send the time too, `2027-02-28 23:59:59`. A date alone is saved as `00:00:00`, so the coupon would not work on its last day. Both dates are read as UTC, 4 hours behind Oman, so the end of a day in Oman is `19:59:59`. Send this format, not `toISOString()`: a value ending in `Z` passes the rule, but it goes to MySQL as sent and MySQL can refuse it with a 500 |
 | `category_id` | integer | required, must exist in `categories.id` | |
 | `usage_limit` | integer | optional, min 1 | Total uses by everyone |
 | `status` | string | required, in: `active`, `inactive`, `expired` | |
@@ -1102,8 +1575,8 @@ title=Winter check-up
 description=A free basic card for the winter season.
 type=user
 benefit_type=free_card
-start_date=2026-12-01
-end_date=2027-02-28
+start_date=2026-12-01 00:00:00
+end_date=2027-02-28 23:59:59
 category_id=3
 usage_limit=100
 status=active
@@ -1112,7 +1585,7 @@ users=[{"id":42},{"id":77}]
 image=(file winter.png)
 ```
 
-201 Created with the coupon as saved. Dates come back as sent in this answer, and in `"2026-12-01 00:00:00"` format on later reads. Links made here have no per-account limit; use [send](#post-apidashboardcouponssend) to set one.
+201 Created with the coupon. This answer holds only the fields you sent, as you sent them: without a file there is no `image` key, and here there is no `discount_value`. `sub_categories`, `users` and `organizations` are saved but not in it. Read `GET /api/coupons/{coupon}` for the full row. Links made here have no per-account limit; use [send](#post-apidashboardcouponssend) to set one.
 
 ```json
 {
@@ -1122,8 +1595,8 @@ image=(file winter.png)
     "description": "A free basic card for the winter season.",
     "type": "user",
     "benefit_type": "free_card",
-    "start_date": "2026-12-01",
-    "end_date": "2027-02-28",
+    "start_date": "2026-12-01 00:00:00",
+    "end_date": "2027-02-28 23:59:59",
     "category_id": "3",
     "usage_limit": "100",
     "status": "active",
@@ -1142,6 +1615,7 @@ Multipart values come back as strings (`"3"`); a JSON body keeps its types.
 | --- | --- | --- |
 | 422 | `{"errors": {"code": "This coupon code is already taken."}}` | Duplicate code |
 | 422 | `{"errors": {"code": "Coupon code is required."}}` | Missing code |
+| 422 | `{"errors": {"category_id": "The category id field is required."}}` | A missing field with no message of its own: `type`, `benefit_type`, `start_date`, `end_date`, `category_id`, `status` |
 | 422 | `{"errors": {"title": "Coupon title is required."}}` | Missing title |
 | 422 | `{"errors": {"description": "Coupon description is required."}}` | Missing description |
 | 422 | `{"errors": {"type": "Coupon type must be either user or organization , general"}}` | Bad `type` |
@@ -1151,6 +1625,7 @@ Multipart values come back as strings (`"3"`); a JSON body keeps its types.
 | 422 | `{"errors": {"category_id": "Selected category does not exist."}}` | Unknown category |
 | 422 | `{"errors": {"status": "Status must be active, inactive, or expired."}}` | Bad `status` |
 | 422 | `{"errors": {"image": "The image must be an image."}}` | Not an image (svg counts as not an image). Another image type, such as gif, answers `The image must be a file of type: jpg, jpeg, png, webp.`; over 5 MB answers `The image may not be greater than 5120 kilobytes.` |
+| 422 | `{"errors": {"users.0.id": "The selected users.0.id is invalid."}}` | An unknown user. The same shape for `organizations.0.id`; an unknown sub-category answers on `sub_categories.0` |
 
 ### POST /api/dashboard/coupons/send
 
@@ -1163,7 +1638,12 @@ Gives a coupon to users and organizations, with a per-account limit.
 | `organizations` | array of `{id}` | optional, each `id` must exist in `organizations.id` | Array or JSON string |
 | `usage_limit` | integer | optional, min 1 | Each account's limit. Defaults to the coupon's `usage_limit` |
 
-```json
+```http
+POST /api/dashboard/coupons/send
+Accept: application/json
+Content-Type: application/json
+Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
+
 {
   "coupon_id": 5,
   "users": [{ "id": 42 }, { "id": 77 }],
@@ -1178,11 +1658,12 @@ Gives a coupon to users and organizations, with a per-account limit.
 { "data": [], "message": "Coupon successfully assigned." }
 ```
 
-The messages follow `Accept-Language` (Arabic: `تم إرسال الكوبون بنجاح.`). Sending again to an account updates its link: the new limit applies and its use count starts again at 0. No email or notification goes out; tell the accounts some other way if needed.
+The messages follow `Accept-Language` (Arabic: `تم إرسال الكوبون بنجاح.`). Sending again to an account updates its link: the new limit applies and its use count starts again at 0. A user who got the coupon from an organization stays linked to it, so their uses still count against that organization's limit. No email or notification goes out; tell the accounts some other way if needed.
 
 | Status | Body | When |
 | --- | --- | --- |
-| 422 | `{"errors": {"users.0.id": "The selected users.0.id is invalid."}}` | A rule failed (BaseFormRequest shape) |
+| 422 | `{"errors": {"coupon_id": "The selected coupon id is invalid."}}` | No coupon has this id (BaseFormRequest shape) |
+| 422 | `{"errors": {"users.0.id": "The selected users.0.id is invalid."}}` | An unknown user, or `organizations.0.id` for an unknown organization (BaseFormRequest shape) |
 | 422 | `{"message": "At least one user or organization must be selected.", "errors": {"targets": ["At least one user or organization must be selected."]}}` | Neither `users` nor `organizations` given (Laravel default shape). Arabic: `يجب اختيار مستخدم أو منظمة واحدة على الأقل.` |
 
 ### PUT /api/dashboard/coupons/{coupon}
@@ -1194,7 +1675,7 @@ All fields optional. Send `POST` with `_method=PUT` in multipart form data when 
 | `code` | string | max 50, unique except this coupon | Sending the current code back is fine |
 | `title` | string | max 255 | |
 | `description` | string | | |
-| `image` | file | image: jpg, jpeg, png or webp, max 5120 KB (5 MB) | Replaces the old file |
+| `image` | file | image: jpg, jpeg, png or webp, max 5120 KB (5 MB) | Replaces the old file. Leave it out to keep the current image: its URL sent back as text answers 422, and `null` changes nothing, so an image cannot be removed |
 | `type` | string | in: `user`, `organization`, `general` | |
 | `benefit_type` | string | in: `percentage`, `fixed`, `free_card` | |
 | `discount_value` | number | numeric, min 0 | |
@@ -1205,33 +1686,100 @@ All fields optional. Send `POST` with `_method=PUT` in multipart form data when 
 | `status` | string | in: `active`, `inactive`, `expired` | |
 | `sub_categories` | array of integers | each must exist in `sub_categories.id` | Replaces the list when it is not empty. An empty list leaves it as it is |
 
-The accounts a coupon was given to cannot be changed here; use send.
+The accounts a coupon was given to cannot be changed here; use send. No route takes a coupon back from an account; set `status` to `inactive` to stop it for everyone.
 
-200 OK with the stored coupon and its `sub_categories`:
+```http
+PUT /api/dashboard/coupons/5
+Accept: application/json
+Content-Type: application/json
+Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
+
+{
+  "title": "Winter check-up",
+  "end_date": "2027-03-31 23:59:59",
+  "sub_categories": [14]
+}
+```
+
+With a new image:
+
+```http
+POST /api/dashboard/coupons/5
+Accept: application/json
+Content-Type: multipart/form-data; boundary=----form
+Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
+
+_method=PUT
+sub_categories=[14]
+image=(file winter-2.png)
+```
+
+200 OK with the stored coupon and its `sub_categories`, without `category`. This is the answer to the first request:
 
 ```json
 {
   "data": {
     "id": 5,
     "title": "Winter check-up",
-    "...": "the other coupon fields",
-    "sub_categories": [ { "id": 14, "title_en": "Dental", "...": "the sub-category's other columns", "pivot": { "coupon_id": 5, "subcategory_id": 14 } } ]
+    "description": "A free basic card for the winter season.",
+    "image": "https://api.example.com/images/coupons/winter_6769b2e4a1c3f.png",
+    "code": "WINTER26",
+    "type": "user",
+    "benefit_type": "free_card",
+    "discount_value": null,
+    "start_date": "2026-12-01 00:00:00",
+    "end_date": "2027-03-31 23:59:59",
+    "usage_limit": 100,
+    "status": "active",
+    "category_id": 3,
+    "created_at": "2026-11-28T10:00:00.000000Z",
+    "updated_at": "2026-12-23T11:05:00.000000Z",
+    "sub_categories": [
+      {
+        "id": 14,
+        "title_en": "Dental",
+        "title_ar": "أسنان",
+        "bg_color": "#E6F4F1",
+        "icon_name": "FaTooth",
+        "image": "https://api.example.com/images/subcategories/dental_6769a1f2c3a35.png",
+        "is_active": 1,
+        "parent_id": 3,
+        "created_at": "2026-09-01T08:00:00.000000Z",
+        "updated_at": "2026-09-01T08:00:00.000000Z",
+        "pivot": { "coupon_id": 5, "subcategory_id": 14 }
+      }
+    ]
   },
   "message": "Data Founded Successfully"
 }
 ```
 
-422 messages as in create (`type` reads `Coupon type must be either user, organization, or general.` here). `404` for an unknown coupon.
+| Status | Body | When |
+| --- | --- | --- |
+| 422 | `{"errors": {"code": "This coupon code is already taken."}}` | Another coupon has this code |
+| 422 | `{"errors": {"type": "Coupon type must be either user, organization, or general."}}` | Bad `type` |
+| 422 | `{"errors": {"end_date": "End date must be after or equal to start date."}}` | Before the sent or saved `start_date`. A late `start_date` answers `Start date must be before or equal to end date.` |
+| 422 | `{"errors": {"title": "The title must be a string."}}` | `title` sent empty or `null` |
+| 422 | the other messages as in create | The same rules |
+| 404 | `{"message": "No query results for model [App\\Models\\Coupon] 999"}` | No coupon has this id |
 
 ### DELETE /api/dashboard/coupons/{coupon}
 
-Deletes the coupon, its image, its links to accounts and sub-categories, and its use records. 200 OK:
+Deletes the coupon, its image, its links to accounts and sub-categories, and its use records. Cards already issued with it stay.
+
+```http
+DELETE /api/dashboard/coupons/5
+Accept: application/json
+Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
+```
+
+200 OK:
 
 ```json
 { "success": true, "message": "Coupon deleted successfully." }
 ```
 
-The message follows `Accept-Language` (Arabic: `تم حذف الكوبون بنجاح.`). `404` for an unknown coupon.
+The message follows `Accept-Language` (Arabic: `تم حذف الكوبون بنجاح.`). An unknown coupon answers `404 {"message": "No query results for model [App\\Models\\Coupon] 999"}`.
 
 ---
 
@@ -1253,7 +1801,15 @@ A newsletter has a subject, an intro and up to three sections, each with a title
 
 ### GET /api/dashboard/newsletters
 
-All newsletters, newest first. Not paginated.
+All newsletters, newest first. Not paginated. With none, `200` with `"data": []`.
+
+```http
+GET /api/dashboard/newsletters
+Accept: application/json
+Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
+```
+
+200 OK:
 
 ```json
 {
@@ -1291,23 +1847,153 @@ Send `multipart/form-data` when it has images.
 | `section_1_description`, `section_2_description`, `section_3_description` | string | optional |
 | `section_1_image`, `section_2_image`, `section_3_image` | file | optional, image: jpg, jpeg, png or webp, max 5120 KB (5 MB) |
 
-201 Created with the newsletter, image fields as full URLs. `422 {"errors": {"subject": "The subject field is required."}}` without a subject; a bad image answers on its own field, for example `{"errors": {"section_1_image": "The section 1 image must be a file of type: jpg, jpeg, png, webp."}}`.
+```http
+POST /api/dashboard/newsletters
+Accept: application/json
+Content-Type: multipart/form-data; boundary=----form
+Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
+
+subject=December news
+content=Here is what is new this month.
+section_1_title=New clinics
+section_1_description=Three clinics joined in Muscat.
+section_1_image=(file clinics.jpg)
+```
+
+201 Created. This answer holds only the fields you sent, image fields as full URLs; later reads hold every field, `null` when empty.
+
+```json
+{
+  "data": {
+    "subject": "December news",
+    "content": "Here is what is new this month.",
+    "section_1_title": "New clinics",
+    "section_1_description": "Three clinics joined in Muscat.",
+    "updated_at": "2026-12-20T09:00:00.000000Z",
+    "created_at": "2026-12-20T09:00:00.000000Z",
+    "id": 4,
+    "section_1_image": "https://api.example.com/images/newsletters/clinics_6769c3a1b2d4e.jpg"
+  },
+  "message": "Data Founded Successfully"
+}
+```
+
+| Status | Body | When |
+| --- | --- | --- |
+| 422 | `{"errors": {"subject": "The subject field is required."}}` | No subject |
+| 422 | `{"errors": {"section_1_title": "The section 1 title may not be greater than 255 characters."}}` | A title or the subject is too long |
+| 422 | `{"errors": {"section_1_image": "The section 1 image must be a file of type: jpg, jpeg, png, webp."}}` | Another image type. A file that is not an image, or a text value, answers `The section 1 image must be an image.`; over 5 MB answers `The section 1 image may not be greater than 5120 kilobytes.` |
 
 ### GET /api/dashboard/newsletters/{newsletter}
 
-200 OK with one newsletter under `data`. `404` for an unknown id.
+```http
+GET /api/dashboard/newsletters/4
+Accept: application/json
+Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
+```
+
+200 OK:
+
+```json
+{
+  "data": {
+    "id": 4,
+    "subject": "December news",
+    "content": "Here is what is new this month.",
+    "section_1_title": "New clinics",
+    "section_1_description": "Three clinics joined in Muscat.",
+    "section_1_image": "https://api.example.com/images/newsletters/clinics_6769c3a1b2d4e.jpg",
+    "section_2_title": null,
+    "section_2_description": null,
+    "section_2_image": null,
+    "section_3_title": null,
+    "section_3_description": null,
+    "section_3_image": null,
+    "created_at": "2026-12-20T09:00:00.000000Z",
+    "updated_at": "2026-12-20T09:00:00.000000Z"
+  },
+  "message": "Data Founded Successfully"
+}
+```
+
+An unknown id answers `404 {"message": "No query results for model [App\\Models\\Newsletter] 999"}`.
 
 ### PUT /api/dashboard/newsletters/{newsletter}
 
-Same fields as create, all optional; `subject`, when sent, may not be empty. Send `POST` with `_method=PUT` in multipart form data for new images. A new image replaces the old file. 200 OK with the updated newsletter.
+Same fields as create, all optional; `subject`, when sent, may not be empty. Send `POST` with `_method=PUT` in multipart form data for new images. A new image replaces the old file. A text field sent as `null` is cleared. An image cannot be removed: `null` changes nothing, and its URL sent back as text answers 422, so leave out the image fields you do not change.
+
+```http
+PUT /api/dashboard/newsletters/4
+Accept: application/json
+Content-Type: application/json
+Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
+
+{
+  "subject": "December news from Aram",
+  "section_1_description": "Four clinics joined in Muscat."
+}
+```
+
+With a new image:
+
+```http
+POST /api/dashboard/newsletters/4
+Accept: application/json
+Content-Type: multipart/form-data; boundary=----form
+Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
+
+_method=PUT
+section_2_title=New offers
+section_2_image=(file offers.png)
+```
+
+200 OK with the whole newsletter. This is the answer to the first request:
+
+```json
+{
+  "data": {
+    "id": 4,
+    "subject": "December news from Aram",
+    "content": "Here is what is new this month.",
+    "section_1_title": "New clinics",
+    "section_1_description": "Four clinics joined in Muscat.",
+    "section_1_image": "https://api.example.com/images/newsletters/clinics_6769c3a1b2d4e.jpg",
+    "section_2_title": null,
+    "section_2_description": null,
+    "section_2_image": null,
+    "section_3_title": null,
+    "section_3_description": null,
+    "section_3_image": null,
+    "created_at": "2026-12-20T09:00:00.000000Z",
+    "updated_at": "2026-12-21T07:30:00.000000Z"
+  },
+  "message": "Data Founded Successfully"
+}
+```
+
+| Status | Body | When |
+| --- | --- | --- |
+| 422 | `{"errors": {"subject": "The subject field is required."}}` | `subject` sent empty |
+| 422 | the title and image messages as in create | The same rules |
+| 404 | `{"message": "No query results for model [App\\Models\\Newsletter] 999"}` | No newsletter has this id |
 
 ### DELETE /api/dashboard/newsletters/{newsletter}
 
-Deletes the newsletter and its section images. 200 OK:
+Deletes the newsletter and its section images.
+
+```http
+DELETE /api/dashboard/newsletters/4
+Accept: application/json
+Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
+```
+
+200 OK:
 
 ```json
 { "data": null, "message": "Data Founded Successfully" }
 ```
+
+An unknown id answers `404 {"message": "No query results for model [App\\Models\\Newsletter] 999"}`.
 
 ### POST /api/dashboard/newsletters/{newsletter}/send
 
@@ -1317,7 +2003,12 @@ Emails the newsletter to the given addresses that belong to confirmed members. E
 | --- | --- | --- | --- |
 | `emails` | array of strings | required, at least 1 item, each a valid email | Array or JSON string. Duplicates are sent once |
 
-```json
+```http
+POST /api/dashboard/newsletters/4/send
+Accept: application/json
+Content-Type: application/json
+Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
+
 { "emails": ["a.alharthy@example.com", "s.albalushi@example.com", "not.a.member@example.com"] }
 ```
 
@@ -1328,13 +2019,15 @@ Emails the newsletter to the given addresses that belong to confirmed members. E
 ```
 
 - `sent` counts addresses of confirmed members; `skipped` counts the rest (unknown or unconfirmed). Show both.
+- When no address belongs to a confirmed member, the answer is still 200, with `"sent": 0`.
+- The API keeps no record of who got a newsletter, and a second call sends it again. Disable the button while a call runs, and ask before sending twice.
 - The emails are queued, so they leave when the queue worker runs, not during the request.
 
 | Status | Body | When |
 | --- | --- | --- |
-| 422 | `{"errors": {"emails": "The emails field is required."}}` | No list |
+| 422 | `{"errors": {"emails": "The emails field is required."}}` | No list, or an empty one |
 | 422 | `{"errors": {"emails.2": "The emails.2 must be a valid email address."}}` | An item is not an email |
-| 404 | Laravel's model message | Unknown newsletter |
+| 404 | `{"message": "No query results for model [App\\Models\\Newsletter] 999"}` | No newsletter has this id |
 
 ---
 
@@ -1347,10 +2040,12 @@ Emails the newsletter to the given addresses that belong to confirmed members. E
 - `POST /api/coupons/check` uses the coupon. Ask the person to confirm before you call it, and for a `free_card` coupon let them pick the card first and send `card_id`.
 - Coupon messages follow `Accept-Language`; send the header so the person gets their language, and branch on the status, not on the text.
 - Coupon images and newsletter section images take jpg, jpeg, png or webp up to 5 MB. Check type and size in the form before upload.
-- Several lists answer `404` with no data when they are empty (`noContentResponse`): `GET /api/coupons/account`, `GET /api/dashboard/coupons`, `GET /api/dashboard/promoters`, `GET /api/dashboard/promoters/search`, `GET /api/dashboard/promoters/activities-by-type`. Show an empty state for these, not an error. This may change to `200` with an empty list after the owner decides, so treat both as empty.
+- Several lists answer `404 {}` when they are empty (`noContentResponse`): `GET /api/coupons/account`, `GET /api/dashboard/coupons`, `GET /api/dashboard/promoters`, `GET /api/dashboard/promoters/search`, `GET /api/dashboard/promoters/activities-by-type`. Show an empty state for these, not an error. This may change to `200` with an empty list after the owner decides, so treat both as empty.
 - Paged answers in this domain build `next_page_url` and `prev_page_url` with `page` only. Search and filter queries (`query`, `status`, `account_id` and so on) are not in them; add them yourself.
 - `discount_percentage` on promoter create and update is a number from 0 to 100 with at most 2 decimals; a plain `5` works. A taken `referral_code` answers 422 on that field.
 - The promoter totals count paid purchases only, and `total_earnings` counts sign-ups only once the member verified their email. The top promoters and top buyers reports count paid purchases only.
+- Coupon form: send `end_date` with a time, or the coupon ends as its last day begins. Convert both dates from Oman time to UTC and send them as `YYYY-MM-DD HH:MM:SS`: a last day of 28 February in Oman is `2027-02-28 19:59:59`.
+- Edit forms: never send a saved image URL back in an image field. Send the field only when the person picked a new file.
 - Decimal fields (`discount_percentage`, `total_earnings`, `commission_amount`, `discount_value`, the ratios) come as strings such as `"5.00"`. Parse before doing math.
 - The old URLs `/api/promotion-visit`, `/api/get-promoter/{accountId}`, `/api/check-promoter-code`, `/api/promoter-activities`, `/api/account-coupons`, `/api/check-coupon`, `/api/distribute-coupon`, `/api/get-coupon/{coupon}`, `/api/newsletters...`, `/api/get-ratios`, `/api/update-ratios`, `/api/promoter-data`, `/api/top-promoters-data`, `/api/promoter-activities-by-type`, `/api/top-referred-buyers`, `/api/promoters` (admin list), `/api/search-for-promoter`, `/api/add-promoter`, `/api/update-promoter/{promoter}`, `/api/delete-promoter/{promoter}`, `/api/dashboard/active-coupons`, `/api/dashboard/add-coupon`, `/api/dashboard/send-coupon`, `/api/dashboard/update-coupon/{coupon}` and `/api/dashboard/delete-coupon/{coupon}` are deprecated aliases. Do not call them.
 
@@ -1366,5 +2061,5 @@ Emails the newsletter to the given addresses that belong to confirmed members. E
 - [ ] Admin promoters: list (user and organization promoters, `role` only for users), search, create (number `discount_percentage`, 422 on a taken code), enable/disable, delete
 - [ ] Admin promoter reports: activities, activities by type, top promoters (with `trend`), top buyers (`total_commission`)
 - [ ] Admin commission ratios form (signup and purchase are the ones in use)
-- [ ] Admin coupons: filtered list with paging, active list, create/edit with image (jpg, jpeg, png or webp, 5 MB) and sub-categories, either date editable alone, send to accounts with a limit, delete
+- [ ] Admin coupons: filtered list with paging, active list, create/edit with image (jpg, jpeg, png or webp, 5 MB) and sub-categories, either date editable alone, `end_date` sent with its time, send to accounts with a limit, delete
 - [ ] Admin newsletters: list, create/edit with three illustrated sections, delete, send to confirmed member emails and show `sent`/`skipped`

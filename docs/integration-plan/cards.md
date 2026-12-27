@@ -46,17 +46,25 @@ Two shapes are used:
 
 These models have no casts, and the database is MySQL, so the raw column types come back:
 
-- `price` and `price_before_discount` are decimal strings such as `"100.00"`. `price_before_discount` can be `null`.
+- `price` and `price_before_discount` are decimal strings such as `"100.00"`, in the payment currency (`omr` by default, see [Money](billing.md#money)). `price_before_discount` can be `null`.
 - `duration` is a string such as `"12"`: the card's length in months (the checkout reads the number as months, see [How an account gets a card](#how-an-account-gets-a-card)).
 - `active` (cards) and `is_active` (categories) are `0` or `1`.
 - `image` is a full URL of the uploaded file.
 - `order` is an integer or `null`.
-- `issue_date` and `expiry_date` on bought cards are database strings such as `"2026-12-20 14:05:11"`, not ISO dates. `created_at` and `updated_at` are ISO strings everywhere.
+- `issue_date` and `expiry_date` on bought cards are database strings such as `"2026-12-20 14:05:11"`, not ISO dates; they are in UTC. `created_at` and `updated_at` are ISO strings in UTC everywhere.
 - `keywords_count`, `benefits_count` and `cards_count` are integers added by the list queries.
 
 Each keyword inside a card carries a `pivot` object (`card_id`, `keyword_id`, `created_at`, `updated_at`) from the `card_keywords` table. Ignore it.
 
 Right after a card create or a card update, the fields you sent come back as you sent them (a multipart form sends every value as a string, so `"active": "1"`), not as the database stores them. Reload the card when you need the stored types. The category routes answer with the category as stored.
+
+## How search matches
+
+`query` on `GET /api/cards`, `GET /api/dashboard/cards` and `GET /api/dashboard/card-categories/search` finds the text anywhere in the searched fields, in any letter case. ة and ه, ى and ي, أ إ آ and ا, ؤ and و match each other. Three limits of the current code:
+
+- A `query` that contains ئ, such as `عائلية`, finds nothing, even when a title has that word. The code turns ئ into ي in the query but not in the stored text.
+- Arabic diacritics are removed from the query only. A title stored with diacritics (`خَصم`) is not found by `خصم`.
+- `%` and `_` in the query are wildcards: `query=%` (sent as `%25`) matches every row.
 
 ---
 
@@ -68,7 +76,7 @@ Active cards of active categories for the public site, sorted by the admin's `or
 
 | Query | Type | Rules | Notes |
 | --- | --- | --- | --- |
-| `query` | string | optional, max 255 | Matches the title or the description. Arabic diacritics and letter forms (alef forms, alef maqsura, taa marbuta) are ignored on both sides |
+| `query` | string | optional, max 255 | Part of the title or the description. See [How search matches](#how-search-matches) |
 | `category_id` | integer | optional | Only cards of this category |
 | `limit` | integer | optional, 1 to 100 | Cards per page. Default 12 |
 | `page` | integer | optional | Page number, from 1 |
@@ -135,7 +143,14 @@ Accept-Language: ar
 
 | Status | Body | When |
 | --- | --- | --- |
-| 422 | `{"message": "...", "errors": {"limit": ["The limit may not be greater than 100."]}}` | A rule failed, such as `limit` above 100 |
+| 422 | See below | A rule failed, such as `limit` above 100 |
+
+```json
+{
+  "message": "The limit may not be greater than 100.",
+  "errors": { "limit": ["The limit may not be greater than 100."] }
+}
+```
 
 ---
 
@@ -189,7 +204,7 @@ Accept: application/json
 }
 ```
 
-No `keywords_count` or `benefits_count` here. An empty catalogue answers `200` with `"data": []`.
+No `keywords_count` or `benefits_count` here. An empty catalogue answers `200` with `"data": []`. The route has no error answers of its own.
 
 ---
 
@@ -197,7 +212,7 @@ No `keywords_count` or `benefits_count` here. An empty catalogue answers `200` w
 
 One card with its benefits, keywords and category, for the card details page.
 
-`{card}` is the card id (digits only). The route is public; send the Bearer token when an admin opens it, because a switched-off card (`active` = 0) is shown only to an admin. This route checks only the card's own `active`: an active card of a switched-off category still opens here, although the public lists leave it out.
+`{card}` is the card id (digits only). The route is public; send the Bearer token when an admin opens it, because a switched-off card (`active` = 0) is shown only to an admin. A missing or expired token is no error here: the caller counts as a guest. This route checks only the card's own `active`: an active card of a switched-off category still opens here, although the public lists leave it out.
 
 ```http
 GET /api/cards/14
@@ -257,7 +272,7 @@ Accept: application/json
 | Status | Body | When |
 | --- | --- | --- |
 | 404 | `{"message": "Card not found."}` | The card is switched off and the caller is not an admin |
-| 404 | Laravel's model message (see [conventions.md](conventions.md#404)) | No card has this id |
+| 404 | `{"message": "No query results for model [App\\Models\\Card] 999"}` (see [conventions.md](conventions.md#404)) | No card has this id |
 
 ---
 
@@ -318,11 +333,18 @@ Accept: application/json
 | Status | Body | When |
 | --- | --- | --- |
 | 404 | `{}` | No category matches |
-| 422 | `{"message": "...", "errors": {"is_active": ["The is active field must be true or false."]}}` | `is_active` is not `1` or `0` |
+| 422 | `{"message": "The is active field must be true or false.", "errors": {"is_active": ["The is active field must be true or false."]}}` | `is_active` is not `1` or `0` |
 
-### GET /api/card-categories/public and GET /api/card-categories/all
+### GET /api/card-categories/public
 
-No query fields. 200 OK:
+No query fields.
+
+```http
+GET /api/card-categories/public
+Accept: application/json
+```
+
+200 OK:
 
 ```json
 {
@@ -344,7 +366,56 @@ No query fields. 200 OK:
 }
 ```
 
-`404` with `{}` when there are no (active) categories.
+| Status | Body | When |
+| --- | --- | --- |
+| 404 | `{}` | There is no active category |
+
+### GET /api/card-categories/all
+
+No query fields. Switched-off categories are in the list too, so a public page has to filter on `is_active` or use `/api/card-categories/public`.
+
+```http
+GET /api/card-categories/all
+Accept: application/json
+```
+
+200 OK:
+
+```json
+{
+  "data": [
+    {
+      "id": 9,
+      "title_en": "Travel",
+      "title_ar": "سفر",
+      "bg_color": "#1d4ed8",
+      "icon_name": "plane",
+      "image": "https://api.example.com/images/cardcategories/travel_676a10f4b8c21.png",
+      "is_active": 0,
+      "created_at": "2026-12-23T10:20:00.000000Z",
+      "updated_at": "2026-12-23T10:20:00.000000Z",
+      "cards_count": 0
+    },
+    {
+      "id": 3,
+      "title_en": "Health",
+      "title_ar": "صحة",
+      "bg_color": "#0f766e",
+      "icon_name": "heart",
+      "image": "https://api.example.com/images/cardcategories/health_6761b0a7d2e1f.png",
+      "is_active": 1,
+      "created_at": "2026-10-01T09:00:00.000000Z",
+      "updated_at": "2026-10-01T09:00:00.000000Z",
+      "cards_count": 4
+    }
+  ],
+  "message": "Data Founded Successfully"
+}
+```
+
+| Status | Body | When |
+| --- | --- | --- |
+| 404 | `{}` | There is no category at all |
 
 Pick the title by language in the frontend: the API sends both `title_en` and `title_ar` and does not translate them by `Accept-Language`.
 
@@ -414,10 +485,20 @@ This route builds its own body: `data.cards`, `data.owner` and a `pagination` bl
 }
 ```
 
-- For an organization, `owner` holds `id`, `title`, `logo` and `email` instead of `id`, `name`, `image` and `email`.
+- For `owner_type=organization`, `owner` has other keys:
+
+  ```json
+  {
+    "id": 7,
+    "title": "Al Noor Medical Center",
+    "logo": "https://api.example.com/images/logo-organizations/alnoor_6769a1f2c3b4d.png",
+    "email": "info@alnoor.example.com"
+  }
+  ```
+
 - `card_number` comes masked: `**** **** **** ` and the last four digits of the 16-digit number (`OwnedCardResource`). It is the last key of each row. Show it as it is; the API never sends the full number. The card's 3-digit security code is never sent either. Whether the owner may see the full number may change after the owner decides.
 - `status` is `active`, `inactive` or `expired`. A scheduled job runs every hour and sets `expired` on active cards whose `expiry_date` has passed.
-- `usage_limit` is `null` for a bought card; a card from a coupon carries the coupon's usage limit. `current_usage` counts uses.
+- `usage_limit` is `null` for a bought card; a card from a coupon carries the coupon's usage limit. `current_usage` is `0` on every issued card, and nothing in the API raises it today, so do not show it as a count of uses.
 - `card` is the catalogue card (`id`, `title`, `image` only).
 - The rows come in no set order.
 
@@ -428,8 +509,20 @@ This route builds its own body: `data.cards`, `data.owner` and a `pagination` bl
 | 404 | `{}` | The account owns no cards. Treat it as an empty list. This may change to `200` with an empty list after the owner decides |
 | 404 | `{"message": "Owner not found"}` | An admin asked for an account that does not exist |
 | 403 | `{"message": "This action is unauthorized."}` (Laravel's default for a failed Form Request `authorize`) | The caller is not that account and not an admin |
-| 422 | `{"message": "...", "errors": {"owner_type": ["The selected owner type is invalid."]}}` | A rule failed |
+| 422 | See below | A rule failed |
 | 401 | `{"message": "Unauthenticated."}` | No valid token |
+
+The 422 answer to `GET /api/owned-cards?owner_type=company`:
+
+```json
+{
+  "message": "The owner id field is required. (and 1 more error)",
+  "errors": {
+    "owner_id": ["The owner id field is required."],
+    "owner_type": ["The selected owner type is invalid."]
+  }
+}
+```
 
 ---
 
@@ -452,7 +545,7 @@ The admin card list: every card, active or not, newest first, 12 per page. Pagin
 
 | Query | Type | Rules | Notes |
 | --- | --- | --- | --- |
-| `query` | string | optional, max 255 | Title or description, same matching as the public list |
+| `query` | string | optional, max 255 | Part of the title or the description. See [How search matches](#how-search-matches) |
 | `category_id` | integer | optional | |
 | `active` | boolean | optional | `1` or `0` |
 | `min_price` | number | optional, min 0 | `price >= min_price` |
@@ -522,7 +615,7 @@ The same item fields as `GET /api/cards` (with `keywords_count`, `benefits_count
 
 | Status | Body | When |
 | --- | --- | --- |
-| 422 | Laravel default shape | A rule failed |
+| 422 | `{"message": "The active field must be true or false.", "errors": {"active": ["The active field must be true or false."]}}` | A rule failed, such as `active=yes` |
 | 401 | `{"message": "Unauthenticated."}` | No valid token |
 | 403 | `{"message": "Access denied. Admins only."}` | Not an admin |
 | 429 | `{"message": "Too Many Attempts."}` + `Retry-After` | Over the `admin` limit |
@@ -541,8 +634,8 @@ Creates a card. Send `multipart/form-data`, because the image is required.
 | --- | --- | --- | --- |
 | `title` | string | required, max 255 | |
 | `description` | string | required | |
-| `price` | number | required, min 0 | |
-| `price_before_discount` | number | optional, min 0 | The crossed-out price |
+| `price` | number | required, min 0 | Up to `999999.99`, stored with 2 decimals. See [Limits the API does not check](#limits-the-api-does-not-check) |
+| `price_before_discount` | number | optional, min 0, can be `null` | The crossed-out price. Same limits as `price` |
 | `duration` | integer | required, min 1 | Months |
 | `image` | file | required, image, `jpg`, `jpeg`, `png` or `webp`, max 5120 KB (5 MB) | |
 | `active` | boolean | required | Send `1` or `0` in a form |
@@ -571,6 +664,14 @@ image=<family.png>
 benefits=[{"title":"Free yearly check-up"},{"title":"15% off pharmacy items"}]
 keywords=[{"id":5}]
 ```
+
+#### Limits the API does not check
+
+These pass validation and then fail or change in the database. Check them in the form, on create and on update:
+
+- `price` or `price_before_discount` of `1000000` or more, or `order` above `2147483647`: the route answers `500` with `{"message": "Server Error"}`.
+- The same keyword id twice in `keywords` on **create**: `500` too, and no card is saved. Update drops the repeat.
+- More than 2 decimals in a price: stored rounded (`12.345` becomes `12.35`), while the create or update answer still shows the number you sent.
 
 ### 201 Created
 
@@ -613,8 +714,9 @@ The values are the ones sent (strings from the form). Fields not sent, such as `
 
 | Status | Body | When |
 | --- | --- | --- |
-| 422 | `{"message": "...", "errors": {"price": ["السعر مطلوب."], "image": ["الصورة مطلوبة."]}}` | A rule failed. Most messages are fixed Arabic texts |
-| 422 | `{"message": "...", "errors": {"keywords.0.id": ["The selected keywords.0.id is invalid."]}}` | A keyword id does not exist |
+| 422 | `{"message": "السعر مطلوب. (and 1 more error)", "errors": {"price": ["السعر مطلوب."], "image": ["الصورة مطلوبة."]}}` | A rule failed. Most messages are fixed Arabic texts |
+| 422 | `{"message": "The selected keywords.0.id is invalid.", "errors": {"keywords.0.id": ["The selected keywords.0.id is invalid."]}}` | A keyword id does not exist |
+| 500 | `{"message": "Server Error"}` | A value over the [limits above](#limits-the-api-does-not-check), or a repeated keyword id |
 
 ---
 
@@ -631,7 +733,7 @@ Updates a card. Every field is optional; a field left out keeps its value. With 
 | `price` | number | if sent: required, min 0 | |
 | `price_before_discount` | number | optional, min 0, can be `null` | |
 | `duration` | integer | if sent: required, min 1 | Months |
-| `image` | file | optional, image, `jpg`, `jpeg`, `png` or `webp`, max 5120 KB (5 MB) | Same rule as on create. Replaces the old image |
+| `image` | file | optional, image, `jpg`, `jpeg`, `png` or `webp`, max 5120 KB (5 MB) | Same rule as on create. Replaces the old image. Leave the field out to keep the image: sending the current URL back answers 422 |
 | `active` | boolean | if sent: required | `1` or `0` |
 | `order` | integer | optional, whole number, min 0, can be `null` | `null` removes the card's position |
 | `category_id` | integer | if sent: required, must exist in `card_categories` | |
@@ -653,9 +755,24 @@ Content-Type: application/json
 }
 ```
 
+With a new image, the same route takes a form. Send `price_before_discount` or `order` empty to store `null`, and `benefits=[]` or `keywords=[]` to clear a list:
+
+```http
+POST /api/dashboard/cards/15
+Accept: application/json
+Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
+Content-Type: multipart/form-data; boundary=----form
+
+_method=PUT
+price=160
+image=<family-new.webp>
+benefits=[{"title":"Free yearly check-up"}]
+keywords=[{"id":5},{"id":8}]
+```
+
 ### 200 OK
 
-The whole card as stored, with the sent fields as sent, plus `benefits` and `keywords` (same item shape as in the create answer):
+The whole card as stored, with the sent fields as sent, plus `benefits` and `keywords` (same item shape as in the create answer). This is the answer to the JSON example:
 
 ```json
 {
@@ -685,20 +802,27 @@ The whole card as stored, with the sent fields as sent, plus `benefits` and `key
 }
 ```
 
-Replaced benefits get new ids.
+Replaced benefits get new ids. After the form example, `price` is the string `"160"` and `image` is the URL of the new file.
 
 ### Errors
 
 | Status | Body | When |
 | --- | --- | --- |
-| 422 | Laravel default shape, Arabic messages for most rules | A rule failed |
-| 404 | Laravel's model message | No card has this id |
+| 422 | `{"message": "السعر يجب أن يكون رقم.", "errors": {"price": ["السعر يجب أن يكون رقم."]}}` | A rule failed. Arabic messages for most rules |
+| 404 | `{"message": "No query results for model [App\\Models\\Card] 999"}` | No card has this id |
+| 500 | `{"message": "Server Error"}` | A value over the [limits the API does not check](#limits-the-api-does-not-check) |
 
 ---
 
 ## DELETE /api/dashboard/cards/{card}
 
 Deletes a card with its image, benefits and keyword links. No body.
+
+```http
+DELETE /api/dashboard/cards/15
+Accept: application/json
+Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
+```
 
 200 OK:
 
@@ -709,7 +833,7 @@ Deletes a card with its image, benefits and keyword links. No body.
 | Status | Body | When |
 | --- | --- | --- |
 | 409 | `{"message": "This card has been bought, so it can only be deactivated."}` | Someone owns this card. Offer "Switch off" (`PUT` with `active: 0`) instead |
-| 404 | Laravel's model message | No card has this id |
+| 404 | `{"message": "No query results for model [App\\Models\\Card] 999"}` | No card has this id |
 
 ---
 
@@ -719,7 +843,7 @@ Searches categories by Arabic or English title, 30 per page. Paginated with `pag
 
 | Query | Type | Rules | Notes |
 | --- | --- | --- | --- |
-| `query` | string | required, max 255 | Part of `title_ar` (Arabic letter forms and diacritics ignored) or `title_en` |
+| `query` | string | required, max 255 | Part of `title_ar` or `title_en`. See [How search matches](#how-search-matches) |
 | `page` | integer | optional | From 1 |
 
 ```http
@@ -728,11 +852,41 @@ Accept: application/json
 Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
 ```
 
-200 OK: the same body as `GET /api/card-categories` (items with `cards_count`). No match answers `200` with `"data": []`.
+200 OK:
+
+```json
+{
+  "data": [
+    {
+      "id": 3,
+      "title_en": "Health",
+      "title_ar": "صحة",
+      "bg_color": "#0f766e",
+      "icon_name": "heart",
+      "image": "https://api.example.com/images/cardcategories/health_6761b0a7d2e1f.png",
+      "is_active": 1,
+      "created_at": "2026-10-01T09:00:00.000000Z",
+      "updated_at": "2026-10-01T09:00:00.000000Z",
+      "cards_count": 4
+    }
+  ],
+  "pagination": {
+    "total": 1,
+    "per_page": 30,
+    "current_page": 1,
+    "last_page": 1,
+    "next_page_url": null,
+    "prev_page_url": null
+  },
+  "message": ""
+}
+```
+
+No match answers `200` with `"data": []`, not the 404 of the public category lists. The page links leave out `query`; build them from your own state.
 
 | Status | Body | When |
 | --- | --- | --- |
-| 422 | `{"message": "...", "errors": {"query": ["The query field is required."]}}` | `query` missing or too long |
+| 422 | `{"message": "The query field is required.", "errors": {"query": ["The query field is required."]}}` | `query` missing or too long |
 
 ---
 
@@ -794,7 +948,13 @@ The answer is the category as stored, so `is_active` is `0` or `1` (`0` when it 
 
 ## GET /api/dashboard/card-categories/{category}
 
-One category with all its cards (active or not), for the admin's category page.
+One category with all its cards (active or not), for the admin's category page. `{category}` is the category id (digits only).
+
+```http
+GET /api/dashboard/card-categories/3
+Accept: application/json
+Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
+```
 
 200 OK:
 
@@ -832,11 +992,11 @@ One category with all its cards (active or not), for the admin's category page.
 }
 ```
 
-No `cards_count` here; use `cards.length`. The cards carry no benefits or keywords.
+No `cards_count` here; use `cards.length`. The cards carry no benefits or keywords. A category without cards has `"cards": []`.
 
 | Status | Body | When |
 | --- | --- | --- |
-| 404 | Laravel's model message | No category has this id |
+| 404 | `{"message": "No query results for model [App\\Models\\CardCategory] 999"}` | No category has this id |
 
 ---
 
@@ -850,7 +1010,7 @@ Updates a category. Every field is optional. With an image, send `POST` with `_m
 | `title_ar` | string | optional, max 255 |
 | `bg_color` | string | optional, must match `#rgb` or `#rrggbb` (for example `#0f766e`) |
 | `icon_name` | string | optional, max 255 |
-| `image` | file | optional, image, `jpg`, `jpeg`, `png` or `webp`, max 5120 KB (5 MB). Replaces the old image |
+| `image` | file | optional, image, `jpg`, `jpeg`, `png` or `webp`, max 5120 KB (5 MB). Replaces the old image. Leave it out to keep the image: sending the current URL back answers 422 |
 
 `is_active` is not changed here; use the state route.
 
@@ -863,7 +1023,21 @@ Content-Type: application/json
 { "title_en": "Wellness", "bg_color": "#15803d" }
 ```
 
-200 OK, the category as stored now (no `cards`, no `cards_count`):
+With a new image:
+
+```http
+POST /api/dashboard/card-categories/3
+Accept: application/json
+Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
+Content-Type: multipart/form-data; boundary=----form
+
+_method=PUT
+title_en=Wellness
+bg_color=#15803d
+image=<wellness.png>
+```
+
+200 OK, the category as stored now (no `cards`, no `cards_count`). After the form example, `image` is the URL of the new file:
 
 ```json
 {
@@ -885,7 +1059,7 @@ Content-Type: application/json
 | Status | Body | When |
 | --- | --- | --- |
 | 422 | `{"errors": {"bg_color": "The bg color format is invalid."}}` | A rule failed |
-| 404 | Laravel's model message | No category has this id |
+| 404 | `{"message": "No query results for model [App\\Models\\CardCategory] 999"}` | No category has this id |
 
 ---
 
@@ -897,16 +1071,57 @@ Turns a category on or off for the public site. JSON body; 422 uses Laravel's de
 | --- | --- | --- |
 | `is_active` | boolean | required |
 
-```json
-{ "is_active": true }
+```http
+PATCH /api/dashboard/card-categories/3/state
+Accept: application/json
+Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
+Content-Type: application/json
+
+{ "is_active": false }
 ```
 
-200 OK: the category as stored now, with its `cards` (the same body as `GET /api/dashboard/card-categories/{category}`).
+200 OK, the category as stored now, with all its `cards`:
+
+```json
+{
+  "data": {
+    "id": 3,
+    "title_en": "Health",
+    "title_ar": "صحة",
+    "bg_color": "#0f766e",
+    "icon_name": "heart",
+    "image": "https://api.example.com/images/cardcategories/health_6761b0a7d2e1f.png",
+    "is_active": 0,
+    "created_at": "2026-10-01T09:00:00.000000Z",
+    "updated_at": "2026-12-23T10:40:00.000000Z",
+    "cards": [
+      {
+        "id": 14,
+        "title": "البطاقة الذهبية",
+        "description": "خصومات في العيادات والمختبرات الشريكة في مسقط وصلالة.",
+        "price_before_discount": "120.00",
+        "price": "100.00",
+        "number_of_promotional_purchases": 0,
+        "duration": "12",
+        "image": "https://api.example.com/images/cards/gold_6769a1f2c3b4d.png",
+        "order": 1,
+        "active": 1,
+        "category_id": 3,
+        "created_at": "2026-11-10T08:30:00.000000Z",
+        "updated_at": "2026-12-01T12:00:00.000000Z"
+      }
+    ]
+  },
+  "message": "Data Founded Successfully"
+}
+```
+
+The cards keep their own `active` value; only the category changes.
 
 | Status | Body | When |
 | --- | --- | --- |
-| 422 | `{"message": "...", "errors": {"is_active": ["The is active field is required."]}}` | `is_active` missing or not a boolean |
-| 404 | Laravel's model message | No category has this id |
+| 422 | `{"message": "The is active field is required.", "errors": {"is_active": ["The is active field is required."]}}` | `is_active` missing or not a boolean |
+| 404 | `{"message": "No query results for model [App\\Models\\CardCategory] 999"}` | No category has this id |
 
 Switching a category off removes it from `/api/card-categories/public` and from the `is_active=1` list, and removes its cards from `/api/cards` and `/api/cards/featured`. Free-card coupons refuse its cards too. Its active cards still open on `GET /api/cards/{card}` and can still be bought through the checkout, which checks only the card's own `active`.
 
@@ -915,6 +1130,12 @@ Switching a category off removes it from `/api/card-categories/public` and from 
 ## DELETE /api/dashboard/card-categories/{category}
 
 Deletes a category and its image. The database deletes all its cards too, with their benefits and keyword links, and the cards' images are removed. No body.
+
+```http
+DELETE /api/dashboard/card-categories/9
+Accept: application/json
+Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
+```
 
 200 OK, with the deleted category's English title:
 
@@ -925,7 +1146,7 @@ Deletes a category and its image. The database deletes all its cards too, with t
 | Status | Body | When |
 | --- | --- | --- |
 | 409 | `{"message": "A card in this category has been bought, so the category can only be deactivated."}` | Someone owns a card of this category. Offer the state route instead |
-| 404 | Laravel's model message | No category has this id |
+| 404 | `{"message": "No query results for model [App\\Models\\CardCategory] 999"}` | No category has this id |
 
 Warn the admin before the call that every card in the category goes with it.
 
@@ -941,6 +1162,8 @@ Warn the admin before the call that every card in the category goes with it.
 - After a card purchase, wait for the invoice to be `paid` before reading `/api/owned-cards`; the cards are issued after Stripe confirms the payment, not by the checkout call. Stop polling on `canceled`, `refund_due` and `needs_review` as well, and show that no card was issued.
 - `card_number` on `/api/owned-cards` is already masked (`**** **** **** 1234`) and there is no security code. Show the number as it comes.
 - Admin forms: send keywords as `[{"id": 5}]` on create and on update. Card and category images are `jpg`, `jpeg`, `png` or `webp`, up to 5 MB. `order` is a whole number from 0. `bg_color` is a hex color on create and update. A new category is inactive unless the form sends `is_active=1`.
+- Check in the card form what the API does not: prices below `1000000` with at most 2 decimals, and no keyword picked twice (see [Limits the API does not check](#limits-the-api-does-not-check)).
+- Searching for a word with ئ finds nothing today (see [How search matches](#how-search-matches)). Do not read an empty result as proof that the card does not exist.
 - Checkout and coupon messages follow `Accept-Language`; do not match on their text.
 - Card form errors come mostly in Arabic whatever the language; category form errors come as one string per field.
 - The old URLs `/api/public-cards`, `/api/eight-public-cards`, `/api/get-card/{card}`, `/api/card-categories-by-state`, `/api/all-card-categories`, `/api/cards-account`, `/api/dashboard/add-card`, `/api/dashboard/update-card/{card}`, `/api/dashboard/delete-card/{card}`, `/api/add-card-category`, `POST /api/card-categories/search`, `/api/card-category/{category}`, `/api/update-card-category/{category}` and `/api/delete-card-category/{category}` are deprecated aliases. Do not call them.
@@ -954,6 +1177,7 @@ Warn the admin before the call that every card in the category goes with it.
 - [ ] "Buy" button that starts the Billing checkout with `data_type: "cards"` and the chosen quantity
 - [ ] Payment result page that polls the invoice status until `paid`, `canceled`, `refund_due` or `needs_review`, then links to "My cards" on `paid`
 - [ ] "My cards" page from `GET /api/owned-cards` with the caller's own id and `type`; 404 with `{}` = no cards; the masked number as sent; status and expiry shown
+- [ ] Admin view of the cards an account owns, from `GET /api/owned-cards` with that account's id and type; `Owner not found` and the empty 404 told apart by `message`
 - [ ] Admin card list with filters (`query`, `category_id`, `active`, price range, `duration`)
 - [ ] Admin card form (create and edit) with image (5 MB), benefits list, keyword picker from `GET /api/keywords` sending `id`, whole-number `order`, `active`
 - [ ] Admin card delete that handles 409 by offering to switch the card off

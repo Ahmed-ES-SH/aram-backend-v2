@@ -92,6 +92,18 @@ Every admin route is under `/api/dashboard/...` and needs an admin token ([Admin
 
 Every `{id}`, `{keyword}` and `{member}` segment takes digits only (`whereNumber`); anything else answers 404 because no route matches.
 
+### Errors every admin route shares
+
+The sections below list only the errors an endpoint adds to these:
+
+| Status | Body | When |
+| --- | --- | --- |
+| 401 | `{"message": "Unauthenticated."}` | No token, or an expired or revoked one |
+| 403 | `{"message": "Access denied. Admins only."}` | The token is not an admin's. It comes before the 404 and 422 checks |
+| 429 | `{"message": "Too Many Attempts."}` + `Retry-After` | More than 300 requests in a minute |
+
+A missing record answers `404` with a message that names the model, `{"message": "No query results for model [App\\Models\\Slide] 99"}`. On an update, the body is checked first: a request with a bad field and an unknown id answers `422`.
+
 Rate limits (`App\Providers\AppServiceProvider::configureRateLimiting`):
 
 | Name | Limit |
@@ -117,7 +129,24 @@ The domain mixes both 422 shapes. Each endpoint section names its shape; in shor
 | [`BaseFormRequest`](conventions.md#422-validation-from-a-baseformrequest): `{"errors": {"field": "message"}}` | Category and sub-category create, update and state; FAQ create and update; social accounts update |
 | [Laravel default](conventions.md#422-validation-laravels-default): `{"message": "...", "errors": {"field": ["message"]}}` | Everything else that validates: home sections, variable data, website videos, About and cooperation file updates, slides, category and sub-category search, sub-categories by parent, footer links, privacy and terms points, keywords, newsletter sign-up, members list |
 
-Laravel shows a field name with spaces for underscores, so `title_en` reads `The title en field is required.`. Validation messages follow `Accept-Language` (`en` or `ar`).
+Messages name a field with spaces for underscores, so `bg_color` reads `The bg color field is required.`. Four fields have a name of their own in `lang/en/validation.php`: `title_en` is "english title", `title_ar` "arabic title", `content_en` "english content" and `content_ar` "arabic content", so a missing `title_en` reads `The english title field is required.`. Validation messages follow `Accept-Language` (`en` or `ar`). When more than one rule fails, the default shape's `message` ends with, for example, `(and 1 more error)`.
+
+### Booleans, empty values and null
+
+- A field marked boolean takes `true`, `false`, `1` or `0` in a JSON body. In a query string or form data send `1` or `0`: the words `true` and `false` arrive as text and answer 422, for example `The is active field must be true or false.`
+- Laravel turns an empty string into `null` before it checks the rules, in JSON, form data and query strings.
+- A body field marked "optional" can be left out, but when it is sent it must have a value: `null` or an empty string answers 422. A field marked "nullable" can be left out too, and takes `null`; its section says what `null` does.
+- An empty query parameter counts as left out, except `limit_number` on home sections and `state` on the by-state lists.
+
+### Limits the API does not check
+
+These pass validation and then fail in the database with `500 {"message": "Server Error"}`. Check them in the form:
+
+| Field | Limit |
+| --- | --- |
+| About `*_section_title_*`; footer link `link_title_en` and `link_title_ar`; every social account field except `whatsapp_number`; website video `aspect_ratio` | 255 characters |
+| `column_N` of home sections and variable data; About `*_section_content_*`, `main_video` and `link_video`; FAQ `question` and `answer`; privacy and terms `content_en` and `content_ar`; footer link `link_url`; website video `video_url` | 65,535 bytes. An Arabic letter takes 2 bytes |
+| FAQ `is_visible`; every social account `*_state` | Not `null` or empty, although the rule lets it through. Send `1` or `0`, or leave the field out |
 
 ## Translated fields
 
@@ -129,9 +158,22 @@ The API never picks a language for Content. Every answer carries both languages,
 
 FAQs (`question`, `answer`), keywords (`title`) and footer list titles (`title`) are single-language text.
 
+## How search matches
+
+`query` on the category search, the sub-category search, `/api/sub-categories/by-parent` and `/api/keywords` finds the text anywhere in the title, in any letter case. ة and ه, ى and ي, أ إ آ and ا, ؤ and و match each other.
+
+- A `query` with ئ finds no Arabic title that has ئ: the code turns ئ into ي in the query but not in the stored title.
+- Arabic diacritics are removed from the query only, so a title stored with them is not found without them.
+- `%` and `_` in the query are wildcards.
+
 ## Files and image URLs
 
 Uploads in this domain are saved under the API's `public/` folder, and the stored value is a full URL built from the API host, such as `https://api.example.com/images/categories/health_6769a1f2c3b4d.png` (`App\Services\Media\ImageService::ImageUploaderwithvariable`). Every file field has a type and size rule, given in its section; a file that breaks it answers 422 and nothing is saved. Most image fields share one rule: `jpg`, `jpeg`, `png` or `webp`, at most 5120 KB (5 MB) (`App\Support\Helpers\UploadRules::image`). The saved extension comes from the file's content, not its name (`App\Support\Helpers\UploadExtension`). Seeded rows can hold other values, such as a relative path (`/about.png`) or an external image URL, so treat every image field as a string to put in `src` as is.
+
+The server's own PHP limits can be lower than these rules. The `Dockerfile` sets no `upload_max_filesize` or `post_max_size`, so PHP's defaults apply there: 2 MB a file and 8 MB a request.
+
+- A file over the PHP limit answers 422 with `The image failed to upload.` (with the field's own name), even when it is under the 5 MB rule. Variable data is the exception: it does not notice such a file and can save the column empty.
+- A request over 8 MB, such as one with a longer video, answers `413`. Ask the owner to raise the limits before you build video uploads, or use links.
 
 Every update route here is `PUT`. To send a file, send `POST` with `_method=PUT` in the multipart body ([conventions.md](conventions.md#files)).
 
@@ -145,21 +187,30 @@ Rows of `home_pages`, each a page section with up to 30 free `column_N` text fie
 
 Returns `column_30` of section 1: which hero the home page shows.
 
+```http
+GET /api/home-sections/hero-status
+Accept: application/json
+```
+
 200 OK:
 
 ```json
 { "data": "swiper", "message": "Data Founded Successfully" }
 ```
 
-`data` is `swiper` (show the slides from `/api/slides/active`) or `video` (show the main video from `/api/website-videos/main-page`). `404` with Laravel's model message when section 1 does not exist.
+`data` is `swiper` (show the slides from `/api/slides/active`) or `video` (show the main video from `/api/website-videos/main-page`).
+
+| Status | Body | When |
+| --- | --- | --- |
+| 404 | `{"message": "No query results for model [App\\Models\\HomePage] 1"}` | Section 1 does not exist |
 
 ### GET /api/home-sections/{id}
 
 | Field | In | Type | Rules | Notes |
 | --- | --- | --- | --- | --- |
 | `id` | path | integer | digits | The section id |
-| `limit_number` | query | integer | optional, 1 to 30 | How many columns to return, from `column_1`. Default 30 |
-| `main_page` | query | boolean | optional | `1` or `true` swaps `image` and `video` for the `main_video` and `demo_video` records |
+| `limit_number` | query | integer | optional, 1 to 30 | How many columns to return, from `column_1`. Default 30. Leave it out rather than send it empty: an empty value returns no columns |
+| `main_page` | query | boolean | optional | `1` swaps `image` and `video` for the `main_video` and `demo_video` records. The word `true` answers 422 |
 
 Validation errors use Laravel's default shape.
 
@@ -181,8 +232,8 @@ Accept: application/json
       "ar": "آرام الخليج المحدودة - بطاقات متميزة ومنصة حجز"
     },
     "column_2": {
-      "en": "Experience exclusive privileges with our premium cards...",
-      "ar": "جرب امتيازات حصرية مع بطاقاتنا المتميزة..."
+      "en": "Experience exclusive privileges with our premium cards.",
+      "ar": "جرب امتيازات حصرية مع بطاقاتنا المتميزة."
     },
     "column_3": [
       { "number": "50K+", "en": "Happy Customers", "ar": "عملاء سعداء" },
@@ -197,6 +248,11 @@ Accept: application/json
 - A column that holds valid JSON comes back decoded. That includes plain numbers and words like `true`: a column holding `"2500"` comes back as the number `2500`. Other text comes back as a string.
 
 With `?main_page=1`, `video` and `image` are left out and two keys are added, each a [website video](#website-videos) record or `null`:
+
+```http
+GET /api/home-sections/1?main_page=1&limit_number=1
+Accept: application/json
+```
 
 ```json
 {
@@ -214,7 +270,10 @@ With `?main_page=1`, `video` and `image` are left out and two keys are added, ea
       "updated_at": "2026-12-20T08:00:00.000000Z"
     },
     "demo_video": null,
-    "column_1": { "en": "...", "ar": "..." }
+    "column_1": {
+      "en": "Aram Gulf Ltd. - Premium Cards & Booking Platform",
+      "ar": "آرام الخليج المحدودة - بطاقات متميزة ومنصة حجز"
+    }
   },
   "message": "Data Founded Successfully"
 }
@@ -222,7 +281,8 @@ With `?main_page=1`, `video` and `image` are left out and two keys are added, ea
 
 | Status | Body | When |
 | --- | --- | --- |
-| 422 | Laravel default shape | `limit_number` outside 1 to 30, or `main_page` not a boolean |
+| 422 | `{"message": "The limit number may not be greater than 30.", "errors": {"limit_number": ["The limit number may not be greater than 30."]}}` | `limit_number` is not a whole number from 1 to 30 |
+| 422 | `{"message": "The main page field must be true or false.", "errors": {"main_page": ["The main page field must be true or false."]}}` | `main_page` is not `1` or `0` |
 | 404 | `{"message": "No query results for model [App\\Models\\HomePage] 9"}` | No section with that id |
 
 ### PUT /api/dashboard/home-sections/{id}
@@ -231,12 +291,28 @@ Admin. Updates an existing section. Only the fields sent change.
 
 | Field | In | Type | Rules | Notes |
 | --- | --- | --- | --- | --- |
-| `limit_number` | query | integer | optional, 0 to 30 | When set, `column_1` up to `column_{limit_number}` are all required. It only adds rules; it is not saved |
-| `column_1` … `column_30` | body | string, object or array | required only up to `limit_number` | Text is stored as sent. An object or array (in a JSON body) is stored as JSON. In multipart, send a JSON string such as `"{\"en\":\"Hello\",\"ar\":\"مرحبا\"}"`. `column_30` takes only `swiper` or `video`, and cannot be empty when sent |
-| `image` | body | file | optional, `jpg`, `jpeg`, `png` or `webp`, max 5120 KB | Replaces the old file. Send it only as a file; a text value answers 422 |
-| `video` | body | file or string | optional | A file (`mp4`, `webm` or `mov`, max 30720 KB) is saved under `videos/homepage`. A string (a link, max 2048 characters) is stored as is |
+| `limit_number` | query | integer | optional, 0 to 30 | Read from the URL only. When set, `column_1` up to `column_{limit_number}` are all required (`column_30` never is). It only adds rules; it is not saved |
+| `column_1` … `column_30` | body | string, object or array | required only up to `limit_number` | Text is stored as sent, and `null` empties a column. An object or array (in a JSON body) is stored as JSON. In multipart, send a JSON string such as `"{\"en\":\"Hello\",\"ar\":\"مرحبا\"}"`. `column_30` takes only `swiper` or `video`, and cannot be empty when sent |
+| `image` | body | file | nullable, `jpg`, `jpeg`, `png` or `webp`, max 5120 KB | Replaces the old file. Send it only as a file; a text value answers 422. `null` changes nothing, so an image cannot be removed, only replaced |
+| `video` | body | file or string | nullable | A file (`mp4`, `webm` or `mov`, max 30720 KB) is saved under `videos/homepage`. A string (a link, max 2048 characters) is stored as is. `null` removes the video |
 
 Validation errors use Laravel's default shape. Other body fields are ignored.
+
+Without files, send JSON:
+
+```http
+PUT /api/dashboard/home-sections/1
+Accept: application/json
+Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
+Content-Type: application/json
+
+{
+  "column_1": { "en": "Premium Cards & Booking", "ar": "بطاقات متميزة وحجز" },
+  "column_30": "video"
+}
+```
+
+With files, send a form:
 
 ```http
 POST /api/dashboard/home-sections/1?limit_number=2
@@ -251,7 +327,7 @@ column_30=video
 image=<hero.jpg>
 ```
 
-200 OK. `data` is the whole saved row, with every `column_N` from 1 to 30 decoded the same way as the public read (`null` when empty):
+200 OK, for the form above. `data` is the whole saved row, with every `column_N` from 1 to 30 decoded the same way as the public read (`null` when empty):
 
 ```json
 {
@@ -259,9 +335,15 @@ image=<hero.jpg>
     "id": 1,
     "column_1": { "en": "Premium Cards & Booking", "ar": "بطاقات متميزة وحجز" },
     "column_2": { "en": "Book in a few taps.", "ar": "احجز بلمسات قليلة." },
-    "column_3": [ { "number": "50K+", "en": "Happy Customers", "ar": "عملاء سعداء" } ],
-    "column_4": null,
-    "...": "column_5 to column_29",
+    "column_3": [
+      { "number": "50K+", "en": "Happy Customers", "ar": "عملاء سعداء" }
+    ],
+    "column_4": null, "column_5": null, "column_6": null, "column_7": null, "column_8": null,
+    "column_9": null, "column_10": null, "column_11": null, "column_12": null, "column_13": null,
+    "column_14": null, "column_15": null, "column_16": null, "column_17": null, "column_18": null,
+    "column_19": null, "column_20": null, "column_21": null, "column_22": null, "column_23": null,
+    "column_24": null, "column_25": null, "column_26": null, "column_27": null, "column_28": null,
+    "column_29": null,
     "column_30": "video",
     "image": "https://api.example.com/images/homepage/hero_6769a1f2c3b4d.jpg",
     "video": null,
@@ -274,7 +356,9 @@ image=<hero.jpg>
 
 | Status | Body | When |
 | --- | --- | --- |
-| 422 | Laravel default shape, for example `{"message": "...", "errors": {"column_30": ["The selected column 30 is invalid."]}}` | A column under `limit_number` is missing, `column_30` is not `swiper` or `video`, `limit_number` is outside 0 to 30, or `image` or `video` breaks its rule |
+| 422 | `{"message": "The selected column 30 is invalid.", "errors": {"column_30": ["The selected column 30 is invalid."]}}` | `column_30` is not `swiper` or `video` |
+| 422 | `{"message": "The column 2 field is required.", "errors": {"column_2": ["The column 2 field is required."]}}` | A column up to `limit_number` is missing or empty |
+| 422 | `{"message": "The video must be a file of type: mp4, webm, mov.", "errors": {"video": ["The video must be a file of type: mp4, webm, mov."]}}` | `image` or `video` breaks its rule, or `limit_number` is outside 0 to 30 |
 | 404 | `{"message": "No query results for model [App\\Models\\HomePage] 9"}` | No section with that id. Nothing is created |
 
 ---
@@ -314,12 +398,13 @@ Accept: application/json
 }
 ```
 
-- Empty columns are left out (unlike home sections, where they come as `null`). There is no `id` in `data`.
+- Empty columns are left out (unlike home sections, where they come as `null`). A block with no filled column answers `"data": []`, an empty list and not an object. There is no `id` in `data`.
 - JSON values come back decoded, the same way as home sections. An uploaded file's column holds its full URL.
 
 | Status | Body | When |
 | --- | --- | --- |
-| 422 | `{"message": "...", "errors": {"id": ["The selected id is invalid."]}}` | `id` missing or unknown, or `limit` not an integer from 1 to 100 |
+| 422 | `{"message": "The selected id is invalid.", "errors": {"id": ["The selected id is invalid."]}}` | No block has this `id`. Without `id` the text is `The id field is required.` |
+| 422 | `{"message": "The limit may not be greater than 100.", "errors": {"limit": ["The limit may not be greater than 100."]}}` | `limit` is not a whole number from 1 to 100 |
 
 ### GET /api/main-sections
 
@@ -332,7 +417,12 @@ Blocks 1 to 4 in one answer, each under a fixed key and cut to a fixed number of
 | 3 | `services_section` | `column_1` to `column_5` |
 | 4 | `stats_section` | `column_1` to `column_4` |
 
-200 OK:
+```http
+GET /api/main-sections
+Accept: application/json
+```
+
+200 OK, with the seeded texts (the lists are cut to one item here):
 
 ```json
 {
@@ -341,16 +431,67 @@ Blocks 1 to 4 in one answer, each under a fixed key and cut to a fixed number of
       "data": {
         "column_1": { "en": "Premium Collection", "ar": "مجموعة مميزة" },
         "column_2": { "en": "Our Premium Cards", "ar": "بطاقاتنا المميزة" },
-        "column_3": { "en": "Discover our exclusive collection...", "ar": "اكتشف مجموعتنا الحصرية..." },
-        "column_4": [ { "icon_name": "FaCrown", "text": { "en": "Premium Quality", "ar": "جودة عالية" }, "color": "#F59E0B" } ]
+        "column_3": {
+          "en": "Discover our exclusive collection of premium membership cards",
+          "ar": "اكتشف مجموعتنا الحصرية من بطاقات العضوية المميزة"
+        },
+        "column_4": [
+          {
+            "icon_name": "FaCrown",
+            "text": { "en": "Premium Quality", "ar": "جودة عالية" },
+            "color": "#F59E0B"
+          }
+        ]
       }
     },
-    "centers_section": { "data": { "column_1": { "en": "...", "ar": "..." } } },
-    "services_section": { "data": { "column_1": { "en": "...", "ar": "..." } } },
+    "centers_section": {
+      "data": {
+        "column_1": [
+          {
+            "label": { "en": "Active Centers", "ar": "المراكز النشطة" },
+            "value": "150+"
+          }
+        ],
+        "column_2": { "en": "Our Partners", "ar": "شركاؤنا" },
+        "column_3": { "en": "Trusted Organizations", "ar": "مراكز موثوقة" },
+        "column_4": {
+          "en": "Browse our network of verified and trusted service centers",
+          "ar": "تصفح شبكتنا من مراكز الخدمة الموثوقة والمعتمدة"
+        }
+      }
+    },
+    "services_section": {
+      "data": {
+        "column_1": { "en": "Premium Services", "ar": "خدمات مميزة" },
+        "column_2": { "en": "Discover Our ", "ar": "اكتشف " },
+        "column_3": { "en": "Premium Services", "ar": "خدماتنا المميزة" },
+        "column_4": {
+          "en": "We provide high-quality services to meet all your needs",
+          "ar": "نقدم خدمات عالية الجودة لتلبية جميع احتياجاتك"
+        },
+        "column_5": [
+          {
+            "icon_name": "FaLayerGroup",
+            "value": "500+",
+            "label": { "en": "Services", "ar": "خدمة" }
+          }
+        ]
+      }
+    },
     "stats_section": {
       "data": {
         "column_1": { "en": "Our Statistics", "ar": "إحصائياتنا" },
-        "column_4": [ { "value": 2500, "suffix": "+", "label": { "en": "Clients", "ar": "عميل" }, "key": "clients", "icon_name": "FaUsers" } ]
+        "column_2": { "en": "Numbers That Speak", "ar": "أرقام تتحدث" },
+        "column_3": { "en": "Trusted by thousands of clients worldwide", "ar": "موثوق من آلاف العملاء حول العالم" },
+        "column_4": [
+          {
+            "value": 2500,
+            "suffix": "+",
+            "label": { "en": "Clients", "ar": "عميل" },
+            "key": "clients",
+            "icon_name": "FaUsers"
+          }
+        ]
       }
     }
   },
@@ -358,7 +499,7 @@ Blocks 1 to 4 in one answer, each under a fixed key and cut to a fixed number of
 }
 ```
 
-A block that does not exist is left out, so `data` can be `[]` when none of blocks 1 to 4 exist. Empty columns are left out.
+A block that does not exist is left out, so `data` can be `[]` when none of blocks 1 to 4 exist. Empty columns are left out, and a block with no filled column has `"data": []`. The route has no error answers of its own.
 
 ### PUT /api/dashboard/variable-data
 
@@ -387,7 +528,7 @@ Content-Type: application/json
 }
 ```
 
-200 OK. `data` holds only the columns sent (within `limit`), decoded the same way as the public read. A file column holds the new file's URL:
+200 OK. `data` holds only the columns sent (within `limit`), decoded the same way as the public read. A file column holds the new file's URL. When no `column_N` is sent, `data` is `[]`:
 
 ```json
 {
@@ -398,9 +539,38 @@ Content-Type: application/json
 }
 ```
 
+With a file, send a form. JSON columns go as JSON strings:
+
+```http
+POST /api/dashboard/variable-data
+Accept: application/json
+Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
+Content-Type: multipart/form-data; boundary=----form
+
+_method=PUT
+id=1
+column_2={"en":"Our Premium Cards","ar":"بطاقاتنا المميزة"}
+column_5=<banner.webp>
+```
+
+200 OK:
+
+```json
+{
+  "data": {
+    "column_2": { "en": "Our Premium Cards", "ar": "بطاقاتنا المميزة" },
+    "column_5": "https://api.example.com/images/variablesData/banner_6769a1f2c3b4d.webp"
+  },
+  "message": "Data Founded Successfully"
+}
+```
+
 | Status | Body | When |
 | --- | --- | --- |
-| 422 | Laravel default shape, for example `{"message": "...", "errors": {"column_2": ["The column 2 must be an image."]}}` | `id` missing or unknown, `limit` outside 1 to 30, or a file of another type or too large |
+| 422 | `{"message": "The selected id is invalid.", "errors": {"id": ["The selected id is invalid."]}}` | No block has this `id`, or it is missing (`The id field is required.`) |
+| 422 | `{"message": "The limit may not be greater than 30.", "errors": {"limit": ["The limit may not be greater than 30."]}}` | `limit` is outside 1 to 30 |
+| 422 | `{"message": "The column 2 must be a file of type: jpg, jpeg, png, webp.", "errors": {"column_2": ["The column 2 must be a file of type: jpg, jpeg, png, webp."]}}` | A GIF or another image type outside the rule. A file that is neither an image nor a video fails two rules: `The column 2 must be an image.` comes first |
+| 422 | `{"message": "The column 2 may not be greater than 5120 kilobytes.", "errors": {"column_2": ["The column 2 may not be greater than 5120 kilobytes."]}}` | An image over 5 MB. A video over 40 MB says 40960 |
 
 ---
 
@@ -442,17 +612,34 @@ Accept: application/json
 
 | Status | Body | When |
 | --- | --- | --- |
-| 422 | `{"message": "...", "errors": {"video_id": ["The video id field is required."]}}` | No `video_id` |
-| 404 | An empty object, from `ApiResponse::noContentResponse` (`response()->json(null, 404)`) | No video with that key |
+| 422 | `{"message": "The video id field is required.", "errors": {"video_id": ["The video id field is required."]}}` | No `video_id` |
+| 404 | `{}`, from `ApiResponse::noContentResponse` (`response()->json(null, 404)`) | No video with that key |
 
 ### GET /api/website-videos/main-page
 
-No parameters. Both keys are always present, each a video record or `null`.
+No parameters. Both keys are always present, each a video record or `null`. The route has no error answers of its own.
+
+```http
+GET /api/website-videos/main-page
+Accept: application/json
+```
+
+200 OK:
 
 ```json
 {
   "data": {
-    "main_video": { "id": 1, "video_id": "main_page", "...": "the fields above" },
+    "main_video": {
+      "id": 1,
+      "video_id": "main_page",
+      "video_image": "https://api.example.com/images/website_videos/cover_6769a1f2c3b4d.jpg",
+      "video_url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+      "aspect_ratio": "16:9",
+      "video_type": "youtube",
+      "is_file": 0,
+      "created_at": "2026-12-10T08:00:00.000000Z",
+      "updated_at": "2026-12-20T08:00:00.000000Z"
+    },
     "demo_video": null
   },
   "message": "Data Founded Successfully"
@@ -466,14 +653,51 @@ Admin. Creates the video for `video_id`, or updates it when it exists.
 | Field | Type | Rules | Notes |
 | --- | --- | --- | --- |
 | `video_id` | string | required, max 255 | The key of the video to create or update |
-| `video` | file | optional, `mp4`, `webm` or `mov`, max 40960 KB | Saved, and its URL becomes `video_url` |
-| `video_url` | string | a URL; required for a new record sent without a `video` file | A YouTube link. An existing record keeps its link when this is left out |
-| `video_image` | file | optional, an image (`image` rule), max 5120 KB | Cover image; replaces the old one |
-| `aspect_ratio` | string | optional | For example `16:9` or `9:16` |
-| `video_type` | string | optional, `file` or `youtube` | The API does not set it from the upload; send it |
-| `is_file` | boolean | optional | The API does not set it from the upload; send it |
+| `video` | file | nullable, `mp4`, `webm` or `mov`, max 40960 KB | Saved, and its URL becomes `video_url` |
+| `video_url` | string | nullable, a URL; required for a new record sent without a `video` file | A YouTube link. An existing record keeps its link when this is left out. A `video` file in the same request wins over it. Never send back the saved URL of an uploaded video (see below) |
+| `video_image` | file | nullable, `jpg`, `jpeg`, `png`, `gif`, `bmp` or `webp` (Laravel's `image` rule), max 5120 KB | Cover image; replaces the old one. A text value answers 422 |
+| `aspect_ratio` | string | nullable | For example `16:9` or `9:16` |
+| `video_type` | string | nullable, `file` or `youtube` | The API does not set it from the upload; send it |
+| `is_file` | boolean | nullable, boolean | The API does not set it from the upload; send it |
 
-Validation errors use Laravel's default shape. A field left out, empty or `null` keeps its saved value. Whenever `video_url` changes, by upload or by link, the previously uploaded video file is deleted from the server.
+Validation errors use Laravel's default shape. A field left out, empty or `null` keeps its saved value. Whenever a new `video` or a `video_url` is sent, the previously uploaded video file is deleted from the server.
+
+**That happens even when `video_url` is the URL already saved**: the file is deleted while the record still points at it, and the video stops playing. In an edit form, send `video_url` only when the person typed a new link.
+
+With a YouTube link, send JSON:
+
+```http
+PUT /api/dashboard/website-videos
+Accept: application/json
+Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
+Content-Type: application/json
+
+{
+  "video_id": "demo_video",
+  "video_url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+  "video_type": "youtube",
+  "is_file": false
+}
+```
+
+200 OK, here for a new record:
+
+```json
+{
+  "data": {
+    "video_id": "demo_video",
+    "video_url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+    "video_type": "youtube",
+    "is_file": false,
+    "updated_at": "2026-12-23T09:30:00.000000Z",
+    "created_at": "2026-12-23T09:30:00.000000Z",
+    "id": 2
+  },
+  "message": "Data Founded Successfully"
+}
+```
+
+With a file, send a form:
 
 ```http
 POST /api/dashboard/website-videos
@@ -489,7 +713,7 @@ is_file=1
 aspect_ratio=16:9
 ```
 
-200 OK, the saved record:
+200 OK, here for an existing record:
 
 ```json
 {
@@ -508,13 +732,14 @@ aspect_ratio=16:9
 }
 ```
 
-Fields just written come back as sent (here `is_file` is the string `"1"` from the form); a later read returns the stored value. A newly created record holds only `video_id`, the fields sent with a value, `id` and `id` and the timestamps.
+Fields just written come back as sent (here `is_file` is the string `"1"` from the form); a later read returns the stored value. A newly created record holds only `video_id`, the fields sent with a value, `id` and the timestamps; read it again for the defaults (`aspect_ratio` `16:9`, `video_type` `youtube`, `is_file` `0`).
 
 | Status | Body | When |
 | --- | --- | --- |
-| 422 | Laravel default shape, for example `{"message": "...", "errors": {"video": ["The video must be a file of type: mp4, webm, mov."]}}` | A rule failed |
-| 422 | `{"message": "...", "errors": {"video_id": ["The video id field is required."]}}` | No `video_id` |
-| 422 | `{"message": "...", "errors": {"video_url": ["The video url field is required."]}}` | A new record with neither a `video` file nor a `video_url` |
+| 422 | `{"message": "The video must be a file of type: mp4, webm, mov.", "errors": {"video": ["The video must be a file of type: mp4, webm, mov."]}}` | A rule failed |
+| 422 | `{"message": "The video id field is required.", "errors": {"video_id": ["The video id field is required."]}}` | No `video_id` |
+| 422 | `{"message": "The video url format is invalid.", "errors": {"video_url": ["The video url format is invalid."]}}` | `video_url` is not a URL |
+| 422 | `{"message": "The video url field is required.", "errors": {"video_url": ["The video url field is required."]}}` | A new record with neither a `video` file nor a `video_url` |
 
 ---
 
@@ -525,6 +750,11 @@ One row, id 1, of `abouts`: four titled sections with images, address, map switc
 Fields: `id`, `first_section_title_ar`, `first_section_title_en`, `second_section_title_ar`, `second_section_title_en`, `thired_section_title_ar`, `thired_section_title_en`, `fourth_section_title_ar`, `fourth_section_title_en`, `first_section_content_ar`, `first_section_content_en`, `second_section_content_ar`, `second_section_content_en`, `thired_section_content_ar`, `thired_section_content_en`, `fourth_section_content_en`, `fourth_section_content_ar`, `show_map`, `address`, `first_section_image`, `second_section_image`, `thired_section_image`, `fourth_section_image`, `main_video`, `link_video`, `cooperation_pdf`, `logo`, `created_at`, `updated_at`. Every field except `id` and the timestamps can be `null`. The third section is spelled `thired` in every field name.
 
 ### GET /api/about
+
+```http
+GET /api/about
+Accept: application/json
+```
 
 200 OK:
 
@@ -540,14 +770,14 @@ Fields: `id`, `first_section_title_ar`, `first_section_title_en`, `second_sectio
     "thired_section_title_en": "Our goals",
     "fourth_section_title_ar": "قيمنا",
     "fourth_section_title_en": "Our values",
-    "first_section_content_ar": "نص عن الشركة",
-    "first_section_content_en": "Text about the company",
-    "second_section_content_ar": "...",
-    "second_section_content_en": "...",
-    "thired_section_content_ar": "...",
-    "thired_section_content_en": "...",
-    "fourth_section_content_en": "...",
-    "fourth_section_content_ar": "...",
+    "first_section_content_ar": "آرام الخليج منصة للبطاقات والحجوزات.",
+    "first_section_content_en": "Aram Gulf is a platform for cards and bookings.",
+    "second_section_content_ar": "حجز أسهل لكل عميل.",
+    "second_section_content_en": "Easier booking for every customer.",
+    "thired_section_content_ar": "شراكات أكثر كل عام.",
+    "thired_section_content_en": "More partners every year.",
+    "fourth_section_content_en": "Trust and clarity.",
+    "fourth_section_content_ar": "الثقة والوضوح.",
     "show_map": 1,
     "address": "Al Khuwair, Muscat",
     "first_section_image": "https://api.example.com/images/companydetailes/about_6769a1f2c3b4d.jpg",
@@ -565,23 +795,49 @@ Fields: `id`, `first_section_title_ar`, `first_section_title_en`, `second_sectio
 }
 ```
 
-`404` with Laravel's model message when row 1 does not exist.
+| Status | Body | When |
+| --- | --- | --- |
+| 404 | `{"message": "No query results for model [App\\Models\\About] 1"}` | Row 1 does not exist |
 
 ### GET /api/about/logo
 
-```json
-{ "data": { "id": 1, "logo": "https://api.example.com/images/companydetailes/logo_6769a1f2c3b50.png" }, "message": "Data Founded Successfully" }
+```http
+GET /api/about/logo
+Accept: application/json
 ```
 
-`data` is `null` when row 1 does not exist (no 404 here).
+200 OK:
+
+```json
+{
+  "data": { "id": 1, "logo": "https://api.example.com/images/companydetailes/logo_6769a1f2c3b50.png" },
+  "message": "Data Founded Successfully"
+}
+```
+
+`data` is `null` when row 1 does not exist (no 404 here), and `logo` is `null` when none is set.
 
 ### GET /api/about/cooperation-file
 
-```json
-{ "data": "https://api.example.com/images/companydetailes/cooperation_6769a1f2c3b4f.pdf", "message": "Data Founded Successfully" }
+```http
+GET /api/about/cooperation-file
+Accept: application/json
 ```
 
-`data` is the stored string, or `null`. `404` with Laravel's model message when row 1 does not exist.
+200 OK:
+
+```json
+{
+  "data": "https://api.example.com/images/companydetailes/cooperation_6769a1f2c3b4f.pdf",
+  "message": "Data Founded Successfully"
+}
+```
+
+`data` is the stored string, or `null`.
+
+| Status | Body | When |
+| --- | --- | --- |
+| 404 | `{"message": "No query results for model [App\\Models\\About] 1"}` | Row 1 does not exist |
 
 ### PUT /api/dashboard/about
 
@@ -589,15 +845,32 @@ Admin. Updates row 1. Only the fields sent change. Send multipart (`POST` with `
 
 | Field | Type | Rules | Notes |
 | --- | --- | --- | --- |
-| `first_section_title_en`, `first_section_title_ar`, and the same for `second_`, `thired_`, `fourth_` | string | optional (`sometimes`), string | |
-| `first_section_content_en`, `first_section_content_ar`, and the same for `second_`, `thired_`, `fourth_` | string | optional (`sometimes`), string | |
+| `first_section_title_en`, `first_section_title_ar`, and the same for `second_`, `thired_`, `fourth_` | string | optional, string | An empty value answers 422, so a saved text can be changed but not emptied. Leave out the empty ones |
+| `first_section_content_en`, `first_section_content_ar`, and the same for `second_`, `thired_`, `fourth_` | string | optional, string | An empty value answers 422, so a saved text can be changed but not emptied. Leave out the empty ones |
 | `first_section_image`, `second_section_image`, `thired_section_image`, `fourth_section_image`, `logo` | file or `null` | nullable, `jpg`, `jpeg`, `png` or `webp`, max 5120 KB | A file replaces the image. `null` (or an empty multipart value) clears it. A string, such as the current URL sent back, is ignored |
 | `cooperation_pdf` | file or string | a file: `pdf`, `doc`, `docx`, `xls`, `xlsx`, `jpg`, `jpeg`, `png` or `webp`, max 5120 KB; a string: nullable, max 2048 | A file replaces the cooperation file. A string (a link) is stored as is, and `null` clears it |
-| `main_video`, `link_video` | string | nullable, no rule | Send a link as text; these fields do not take file uploads |
-| `show_map` | boolean | optional | |
-| `address` | string | nullable, max 255 | |
+| `main_video`, `link_video` | string | nullable, string | Send a link as text; these fields do not take file uploads. `null` clears one |
+| `show_map` | boolean | optional, boolean | `1` or `0` in form data |
+| `address` | string | nullable, max 255 | `null` clears it |
 
 Validation errors use Laravel's default shape. Files are saved under `images/companydetailes`.
+
+Without files, send JSON. This one clears the third image:
+
+```http
+PUT /api/dashboard/about
+Accept: application/json
+Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
+Content-Type: application/json
+
+{
+  "show_map": true,
+  "address": "Al Khuwair, Muscat",
+  "thired_section_image": null
+}
+```
+
+With files, send a form:
 
 ```http
 POST /api/dashboard/about
@@ -613,12 +886,50 @@ address=Al Khuwair, Muscat
 logo=<logo.png>
 ```
 
-200 OK: the whole row, as in `GET /api/about`, with the new values (fields just written come back as sent, for example `"show_map": "1"`).
+200 OK, for the form above: the whole row with the new values. Fields just written come back as sent, so `show_map` is the string `"1"` here and `1` on the next read.
+
+```json
+{
+  "data": {
+    "id": 1,
+    "first_section_title_ar": "من نحن",
+    "first_section_title_en": "About us",
+    "second_section_title_ar": "رؤيتنا",
+    "second_section_title_en": "Our vision",
+    "thired_section_title_ar": "أهدافنا",
+    "thired_section_title_en": "Our goals",
+    "fourth_section_title_ar": "قيمنا",
+    "fourth_section_title_en": "Our values",
+    "first_section_content_ar": "آرام الخليج منصة للبطاقات والحجوزات.",
+    "first_section_content_en": "Aram Gulf is a platform for cards and bookings.",
+    "second_section_content_ar": "حجز أسهل لكل عميل.",
+    "second_section_content_en": "Easier booking for every customer.",
+    "thired_section_content_ar": "شراكات أكثر كل عام.",
+    "thired_section_content_en": "More partners every year.",
+    "fourth_section_content_en": "Trust and clarity.",
+    "fourth_section_content_ar": "الثقة والوضوح.",
+    "show_map": "1",
+    "address": "Al Khuwair, Muscat",
+    "first_section_image": "https://api.example.com/images/companydetailes/about_6769a1f2c3b4d.jpg",
+    "second_section_image": "https://api.example.com/images/companydetailes/vision_6769a1f2c3b4e.jpg",
+    "thired_section_image": null,
+    "fourth_section_image": null,
+    "main_video": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+    "link_video": null,
+    "cooperation_pdf": "https://api.example.com/images/companydetailes/cooperation_6769a1f2c3b4f.pdf",
+    "logo": "https://api.example.com/images/companydetailes/logo_6769a2b8e1f0a.png",
+    "created_at": "2026-11-01T08:00:00.000000Z",
+    "updated_at": "2026-12-23T09:30:00.000000Z"
+  },
+  "message": "Data Founded Successfully"
+}
+```
 
 | Status | Body | When |
 | --- | --- | --- |
-| 422 | `{"message": "...", "errors": {"logo": ["The logo must be a file of type: jpg, jpeg, png, webp."]}}` | A rule failed |
-| 404 | Laravel's model message | Row 1 does not exist |
+| 422 | `{"message": "The logo must be a file of type: jpg, jpeg, png, webp.", "errors": {"logo": ["The logo must be a file of type: jpg, jpeg, png, webp."]}}` | A file rule failed |
+| 422 | `{"message": "The first section title en must be a string.", "errors": {"first_section_title_en": ["The first section title en must be a string."]}}` | A title or a content was sent empty or as `null` |
+| 404 | `{"message": "No query results for model [App\\Models\\About] 1"}` | Row 1 does not exist |
 
 ### PUT /api/dashboard/about/cooperation-file
 
@@ -630,8 +941,15 @@ Admin. Sets `cooperation_pdf` to the link sent. Takes a link only.
 
 Validation errors use Laravel's default shape.
 
-```json
-{ "cooperation_pdf": "https://files.example.com/aram-cooperation.pdf" }
+```http
+PUT /api/dashboard/about/cooperation-file
+Accept: application/json
+Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
+Content-Type: application/json
+
+{
+  "cooperation_pdf": "https://files.example.com/aram-cooperation.pdf"
+}
 ```
 
 200 OK:
@@ -642,8 +960,9 @@ Validation errors use Laravel's default shape.
 
 | Status | Body | When |
 | --- | --- | --- |
-| 422 | `{"message": "...", "errors": {"cooperation_pdf": ["The cooperation pdf must be a string."]}}` | A file, or a link longer than 2048 characters |
-| 404 | Laravel's model message | Row 1 does not exist |
+| 422 | `{"message": "The cooperation pdf must be a string.", "errors": {"cooperation_pdf": ["The cooperation pdf must be a string."]}}` | A file was sent |
+| 422 | `{"message": "The cooperation pdf may not be greater than 2048 characters.", "errors": {"cooperation_pdf": ["The cooperation pdf may not be greater than 2048 characters."]}}` | The link is longer than 2048 characters |
+| 404 | `{"message": "No query results for model [App\\Models\\About] 1"}` | Row 1 does not exist |
 
 ---
 
@@ -653,7 +972,14 @@ The home page hero slides. Fields: `id`, `image`, `title` and `description` (obj
 
 ### GET /api/slides/active
 
-Slides whose `status` is `active`, in table order. Not paginated.
+Slides whose `status` is `active`, in table order. Not paginated. With no active slide it answers `200` with `"data": []`. The route has no error answers of its own.
+
+```http
+GET /api/slides/active
+Accept: application/json
+```
+
+200 OK:
 
 ```json
 {
@@ -665,10 +991,7 @@ Slides whose `status` is `active`, in table order. Not paginated.
         "en": "Exclusive Premium Cards by Aram Gulf Ltd.",
         "ar": "بطاقات متميزة حصرية من آرام الخليج المحدودة"
       },
-      "description": {
-        "en": "Discover our exclusive premium cards offering special privileges and benefits...",
-        "ar": "اكتشف بطاقاتنا المتميزة الحصرية التي تقدم امتيازات و فوائد خاصة..."
-      },
+      "description": { "en": "Discover our premium cards.", "ar": "اكتشف بطاقاتنا المتميزة." },
       "circle_1_color": "#FF5733",
       "circle_2_color": "#33C1FF",
       "status": "active",
@@ -682,11 +1005,84 @@ Slides whose `status` is `active`, in table order. Not paginated.
 
 ### GET /api/dashboard/slides
 
-Admin. Every slide, active and inactive, same shape as above. Not paginated.
+Admin. Every slide, active and inactive, in table order. Not paginated; `"data": []` when there are none.
+
+```http
+GET /api/dashboard/slides
+Accept: application/json
+Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
+```
+
+200 OK:
+
+```json
+{
+  "data": [
+    {
+      "id": 1,
+      "image": "https://api.example.com/images/slides/cards_6769a1f2c3b4d.jpg",
+      "title": {
+        "en": "Exclusive Premium Cards by Aram Gulf Ltd.",
+        "ar": "بطاقات متميزة حصرية من آرام الخليج المحدودة"
+      },
+      "description": { "en": "Discover our premium cards.", "ar": "اكتشف بطاقاتنا المتميزة." },
+      "circle_1_color": "#FF5733",
+      "circle_2_color": "#33C1FF",
+      "status": "active",
+      "created_at": "2026-11-01T08:00:00.000000Z",
+      "updated_at": "2026-11-01T08:00:00.000000Z"
+    },
+    {
+      "id": 2,
+      "image": "https://api.example.com/images/slides/vip_6769a1f2c3b4e.jpg",
+      "title": { "en": "VIP Membership Advantages", "ar": "مزايا العضوية الخاصة" },
+      "description": { "en": "Enjoy VIP benefits.", "ar": "استمتع بمزايا VIP." },
+      "circle_1_color": null,
+      "circle_2_color": null,
+      "status": "inactive",
+      "created_at": "2026-11-01T08:00:00.000000Z",
+      "updated_at": "2026-11-01T08:00:00.000000Z"
+    }
+  ],
+  "message": "Data Founded Successfully"
+}
+```
 
 ### GET /api/dashboard/slides/{id}
 
-Admin. One slide: `{"data": { ...slide }, "message": "Data Founded Successfully"}`. `404` with Laravel's model message for an unknown id.
+Admin. One slide.
+
+```http
+GET /api/dashboard/slides/1
+Accept: application/json
+Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
+```
+
+200 OK:
+
+```json
+{
+  "data": {
+    "id": 1,
+    "image": "https://api.example.com/images/slides/cards_6769a1f2c3b4d.jpg",
+    "title": {
+      "en": "Exclusive Premium Cards by Aram Gulf Ltd.",
+      "ar": "بطاقات متميزة حصرية من آرام الخليج المحدودة"
+    },
+    "description": { "en": "Discover our premium cards.", "ar": "اكتشف بطاقاتنا المتميزة." },
+    "circle_1_color": "#FF5733",
+    "circle_2_color": "#33C1FF",
+    "status": "active",
+    "created_at": "2026-11-01T08:00:00.000000Z",
+    "updated_at": "2026-11-01T08:00:00.000000Z"
+  },
+  "message": "Data Founded Successfully"
+}
+```
+
+| Status | Body | When |
+| --- | --- | --- |
+| 404 | `{"message": "No query results for model [App\\Models\\Slide] 99"}` | No slide has this id |
 
 ### POST /api/dashboard/slides
 
@@ -695,7 +1091,7 @@ Admin. Multipart.
 | Field | Type | Rules | Notes |
 | --- | --- | --- | --- |
 | `image` | file | required, `jpg`, `jpeg`, `png` or `webp`, max 5120 KB | Saved under `images/slides` |
-| `title` | object | required | `{"en": "...", "ar": "..."}`. In multipart, send `title[en]` and `title[ar]`, or the object as one JSON string |
+| `title` | object | required | `{"en": "...", "ar": "..."}`. In multipart, send `title[en]` and `title[ar]`, or the object as one JSON string. The API does not check which languages are inside, so check both in the form |
 | `description` | object | required | Same as `title` |
 | `circle_1_color` | string | nullable, max 20 | For example `#FF5733` |
 | `circle_2_color` | string | nullable, max 20 | |
@@ -739,7 +1135,10 @@ status=active
 
 | Status | Body | When |
 | --- | --- | --- |
-| 422 | Laravel default shape, for example `{"message": "...", "errors": {"image": ["The image field is required."]}}` | A rule failed, including an image of another type, such as SVG |
+| 422 | `{"message": "The image field is required.", "errors": {"image": ["The image field is required."]}}` | No image |
+| 422 | `{"message": "The image must be a file of type: jpg, jpeg, png, webp.", "errors": {"image": ["The image must be a file of type: jpg, jpeg, png, webp."]}}` | A GIF or BMP. An SVG or a file that is no image says `The image must be an image.` first |
+| 422 | `{"message": "The title must be an array.", "errors": {"title": ["The title must be an array."]}}` | `title` or `description` is plain text and not an object |
+| 422 | `{"message": "The selected status is invalid.", "errors": {"status": ["The selected status is invalid."]}}` | `status` is not `active` or `inactive` |
 
 ### PUT /api/dashboard/slides/{id}
 
@@ -748,12 +1147,27 @@ Admin. Only the fields sent change. Send multipart (`POST` with `_method=PUT`) t
 | Field | Type | Rules | Notes |
 | --- | --- | --- | --- |
 | `image` | file | optional, `jpg`, `jpeg`, `png` or `webp`, max 5120 KB | Only a file is used, saved under `images/slides`, replacing the old one. A string, such as the current URL sent back, is ignored |
-| `title` | object | optional | `{"en": "...", "ar": "..."}`. In multipart, send `title[en]` and `title[ar]`, or the object as one JSON string |
+| `title` | object | optional | `{"en": "...", "ar": "..."}`. In multipart, send `title[en]` and `title[ar]`, or the object as one JSON string. It replaces the whole object, so send both languages |
 | `description` | object | optional | Same as `title` |
-| `circle_1_color`, `circle_2_color` | string | nullable, max 20 | |
+| `circle_1_color`, `circle_2_color` | string | nullable, max 20 | `null` clears one |
 | `status` | string | optional, `active` or `inactive` | |
 
 Validation errors use Laravel's default shape.
+
+Without a new image, send JSON:
+
+```http
+PUT /api/dashboard/slides/1
+Accept: application/json
+Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
+Content-Type: application/json
+
+{
+  "status": "inactive"
+}
+```
+
+With a new image, send a form:
 
 ```http
 POST /api/dashboard/slides/1
@@ -768,22 +1182,52 @@ status=inactive
 image=<slide.jpg>
 ```
 
-200 OK: `{"data": { ...slide }, "message": "Data Founded Successfully"}` with the new values.
+200 OK, for the form above: the whole slide with the new values.
+
+```json
+{
+  "data": {
+    "id": 1,
+    "image": "https://api.example.com/images/slides/slide_6769a2b8e1f0a.jpg",
+    "title": { "en": "Exclusive Premium Cards", "ar": "بطاقات متميزة حصرية" },
+    "description": { "en": "Discover our premium cards.", "ar": "اكتشف بطاقاتنا المتميزة." },
+    "circle_1_color": "#FF5733",
+    "circle_2_color": "#33C1FF",
+    "status": "inactive",
+    "created_at": "2026-11-01T08:00:00.000000Z",
+    "updated_at": "2026-12-23T09:30:00.000000Z"
+  },
+  "message": "Data Founded Successfully"
+}
+```
 
 | Status | Body | When |
 | --- | --- | --- |
-| 422 | Laravel default shape, for example `{"message": "...", "errors": {"status": ["The selected status is invalid."]}}` | A rule failed |
-| 404 | Laravel's model message | Unknown id |
+| 422 | `{"message": "The selected status is invalid.", "errors": {"status": ["The selected status is invalid."]}}` | A rule failed |
+| 404 | `{"message": "No query results for model [App\\Models\\Slide] 99"}` | No slide has this id |
 
 ### DELETE /api/dashboard/slides/{id}
 
 Admin. Deletes the slide and its image file.
 
-```json
-{ "data": [], "message": "slide deleted successfully ." }
+```http
+DELETE /api/dashboard/slides/1
+Accept: application/json
+Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
 ```
 
-`404` with Laravel's model message for an unknown id.
+200 OK:
+
+```json
+{
+  "data": [],
+  "message": "slide deleted successfully ."
+}
+```
+
+| Status | Body | When |
+| --- | --- | --- |
+| 404 | `{"message": "No query results for model [App\\Models\\Slide] 99"}` | No slide has this id |
 
 ---
 
@@ -805,7 +1249,55 @@ Public list routes show only active categories to guests and non-admins, and eve
 
 All are newest first. `sub_categories` inside these lists follows the same active rule as the categories. The 404 body is an empty object (`ApiResponse::noContentResponse`).
 
-`/api/categories/by-state` takes `state`: `1` for active, `0` for inactive. Without `state`, nothing matches and it answers 404. For guests `state=0` always answers 404. Its page links keep `state`.
+`/api/categories/by-state` takes `state`: `1` for active, `0` for inactive (not the words `true` and `false`). Without `state`, nothing matches and it answers 404. For guests `state=0` always answers 404. Its page links keep `state`.
+
+A page past the last one answers `200` with an empty `data` on `/api/categories` and `/api/categories/by-state`, and `404` on `/api/categories/featured`.
+
+All five are public. Send the Bearer token when an admin opens them. The only error answer of their own is:
+
+| Status | Body | When |
+| --- | --- | --- |
+| 404 | `{}` | Nothing to show, as in the table above |
+
+#### GET /api/categories
+
+```http
+GET /api/categories?page=1
+Accept: application/json
+```
+
+200 OK:
+
+```json
+{
+  "data": [
+    {
+      "id": 3,
+      "title_en": "Health",
+      "title_ar": "صحة",
+      "bg_color": "#E0F2FE",
+      "icon_name": "FaHeartbeat",
+      "image": "https://api.example.com/images/categories/health_6769a1f2c3b4d.png",
+      "is_active": 1,
+      "created_at": "2026-11-01T08:00:00.000000Z",
+      "updated_at": "2026-12-20T08:00:00.000000Z",
+      "sub_categories_count": 1,
+      "organizations_count": 14
+    }
+  ],
+  "pagination": {
+    "total": 1,
+    "per_page": 30,
+    "current_page": 1,
+    "last_page": 1,
+    "next_page_url": null,
+    "prev_page_url": null
+  },
+  "message": ""
+}
+```
+
+#### GET /api/categories/featured
 
 ```http
 GET /api/categories/featured?page=1
@@ -827,7 +1319,7 @@ Accept: application/json
       "is_active": 1,
       "created_at": "2026-11-01T08:00:00.000000Z",
       "updated_at": "2026-12-20T08:00:00.000000Z",
-      "sub_categories_count": 2,
+      "sub_categories_count": 1,
       "organizations_count": 14,
       "sub_categories": [
         {
@@ -846,7 +1338,7 @@ Accept: application/json
     }
   ],
   "pagination": {
-    "total": 7,
+    "total": 1,
     "per_page": 12,
     "current_page": 1,
     "last_page": 1,
@@ -854,6 +1346,115 @@ Accept: application/json
     "prev_page_url": null
   },
   "message": ""
+}
+```
+
+#### GET /api/categories/all
+
+```http
+GET /api/categories/all
+Accept: application/json
+```
+
+200 OK:
+
+```json
+{
+  "data": [
+    {
+      "id": 3,
+      "title_en": "Health",
+      "title_ar": "صحة",
+      "bg_color": "#E0F2FE",
+      "icon_name": "FaHeartbeat",
+      "image": "https://api.example.com/images/categories/health_6769a1f2c3b4d.png",
+      "is_active": 1,
+      "created_at": "2026-11-01T08:00:00.000000Z",
+      "updated_at": "2026-12-20T08:00:00.000000Z",
+      "sub_categories_count": 1,
+      "organizations_count": 14
+    }
+  ],
+  "message": "Data Founded Successfully"
+}
+```
+
+#### GET /api/categories/by-state
+
+```http
+GET /api/categories/by-state?state=0&page=1
+Accept: application/json
+Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
+```
+
+200 OK, for an admin:
+
+```json
+{
+  "data": [
+    {
+      "id": 6,
+      "title_en": "Travel",
+      "title_ar": "سفر",
+      "bg_color": "#E0F2FE",
+      "icon_name": "FaPlane",
+      "image": "https://api.example.com/images/categories/travel_6769a1f2c3b51.png",
+      "is_active": 0,
+      "created_at": "2026-11-01T08:00:00.000000Z",
+      "updated_at": "2026-12-20T08:00:00.000000Z",
+      "sub_categories_count": 0,
+      "organizations_count": 0
+    }
+  ],
+  "pagination": {
+    "total": 1,
+    "per_page": 30,
+    "current_page": 1,
+    "last_page": 1,
+    "next_page_url": null,
+    "prev_page_url": null
+  },
+  "message": ""
+}
+```
+
+#### GET /api/categories/with-sub-categories
+
+```http
+GET /api/categories/with-sub-categories
+Accept: application/json
+```
+
+200 OK:
+
+```json
+{
+  "data": [
+    {
+      "id": 3,
+      "title_ar": "صحة",
+      "title_en": "Health",
+      "image": "https://api.example.com/images/categories/health_6769a1f2c3b4d.png",
+      "icon_name": "FaHeartbeat",
+      "sub_categories_count": 1,
+      "organizations_count": 14,
+      "sub_categories": [
+        {
+          "id": 11,
+          "title_en": "Dentists",
+          "title_ar": "أطباء أسنان",
+          "bg_color": "#FFFFFF",
+          "icon_name": "FaTooth",
+          "image": "https://api.example.com/images/subcategories/dentists_6769a1f2c3b4e.png",
+          "is_active": 1,
+          "parent_id": 3,
+          "created_at": "2026-11-02T08:00:00.000000Z",
+          "updated_at": "2026-11-02T08:00:00.000000Z"
+        }
+      ]
+    }
+  ],
+  "message": "Data Founded Successfully"
 }
 ```
 
@@ -868,7 +1469,7 @@ Admin. Multipart.
 | `bg_color` | string | required, a hex color: `#` and 3 or 6 hex digits | For example `#E0F2FE` |
 | `icon_name` | string | required, max 255 | An icon name the frontend knows, such as `FaHeartbeat` |
 | `image` | file | required, `jpg`, `jpeg`, `png` or `webp`, max 5120 KB | Saved under `images/categories` |
-| `is_active` | boolean | optional, boolean | Left out, the category starts inactive |
+| `is_active` | boolean | optional, boolean | `1` or `0` in form data. Left out, the category starts inactive |
 
 Validation errors use the `BaseFormRequest` shape.
 
@@ -909,27 +1510,86 @@ Without `is_active`, the new category is inactive (`"is_active": 0`) and does no
 
 | Status | Body | When |
 | --- | --- | --- |
-| 422 | `{"errors": {"image": "The image field is required."}}` | A rule failed |
+| 422 | `{"errors": {"image": "The image field is required."}}` | No image |
+| 422 | `{"errors": {"title_en": "The english title field is required."}}` | No `title_en`. For `title_ar` it reads `The arabic title field is required.` |
 | 422 | `{"errors": {"bg_color": "The bg color format is invalid."}}` | `bg_color` is not a hex color |
 
 ### GET /api/dashboard/categories/search
 
-Admin. Title search in Arabic and English; Arabic letter variants such as ة and ه match each other (`SearchesTitle`). Every state.
+Admin. Title search in Arabic and English, active and inactive categories. See [How search matches](#how-search-matches).
 
 | Query | Type | Rules |
 | --- | --- | --- |
 | `query` | string | required, max 255 |
 | `page` | integer | optional |
 
-200 OK: pagination, 30 per page, each category with `sub_categories_count`, `organizations_count` and `sub_categories` (all states), same item shape as `/api/categories/featured`. The page links keep `query`.
+```http
+GET /api/dashboard/categories/search?query=Heal&page=1
+Accept: application/json
+Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
+```
+
+200 OK: 30 per page, in no set order, each category with `sub_categories_count`, `organizations_count` and `sub_categories` (active and inactive). The page links keep `query`. No match answers `200` with `"data": []`, not 404.
+
+```json
+{
+  "data": [
+    {
+      "id": 3,
+      "title_en": "Health",
+      "title_ar": "صحة",
+      "bg_color": "#E0F2FE",
+      "icon_name": "FaHeartbeat",
+      "image": "https://api.example.com/images/categories/health_6769a1f2c3b4d.png",
+      "is_active": 1,
+      "created_at": "2026-11-01T08:00:00.000000Z",
+      "updated_at": "2026-12-20T08:00:00.000000Z",
+      "sub_categories_count": 1,
+      "organizations_count": 14,
+      "sub_categories": [
+        {
+          "id": 11,
+          "title_en": "Dentists",
+          "title_ar": "أطباء أسنان",
+          "bg_color": "#FFFFFF",
+          "icon_name": "FaTooth",
+          "image": "https://api.example.com/images/subcategories/dentists_6769a1f2c3b4e.png",
+          "is_active": 1,
+          "parent_id": 3,
+          "created_at": "2026-11-02T08:00:00.000000Z",
+          "updated_at": "2026-11-02T08:00:00.000000Z"
+        }
+      ]
+    }
+  ],
+  "pagination": {
+    "total": 1,
+    "per_page": 30,
+    "current_page": 1,
+    "last_page": 1,
+    "next_page_url": null,
+    "prev_page_url": null
+  },
+  "message": ""
+}
+```
 
 | Status | Body | When |
 | --- | --- | --- |
-| 422 | Laravel default shape, `{"message": "The query field is required.", "errors": {"query": ["The query field is required."]}}`, in the language of the request | `query` missing, empty or longer than 255 characters |
+| 422 | `{"message": "The query field is required.", "errors": {"query": ["The query field is required."]}}` | `query` is missing or empty |
+| 422 | `{"message": "The query may not be greater than 255 characters.", "errors": {"query": ["The query may not be greater than 255 characters."]}}` | `query` is too long |
 
 ### GET /api/dashboard/categories/{id}
 
-Admin. One category with its sub-category count and its organizations (`id`, `title`, and the organization's `logo` as `image`).
+Admin. One category with its sub-category count and its organizations (`id`, `title`, and the organization's `logo` as `image`). `organizations` is `[]` when no organization is in the category.
+
+```http
+GET /api/dashboard/categories/3
+Accept: application/json
+Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
+```
+
+200 OK:
 
 ```json
 {
@@ -943,7 +1603,7 @@ Admin. One category with its sub-category count and its organizations (`id`, `ti
     "is_active": 1,
     "created_at": "2026-11-01T08:00:00.000000Z",
     "updated_at": "2026-12-20T08:00:00.000000Z",
-    "sub_categories_count": 2,
+    "sub_categories_count": 1,
     "organizations": [
       {
         "id": 7,
@@ -957,11 +1617,13 @@ Admin. One category with its sub-category count and its organizations (`id`, `ti
 }
 ```
 
-`404` with Laravel's model message for an unknown id.
+| Status | Body | When |
+| --- | --- | --- |
+| 404 | `{"message": "No query results for model [App\\Models\\Category] 99"}` | No category has this id |
 
 ### PUT /api/dashboard/categories/{id}
 
-Admin. Only the fields sent change. Send multipart (`POST` with `_method=PUT`) to replace the image.
+Admin. Only the fields sent change. Send multipart (`POST` with `_method=PUT`) to replace the image. `is_active` is ignored here; use the [state route](#put-apidashboardcategoriesidstate).
 
 | Field | Type | Rules |
 | --- | --- | --- |
@@ -969,15 +1631,38 @@ Admin. Only the fields sent change. Send multipart (`POST` with `_method=PUT`) t
 | `title_ar` | string | optional, max 255 |
 | `bg_color` | string | optional, a hex color: `#` and 3 or 6 hex digits |
 | `icon_name` | string | optional, max 255 |
-| `image` | file | optional, `jpg`, `jpeg`, `png` or `webp`, max 5120 KB. Send it only as a file; a text value answers 422 |
+| `image` | file | optional, `jpg`, `jpeg`, `png` or `webp`, max 5120 KB. Send it only as a file; a text value or an empty one answers 422 |
 
-Validation errors use the `BaseFormRequest` shape, for example `{"errors": {"bg_color": "The bg color format is invalid."}}`.
+Validation errors use the `BaseFormRequest` shape.
 
-```json
-{ "title_en": "Health & Care", "bg_color": "#0EA5E9" }
+Without a new image, send JSON:
+
+```http
+PUT /api/dashboard/categories/3
+Accept: application/json
+Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
+Content-Type: application/json
+
+{
+  "title_en": "Health & Care",
+  "bg_color": "#0EA5E9"
+}
 ```
 
-200 OK: the category with every column and its `sub_categories` (all states), without the counts:
+With a new image, send a form:
+
+```http
+POST /api/dashboard/categories/3
+Accept: application/json
+Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
+Content-Type: multipart/form-data; boundary=----form
+
+_method=PUT
+title_en=Health & Care
+image=<health.webp>
+```
+
+200 OK, for the JSON above: the category with every column and its `sub_categories` (active and inactive), without the counts:
 
 ```json
 {
@@ -991,13 +1676,30 @@ Validation errors use the `BaseFormRequest` shape, for example `{"errors": {"bg_
     "is_active": 1,
     "created_at": "2026-11-01T08:00:00.000000Z",
     "updated_at": "2026-12-23T09:30:00.000000Z",
-    "sub_categories": [ { "id": 11, "title_en": "Dentists", "...": "sub-category fields" } ]
+    "sub_categories": [
+      {
+        "id": 11,
+        "title_en": "Dentists",
+        "title_ar": "أطباء أسنان",
+        "bg_color": "#FFFFFF",
+        "icon_name": "FaTooth",
+        "image": "https://api.example.com/images/subcategories/dentists_6769a1f2c3b4e.png",
+        "is_active": 1,
+        "parent_id": 3,
+        "created_at": "2026-11-02T08:00:00.000000Z",
+        "updated_at": "2026-11-02T08:00:00.000000Z"
+      }
+    ]
   },
   "message": "Data Founded Successfully"
 }
 ```
 
-`404` with Laravel's model message for an unknown id.
+| Status | Body | When |
+| --- | --- | --- |
+| 422 | `{"errors": {"bg_color": "The bg color format is invalid."}}` | `bg_color` is not a hex color |
+| 422 | `{"errors": {"image": "The image must be an image."}}` | `image` is text, such as the current URL sent back |
+| 404 | `{"message": "No query results for model [App\\Models\\Category] 99"}` | No category has this id |
 
 ### PUT /api/dashboard/categories/{id}/state
 
@@ -1007,28 +1709,87 @@ Admin. Turns a category on or off.
 | --- | --- | --- |
 | `is_active` | boolean | required, boolean |
 
-```json
-{ "is_active": true }
+```http
+PUT /api/dashboard/categories/3/state
+Accept: application/json
+Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
+Content-Type: application/json
+
+{
+  "is_active": false
+}
 ```
 
-200 OK: the category, read again, with its `sub_categories`, same shape as the update answer. `is_active` reads `1` or `0`.
+200 OK: the category, read again, with its `sub_categories`. `is_active` reads `1` or `0`.
+
+```json
+{
+  "data": {
+    "id": 3,
+    "title_en": "Health",
+    "title_ar": "صحة",
+    "bg_color": "#E0F2FE",
+    "icon_name": "FaHeartbeat",
+    "image": "https://api.example.com/images/categories/health_6769a1f2c3b4d.png",
+    "is_active": 0,
+    "created_at": "2026-11-01T08:00:00.000000Z",
+    "updated_at": "2026-12-23T09:30:00.000000Z",
+    "sub_categories": [
+      {
+        "id": 11,
+        "title_en": "Dentists",
+        "title_ar": "أطباء أسنان",
+        "bg_color": "#FFFFFF",
+        "icon_name": "FaTooth",
+        "image": "https://api.example.com/images/subcategories/dentists_6769a1f2c3b4e.png",
+        "is_active": 1,
+        "parent_id": 3,
+        "created_at": "2026-11-02T08:00:00.000000Z",
+        "updated_at": "2026-11-02T08:00:00.000000Z"
+      }
+    ]
+  },
+  "message": "Data Founded Successfully"
+}
+```
 
 | Status | Body | When |
 | --- | --- | --- |
-| 422 | `{"errors": {"is_active": "The is active field is required."}}` | Missing or not a boolean (`BaseFormRequest` shape) |
-| 404 | Laravel's model message | Unknown id |
+| 422 | `{"errors": {"is_active": "The is active field is required."}}` | `is_active` is missing or empty |
+| 422 | `{"errors": {"is_active": "The is active field must be true or false."}}` | Another value (`BaseFormRequest` shape) |
+| 404 | `{"message": "No query results for model [App\\Models\\Category] 99"}` | No category has this id |
 
-Turning a category off does not turn off its sub-categories.
+Turning a category off does not turn off its sub-categories: they stay in `/api/sub-categories`, `/featured`, `/all` and `/by-parent`.
 
 ### DELETE /api/dashboard/categories/{id}
 
-Admin. Deletes the category and its image file. The database also deletes its sub-categories and its links to organizations (foreign keys with `cascade`), and the API deletes the sub-categories' image files.
+Admin. Deletes the category and its image file. **The database deletes everything that points at the category with it** (foreign keys with `cascade`):
 
-```json
-{ "data": { "name": "Health" }, "message": "Data Founded Successfully" }
+- its sub-categories (the API deletes their image files too)
+- every organization offer in the category (`offers.category_id`)
+- every coupon in the category (`coupons.category_id`), with its links to accounts and its usage records
+- its links to organizations; the organizations themselves stay
+
+None of this can be undone, and the API gives no warning. Ask the admin to confirm, and offer the state route as the safe choice.
+
+```http
+DELETE /api/dashboard/categories/3
+Accept: application/json
+Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
 ```
 
-`name` is the deleted category's `title_en`. `404` with Laravel's model message for an unknown id.
+200 OK. `name` is the deleted category's `title_en`:
+
+```json
+{
+  "data": { "name": "Health" },
+  "message": "Data Founded Successfully"
+}
+```
+
+| Status | Body | When |
+| --- | --- | --- |
+| 404 | `{"message": "No query results for model [App\\Models\\Category] 99"}` | No category has this id |
 
 ---
 
@@ -1045,17 +1806,133 @@ Each belongs to one category through `parent_id`. Fields: `id`, `title_en`, `tit
 | `/api/sub-categories/featured` | pagination | 15 | nothing | nobody, admins included | 404 |
 | `/api/sub-categories/all` | `{"data": [...]}` | all | nothing | admins | 404 |
 
-All are newest first. The 404 body is an empty object.
+All are newest first. The 404 body is `{}`.
 
-`/api/sub-categories/by-parent` takes:
+A page past the last one answers `200` with an empty `data` on `/api/sub-categories` and `/by-parent`, and `404` on `/featured`. The 404 is the only error answer of the three routes without parameters.
+
+#### GET /api/sub-categories
+
+```http
+GET /api/sub-categories?page=1
+Accept: application/json
+```
+
+200 OK:
+
+```json
+{
+  "data": [
+    {
+      "id": 11,
+      "title_en": "Dentists",
+      "title_ar": "أطباء أسنان",
+      "bg_color": "#FFFFFF",
+      "icon_name": "FaTooth",
+      "image": "https://api.example.com/images/subcategories/dentists_6769a1f2c3b4e.png",
+      "is_active": 1,
+      "parent_id": 3,
+      "created_at": "2026-11-02T08:00:00.000000Z",
+      "updated_at": "2026-11-02T08:00:00.000000Z",
+      "parent": {
+        "id": 3,
+        "title_en": "Health",
+        "title_ar": "صحة",
+        "bg_color": "#E0F2FE",
+        "icon_name": "FaHeartbeat",
+        "image": "https://api.example.com/images/categories/health_6769a1f2c3b4d.png",
+        "is_active": 1,
+        "created_at": "2026-11-01T08:00:00.000000Z",
+        "updated_at": "2026-12-20T08:00:00.000000Z"
+      }
+    }
+  ],
+  "pagination": {
+    "total": 1,
+    "per_page": 30,
+    "current_page": 1,
+    "last_page": 1,
+    "next_page_url": null,
+    "prev_page_url": null
+  },
+  "message": ""
+}
+```
+
+#### GET /api/sub-categories/featured
+
+```http
+GET /api/sub-categories/featured?page=1
+Accept: application/json
+```
+
+200 OK:
+
+```json
+{
+  "data": [
+    {
+      "id": 11,
+      "title_en": "Dentists",
+      "title_ar": "أطباء أسنان",
+      "bg_color": "#FFFFFF",
+      "icon_name": "FaTooth",
+      "image": "https://api.example.com/images/subcategories/dentists_6769a1f2c3b4e.png",
+      "is_active": 1,
+      "parent_id": 3,
+      "created_at": "2026-11-02T08:00:00.000000Z",
+      "updated_at": "2026-11-02T08:00:00.000000Z"
+    }
+  ],
+  "pagination": {
+    "total": 1,
+    "per_page": 15,
+    "current_page": 1,
+    "last_page": 1,
+    "next_page_url": null,
+    "prev_page_url": null
+  },
+  "message": ""
+}
+```
+
+#### GET /api/sub-categories/all
+
+```http
+GET /api/sub-categories/all
+Accept: application/json
+```
+
+200 OK:
+
+```json
+{
+  "data": [
+    {
+      "id": 11,
+      "title_en": "Dentists",
+      "title_ar": "أطباء أسنان",
+      "bg_color": "#FFFFFF",
+      "icon_name": "FaTooth",
+      "image": "https://api.example.com/images/subcategories/dentists_6769a1f2c3b4e.png",
+      "is_active": 1,
+      "parent_id": 3,
+      "created_at": "2026-11-02T08:00:00.000000Z",
+      "updated_at": "2026-11-02T08:00:00.000000Z"
+    }
+  ],
+  "message": "Data Founded Successfully"
+}
+```
+
+#### GET /api/sub-categories/by-parent
 
 | Query | Type | Rules | Notes |
 | --- | --- | --- | --- |
 | `parent_id` | integer | required, must exist in `categories.id` | |
-| `query` | string | optional, max 255 | Filters by Arabic or English title. A request with `query` skips the guest cache |
+| `query` | string | optional, max 255 | Filters by Arabic or English title, see [How search matches](#how-search-matches). A request with `query` skips the guest cache |
 | `page` | integer | optional | |
 
-Validation errors use Laravel's default shape, for example `{"errors": {"parent_id": ["The parent id field is required."]}}`.
+Validation errors use Laravel's default shape.
 
 ```http
 GET /api/sub-categories/by-parent?parent_id=3&query=Dent
@@ -1100,39 +1977,215 @@ Accept: application/json
 
 `next_page_url` and `prev_page_url` keep `parent_id` and `query`, so they can be called as they are.
 
+| Status | Body | When |
+| --- | --- | --- |
+| 422 | `{"message": "The parent id field is required.", "errors": {"parent_id": ["The parent id field is required."]}}` | No `parent_id` |
+| 422 | `{"message": "The selected parent id is invalid.", "errors": {"parent_id": ["The selected parent id is invalid."]}}` | No category has this id |
+| 404 | `{}` | The category has no sub-category to show, or none matches `query` |
+
 ### POST /api/dashboard/sub-categories
 
 Admin. Multipart.
 
-| Field | Type | Rules |
+| Field | Type | Rules | Notes |
+| --- | --- | --- | --- |
+| `title_en` | string | required, max 255 | |
+| `title_ar` | string | required, max 255 | |
+| `bg_color` | string | required, a hex color: `#` and 3 or 6 hex digits | |
+| `icon_name` | string | required, max 255 | |
+| `image` | file | required, `jpg`, `jpeg`, `png` or `webp`, max 5120 KB | Saved under `images/subcategories` |
+| `parent_id` | integer | required, must exist in `categories.id` | |
+| `is_active` | boolean | optional, boolean | `1` or `0` in form data. Left out, the sub-category starts inactive |
+
+Validation errors use the `BaseFormRequest` shape.
+
+```http
+POST /api/dashboard/sub-categories
+Accept: application/json
+Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
+Content-Type: multipart/form-data; boundary=----form
+
+title_en=Dentists
+title_ar=أطباء أسنان
+bg_color=#FFFFFF
+icon_name=FaTooth
+parent_id=3
+is_active=1
+image=<dentists.png>
+```
+
+201 Created. `data` is the saved row, read again, with every column:
+
+```json
+{
+  "data": {
+    "id": 11,
+    "title_en": "Dentists",
+    "title_ar": "أطباء أسنان",
+    "bg_color": "#FFFFFF",
+    "icon_name": "FaTooth",
+    "image": "https://api.example.com/images/subcategories/dentists_6769a1f2c3b4e.png",
+    "is_active": 1,
+    "parent_id": 3,
+    "created_at": "2026-12-23T09:30:00.000000Z",
+    "updated_at": "2026-12-23T09:30:00.000000Z"
+  },
+  "message": "Data Founded Successfully"
+}
+```
+
+| Status | Body | When |
 | --- | --- | --- |
-| `title_en` | string | required, max 255 |
-| `title_ar` | string | required, max 255 |
-| `bg_color` | string | required, a hex color: `#` and 3 or 6 hex digits |
-| `icon_name` | string | required, max 255 |
-| `image` | file | required, `jpg`, `jpeg`, `png` or `webp`, max 5120 KB |
-| `parent_id` | integer | required, must exist in `categories.id` |
-| `is_active` | boolean | optional, boolean. Left out, the sub-category starts inactive |
-
-Validation errors use the `BaseFormRequest` shape, for example `{"errors": {"parent_id": "The selected parent id is invalid."}}`.
-
-201 Created: `{"data": {...}, "message": "Data Founded Successfully"}` with the saved row, read again, with every column (`id`, `title_en`, `title_ar`, `bg_color`, `icon_name`, `image`, `is_active`, `parent_id`, `created_at`, `updated_at`), as in the category create answer. Without `is_active`, the new sub-category is inactive (`"is_active": 0`).
+| 422 | `{"errors": {"parent_id": "The selected parent id is invalid."}}` | No category has this id |
+| 422 | `{"errors": {"image": "The image field is required."}}` | No image |
+| 422 | `{"errors": {"bg_color": "The bg color format is invalid."}}` | `bg_color` is not a hex color |
 
 ### GET /api/dashboard/sub-categories/search
 
-Admin. Same as the category search: `query` required (max 255), 30 per page, every state, each item with its whole `parent`. The page links keep `query`. The 422 answer is Laravel's default shape on `query`, in the language of the request.
+Admin. Title search in Arabic and English, active and inactive sub-categories. See [How search matches](#how-search-matches).
+
+| Query | Type | Rules |
+| --- | --- | --- |
+| `query` | string | required, max 255 |
+| `page` | integer | optional |
+
+```http
+GET /api/dashboard/sub-categories/search?query=Dent&page=1
+Accept: application/json
+Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
+```
+
+200 OK: 30 per page, in no set order, each item with its whole `parent`. The page links keep `query`. No match answers `200` with `"data": []`, not 404.
+
+```json
+{
+  "data": [
+    {
+      "id": 11,
+      "title_en": "Dentists",
+      "title_ar": "أطباء أسنان",
+      "bg_color": "#FFFFFF",
+      "icon_name": "FaTooth",
+      "image": "https://api.example.com/images/subcategories/dentists_6769a1f2c3b4e.png",
+      "is_active": 1,
+      "parent_id": 3,
+      "created_at": "2026-11-02T08:00:00.000000Z",
+      "updated_at": "2026-11-02T08:00:00.000000Z",
+      "parent": {
+        "id": 3,
+        "title_en": "Health",
+        "title_ar": "صحة",
+        "bg_color": "#E0F2FE",
+        "icon_name": "FaHeartbeat",
+        "image": "https://api.example.com/images/categories/health_6769a1f2c3b4d.png",
+        "is_active": 1,
+        "created_at": "2026-11-01T08:00:00.000000Z",
+        "updated_at": "2026-12-20T08:00:00.000000Z"
+      }
+    }
+  ],
+  "pagination": {
+    "total": 1,
+    "per_page": 30,
+    "current_page": 1,
+    "last_page": 1,
+    "next_page_url": null,
+    "prev_page_url": null
+  },
+  "message": ""
+}
+```
+
+| Status | Body | When |
+| --- | --- | --- |
+| 422 | `{"message": "The query field is required.", "errors": {"query": ["The query field is required."]}}` | `query` is missing or empty (Laravel's default shape) |
 
 ### GET /api/dashboard/sub-categories/by-state
 
-Admin. `state` (`1` or `0`) in the query, 30 per page, newest first, no relations. The page links keep `state`. Without `state`, or with no match, it answers 404 with an empty object.
+Admin. 30 per page, newest first, no relations. The page links keep `state`.
+
+| Query | Type | Rules | Notes |
+| --- | --- | --- | --- |
+| `state` | integer | none | `1` for active, `0` for inactive (not the words `true` and `false`). Without it, nothing matches |
+| `page` | integer | optional | |
+
+```http
+GET /api/dashboard/sub-categories/by-state?state=0&page=1
+Accept: application/json
+Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
+```
+
+200 OK:
+
+```json
+{
+  "data": [
+    {
+      "id": 12,
+      "title_en": "Pharmacies",
+      "title_ar": "صيدليات",
+      "bg_color": "#FFFFFF",
+      "icon_name": "FaPills",
+      "image": "https://api.example.com/images/subcategories/pharmacies_6769a1f2c3b52.png",
+      "is_active": 0,
+      "parent_id": 3,
+      "created_at": "2026-11-02T08:00:00.000000Z",
+      "updated_at": "2026-11-02T08:00:00.000000Z"
+    }
+  ],
+  "pagination": {
+    "total": 1,
+    "per_page": 30,
+    "current_page": 1,
+    "last_page": 1,
+    "next_page_url": null,
+    "prev_page_url": null
+  },
+  "message": ""
+}
+```
+
+| Status | Body | When |
+| --- | --- | --- |
+| 404 | `{}` | No sub-category has this state, or `state` was left out |
 
 ### GET /api/dashboard/sub-categories/{id}
 
-Admin. `{"data": { ...sub-category }, "message": "Data Founded Successfully"}`, no relations. `404` with Laravel's model message for an unknown id.
+Admin. One sub-category, no relations.
+
+```http
+GET /api/dashboard/sub-categories/11
+Accept: application/json
+Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
+```
+
+200 OK:
+
+```json
+{
+  "data": {
+    "id": 11,
+    "title_en": "Dentists",
+    "title_ar": "أطباء أسنان",
+    "bg_color": "#FFFFFF",
+    "icon_name": "FaTooth",
+    "image": "https://api.example.com/images/subcategories/dentists_6769a1f2c3b4e.png",
+    "is_active": 1,
+    "parent_id": 3,
+    "created_at": "2026-11-02T08:00:00.000000Z",
+    "updated_at": "2026-11-02T08:00:00.000000Z"
+  },
+  "message": "Data Founded Successfully"
+}
+```
+
+| Status | Body | When |
+| --- | --- | --- |
+| 404 | `{"message": "No query results for model [App\\Models\\SubCategory] 99"}` | No sub-category has this id |
 
 ### PUT /api/dashboard/sub-categories/{id}
 
-Admin. Only the fields sent change. Send multipart (`POST` with `_method=PUT`) to replace the image.
+Admin. Only the fields sent change. Send multipart (`POST` with `_method=PUT`) to replace the image. `is_active` is ignored here; use the state route.
 
 | Field | Type | Rules |
 | --- | --- | --- |
@@ -1140,22 +2193,141 @@ Admin. Only the fields sent change. Send multipart (`POST` with `_method=PUT`) t
 | `title_ar` | string | optional, max 255 |
 | `bg_color` | string | optional, a hex color: `#` and 3 or 6 hex digits |
 | `icon_name` | string | optional, max 255 |
-| `image` | file | optional, `jpg`, `jpeg`, `png` or `webp`, max 5120 KB. Send it only as a file; a text value answers 422 |
+| `image` | file | optional, `jpg`, `jpeg`, `png` or `webp`, max 5120 KB. Send it only as a file; a text value or an empty one answers 422 |
 | `parent_id` | integer | optional, must exist in `categories.id` |
 
-Validation errors use the `BaseFormRequest` shape, for example `{"errors": {"bg_color": "The bg color format is invalid."}}`.
+Validation errors use the `BaseFormRequest` shape.
 
-200 OK: the sub-category read again, no relations. `404` with Laravel's model message for an unknown id.
+Without a new image, send JSON:
+
+```http
+PUT /api/dashboard/sub-categories/11
+Accept: application/json
+Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
+Content-Type: application/json
+
+{
+  "title_en": "Dental clinics",
+  "parent_id": 3
+}
+```
+
+With a new image, send a form:
+
+```http
+POST /api/dashboard/sub-categories/11
+Accept: application/json
+Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
+Content-Type: multipart/form-data; boundary=----form
+
+_method=PUT
+title_en=Dental clinics
+image=<dentists.webp>
+```
+
+200 OK, for the JSON above: the sub-category read again, no relations.
+
+```json
+{
+  "data": {
+    "id": 11,
+    "title_en": "Dental clinics",
+    "title_ar": "أطباء أسنان",
+    "bg_color": "#FFFFFF",
+    "icon_name": "FaTooth",
+    "image": "https://api.example.com/images/subcategories/dentists_6769a1f2c3b4e.png",
+    "is_active": 1,
+    "parent_id": 3,
+    "created_at": "2026-11-02T08:00:00.000000Z",
+    "updated_at": "2026-12-23T09:30:00.000000Z"
+  },
+  "message": "Data Founded Successfully"
+}
+```
+
+| Status | Body | When |
+| --- | --- | --- |
+| 422 | `{"errors": {"parent_id": "The selected parent id is invalid."}}` | No category has this id |
+| 422 | `{"errors": {"image": "The image must be an image."}}` | `image` is text, such as the current URL sent back |
+| 404 | `{"message": "No query results for model [App\\Models\\SubCategory] 99"}` | No sub-category has this id |
 
 ### PUT /api/dashboard/sub-categories/{id}/state
 
-Admin. Same body, rules and `BaseFormRequest` error shape as the [category state route](#put-apidashboardcategoriesidstate). 200 OK: the sub-category read again, no relations.
+Admin. Turns a sub-category on or off. Same body, rules and error shape as the [category state route](#put-apidashboardcategoriesidstate).
+
+| Field | Type | Rules |
+| --- | --- | --- |
+| `is_active` | boolean | required, boolean |
+
+```http
+PUT /api/dashboard/sub-categories/11/state
+Accept: application/json
+Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
+Content-Type: application/json
+
+{
+  "is_active": false
+}
+```
+
+200 OK: the sub-category read again, no relations.
+
+```json
+{
+  "data": {
+    "id": 11,
+    "title_en": "Dentists",
+    "title_ar": "أطباء أسنان",
+    "bg_color": "#FFFFFF",
+    "icon_name": "FaTooth",
+    "image": "https://api.example.com/images/subcategories/dentists_6769a1f2c3b4e.png",
+    "is_active": 0,
+    "parent_id": 3,
+    "created_at": "2026-11-02T08:00:00.000000Z",
+    "updated_at": "2026-12-23T09:30:00.000000Z"
+  },
+  "message": "Data Founded Successfully"
+}
+```
+
+| Status | Body | When |
+| --- | --- | --- |
+| 422 | `{"errors": {"is_active": "The is active field is required."}}` | `is_active` is missing or empty |
+| 404 | `{"message": "No query results for model [App\\Models\\SubCategory] 99"}` | No sub-category has this id |
 
 ### DELETE /api/dashboard/sub-categories/{id}
 
-Admin. Deletes the sub-category and its image file; the database removes its links to organizations.
+Admin. Deletes the sub-category and its image file. The database also removes its links to organizations and coupons; the organizations and coupons themselves stay.
 
-200 OK: `{"data": { ...the deleted sub-category }, "message": "Data Founded Successfully"}`. `404` with Laravel's model message for an unknown id.
+```http
+DELETE /api/dashboard/sub-categories/11
+Accept: application/json
+Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
+```
+
+200 OK, with the deleted sub-category:
+
+```json
+{
+  "data": {
+    "id": 11,
+    "title_en": "Dentists",
+    "title_ar": "أطباء أسنان",
+    "bg_color": "#FFFFFF",
+    "icon_name": "FaTooth",
+    "image": "https://api.example.com/images/subcategories/dentists_6769a1f2c3b4e.png",
+    "is_active": 1,
+    "parent_id": 3,
+    "created_at": "2026-11-02T08:00:00.000000Z",
+    "updated_at": "2026-11-02T08:00:00.000000Z"
+  },
+  "message": "Data Founded Successfully"
+}
+```
+
+| Status | Body | When |
+| --- | --- | --- |
+| 404 | `{"message": "No query results for model [App\\Models\\SubCategory] 99"}` | No sub-category has this id |
 
 ---
 
@@ -1165,7 +2337,14 @@ Fields: `id`, `question`, `answer`, `user_id` (or `null`), `is_visible` (`0` or 
 
 ### GET /api/faqs
 
-Visible FAQs, newest first, 12 per page. An empty list answers `200` with `"data": []`.
+Visible FAQs, newest first, 12 per page (`page` in the query). An empty list answers `200` with `"data": []`. The route has no error answers of its own.
+
+```http
+GET /api/faqs?page=1
+Accept: application/json
+```
+
+200 OK:
 
 ```json
 {
@@ -1194,11 +2373,80 @@ Visible FAQs, newest first, 12 per page. An empty list answers `200` with `"data
 
 ### GET /api/dashboard/faqs
 
-Admin. Every FAQ, visible or not, same shape, 12 per page.
+Admin. Every FAQ, visible or not, newest first, 12 per page. An empty list answers `200` with `"data": []`.
+
+```http
+GET /api/dashboard/faqs?page=1
+Accept: application/json
+Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
+```
+
+200 OK:
+
+```json
+{
+  "data": [
+    {
+      "id": 4,
+      "question": "How do I book an appointment?",
+      "answer": "Open the center's page and pick a free time.",
+      "user_id": null,
+      "is_visible": 1,
+      "created_at": "2026-12-01T08:00:00.000000Z",
+      "updated_at": "2026-12-01T08:00:00.000000Z"
+    },
+    {
+      "id": 3,
+      "question": "Can I get a refund?",
+      "answer": "Contact support within 14 days.",
+      "user_id": null,
+      "is_visible": 0,
+      "created_at": "2026-12-01T08:00:00.000000Z",
+      "updated_at": "2026-12-01T08:00:00.000000Z"
+    }
+  ],
+  "pagination": {
+    "total": 2,
+    "per_page": 12,
+    "current_page": 1,
+    "last_page": 1,
+    "next_page_url": null,
+    "prev_page_url": null
+  },
+  "message": ""
+}
+```
 
 ### GET /api/dashboard/faqs/{id}
 
-Admin. `{"data": { ...faq }, "message": "Data Founded Successfully"}`. `404` with Laravel's model message for an unknown id.
+Admin. One FAQ.
+
+```http
+GET /api/dashboard/faqs/4
+Accept: application/json
+Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
+```
+
+200 OK:
+
+```json
+{
+  "data": {
+    "id": 4,
+    "question": "How do I book an appointment?",
+    "answer": "Open the center's page and pick a free time.",
+    "user_id": null,
+    "is_visible": 1,
+    "created_at": "2026-12-01T08:00:00.000000Z",
+    "updated_at": "2026-12-01T08:00:00.000000Z"
+  },
+  "message": "Data Founded Successfully"
+}
+```
+
+| Status | Body | When |
+| --- | --- | --- |
+| 404 | `{"message": "No query results for model [App\\Models\\QuestionAnswer] 99"}` | No FAQ has this id |
 
 ### POST /api/dashboard/faqs and PUT /api/dashboard/faqs/{id}
 
@@ -1208,16 +2456,27 @@ Admin. Both use the same rules, so the update must send `question` and `answer` 
 | --- | --- | --- | --- |
 | `question` | string | required | |
 | `answer` | string | required | |
-| `user_id` | integer | nullable, must exist in `users.id` | |
-| `is_visible` | boolean | nullable, boolean | Defaults to visible on create |
+| `user_id` | integer | nullable, must exist in `users.id` | `null` clears it |
+| `is_visible` | boolean | boolean | Left out, a new FAQ is visible and an update keeps the saved value. Do not send `null` or an empty value: it answers 500 |
 
 Validation errors use the `BaseFormRequest` shape.
 
-```json
-{ "question": "How do I book an appointment?", "answer": "Open the center's page and pick a free time.", "is_visible": true }
+Create:
+
+```http
+POST /api/dashboard/faqs
+Accept: application/json
+Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
+Content-Type: application/json
+
+{
+  "question": "How do I book an appointment?",
+  "answer": "Open the center's page and pick a free time.",
+  "is_visible": true
+}
 ```
 
-Create answers `201`, update `200`:
+201 Created. `data` holds only the fields sent, `id` and the timestamps:
 
 ```json
 {
@@ -1233,20 +2492,67 @@ Create answers `201`, update `200`:
 }
 ```
 
-The create answer holds only the fields sent plus `id` and the timestamps. The update answer holds every column.
+Update:
+
+```http
+PUT /api/dashboard/faqs/4
+Accept: application/json
+Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
+Content-Type: application/json
+
+{
+  "question": "How do I book an appointment?",
+  "answer": "Pick a free time on the center page.",
+  "is_visible": false
+}
+```
+
+200 OK. `data` holds every column; the fields just written come back as sent:
+
+```json
+{
+  "data": {
+    "id": 4,
+    "question": "How do I book an appointment?",
+    "answer": "Pick a free time on the center page.",
+    "user_id": null,
+    "is_visible": false,
+    "created_at": "2026-12-01T08:00:00.000000Z",
+    "updated_at": "2026-12-23T09:30:00.000000Z"
+  },
+  "message": "Data Founded Successfully"
+}
+```
 
 | Status | Body | When |
 | --- | --- | --- |
-| 422 | `{"errors": {"question": "The question field is required."}}` | A rule failed |
-| 404 | Laravel's model message | Update with an unknown id |
+| 422 | `{"errors": {"question": "The question field is required."}}` | `question` or `answer` is missing or empty |
+| 422 | `{"errors": {"user_id": "The selected user id is invalid."}}` | No user has this id |
+| 404 | `{"message": "No query results for model [App\\Models\\QuestionAnswer] 99"}` | Update only: no FAQ has this id |
+| 500 | `{"message": "Server Error"}` | `is_visible` is `null` or empty |
 
 ### DELETE /api/dashboard/faqs/{id}
 
 Admin.
 
-```json
-{ "data": [], "message": "Question and answer deleted successfully" }
+```http
+DELETE /api/dashboard/faqs/4
+Accept: application/json
+Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
 ```
+
+200 OK:
+
+```json
+{
+  "data": [],
+  "message": "Question and answer deleted successfully"
+}
+```
+
+| Status | Body | When |
+| --- | --- | --- |
+| 404 | `{"message": "No query results for model [App\\Models\\QuestionAnswer] 99"}` | No FAQ has this id |
 
 ---
 
@@ -1258,7 +2564,14 @@ Link fields: `id`, `link_title_en`, `link_title_ar`, `link_url`, `list_id`, `cre
 
 ### GET /api/footer-lists
 
-Every list with its links. Not paginated.
+Every list with its links. Not paginated. A list without links has `"links": []`. The route has no error answers of its own.
+
+```http
+GET /api/footer-lists
+Accept: application/json
+```
+
+200 OK:
 
 ```json
 {
@@ -1294,30 +2607,145 @@ Admin. Both use the same rules, so the update sends every field again.
 | Field | Type | Rules |
 | --- | --- | --- |
 | `list_id` | integer | required, integer, must exist in `footer_lists.id` |
-| `link_title_en` | string | required |
-| `link_title_ar` | string | required |
+| `link_title_en` | string | required. Keep it to 255 characters ([limits](#limits-the-api-does-not-check)) |
+| `link_title_ar` | string | required. Keep it to 255 characters |
 | `link_url` | string | required |
 
 Validation errors use Laravel's default shape.
 
-```json
-{ "list_id": 1, "link_title_en": "Contact", "link_title_ar": "اتصل بنا", "link_url": "/contact" }
+Create:
+
+```http
+POST /api/dashboard/footer-links
+Accept: application/json
+Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
+Content-Type: application/json
+
+{
+  "list_id": 1,
+  "link_title_en": "Contact",
+  "link_title_ar": "اتصل بنا",
+  "link_url": "/contact"
+}
 ```
 
-Create answers `201`, update `200`, each with `{"data": { ...link }, "message": "Data Founded Successfully"}`.
+201 Created:
+
+```json
+{
+  "data": {
+    "list_id": 1,
+    "link_title_en": "Contact",
+    "link_title_ar": "اتصل بنا",
+    "link_url": "/contact",
+    "updated_at": "2026-12-23T09:30:00.000000Z",
+    "created_at": "2026-12-23T09:30:00.000000Z",
+    "id": 16
+  },
+  "message": "Data Founded Successfully"
+}
+```
+
+Update:
+
+```http
+PUT /api/dashboard/footer-links/16
+Accept: application/json
+Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
+Content-Type: application/json
+
+{
+  "list_id": 2,
+  "link_title_en": "Contact us",
+  "link_title_ar": "اتصل بنا",
+  "link_url": "/contact"
+}
+```
+
+200 OK:
+
+```json
+{
+  "data": {
+    "id": 16,
+    "link_title_en": "Contact us",
+    "link_title_ar": "اتصل بنا",
+    "link_url": "/contact",
+    "list_id": 2,
+    "created_at": "2026-12-23T09:30:00.000000Z",
+    "updated_at": "2026-12-23T10:05:00.000000Z"
+  },
+  "message": "Data Founded Successfully"
+}
+```
 
 | Status | Body | When |
 | --- | --- | --- |
-| 422 | `{"message": "...", "errors": {"list_id": ["The selected list id is invalid."]}}` | A rule failed |
-| 404 | Laravel's model message | Update with an unknown id |
+| 422 | `{"message": "The selected list id is invalid.", "errors": {"list_id": ["The selected list id is invalid."]}}` | No list has this id |
+| 422 | `{"message": "The link url field is required.", "errors": {"link_url": ["The link url field is required."]}}` | A field is missing or empty |
+| 404 | `{"message": "No query results for model [App\\Models\\FooterLink] 99"}` | Update only: no link has this id |
 
 ### GET /api/dashboard/footer-links/{id}
 
-Admin. `{"data": { ...link }, "message": "Data Founded Successfully"}`. `404` for an unknown id.
+Admin. One link. There is no admin list of links: take them from `GET /api/footer-lists`.
+
+```http
+GET /api/dashboard/footer-links/1
+Accept: application/json
+Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
+```
+
+200 OK:
+
+```json
+{
+  "data": {
+    "id": 1,
+    "link_title_en": "Home",
+    "link_title_ar": "الرئيسية",
+    "link_url": "/home",
+    "list_id": 1,
+    "created_at": "2026-11-01T08:00:00.000000Z",
+    "updated_at": "2026-11-01T08:00:00.000000Z"
+  },
+  "message": "Data Founded Successfully"
+}
+```
+
+| Status | Body | When |
+| --- | --- | --- |
+| 404 | `{"message": "No query results for model [App\\Models\\FooterLink] 99"}` | No link has this id |
 
 ### DELETE /api/dashboard/footer-links/{id}
 
-Admin. 200 OK: `{"data": { ...the deleted link }, "message": "Data Founded Successfully"}`. `404` for an unknown id.
+Admin.
+
+```http
+DELETE /api/dashboard/footer-links/1
+Accept: application/json
+Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
+```
+
+200 OK, with the deleted link:
+
+```json
+{
+  "data": {
+    "id": 1,
+    "link_title_en": "Home",
+    "link_title_ar": "الرئيسية",
+    "link_url": "/home",
+    "list_id": 1,
+    "created_at": "2026-11-01T08:00:00.000000Z",
+    "updated_at": "2026-11-01T08:00:00.000000Z"
+  },
+  "message": "Data Founded Successfully"
+}
+```
+
+| Status | Body | When |
+| --- | --- | --- |
+| 404 | `{"message": "No query results for model [App\\Models\\FooterLink] 99"}` | No link has this id |
 
 ---
 
@@ -1329,7 +2757,14 @@ The admin routes answer the model itself, without the `data` envelope.
 
 ### GET /api/user-policies and GET /api/user-terms
 
-Every point, in table order. Not paginated.
+Every point, in table order. Not paginated. An empty list answers `200` with `"data": []`. The routes have no error answers of their own.
+
+```http
+GET /api/user-policies
+Accept: application/json
+```
+
+200 OK:
 
 ```json
 {
@@ -1338,6 +2773,28 @@ Every point, in table order. Not paginated.
       "id": 1,
       "content_en": "We keep your personal data only as long as your account is open.",
       "content_ar": "نحتفظ ببياناتك الشخصية طالما حسابك مفتوح فقط.",
+      "created_at": "2026-11-01T08:00:00.000000Z",
+      "updated_at": "2026-11-01T08:00:00.000000Z"
+    }
+  ],
+  "message": "Data Founded Successfully"
+}
+```
+
+```http
+GET /api/user-terms
+Accept: application/json
+```
+
+200 OK:
+
+```json
+{
+  "data": [
+    {
+      "id": 1,
+      "content_en": "You must be 18 or older to buy a card.",
+      "content_ar": "يجب أن يكون عمرك 18 عامًا أو أكثر لشراء بطاقة.",
       "created_at": "2026-11-01T08:00:00.000000Z",
       "updated_at": "2026-11-01T08:00:00.000000Z"
     }
@@ -1355,10 +2812,44 @@ Admin.
 | `content_en` | string | required |
 | `content_ar` | string | required |
 
-Validation errors use Laravel's default shape.
+Validation errors use Laravel's default shape. The two routes take the same body and give the same answer; only the path differs. A privacy point:
+
+```http
+POST /api/dashboard/user-policies
+Accept: application/json
+Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
+Content-Type: application/json
+
+{
+  "content_en": "We keep your personal data only as long as your account is open.",
+  "content_ar": "نحتفظ ببياناتك الشخصية طالما حسابك مفتوح فقط."
+}
+```
+
+201 Created, no envelope:
 
 ```json
-{ "content_en": "You must be 18 or older to buy a card.", "content_ar": "يجب أن يكون عمرك 18 عامًا أو أكثر لشراء بطاقة." }
+{
+  "content_en": "We keep your personal data only as long as your account is open.",
+  "content_ar": "نحتفظ ببياناتك الشخصية طالما حسابك مفتوح فقط.",
+  "updated_at": "2026-12-23T09:30:00.000000Z",
+  "created_at": "2026-12-23T09:30:00.000000Z",
+  "id": 21
+}
+```
+
+A terms point:
+
+```http
+POST /api/dashboard/user-terms
+Accept: application/json
+Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
+Content-Type: application/json
+
+{
+  "content_en": "You must be 18 or older to buy a card.",
+  "content_ar": "يجب أن يكون عمرك 18 عامًا أو أكثر لشراء بطاقة."
+}
 ```
 
 201 Created, no envelope:
@@ -1373,32 +2864,111 @@ Validation errors use Laravel's default shape.
 }
 ```
 
+| Status | Body | When |
+| --- | --- | --- |
+| 422 | `{"message": "The arabic content field is required.", "errors": {"content_ar": ["The arabic content field is required."]}}` | `content_ar` is missing or empty. For `content_en` it reads `The english content field is required.` |
+
 ### PUT /api/dashboard/user-policies/{id} and PUT /api/dashboard/user-terms/{id}
 
 Admin. Only the languages sent change.
 
 | Field | Type | Rules |
 | --- | --- | --- |
-| `content_en` | string | optional (`sometimes`), string |
-| `content_ar` | string | optional (`sometimes`), string |
+| `content_en` | string | optional, string |
+| `content_ar` | string | optional, string |
 
-200 OK, no envelope: the whole point (`id`, `content_en`, `content_ar`, `created_at`, `updated_at`). Errors: 422 in Laravel's default shape, 404 with Laravel's model message for an unknown id.
+A privacy point:
+
+```http
+PUT /api/dashboard/user-policies/21
+Accept: application/json
+Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
+Content-Type: application/json
+
+{
+  "content_en": "We delete your personal data when you close your account."
+}
+```
+
+200 OK, no envelope, the whole point:
+
+```json
+{
+  "id": 21,
+  "content_en": "We delete your personal data when you close your account.",
+  "content_ar": "نحتفظ ببياناتك الشخصية طالما حسابك مفتوح فقط.",
+  "created_at": "2026-12-23T09:30:00.000000Z",
+  "updated_at": "2026-12-23T10:05:00.000000Z"
+}
+```
+
+A terms point:
+
+```http
+PUT /api/dashboard/user-terms/6
+Accept: application/json
+Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
+Content-Type: application/json
+
+{
+  "content_en": "You must be at least 18 to buy a card."
+}
+```
+
+200 OK, no envelope, the whole point:
+
+```json
+{
+  "id": 6,
+  "content_en": "You must be at least 18 to buy a card.",
+  "content_ar": "يجب أن يكون عمرك 18 عامًا أو أكثر لشراء بطاقة.",
+  "created_at": "2026-12-23T09:30:00.000000Z",
+  "updated_at": "2026-12-23T10:05:00.000000Z"
+}
+```
+
+| Status | Body | When |
+| --- | --- | --- |
+| 422 | `{"message": "The english content must be a string.", "errors": {"content_en": ["The english content must be a string."]}}` | A language was sent empty or as `null` (Laravel's default shape) |
+| 404 | `{"message": "No query results for model [App\\Models\\PrivacyPolicy] 99"}` | No privacy point has this id |
+| 404 | `{"message": "No query results for model [App\\Models\\TermsCondition] 99"}` | No terms point has this id |
 
 ### DELETE /api/dashboard/user-policies/{id} and DELETE /api/dashboard/user-terms/{id}
 
-Admin. A privacy point delete answers:
+Admin.
 
-```json
-{ "message": "Policy deleted successfully" }
+```http
+DELETE /api/dashboard/user-policies/1
+Accept: application/json
+Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
 ```
 
-A terms point delete answers:
+200 OK, no `data`:
 
 ```json
-{ "message": "Terms point deleted successfully" }
+{
+  "message": "Policy deleted successfully"
+}
 ```
 
-`404` with Laravel's model message for an unknown id.
+```http
+DELETE /api/dashboard/user-terms/6
+Accept: application/json
+Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
+```
+
+200 OK, no `data`:
+
+```json
+{
+  "message": "Terms point deleted successfully"
+}
+```
+
+| Status | Body | When |
+| --- | --- | --- |
+| 404 | `{"message": "No query results for model [App\\Models\\PrivacyPolicy] 99"}` | No privacy point has this id |
+| 404 | `{"message": "No query results for model [App\\Models\\TermsCondition] 99"}` | No terms point has this id |
 
 ---
 
@@ -1409,6 +2979,13 @@ One row, id 1, of `social_accounts`: the site's WhatsApp number and its accounts
 Fields: `id`, `whatsapp_number`, `official_account`, `official_state`, `gmail_account`, `gmail_state`, `facebook_account`, `facebook_state`, `x_account`, `x_state`, `youtube_account`, `youtube_state`, `instgram_account`, `instgram_state`, `snapchat_account`, `snapchat_state`, `tiktok_account`, `tiktok_state`, `created_at`, `updated_at`. Account fields are strings or `null`; `_state` fields are `0` or `1` (default `0`). Instagram is spelled `instgram` in the field names.
 
 ### GET /api/social-accounts
+
+```http
+GET /api/social-accounts
+Accept: application/json
+```
+
+200 OK:
 
 ```json
 {
@@ -1438,13 +3015,31 @@ Fields: `id`, `whatsapp_number`, `official_account`, `official_state`, `gmail_ac
 }
 ```
 
-Show an account only when its `_state` is `1`. `404` with Laravel's model message when row 1 does not exist.
+Show an account only when its `_state` is `1`. The API returns the accounts that are switched off too.
+
+| Status | Body | When |
+| --- | --- | --- |
+| 404 | `{"message": "No query results for model [App\\Models\\SocialAccount] 1"}` | Row 1 does not exist |
 
 ### GET /api/social-accounts/whatsapp
 
-```json
-{ "data": { "whatsapp_number": "+96891234567" }, "message": "Data Founded Successfully" }
+```http
+GET /api/social-accounts/whatsapp
+Accept: application/json
 ```
+
+200 OK. `whatsapp_number` can be `null`:
+
+```json
+{
+  "data": { "whatsapp_number": "+96891234567" },
+  "message": "Data Founded Successfully"
+}
+```
+
+| Status | Body | When |
+| --- | --- | --- |
+| 404 | `{"message": "No query results for model [App\\Models\\SocialAccount] 1"}` | Row 1 does not exist |
 
 ### PUT /api/dashboard/social-accounts
 
@@ -1452,23 +3047,63 @@ Admin. Only the fields sent change.
 
 | Field | Type | Rules |
 | --- | --- | --- |
-| `whatsapp_number` | string | nullable, 7 to 16 digits with an optional leading `+` |
+| `whatsapp_number` | string | nullable, 7 to 16 digits with an optional leading `+`, no spaces |
 | `gmail_account` | string | nullable, an email ending in `@gmail.com` |
 | `official_account`, `facebook_account`, `x_account`, `youtube_account`, `instgram_account`, `snapchat_account`, `tiktok_account` | string | nullable, string (no URL check) |
-| `official_state`, `gmail_state`, `facebook_state`, `x_state`, `youtube_state`, `instgram_state`, `snapchat_state`, `tiktok_state` | boolean | nullable, boolean |
+| `official_state`, `gmail_state`, `facebook_state`, `x_state`, `youtube_state`, `instgram_state`, `snapchat_state`, `tiktok_state` | boolean | boolean. Do not send `null` or an empty value: it answers 500 |
 
-Validation errors use the `BaseFormRequest` shape.
+`null` clears an account. Validation errors use the `BaseFormRequest` shape.
 
-```json
-{ "whatsapp_number": "+96891234567", "x_account": "https://x.com/aram", "x_state": true }
+```http
+PUT /api/dashboard/social-accounts
+Accept: application/json
+Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
+Content-Type: application/json
+
+{
+  "whatsapp_number": "+96891234567",
+  "x_account": "https://x.com/aram",
+  "x_state": true
+}
 ```
 
-200 OK: the whole row, as in `GET /api/social-accounts`, with the new values (fields just written come back as sent, for example `"x_state": true`).
+200 OK: the whole row with the new values. Fields just written come back as sent, so `x_state` is `true` here and `1` on the next read.
+
+```json
+{
+  "data": {
+    "id": 1,
+    "whatsapp_number": "+96891234567",
+    "official_account": "https://aram.example.com",
+    "official_state": 1,
+    "gmail_account": "aram.support@gmail.com",
+    "gmail_state": 1,
+    "facebook_account": "https://facebook.com/aram",
+    "facebook_state": 1,
+    "x_account": "https://x.com/aram",
+    "x_state": true,
+    "youtube_account": null,
+    "youtube_state": 0,
+    "instgram_account": "https://instagram.com/aram",
+    "instgram_state": 1,
+    "snapchat_account": null,
+    "snapchat_state": 0,
+    "tiktok_account": null,
+    "tiktok_state": 0,
+    "created_at": "2026-11-01T08:00:00.000000Z",
+    "updated_at": "2026-12-23T09:30:00.000000Z"
+  },
+  "message": "Data Founded Successfully"
+}
+```
 
 | Status | Body | When |
 | --- | --- | --- |
 | 422 | `{"errors": {"whatsapp_number": "The whatsapp number format is invalid."}}` | Bad phone number |
 | 422 | `{"errors": {"gmail_account": "The gmail account must end with one of the following: @gmail.com."}}` | Not a Gmail address |
+| 422 | `{"errors": {"x_state": "The x state field must be true or false."}}` | A `_state` is not a boolean |
+| 404 | `{"message": "No query results for model [App\\Models\\SocialAccount] 1"}` | Row 1 does not exist |
+| 500 | `{"message": "Server Error"}` | A `_state` is `null` or empty |
 
 ---
 
@@ -1480,14 +3115,16 @@ Search tags that cards and organizations are linked to. Fields: `id`, `title` (o
 
 | Query | Type | Rules | Notes |
 | --- | --- | --- | --- |
-| `query` | string | none | Optional. Filters by title; Arabic letter variants such as ة and ه, ى and ي, أ إ آ and ا match each other. A request with `query` skips the guest cache |
+| `query` | string | none | Optional. Filters by title, see [How search matches](#how-search-matches). A request with `query` skips the guest cache |
 
-Not paginated. An empty result is `200` with `"data": []`.
+Not paginated. An empty result is `200` with `"data": []`. The route has no error answers of its own.
 
 ```http
 GET /api/keywords?query=dent
 Accept: application/json
 ```
+
+200 OK:
 
 ```json
 {
@@ -1508,8 +3145,15 @@ Admin.
 
 Validation errors use Laravel's default shape.
 
-```json
-{ "title": "dental" }
+```http
+POST /api/dashboard/keywords
+Accept: application/json
+Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
+Content-Type: application/json
+
+{
+  "title": "dental"
+}
 ```
 
 201 Created:
@@ -1523,17 +3167,28 @@ Validation errors use Laravel's default shape.
 
 | Status | Body | When |
 | --- | --- | --- |
-| 422 | `{"message": "...", "errors": {"title": ["The title has already been taken."]}}` | The keyword exists |
+| 422 | `{"message": "The title has already been taken.", "errors": {"title": ["The title has already been taken."]}}` | The keyword exists |
+| 422 | `{"message": "The title field is required.", "errors": {"title": ["The title field is required."]}}` | `title` is missing or empty |
 
 ### DELETE /api/dashboard/keywords/{keyword}
 
 Admin. `{keyword}` is the keyword's `id`. The database also removes its links to cards and organizations.
 
+```http
+DELETE /api/dashboard/keywords/2
+Accept: application/json
+Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
+```
+
+200 OK:
+
 ```json
 { "data": null, "message": "The keyword deleted successfully" }
 ```
 
-`404` with `{"message": "No query results for model [App\\Models\\Keyword] 99"}` for an unknown id.
+| Status | Body | When |
+| --- | --- | --- |
+| 404 | `{"message": "No query results for model [App\\Models\\Keyword] 99"}` | No keyword has this id |
 
 ---
 
@@ -1560,8 +3215,14 @@ Public. Rate limit `newsletter`: 5 a minute per IP and 3 a day per email.
 
 Validation errors use Laravel's default shape.
 
-```json
-{ "email": "reader@example.com" }
+```http
+POST /api/members
+Accept: application/json
+Content-Type: application/json
+
+{
+  "email": "reader@example.com"
+}
 ```
 
 202 Accepted, the same answer for a new address, an unconfirmed one (which gets a new confirmation email) and a confirmed one (which gets no email):
@@ -1574,25 +3235,66 @@ The text is English whatever `Accept-Language` says.
 
 | Status | Body | When |
 | --- | --- | --- |
-| 422 | `{"message": "...", "errors": {"email": ["The email must be a valid email address."]}}` | Missing or malformed email |
+| 422 | `{"message": "The email must be a valid email address.", "errors": {"email": ["The email must be a valid email address."]}}` | Malformed email |
+| 422 | `{"message": "The email field is required.", "errors": {"email": ["The email field is required."]}}` | No email |
 | 429 | `{"message": "Too Many Attempts."}` + `Retry-After` | Over the `newsletter` limit |
 
 ### GET /api/members/{member}/confirm
 
-Opened from the confirmation email, never called by the frontend. A valid link sets `confirmed_at` (once) and redirects (`302`) to `{FRONTEND_URL}/?newsletter=confirmed`. An altered or expired link answers `403`.
+Opened from the confirmation email, never called by the frontend. A valid link sets `confirmed_at` (once) and redirects to the home page. Opening it again redirects the same way.
+
+```http
+GET /api/members/31/confirm?expires=1798568100&signature=4f1c0d9e2b7a68c35d10e8f7a9b2c4d6e8f0a1b3c5d7e9f1a2b4c6d8e0f1a3b5
+```
+
+302 Found, with no JSON body:
+
+```http
+Location: https://www.example.com/?newsletter=confirmed
+```
+
+The host is `FRONTEND_URL`.
+
+| Status | Body | When |
+| --- | --- | --- |
+| 403 | `{"message": "Invalid signature."}` | The link was altered, or is older than 7 days |
+| 404 | `{"message": "No query results for model [App\\Models\\Member] 31"}` | The member was removed since, for example by unsubscribing |
 
 ### GET or POST /api/members/{member}/unsubscribe
 
-Opened from the link in each newsletter, or posted by a mail app's one-click unsubscribe. The link does not expire. A valid link deletes the member and redirects (`302`) to `{FRONTEND_URL}/?newsletter=unsubscribed`. A link without a valid signature answers `403`.
+Opened from the link in each newsletter, or posted by a mail app's one-click unsubscribe. The link does not expire. A valid link deletes the member and redirects to the home page.
+
+```http
+GET /api/members/31/unsubscribe?signature=9b2c4d6e8f0a1b3c5d7e9f1a2b4c6d8e0f1a3b54f1c0d9e2b7a68c35d10e8f7a
+```
+
+302 Found, with no JSON body:
+
+```http
+Location: https://www.example.com/?newsletter=unsubscribed
+```
+
+| Status | Body | When |
+| --- | --- | --- |
+| 403 | `{"message": "Invalid signature."}` | The link has no valid signature |
+| 404 | `{"message": "No query results for model [App\\Models\\Member] 31"}` | The member is already gone. Opening the same link a second time shows this JSON in the browser, not a page |
 
 ### GET /api/dashboard/members
 
-Admin. 20 per page, in table order.
+Admin. Confirmed and unconfirmed members, 20 per page, in table order.
 
 | Query | Type | Rules | Notes |
 | --- | --- | --- | --- |
-| `query` | string | nullable, string | Part of an email |
+| `query` | string | optional, string | Part of an email |
 | `page` | integer | optional | |
+
+```http
+GET /api/dashboard/members?query=reader&page=1
+Accept: application/json
+Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
+```
+
+200 OK. The page links keep `query`. `confirmed_at` is `null` until the person opens the confirmation link:
 
 ```json
 {
@@ -1603,10 +3305,17 @@ Admin. 20 per page, in table order.
       "confirmed_at": "2026-12-22T18:20:00.000000Z",
       "created_at": "2026-12-22T18:15:00.000000Z",
       "updated_at": "2026-12-22T18:20:00.000000Z"
+    },
+    {
+      "id": 32,
+      "email": "new.reader@example.com",
+      "confirmed_at": null,
+      "created_at": "2026-12-23T07:40:00.000000Z",
+      "updated_at": "2026-12-23T07:40:00.000000Z"
     }
   ],
   "pagination": {
-    "total": 1,
+    "total": 2,
     "per_page": 20,
     "current_page": 1,
     "last_page": 1,
@@ -1617,33 +3326,62 @@ Admin. 20 per page, in table order.
 }
 ```
 
-No members, or no match for `query`, answers `404` with an empty object. The page links keep `query`.
+| Status | Body | When |
+| --- | --- | --- |
+| 404 | `{}` | No members, no match for `query`, or a page past the last one |
 
 ### GET /api/dashboard/members/emails
 
-Admin. Every confirmed member's email, as a list of strings. Not paginated.
+Admin. Every confirmed member's email, as a list of strings. Not paginated; `"data": []` when there are none.
+
+```http
+GET /api/dashboard/members/emails
+Accept: application/json
+Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
+```
+
+200 OK:
 
 ```json
-{ "data": ["reader@example.com", "news.fan@example.com"], "message": "Data Founded Successfully" }
+{
+  "data": ["reader@example.com", "news.fan@example.com"],
+  "message": "Data Founded Successfully"
+}
 ```
 
 ### DELETE /api/dashboard/members/{id}
 
-Admin.
+Admin. Removes the member from the list. The person gets no email about it.
 
-```json
-{ "data": [], "message": "Member Deleted Successfully" }
+```http
+DELETE /api/dashboard/members/31
+Accept: application/json
+Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
 ```
 
-`404` with Laravel's model message for an unknown id.
+200 OK:
+
+```json
+{
+  "data": [],
+  "message": "Member Deleted Successfully"
+}
+```
+
+| Status | Body | When |
+| --- | --- | --- |
+| 404 | `{"message": "No query results for model [App\\Models\\Member] 31"}` | No member has this id |
 
 ---
 
 ## Frontend notes
 
 - Most success messages here are the fixed text `Data Founded Successfully`. Do not show them to people; use your own texts.
-- Several lists answer `404` with an empty object instead of an empty list (category and sub-category lists except `with-sub-categories`, `/api/website-videos`, `/api/dashboard/members`). Treat that 404 as "no items" and show an empty state, not an error page. This may change to `200` with an empty list after the owner decides.
+- Several lists answer `404` with an empty object instead of an empty list (category and sub-category lists except `with-sub-categories` and the two dashboard searches, `/api/website-videos`, `/api/dashboard/members`). Treat that 404 as "no items" and show an empty state, not an error page. This may change to `200` with an empty list after the owner decides.
 - The admin screens for categories and sub-categories list rows through the public routes (`/api/categories`, `/api/sub-categories`, `/api/categories/by-state`) with the admin token; the token makes them show inactive rows and skip the guest cache.
+- Deleting a category also deletes its sub-categories, its offers and its coupons (see [the delete route](#delete-apidashboardcategoriesid)). Show that in the confirm dialog and offer the on/off switch instead.
+- In the website video form, never send the saved URL of an uploaded video back as `video_url`: the API deletes the file (see [the update route](#put-apidashboardwebsite-videos)).
+- Check every file's size in the browser before sending: 2 MB a file and 8 MB a request with PHP's defaults (see [Files and image URLs](#files-and-image-urls)).
 - New categories and sub-categories start inactive unless the create form sends `is_active`. Offer the on/off switch in the create form, or call the state route afterwards.
 - Category and sub-category `bg_color` must be a hex color on create and on update. Use a color picker that sends `#RRGGBB`.
 - For `column_N` fields (home sections and variable data), keep one agreed JSON shape per column. Send it as an object in a JSON body, or as a JSON string in multipart. Every answer, admin writes included, returns the columns decoded.
@@ -1665,10 +3403,10 @@ Admin.
 - [ ] Keyword picker with search from `/api/keywords?query=`
 - [ ] Newsletter sign-up form (202 message, 422 errors, 429 wait) and the `?newsletter=` notice on the home page
 - [ ] Dashboard: home section and page block editors (an object or a JSON string per column, file uploads with `_method=PUT`, 404 for an unknown section, 422 per `column_N` for a bad file)
-- [ ] Dashboard: website video editor (`video_id` required; a file or a YouTube link for a new video)
+- [ ] Dashboard: website video editor (`video_id` required; a file or a YouTube link for a new video; an uploaded video's saved URL is never sent back)
 - [ ] Dashboard: About editor (image files or `null` to clear; cooperation file as a file or a link)
 - [ ] Dashboard: slides list, create (multipart with an image file), edit and delete
-- [ ] Dashboard: categories and sub-categories: list, search, create (with an optional `is_active`), edit, on/off switch, delete with a warning that sub-categories go too
+- [ ] Dashboard: categories and sub-categories: list, search, create (with an optional `is_active`), edit, on/off switch, delete with a warning that a category's sub-categories, offers and coupons go too
 - [ ] Dashboard: FAQs, footer links, privacy points, terms points, keywords CRUD
 - [ ] Dashboard: social accounts form with the phone and Gmail rules
 - [ ] Dashboard: newsletter members list with search, delete, and the confirmed-emails list

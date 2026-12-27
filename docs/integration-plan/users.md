@@ -52,7 +52,23 @@ Rate limits (`App\Providers\AppServiceProvider::configureRateLimiting`):
 
 None of the routes in this domain uses `cache.public`. Admin routes live under `/api/dashboard/users`. An admin edits a user through `PUT /api/users/{id}`, which has no dashboard path.
 
-A Form Request whose `authorize()` refuses the caller answers `403 {"message": "This action is unauthorized."}`. A missing user in `/api/users/{id}` or `/api/dashboard/users/{id}` answers `404` with Laravel's model message (`findOrFail`), see [conventions.md](conventions.md#404).
+### Headers
+
+The examples show the request line, the token and the body. Send `Accept: application/json` and `Accept-Language: ar` or `en` on every call too, and `Content-Type: application/json` with every JSON body ([conventions](conventions.md#base-url-and-headers)). `<token>` stands for the token from sign-in.
+
+### Errors every route shares
+
+The error tables below list only what is particular to an endpoint. These answers apply on top of them:
+
+| Status | Body | When |
+| --- | --- | --- |
+| 401 | `{"message": "Unauthenticated."}` | Any route here except the three Public ones, with a missing, expired or revoked token |
+| 403 | `{"message": "Only user accounts can use this."}` | An organization token on a `family-members` or `todos` route. Fixed English |
+| 403 | `{"message": "Access denied. Admins only."}` | A token that is not an admin's on a `/api/dashboard/users` route, checked before the id in the URL. Fixed English |
+| 403 | `{"message": "This action is unauthorized."}` | A Form Request refuses the caller; each section says who. Checked before the fields. Fixed English |
+| 404 | `{"message": "No query results for model [App\\Models\\User] 999"}` | No user with the `{id}` of `/api/users/{id}` or `/api/dashboard/users/{id}` (`findOrFail`), see [conventions.md](conventions.md#404) |
+| 404 | `{"message": "The route api/users/abc could not be found."}` | An `{id}` that is not a whole number |
+| 429 | `{"message": "Too Many Attempts."}` + `Retry-After` | A route with a rate limit, over that limit |
 
 ## Validation shape for this domain
 
@@ -80,10 +96,10 @@ Several endpoints return a whole `users` row. It has the same columns as `accoun
   "status": "active",
   "failed_attempts": 0,
   "last_login_at": "2026-12-23T09:15:02.000000Z",
-  "last_seen_at": null,
+  "last_seen_at": "2026-12-23T09:40:00.000000Z",
   "account_type": "user",
   "image": "https://api.example.com/images/users/mariam_6769a1f2c3b4d.jpg",
-  "location": { "lat": 23.5880, "lng": 58.3829 },
+  "location": { "lat": 23.588, "lng": 58.3829 },
   "phone": "96891234567",
   "country": "Oman",
   "gender": "female",
@@ -99,7 +115,8 @@ Several endpoints return a whole `users` row. It has the same columns as `accoun
 ```
 
 - `password`, `remember_token`, `email_verification_token`, `id_number` and `id_number_hash` are never sent (`User::$hidden`). The ID number is stored only as hashes, so it cannot be shown back to the user.
-- `image` is a full URL or `null`.
+- `image` is a full URL or `null`. For an account made with Google sign-in it is the Google picture's URL.
+- `last_login_at`, `last_seen_at`, `phone`, `country`, `gender`, `birth_date`, `location`, `social_id`, `social_type`, `email_verified_at` and `email_verification_expires_at` can be `null`. An account made with Google sign-in starts with no `phone`, `country`, `gender`, `birth_date` or `location` (`GoogleAccountResolver::create`), so ask for them on the profile page. `social_type` is `google` for a linked Google account.
 - `role` is `user`, `admin` or `super_admin`. `status` is `active`, `inactive` or `banned`. `account_type` is `user` or `organization` (the column default is `user`).
 - `birth_date` is a plain `YYYY-MM-DD` string. Boolean columns, such as `is_signed`, come as `0` or `1`.
 - `location` is sent by the sign-up and profile forms as a string, and is read back the same way on every route that returns the user, the admin search and the Auth plan's login and `/api/auth/me` included (`App\Casts\JsonLocation`):
@@ -119,19 +136,19 @@ Send `multipart/form-data` when `image` is included, otherwise JSON.
 
 | Field | Type | Rules | Notes |
 | --- | --- | --- | --- |
-| `name` | string | required, unique in `users.name` | Two users cannot share a name |
+| `name` | string | required, unique in `users.name` | Two users cannot share a name. Keep it to 3 to 255 characters in the form: sign-up does not check the length, the profile update refuses fewer than 3, and more than 255 does not fit the column and answers 500 |
 | `email` | string | required, email, unique in `users.email` and in `organizations.email` | |
 | `password` | string | required, string, min 8 | No confirmation field; check the match in the frontend |
 | `phone` | string | required, digits only, 10 to 15 (`^[0-9]{10,15}$`), unique in `users.phone` and in `organizations.phone_number` | No `+`, spaces or dashes |
 | `gender` | string | required, `male` or `female` | |
-| `birth_date` | string | required, a date | Send `YYYY-MM-DD` |
+| `birth_date` | string | required, a date | Send exactly `YYYY-MM-DD`. Other date formats can pass the rule and still be refused by the database with a 500 |
 | `id_number` | string | optional, max 50, not already registered (whitespace is ignored when comparing) | Stored only as hashes and never returned |
-| `image` | file | optional, Laravel's `image` rule, max 4096 KB | Profile picture |
-| `country` | string | optional | |
+| `image` | file | optional, Laravel's `image` rule (jpg, jpeg, png, gif, bmp or webp), max 4096 KB | Profile picture |
+| `country` | string | optional | Up to 255 characters; the length is not checked, and a longer value answers 500 |
 | `location` | string | optional | Plain text or a JSON string, see [the user object](#the-user-object) |
 | `ref_code` | string | optional | A promoter's referral code |
 | `device_type` | string | optional | Stored on the referral record only, when `ref_code` matches |
-| `role` | string | optional. Without an admin token: only `user`. With an admin's Bearer token: `admin`, `user` or `super_admin` | Leave it out on the public sign-up form |
+| `role` | string | optional. Without an admin token: only `user`. With an admin's Bearer token: `admin`, `user` or `super_admin` | Leave it out on the public sign-up form. Never send it empty or `null`: that passes the rule and answers 500 |
 
 ```http
 POST /api/users
@@ -174,7 +191,46 @@ image=<file mariam.jpg>
 
 `data` holds only the fields that were sent and stored, plus `id`, `created_at` and `updated_at`, and `image` when a picture was uploaded. Columns left to their database defaults, such as `role`, `status` and `email_verified_at`, are not in this answer. `id_number` is never in it. `location` follows [the user object](#the-user-object). Call `GET /api/users/{id}` after sign-in for the full row.
 
-Side effects:
+### Created by an admin
+
+The same route with an admin's Bearer token can set `role`. JSON works when there is no picture:
+
+```http
+POST /api/users
+Authorization: Bearer <token>
+Content-Type: application/json
+
+{
+  "name": "Khalid Al Rawahi",
+  "email": "khalid.alrawahi@example.com",
+  "password": "An0ther-pass!",
+  "phone": "96893456789",
+  "gender": "male",
+  "birth_date": "1988-09-21",
+  "role": "admin"
+}
+```
+
+201 Created. `role` is in the answer because it was sent:
+
+```json
+{
+  "data": {
+    "name": "Khalid Al Rawahi",
+    "email": "khalid.alrawahi@example.com",
+    "phone": "96893456789",
+    "gender": "male",
+    "birth_date": "1988-09-21",
+    "role": "admin",
+    "updated_at": "2026-12-23T11:20:00.000000Z",
+    "created_at": "2026-12-23T11:20:00.000000Z",
+    "id": 43
+  },
+  "message": "Data Founded Successfully"
+}
+```
+
+### Side effects
 
 - A `ref_code` that matches an active promoter records a referral and a sign-up activity for that promoter (`ReferralSignupService::record`). An unknown code, or the code of a disabled promoter, is ignored without an error. The activity counts for the promoter once the new user verifies the email.
 
@@ -182,7 +238,9 @@ Side effects:
 
 | Status | Body | When |
 | --- | --- | --- |
-| 422 | `{"errors": {"email": "The email has already been taken."}}` | A rule failed. One message per field |
+| 422 | `{"errors": {"email": "The email has already been taken.", "phone": "The phone format is invalid."}}` | A rule failed. One message per field, for every field that failed |
+| 422 | `{"errors": {"image": "The image may not be greater than 4096 kilobytes."}}` | The picture is too large |
+| 422 | `{"errors": {"image": "The image failed to upload."}}` | The picture is over the server's own PHP upload limit, which can be lower than 4096 KB. The `Dockerfile` sets no `upload_max_filesize`, so PHP's default of 2 MB applies there. Shrink pictures below 2 MB before sending |
 | 422 | `{"errors": {"id_number": "This ID number is already registered."}}` | The ID number is already on another user. Fixed English |
 | 422 | `{"errors": {"role": "The selected role is invalid."}}` | `role` other than `user` without an admin token |
 | 429 | `{"message": "Too Many Attempts."}` + `Retry-After` | More than the `sign-ups` limit from one IP |
@@ -209,7 +267,10 @@ Sign-in does not require a verified email (the Auth plan's login checks only `st
 | --- | --- | --- |
 | `email` | string | required, email |
 
-```json
+```http
+POST /api/email-verification
+Content-Type: application/json
+
 { "email": "mariam.alhinai@example.com" }
 ```
 
@@ -234,6 +295,15 @@ Opened by the person from the link in the email, in the browser, on the API's do
 | --- | --- |
 | `token` | 64 characters, from the email |
 | `account_type` | `user` looks up a user; any other value looks up an organization |
+
+```http
+GET /api/email-verification/42?token=<64 characters>&account_type=user
+```
+
+```http
+HTTP/1.1 302 Found
+Location: {FRONTEND_URL}/login
+```
 
 The API answers with a redirect to the frontend:
 
@@ -266,7 +336,7 @@ Finds users with the `user` role, for an organization adding a member (or an adm
 ```http
 GET /api/users/lookup?query=Mariam
 Accept: application/json
-Authorization: Bearer 31|pQ7vT2sLmN4rB8wYcZ1aH6jD3fG5eU0iOkX9
+Authorization: Bearer <token>
 ```
 
 ### 200 OK
@@ -303,13 +373,18 @@ A row includes `email` and `phone` only when `query` is exactly that user's emai
 | --- | --- | --- |
 | 403 | `{"message": "This action is unauthorized."}` | A user token that is not an admin |
 | 422 | `{"errors": {"query": "The query must be at least 3 characters."}}` | A rule failed |
-| 404 | `{}` | No user matched. Treat it as an empty list |
+| 404 | `{}` | No user matched, or `page` is past the last one. Treat it as an empty list |
 
 ---
 
 ## GET /api/users/{id}
 
 Returns a user. The user themselves and admins get [the whole row](#the-user-object). Any other signed-in account, an organization included, gets the public profile only.
+
+```http
+GET /api/users/57
+Authorization: Bearer <token>
+```
 
 ### 200 OK, public profile
 
@@ -332,7 +407,25 @@ Returns a user. The user themselves and admins get [the whole row](#the-user-obj
     "id": 42,
     "name": "Mariam Al Hinai",
     "email": "mariam.alhinai@example.com",
-    "...": "the rest of the columns in the user object"
+    "role": "user",
+    "status": "active",
+    "failed_attempts": 0,
+    "last_login_at": "2026-12-23T09:15:02.000000Z",
+    "last_seen_at": "2026-12-23T09:40:00.000000Z",
+    "account_type": "user",
+    "image": "https://api.example.com/images/users/mariam_6769a1f2c3b4d.jpg",
+    "location": { "lat": 23.588, "lng": 58.3829 },
+    "phone": "96891234567",
+    "country": "Oman",
+    "gender": "female",
+    "birth_date": "1995-04-12",
+    "social_id": null,
+    "social_type": null,
+    "is_signed": 1,
+    "email_verified_at": "2026-11-02T10:00:00.000000Z",
+    "email_verification_expires_at": null,
+    "created_at": "2026-11-02T09:58:41.000000Z",
+    "updated_at": "2026-12-23T09:15:02.000000Z"
   },
   "message": "Data Founded Successfully"
 }
@@ -352,7 +445,16 @@ Tell the two apart by checking for `email` in `data`.
 
 Updates a profile. Allowed for the user themselves and for admins. Send JSON, or to upload `image` send `POST /api/users/{id}` as `multipart/form-data` with `_method=PUT`.
 
-The form may send every field, changed or not: `name`, `email` and `phone` are checked as unique among the other users only, so the user's current values pass.
+Send only the fields that changed. An unchanged `name`, `email` or `phone` passes, because each is checked as unique among the other users only, but some values from `GET /api/users/{id}` are refused with 422 when they are sent back as they came:
+
+| Value read | Sent back as is | Do this |
+| --- | --- | --- |
+| `location` as an object | `"The location must be a string."` | Send `JSON.stringify(location)` |
+| `image` as a URL | `"The image must be a file."` | Leave `image` out unless there is a new file |
+| `gender` or `birth_date` as `null` (Google accounts) | `"The selected gender is invalid."`, `"The birth date is not a valid date."` | Leave the field out until the person fills it in |
+| `name` that another user has too, or shorter than 3 characters | `"The name has already been taken."`, `"The name must be at least 3 characters."` | Leave it out when unchanged. Google sign-in and sign-up can save such names |
+
+An empty string counts as `null`: it clears `phone`, `country` and `location`, and answers 422 for `name`, `email`, `password`, `gender` and `birth_date`. Leave an empty `password` input out of the request.
 
 ### Request
 
@@ -362,24 +464,73 @@ The form may send every field, changed or not: `name`, `email` and `phone` are c
 | `email` | string | sometimes, email, unique in `users.email` (own row excluded) and in `organizations.email` | See side effects |
 | `password` | string | sometimes, string, min 8 | See side effects |
 | `current_password` | string | required when `password` is sent, or `email` differs from the current one (case-insensitive); must match the password | Only when the caller edits their own account. Left out of validation when an admin edits another user |
-| `image` | file | nullable, file, Laravel's `image` rule, max 4096 KB | Replaces the old picture, whose file is deleted. An empty or `null` `image` leaves the picture as it is; this route cannot remove it |
-| `phone` | string | nullable, digits only, 10 to 15, unique in `users.phone` (own row excluded) and in `organizations.phone_number` | |
-| `country` | string | nullable | |
+| `image` | file | nullable, file, Laravel's `image` rule (jpg, jpeg, png, gif, bmp or webp), max 4096 KB | Replaces the old picture, whose file is deleted. An empty or `null` `image` leaves the picture as it is; this route cannot remove it |
+| `phone` | string | nullable, digits only, 10 to 15, unique in `users.phone` (own row excluded) and in `organizations.phone_number` | `null` clears it |
+| `country` | string | nullable | `null` clears it. Up to 255 characters; the length is not checked, and a longer value answers 500 |
 | `gender` | string | sometimes, `male` or `female` | |
-| `birth_date` | string | sometimes, a date | `YYYY-MM-DD` |
-| `location` | string | nullable | Plain text or a JSON string, see [the user object](#the-user-object) |
+| `birth_date` | string | sometimes, a date | Exactly `YYYY-MM-DD`, as for sign-up |
+| `location` | string | nullable | `null` clears it. Plain text or a JSON string, see [the user object](#the-user-object) |
 | `role` | string | admins only: sometimes, `user`, `admin` or `super_admin` | `super_admin` has the same rights as `admin` for now |
 | `status` | string | admins only: sometimes, `active`, `inactive` or `banned` | |
-| `failed_attempts` | any | admins only: sometimes | |
-| `last_login_at` | any | admins only: sometimes | |
+| `failed_attempts` | integer | admins only: sometimes | The type is not checked: a value that is not a number can answer 500 |
+| `last_login_at` | string | admins only: sometimes | A date and time. Not checked either: a value that is not a date can answer 500 |
 
 When a non-admin sends `role`, `status`, `failed_attempts` or `last_login_at`, the fields are dropped without an error. `is_signed` is dropped for everyone: the API keeps it in step with the signed-in devices. `id_number` cannot be changed.
 
+Profile details:
+
 ```http
 PUT /api/users/42
-Accept: application/json
+Authorization: Bearer <token>
 Content-Type: application/json
-Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
+
+{
+  "name": "Mariam Al Hinai",
+  "country": "Oman",
+  "location": "{\"lat\":23.588,\"lng\":58.3829}"
+}
+```
+
+A new picture, which can carry other fields too:
+
+```http
+POST /api/users/42
+Authorization: Bearer <token>
+Content-Type: multipart/form-data; boundary=----form
+
+_method=PUT
+image=<file mariam.jpg>
+```
+
+A new password:
+
+```http
+PUT /api/users/42
+Authorization: Bearer <token>
+Content-Type: application/json
+
+{
+  "password": "N3w-secure-pass!",
+  "current_password": "S3cure-pass!"
+}
+```
+
+An admin editing another user:
+
+```http
+PUT /api/users/42
+Authorization: Bearer <token>
+Content-Type: application/json
+
+{ "role": "user", "status": "banned" }
+```
+
+A new email, whose answer is shown below:
+
+```http
+PUT /api/users/42
+Authorization: Bearer <token>
+Content-Type: application/json
 
 {
   "email": "mariam.hinai@example.com",
@@ -397,10 +548,25 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
     "id": 42,
     "name": "Mariam Al Hinai",
     "email": "mariam.hinai@example.com",
+    "role": "user",
+    "status": "active",
+    "failed_attempts": 0,
+    "last_login_at": "2026-12-23T09:15:02.000000Z",
+    "last_seen_at": "2026-12-23T09:40:00.000000Z",
+    "account_type": "user",
+    "image": "https://api.example.com/images/users/mariam_6769a1f2c3b4d.jpg",
+    "location": { "lat": 23.588, "lng": 58.3829 },
+    "phone": "96891234567",
+    "country": "Oman",
+    "gender": "female",
+    "birth_date": "1995-04-12",
+    "social_id": null,
+    "social_type": null,
+    "is_signed": 1,
     "email_verified_at": null,
     "email_verification_expires_at": "2026-12-25T10:05:00.000000Z",
-    "location": { "lat": 23.588, "lng": 58.3829 },
-    "...": "the rest of the columns in the user object"
+    "created_at": "2026-11-02T09:58:41.000000Z",
+    "updated_at": "2026-12-23T10:05:00.000000Z"
   },
   "message": "Data Founded Successfully"
 }
@@ -408,9 +574,11 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
 
 Side effects:
 
-- **New email:** the account becomes unverified (`email_verified_at` is `null`), a verification link is mailed to the new address, and a notice goes to the old address (`ReverifiesChangedEmail`). Show "check your new inbox to verify it".
+- **New email:** the account becomes unverified (`email_verified_at` is `null`), a verification link is mailed to the new address, and a notice goes to the old address (`ReverifiesChangedEmail`). Show "check your new inbox to verify it". A change of letter case only does the same, though it needs no `current_password`.
 - **New password:** every other device of this user is signed out; the device that made the change stays signed in (`HasDeviceSessions`). When an admin changes another user's password, all of that user's devices are signed out.
 - **`status` set to `inactive` or `banned` by an admin:** the user is signed out on every device (`User::booted`).
+
+An account made with Google sign-in has a random password that nobody knows (`GoogleAccountResolver::create`), so its owner cannot give `current_password`. Send them through the password reset in the [Auth plan](auth.md#password-reset-by-code) first; after that they can change the email or password here.
 
 ### Errors
 
@@ -419,6 +587,8 @@ Side effects:
 | 403 | `{"message": "This action is unauthorized."}` | Not this user and not an admin, or an organization token |
 | 422 | `{"errors": {"current_password": "The current password field is required."}}` | Changing own email or password without it |
 | 422 | `{"errors": {"current_password": "The current password is incorrect."}}` | Wrong current password. Fixed English |
+| 422 | `{"errors": {"image": "The image may not be greater than 4096 kilobytes."}}` | The picture is too large |
+| 422 | `{"errors": {"image": "The image failed to upload."}}` | The picture is over the server's own PHP upload limit, which can be lower than 4096 KB. The `Dockerfile` sets no `upload_max_filesize`, so PHP's default of 2 MB applies there. Shrink pictures below 2 MB before sending |
 | 422 | `{"errors": {"name": "The name has already been taken."}}` | A rule failed, for example a name, email or phone that another user has. One message per field |
 | 404 | `{"message": "No query results for model [App\\Models\\User] 999"}` | An admin sent an id that does not exist |
 
@@ -432,7 +602,11 @@ Checks the caller's own password, for example before showing a sensitive form. O
 | --- | --- | --- |
 | `password` | string | required, string |
 
-```json
+```http
+POST /api/users/42/password/check
+Authorization: Bearer <token>
+Content-Type: application/json
+
 { "password": "S3cure-pass!" }
 ```
 
@@ -450,7 +624,7 @@ Checks the caller's own password, for example before showing a sensitive form. O
 | Status | Body | When |
 | --- | --- | --- |
 | 422 | `{"message": "The password is incorrect.", "errors": {"password": ["The password is incorrect."]}}` | Wrong password. The text follows `Accept-Language` |
-| 422 | `{"message": "...", "errors": {"password": ["The password field is required."]}}` | Missing password |
+| 422 | `{"message": "The password field is required.", "errors": {"password": ["The password field is required."]}}` | Missing password |
 | 403 | `{"message": "This action is unauthorized."}` | `{id}` is not the caller |
 | 429 | `{"message": "Too Many Attempts."}` + `Retry-After` | More than 5 checks a minute. Right and wrong checks both count |
 
@@ -476,6 +650,13 @@ All family routes are User only: an organization token gets `403 {"message": "On
 ### GET /api/family-members
 
 Every link where the signed-in user is either side, whatever its status.
+
+```http
+GET /api/family-members
+Authorization: Bearer <token>
+```
+
+200 OK:
 
 ```json
 {
@@ -527,6 +708,13 @@ Every link where the signed-in user is either side, whatever its status.
 
 Pending requests sent to the signed-in user.
 
+```http
+GET /api/family-members/pending
+Authorization: Bearer <token>
+```
+
+200 OK:
+
 ```json
 {
   "data": [
@@ -560,7 +748,11 @@ Sends a family request.
 
 The messages come from `lang/{ar,en}/family.php` and follow `Accept-Language`. The `integer` and `string` rules use the standard messages from `lang/{ar,en}/validation.php`.
 
-```json
+```http
+POST /api/family-members
+Authorization: Bearer <token>
+Content-Type: application/json
+
 { "family_member_id": 63, "relationship": "brother" }
 ```
 
@@ -583,13 +775,13 @@ The messages come from `lang/{ar,en}/family.php` and follow `Accept-Language`. T
 }
 ```
 
-The other user gets a notification. When the caller's own earlier request to this user was rejected, the same row is opened again as `pending`: it keeps its `id` and takes the new `relationship`.
+The other user gets a notification. When the caller's own earlier request to this user was rejected, the same row is opened again as `pending`: it keeps its `id` and `created_at`, takes the new `relationship`, and the answer is still 201.
 
 #### Errors
 
 | Status | Body | When |
 | --- | --- | --- |
-| 422 | `{"message": "...", "errors": {"family_member_id": ["The selected family member does not exist."]}}` | A rule failed |
+| 422 | `{"message": "The selected family member does not exist.", "errors": {"family_member_id": ["The selected family member does not exist."]}}` | A rule failed |
 | 422 | `{"message": "You cannot add yourself as a family member.", "errors": {"family_member_id": ["You cannot add yourself as a family member."]}}` | `family_member_id` is the caller |
 | 422 | `{"message": "A family relation already exists between you and this user."}` | An accepted link exists in either direction |
 | 422 | `{"message": "A family request is already pending between you and this user."}` | A pending request exists in either direction |
@@ -600,6 +792,11 @@ A rejected request does not block a new one, in either direction.
 ### POST /api/family-members/{id}/accept
 
 `{id}` is the request's `id`. Only the user the request was sent to can accept it. No body.
+
+```http
+POST /api/family-members/24/accept
+Authorization: Bearer <token>
+```
 
 200 OK:
 
@@ -617,6 +814,11 @@ Stores the reverse link as `accepted` and notifies the sender.
 
 `{id}` is the request's `id`. Only the user the request was sent to can reject it. No body.
 
+```http
+POST /api/family-members/24/reject
+Authorization: Bearer <token>
+```
+
 200 OK:
 
 ```json
@@ -631,7 +833,12 @@ The sender is notified.
 
 ### DELETE /api/family-members/{id}
 
-Removes a link or cancels a request. `{id}` is a row's `id`; either side may delete it, whatever its status. Deleting an `accepted` row also deletes the reverse row.
+Removes a link or cancels a request. `{id}` is a row's `id`; either side may delete it, whatever its status. Deleting an `accepted` row also deletes the reverse row. The other user is not notified.
+
+```http
+DELETE /api/family-members/15
+Authorization: Bearer <token>
+```
 
 200 OK:
 
@@ -662,7 +869,14 @@ A to-do:
 
 ### GET /api/todos
 
-High priority first, then medium, then low; newest first within a priority. Not paginated.
+High priority first, then medium, then low; newest first within a priority. Not paginated. An empty list is `"data": []` with 200.
+
+```http
+GET /api/todos
+Authorization: Bearer <token>
+```
+
+200 OK:
 
 ```json
 {
@@ -700,7 +914,11 @@ High priority first, then medium, then low; newest first within a priority. Not 
 | `description` | string | optional | |
 | `priority` | string | optional, `low`, `medium` or `high` | Defaults to `medium` |
 
-```json
+```http
+POST /api/todos
+Authorization: Bearer <token>
+Content-Type: application/json
+
 { "title": "Call the clinic", "priority": "high" }
 ```
 
@@ -726,6 +944,13 @@ High priority first, then medium, then low; newest first within a priority. Not 
 
 ### GET /api/todos/{id}
 
+```http
+GET /api/todos/8
+Authorization: Bearer <token>
+```
+
+200 OK:
+
 ```json
 {
   "status": true,
@@ -750,10 +975,14 @@ Send the fields to change; fields left out keep their values.
 | --- | --- | --- | --- |
 | `title` | string | sometimes, required, max 255 | Cannot be emptied |
 | `description` | string | nullable | `null` clears it |
-| `is_completed` | boolean | boolean | `true`, `false`, `1` or `0` |
+| `is_completed` | boolean | boolean | `true`, `false`, `1` or `0`. `null` answers 422 |
 | `priority` | string | sometimes, `low`, `medium` or `high` | `null` answers 422 |
 
-```json
+```http
+PUT /api/todos/8
+Authorization: Bearer <token>
+Content-Type: application/json
+
 { "is_completed": true }
 ```
 
@@ -778,6 +1007,11 @@ Send the fields to change; fields left out keep their values.
 
 ### DELETE /api/todos/{id}
 
+```http
+DELETE /api/todos/8
+Authorization: Bearer <token>
+```
+
 200 OK:
 
 ```json
@@ -789,7 +1023,8 @@ Send the fields to change; fields left out keep their values.
 | Status | Body | When |
 | --- | --- | --- |
 | 404 | `{"status": false, "message": "Todo not found"}` | Show, update or delete of an id that is not the caller's. The to-do messages are fixed English |
-| 422 | `{"message": "...", "errors": {"title": ["The title field is required."]}}` | A rule failed |
+| 422 | `{"message": "The title field is required.", "errors": {"title": ["The title field is required."]}}` | A rule failed |
+| 422 | `{"message": "The selected priority is invalid.", "errors": {"priority": ["The selected priority is invalid."]}}` | `priority` other than `low`, `medium` or `high` |
 | 403 | `{"message": "Only user accounts can use this."}` | Organization token |
 
 ---
@@ -798,11 +1033,18 @@ Send the fields to change; fields left out keep their values.
 
 All under `/api/dashboard/users`, Admin access, `admin` rate limit. A non-admin gets `403 {"message": "Access denied. Admins only."}`, checked before the id in the URL.
 
-Several of these answer `404` with the body `{}` when there is nothing to list (`ApiResponse::noContentResponse`). Treat that as an empty list, not as an error.
+The list, `/options` and `/search` answer `404` with the body `{}` when there is nothing to list (`ApiResponse::noContentResponse`). Treat that as an empty list, not as an error.
 
 ### GET /api/dashboard/users
 
-All users, newest first, 30 per page. No filters.
+All users, newest first, 30 per page. No filters. The only query parameter is `page` (integer, optional).
+
+```http
+GET /api/dashboard/users?page=1
+Authorization: Bearer <token>
+```
+
+200 OK:
 
 ```json
 {
@@ -831,7 +1073,7 @@ All users, newest first, 30 per page. No filters.
 }
 ```
 
-`404 {}` when there are no users.
+`404 {}` for a `page` past the last one.
 
 ### GET /api/dashboard/users/options
 
@@ -845,7 +1087,10 @@ A user picker: `id`, `name`, `email` and `image`, 20 per page.
 
 ```http
 GET /api/dashboard/users/options?query=hinai&for_promoters=1
+Authorization: Bearer <token>
 ```
+
+200 OK:
 
 ```json
 {
@@ -864,7 +1109,16 @@ GET /api/dashboard/users/options?query=hinai&for_promoters=1
 }
 ```
 
-With `for_promoters`, an empty result is 200 with `"data": []`. Without it, an empty result is `404 {}`. A `for_promoters` value other than `true`, `false`, `1`, `0`, `"1"` or `"0"` answers 422 (Laravel default shape); in a query string use `1` or `0`.
+With `for_promoters`, an empty result is 200 with `"data": []`. Without it, no match is `404 {}`, and a `page` past the last one is 200 with `"data": []`. As in the lookup, `next_page_url` and `prev_page_url` carry only `page`: add `query` and `for_promoters` yourself.
+
+In a query string `for_promoters` must be `1` or `0`; the words `true` and `false` arrive as text and answer 422:
+
+```json
+{
+  "message": "The for promoters field must be true or false.",
+  "errors": { "for_promoters": ["The for promoters field must be true or false."] }
+}
+```
 
 ### GET /api/dashboard/users/search
 
@@ -877,21 +1131,83 @@ Searches all users by name, email, phone or country. 30 per page. Each row is [t
 
 ```http
 GET /api/dashboard/users/search?query=Mariam
+Authorization: Bearer <token>
 ```
 
-The answer has the `paginationResponse` shape with `per_page` 30. `404 {}` when nothing matches. 422 (Laravel default shape) without `query`. As in the lookup, `next_page_url` carries only `page`.
+200 OK:
+
+```json
+{
+  "data": [
+    {
+      "id": 42,
+      "name": "Mariam Al Hinai",
+      "email": "mariam.alhinai@example.com",
+      "role": "user",
+      "status": "active",
+      "failed_attempts": 0,
+      "last_login_at": "2026-12-23T09:15:02.000000Z",
+      "last_seen_at": "2026-12-23T09:40:00.000000Z",
+      "account_type": "user",
+      "image": "https://api.example.com/images/users/mariam_6769a1f2c3b4d.jpg",
+      "location": { "lat": 23.588, "lng": 58.3829 },
+      "phone": "96891234567",
+      "country": "Oman",
+      "gender": "female",
+      "birth_date": "1995-04-12",
+      "social_id": null,
+      "social_type": null,
+      "is_signed": 1,
+      "email_verified_at": "2026-11-02T10:00:00.000000Z",
+      "email_verification_expires_at": null,
+      "created_at": "2026-11-02T09:58:41.000000Z",
+      "updated_at": "2026-12-23T09:15:02.000000Z"
+    }
+  ],
+  "pagination": {
+    "total": 1,
+    "per_page": 30,
+    "current_page": 1,
+    "last_page": 1,
+    "next_page_url": null,
+    "prev_page_url": null
+  },
+  "message": ""
+}
+```
+
+As in the lookup, `next_page_url` and `prev_page_url` carry only `page`: add `query` yourself. A `page` past the last one is 200 with `"data": []`.
+
+| Status | Body | When |
+| --- | --- | --- |
+| 404 | `{}` | No user matched. Treat it as an empty list |
+| 422 | `{"message": "The query field is required.", "errors": {"query": ["The query field is required."]}}` | `query` is missing or empty |
 
 ### GET /api/dashboard/users/ids
+
+Every user id, as plain numbers. Not paginated, no parameters.
+
+```http
+GET /api/dashboard/users/ids
+Authorization: Bearer <token>
+```
+
+200 OK:
 
 ```json
 { "data": [3, 7, 42, 57], "message": "Data Founded Successfully" }
 ```
 
-Every user id. `404 {}` when there are no users.
-
 ### GET /api/dashboard/users/active-ids
 
-Ids of users whose `status` is `active`, each as an object:
+Ids of users whose `status` is `active`, each as an object. Not paginated, no parameters.
+
+```http
+GET /api/dashboard/users/active-ids
+Authorization: Bearer <token>
+```
+
+200 OK:
 
 ```json
 { "data": [{ "id": 3 }, { "id": 42 }], "message": "Data Founded Successfully" }
@@ -901,13 +1217,27 @@ An empty result is 200 with `"data": []`.
 
 ### GET /api/dashboard/users/count
 
+The number of users, admins included, whatever their `status`. No parameters.
+
+```http
+GET /api/dashboard/users/count
+Authorization: Bearer <token>
+```
+
+200 OK. `data` is a number:
+
 ```json
 { "data": 57, "message": "Data Founded Successfully" }
 ```
 
 ### DELETE /api/dashboard/users/{id}
 
-Deletes the user and their picture file. Their family links and to-dos are deleted with them (foreign keys with `cascade`). Nothing stops an admin from deleting their own account: confirm in the UI.
+Deletes the user and their picture file. The database deletes everything tied to them by a foreign key with `cascade`, including family links, to-dos, appointments, organization reviews, article comments, and **every article they wrote**. This cannot be undone, and nothing stops an admin from deleting their own account, so confirm in the UI and say what goes. To block someone and keep their content, set `status` to `banned` with `PUT /api/users/{id}` instead.
+
+```http
+DELETE /api/dashboard/users/42
+Authorization: Bearer <token>
+```
 
 200 OK. `data` holds the deleted user's id. The message is fixed English:
 
@@ -927,13 +1257,14 @@ Deletes the user and their picture file. Their family links and to-dos are delet
 - After sign-up, call `POST /api/email-verification` with the same email and show "check your inbox", then send the person to sign in. Offer a "send the link again" button that calls the same route and respects `Retry-After`. Its 200 does not say whether a link was sent, so do not show "email not found" or "already verified" from it.
 - Sign-up is limited to 5 tries a minute and 50 a day per IP, refused tries included. Validate the form before sending, and show a "try again later" message on 429 with `Retry-After`.
 - The `/login` page must read `?verification=` (see [the verify route](#get-apiemail-verificationid)).
+- Shrink the picture below 2 MB before sending it (see [the update route's errors](#put-apiusersid)).
 - Validate `phone` in the form as 10 to 15 digits with no `+`. The API refuses anything else.
-- The profile form may send every field, unchanged ones included. Ask for the current password when the email or password changes. After a password change other devices are signed out; after an email change, show that the new address needs verifying. Leave `image` out to keep the picture; there is no way to remove it.
+- The profile form should send only the fields that changed, with `location` as a string and no empty `password` (see [the update route](#put-apiusersid)). Ask for the current password when the email or password changes. After a password change other devices are signed out; after an email change, show that the new address needs verifying. Leave `image` out to keep the picture; there is no way to remove it.
 - An admin creating another admin uses `POST /api/users` with the admin's Bearer token and `role`. An admin changing a role uses `PUT /api/users/{id}` with `role` `user`, `admin` or `super_admin`.
 - A wrong password on `POST /api/users/{id}/password/check` answers 422 on `errors.password`, and more than 5 checks a minute answer 429. Neither means the session ended.
 - The email-verification, family and wrong-password messages follow `Accept-Language`, and `message` is always a string. The to-do messages, the sign-up `id_number` message, the profile's wrong `current_password` message, the user delete message, the password check's success answer and the `403` access messages are fixed English. The family notifications are stored in Arabic.
 - `location` is an object when it was sent as a JSON string, and a string when it was plain text, on every route (see [the user object](#the-user-object)). `id_number` is never returned.
-- Treat `404` with body `{}` from the lookup, the pending family list and the admin lists as "nothing found". This may change to `200` with an empty list after the owner decides.
+- Treat `404` with body `{}` from the lookup, the pending family list and the admin list, options and search as "nothing found". This may change to `200` with an empty list after the owner decides.
 - The old URLs `/api/register`, `/api/send-verify-email`, `/api/verify-email/{id}`, `/api/add-family-member`, `/api/family/{id}/accept`, `/api/family/{id}/reject`, `DELETE /api/family/{id}`, `/api/users-for-center`, `/api/user/{id}`, `/api/update-user/{id}`, `GET /api/users`, `/api/users-with-selected-data`, `/api/get-public-users-ids`, `/api/users-ids`, `/api/search-for-user-by-name` and `/api/delete-user/{id}` are deprecated aliases. Do not call them.
 
 ## Checklist for the frontend agent
@@ -941,12 +1272,12 @@ Deletes the user and their picture file. Their family links and to-dos are delet
 - [ ] Sign-up form: name, email, password with a match check, phone (digits only), gender, birth date, optional country, location, ID number, picture and `ref_code` (from the referral link); shows per-field 422 messages from the `{"errors": {"field": "message"}}` shape, and a "try again later" message on 429
 - [ ] After sign-up: calls `POST /api/email-verification`, shows the same "check your inbox" text for every 200, and a resend button with `Retry-After` handling
 - [ ] `/login` page handles `?verification=not_found|already_verified|invalid`
-- [ ] Profile page: loads `GET /api/users/{id}`, edits with `PUT` (multipart with `_method=PUT` for the picture), may send the whole form, asks for `current_password` on email or password change
+- [ ] Profile page: loads `GET /api/users/{id}`, edits with `PUT` (multipart with `_method=PUT` for the picture), sends only changed fields and `location` as a string, asks for `current_password` on email or password change
 - [ ] Public profile view for other users (`id`, `name`, `image`)
 - [ ] Organization "find a user" picker on `GET /api/users/lookup` (min 3 characters, 404 `{}` as empty)
 - [ ] Password check before sensitive forms: wrong password shown from `errors.password` (422), 429 with `Retry-After`
 - [ ] Family page: list grouped by the other person, pending requests showing the sender from `user`, send request (10 an hour, again after a rejection), accept, reject, remove
 - [ ] To-do list: list, add, edit, toggle `is_completed`, delete
-- [ ] Admin users table on `GET /api/dashboard/users` with pages, search, delete with confirmation (the answer gives the deleted `id`)
+- [ ] Admin users table on `GET /api/dashboard/users` with pages, search, delete with a confirmation that names what is deleted with the user (the answer gives the deleted `id`)
 - [ ] Admin user edit on `PUT /api/users/{id}` with role (`user`, `admin`, `super_admin`) and status, and a create form on `POST /api/users`
 - [ ] Admin pickers on `/options` (with `for_promoters=1` for new promoters), and the ids and count endpoints where a screen needs them

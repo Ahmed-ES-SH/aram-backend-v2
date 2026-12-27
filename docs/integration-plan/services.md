@@ -9,6 +9,8 @@ Service pages and their categories, the contact form on a service page, service 
 - Services: `app/Services/Services/` (`ServicePageService`, `StoreServiceOrderService`, `TempUploadService`) and `App\Services\Billing\PendingOrderFileStore`
 - Shared rules (headers, token, error shapes): [conventions.md](conventions.md)
 
+This file is long. Read [Endpoints](#endpoints) and [The ordering flow](#the-ordering-flow) first, then search for the heading of the endpoint you are building.
+
 Paying for a service goes through the Stripe checkout of the Billing plan: [billing.md](billing.md). This plan says when to call it and with which fields.
 
 ## Endpoints
@@ -93,6 +95,18 @@ Admin routes, all under `/api/dashboard/...`, all Admin access with the shared `
 | PUT | `/api/dashboard/form-submissions/{submission}/status` |
 | DELETE | `/api/dashboard/form-submissions/{submission}` |
 
+Examples in this plan use one token for a buyer (`12|...`) and one for an admin (`3|...`).
+
+These answers can come from many routes, so the sections below do not repeat all of them:
+
+| Status | Body | From |
+| --- | --- | --- |
+| 401 | `{"message": "Unauthenticated."}` | Every signed-in and admin route, without a valid token |
+| 403 | `{"message": "Access denied. Admins only."}` | Every admin route, for any other account. It comes before the 404 for an unknown id |
+| 404 | `{"message": "No query results for model [App\\Models\\ServiceOrder] 999"}` | Routes with a record id in the URL. Called "Laravel's model message" below; the model name differs per route |
+| 429 | `{"message": "Too Many Attempts."}` + `Retry-After` | Every route with a rate limit, all admin routes included |
+| 500 | `{"message": "Something went wrong. Please try again later."}` or `{"message": "Server Error"}` | Any route, on a server error |
+
 Rate limits (`App\Providers\AppServiceProvider::configureRateLimiting`):
 
 | Name | Limit |
@@ -114,6 +128,11 @@ The domain mixes three shapes. Each section names its own.
 | `{"success": false, "message": "Validation failed", "errors": {"fields.key": ["msg"]}}` | Form submission (`POST /api/service-forms/{serviceForm}/submissions`) |
 
 Most custom messages in this domain are fixed English strings. Four follow `Accept-Language` (`ar` or `en`): the order refusal on `service_id`, the taken page `order`, the 409 on deleting a page with orders, and the empty category search. Laravel's default messages and the checkout's messages follow `Accept-Language` too. Do not match on message text.
+
+### Empty filters and page links
+
+- **Leave an unused filter out of the query.** The list routes other than `GET /api/dashboard/service-orders` do not validate their query. An empty value (`?status=`) still counts as a filter, so the list usually comes back empty. An empty `min_price`, `max_price`, `from_date` or `to_date` answers `500`, and so does an empty `status` or `current_phase` on the tracking lists.
+- **Build page links yourself.** `next_page_url` and `prev_page_url` on every list here hold only `page`: they drop the filters, the sort and `per_page`. Send the current query again with a new `page`.
 
 ---
 
@@ -153,7 +172,7 @@ Most custom messages in this domain are fixed English strings. Four follow `Acce
 
 The checkout creates the invoice and the order (`invoice_id` set, `payment_status: "pending"`), keeps the files private, and returns a Stripe URL. When the payment is confirmed, the webhook marks the invoice and order paid, creates the tracking, moves the order's pending files onto the tracking (`ProcessServicePayment`), and adds 1 to the page's `orders_count`. The answer shape and errors are in [billing.md](billing.md#post-apipaymentcreate-session); the result page polls [the invoice status](billing.md#get-apipaymentinvoicesinvoicenumberstatus).
 
-**After-deal services** (`payment_type: "after_deal"`) start with `POST /api/service-orders` (below). An admin then sets the price with `POST /api/dashboard/service-orders/invoices`. The buyer pays with `POST /api/payment/create-session`, `data_type: "deal_service"`, `order_id: <order id>`. Checkout refuses an order that is not a deal, is already paid, or has no price yet: 422 `{"message": "This order has nothing to pay.", "errors": {"order_id": ["This order has nothing to pay."]}}`, in the request's language. The checkout charges the order's `price_after_deal` and creates its own invoice. After payment the order gets `payment_status: "paid"`, `deal_status: "approved"` and the checkout's invoice in `invoice_id`, and the files uploaded for the order are published onto its first tracking (`ProcessServiceDealPayment`). The invoice the admin created stays `pending`.
+**After-deal services** (`payment_type: "after_deal"`) start with `POST /api/service-orders` (below). An admin then sets the price with `POST /api/dashboard/service-orders/invoices`. The buyer pays with `POST /api/payment/create-session`, `data_type: "deal_service"`, `order_id: <order id>`. Checkout refuses an order that is not a deal, is already paid, or has no price yet: 422 `{"message": "This order has nothing to pay.", "errors": {"order_id": ["This order has nothing to pay."]}}`, in the request's language. The checkout charges the order's `price_after_deal` and creates its own invoice. After payment the order gets `payment_status: "paid"`, `deal_status: "approved"` and the checkout's invoice in `invoice_id`, the files uploaded for the order are published onto its first tracking, and the page's `orders_count` goes up by 1 (`ProcessServiceDealPayment`). The invoice the admin created stays `pending`.
 
 ### Form answers in the order
 
@@ -172,7 +191,34 @@ The order detail builds `form_data` from `metadata.items.metadata` of the stored
 }
 ```
 
-That object is `metadata` on `POST /api/service-orders`, and `service_metadata` on the checkout.
+That object is `metadata` on `POST /api/service-orders`, and `service_metadata` on the checkout. A flat object such as `{"brand_name": "Nakhla Cafe"}` is saved too, but `form_data` stays `[]`.
+
+The checkout body for a direct service, with the same answers:
+
+```http
+POST /api/payment/create-session
+Accept: application/json
+Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
+Content-Type: application/json
+
+{
+  "data_type": "service",
+  "service_id": 9,
+  "service_metadata": {
+    "items": {
+      "metadata": [{ "key": "card_name", "label": "Name on the card", "value": "Mariam Al Hinai", "type": "text" }]
+    }
+  }
+}
+```
+
+And for an after-deal order once it has a price:
+
+```json
+{ "data_type": "deal_service", "order_id": 118 }
+```
+
+The answer to both is in [billing.md](billing.md#post-apipaymentcreate-session).
 
 `POST /api/service-forms/{serviceForm}/submissions` is the one route that validates answers against the field rules. It saves a separate submission record that no order or tracking points to.
 
@@ -246,7 +292,7 @@ Accept-Language: en
 - `title`, `subtitle`, `badge` and `description` come from the hero section and are `null` when the page has none. `image` is the first gallery image, or `null`.
 - `category` is `null` for a page without a category.
 
-Errors: none expected. An empty result is `"data": []`.
+An empty result is `200` with `"data": []`. The query is not validated: an unknown `type` or `category_id` gives an empty list. An empty `min_price` or `max_price` answers `500` (see [Empty filters](#empty-filters-and-page-links)).
 
 ---
 
@@ -429,6 +475,17 @@ Accept-Language: en
           "options": null,
           "visibility": { "depends_on": "style", "condition": "equals", "value": "classic" },
           "order": 2
+        },
+        {
+          "key": "logo_sample",
+          "type": "image_upload",
+          "label": "Logo sample",
+          "placeholder": null,
+          "required": false,
+          "validation": null,
+          "options": null,
+          "visibility": null,
+          "order": 3
         }
       ]
     }
@@ -445,7 +502,7 @@ Accept-Language: en
 
 - `fields` are not sorted: sort by `order`.
 - `validation` is the field's stored rule object or `null`. Its keys are listed in [the field rules table](#server-rules-per-field-type).
-- `options` is `{"choices": [...]}` or `null`.
+- `options` is `{"choices": [...]}` or `null`. A field made by the dashboard's page editor has `{"choices": []}` when it takes no choices.
 - `visibility` is `{"depends_on": "<field key>", "condition": "equals|not_equals|contains|not_empty|empty", "value": ...}` or `null`. The server never applies it: a hidden required field is still required on a submission.
 - A page can have more than one form. This route returns the first active one.
 
@@ -469,7 +526,7 @@ These are the rules `ServiceFormField::getValidationRules` builds for a submissi
 | `phone` | string | `pattern` |
 | `dropdown`, `radio` | one of the choice `value`s | — |
 | `checkbox`, `multi_select` | array | — |
-| `file_upload` | file | `file_size_kb`; `mime_types` (only the part after `/` is used, for example `image/png` → `png`). Without `mime_types`: `pdf, doc, docx, xls, xlsx, jpg, jpeg, png, webp` |
+| `file_upload` | file | `file_size_kb`; `mime_types` (only the part after `/` is used, for example `image/png` → `png`; a type whose second part is not a file extension, such as `application/msword`, refuses every file). Without `mime_types`: `pdf, doc, docx, xls, xlsx, jpg, jpeg, png, webp` |
 | `image_upload` | image file | as `file_upload`. Without `mime_types`: `jpg, jpeg, png, webp` |
 
 ---
@@ -525,38 +582,93 @@ A new message is always `pending`; a `status` in the body is ignored.
 
 | Status | Body | When |
 | --- | --- | --- |
-| 422 | Laravel default shape | A rule failed |
+| 422 | `{"message": "The email must be a valid email address.", "errors": {"email": ["The email must be a valid email address."]}}` | A rule failed. Laravel default shape |
 | 429 | `{"message": "Too Many Attempts."}` + `Retry-After` | More than 3 a minute or 20 a day from this IP |
 
 ---
 
 ## Service categories (public)
 
-All three return category rows:
+All three return category rows (the `service_categories` table). `is_active` is `0` or `1`. Titles are not translated: pick `title_en` or `title_ar` in the frontend. The Bearer token is optional on all three; only an admin's token changes the answer.
+
+### GET /api/service-categories
+
+Newest first, 30 a page (fixed; `per_page` is ignored). Active ones only, unless the token is an admin's. Query: `page`.
+
+```http
+GET /api/service-categories?page=1
+Accept: application/json
+```
+
+200 OK:
 
 ```json
 {
-  "id": 3,
-  "title_en": "Design",
-  "title_ar": "تصميم",
-  "bg_color": "#0f766e",
-  "icon_name": "pen",
-  "image": "https://api.example.com/images/cardcategories/design_6769a1f2c3b4d.png",
-  "is_active": 1,
-  "created_at": "2026-11-02T09:58:41.000000Z",
-  "updated_at": "2026-11-02T09:58:41.000000Z"
+  "data": [
+    {
+      "id": 3, "title_en": "Design", "title_ar": "تصميم", "bg_color": "#0f766e", "icon_name": "pen",
+      "image": "https://api.example.com/images/cardcategories/design_6769a1f2c3b4d.png", "is_active": 1,
+      "created_at": "2026-11-02T09:58:41.000000Z", "updated_at": "2026-11-02T09:58:41.000000Z"
+    }
+  ],
+  "pagination": { "total": 1, "per_page": 30, "current_page": 1, "last_page": 1, "next_page_url": null, "prev_page_url": null },
+  "message": ""
 }
 ```
 
-`is_active` is `0` or `1`. Titles are not translated: pick `title_en` or `title_ar` in the frontend.
+### GET /api/service-categories/featured
 
-| Route | What it returns | Shape |
+The 12 newest active categories, for everyone.
+
+```http
+GET /api/service-categories/featured
+Accept: application/json
+```
+
+200 OK:
+
+```json
+{
+  "data": [
+    {
+      "id": 3, "title_en": "Design", "title_ar": "تصميم", "bg_color": "#0f766e", "icon_name": "pen",
+      "image": "https://api.example.com/images/cardcategories/design_6769a1f2c3b4d.png", "is_active": 1,
+      "created_at": "2026-11-02T09:58:41.000000Z", "updated_at": "2026-11-02T09:58:41.000000Z"
+    }
+  ],
+  "message": "Data Founded Successfully"
+}
+```
+
+### GET /api/service-categories/all
+
+Every category, newest first, not paginated. Active ones only, unless the token is an admin's. The dashboard uses this one to see inactive categories.
+
+```http
+GET /api/service-categories/all
+Accept: application/json
+```
+
+200 OK, the same shape as `featured`:
+
+```json
+{
+  "data": [
+    {
+      "id": 3, "title_en": "Design", "title_ar": "تصميم", "bg_color": "#0f766e", "icon_name": "pen",
+      "image": "https://api.example.com/images/cardcategories/design_6769a1f2c3b4d.png", "is_active": 1,
+      "created_at": "2026-11-02T09:58:41.000000Z", "updated_at": "2026-11-02T09:58:41.000000Z"
+    }
+  ],
+  "message": "Data Founded Successfully"
+}
+```
+
+### Errors
+
+| Status | Body | When |
 | --- | --- | --- |
-| `GET /api/service-categories` | Newest first, 30 a page. Active ones only, unless the Bearer token is an admin's | [`paginationResponse`](conventions.md#success-shapes) |
-| `GET /api/service-categories/featured` | The 12 newest active categories | `{"data": [...], "message": "Data Founded Successfully"}` |
-| `GET /api/service-categories/all` | All, newest first. Active ones only, unless the token is an admin's | `{"data": [...], "message": "Data Founded Successfully"}` |
-
-The token is optional on all three. When there are no categories to return, all three answer `404` with an empty body `{}`. Treat that as an empty list. This may change after the owner decides how empty lists answer.
+| 404 | `{}` | There are no categories to return, on all three routes. Treat it as an empty list. This may change after the owner decides how empty lists answer |
 
 ---
 
@@ -586,6 +698,24 @@ files[0]=(brief.pdf)
 files[1]=(sketch.png)
 ```
 
+Without files, send JSON:
+
+```http
+POST /api/service-orders
+Accept: application/json
+Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
+Content-Type: application/json
+
+{
+  "service_id": 7,
+  "metadata": {
+    "items": {
+      "metadata": [{ "key": "brand_name", "label": "Brand name", "value": "Nakhla Cafe", "type": "text" }]
+    }
+  }
+}
+```
+
 What happens, in one transaction:
 
 1. An order with `status: "pending"`, `payment_status: "pending"`, `invoice_id: null`, `is_deal: 1`.
@@ -594,6 +724,8 @@ What happens, in one transaction:
 4. Every admin gets a notification.
 
 ### 201 Created
+
+This is the answer to the multipart example. The JSON one has `"service_page_id": 7` and `"files": []`.
 
 ```json
 {
@@ -642,6 +774,20 @@ What happens, in one transaction:
             "uploaded_by_type": "user",
             "created_at": "2026-12-23T09:20:11.000000Z",
             "updated_at": "2026-12-23T09:20:11.000000Z"
+          },
+          {
+            "id": 211,
+            "service_tracking_id": 95,
+            "file_type": "design_file",
+            "disk": "public",
+            "path": "https://api.example.com/uploads/service-tracking/sketch_6769a1f2c3b4e.png",
+            "original_name": "sketch.png",
+            "mime_type": "image/png",
+            "size": 120934,
+            "uploaded_by": 42,
+            "uploaded_by_type": "user",
+            "created_at": "2026-12-23T09:20:11.000000Z",
+            "updated_at": "2026-12-23T09:20:11.000000Z"
           }
         ]
       }
@@ -668,7 +814,13 @@ The order part is the saved model before a reload: `service_page_id` comes back 
 
 ## GET /api/service-orders/mine
 
-The caller's orders, newest first, 15 a page (fixed; `per_page` is ignored). Signed in.
+The caller's orders, newest first, 15 a page (fixed; `per_page` is ignored). Signed in. Query: `page`. There are no filters.
+
+```http
+GET /api/service-orders/mine?page=1
+Accept: application/json
+Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
+```
 
 ### 200 OK
 
@@ -758,11 +910,11 @@ The caller's orders, newest first, 15 a page (fixed; `per_page` is ignored). Sig
 - Order `status`: `pending`, `confirmed`, `in_progress`, `on_hold`, `completed`, `canceled`, `refunded` (set by admins). `payment_status`: `pending`, `paid`, `failed`. `deal_status`: `null`, `pending`, `approved`, `rejected`. `subscription_status`: `null`, `active`, `expired`.
 - Money columns (`price_after_deal`, `total_invoice`, ...) are strings with two decimals. `is_deal` is `0` or `1`. `subscription_start_time` and `subscription_end_time` are database datetimes such as `"2026-12-23 11:05:00"`, or `null`.
 - `invoice` is `null` until there is one. Its `status` is `pending`, `paid`, `canceled`, `refund_due` or `needs_review` (see [billing.md](billing.md)); `payment_date` is the time the payment arrived, or `null`. An after-deal order is ready to pay when `is_deal` is `1`, `payment_status` is `pending` and `price_after_deal` is not `null`.
-- For a paid subscription service, the order's subscription runs 30 days from payment.
+- For a paid subscription service, the order's subscription runs 30 days from payment. A paid one-time service also gets a `subscription_start_time`; go by `subscription_status`, which stays `null` for it.
 
 | Status | Body | When |
 | --- | --- | --- |
-| 404 | `{}` | The caller has no orders. Show an empty list. This may change after the owner decides how empty lists answer |
+| 404 | `{}` | The caller has no orders, or `page` is past the last page. Show an empty list. This may change after the owner decides how empty lists answer |
 
 ---
 
@@ -770,7 +922,15 @@ The caller's orders, newest first, 15 a page (fixed; `per_page` is ignored). Sig
 
 One order, through `ServiceOrderResource`. Signed in; the owner or an admin. The admin route `GET /api/dashboard/service-orders/{serviceOrder}` answers the same.
 
+```http
+GET /api/service-orders/118
+Accept: application/json
+Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
+```
+
 ### 200 OK
+
+An after-deal order that has been paid and is being worked on:
 
 ```json
 {
@@ -908,7 +1068,15 @@ file=(brand-guide.pdf)
 
 ### DELETE /api/uploads/temp/{uuid}
 
-Deletes a file that is not published yet. Signed in; the order owner only.
+Deletes a file that is not published yet. Signed in; the order owner only. `{uuid}` is the `id` of the upload answer.
+
+```http
+DELETE /api/uploads/temp/9b1f3c2e-6a47-4d0b-9a8e-2f5c7d1e4b60
+Accept: application/json
+Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
+```
+
+200 OK:
 
 ```json
 { "success": true, "message": "File deleted successfully." }
@@ -926,23 +1094,19 @@ A tracking row, as these routes return it:
 
 ```json
 {
-  "id": 95,
-  "service_id": 7,
-  "user_id": 42,
-  "user_type": "user",
-  "service_order_id": 118,
-  "invoice_id": 301,
-  "status": "in_progress",
-  "current_phase": "planning",
+  "id": 95, "service_id": 7, "user_id": 42, "user_type": "user", "service_order_id": 118, "invoice_id": null,
+  "status": "in_progress", "current_phase": "planning",
   "metadata": { "initial_setup": true },
-  "start_time": "2026-12-23T12:00:00.000000Z",
-  "end_time": null,
-  "created_at": "2026-12-23T09:20:11.000000Z",
+  "start_time": "2026-12-23T12:00:00.000000Z", "end_time": null, "created_at": "2026-12-23T09:20:11.000000Z",
   "updated_at": "2026-12-23T12:00:00.000000Z"
 }
 ```
 
-Relations, when a route loads them: `service` is the whole service page row (as in `/api/service-orders/mine`, without `gallery_images`), `invoice` is the whole invoice row or `null`, and `order` is the service order row named by `service_order_id` (as in `/api/service-orders/mine`, without `tracking_count`, `service` and `invoice`), or `null` for a tracking without an order. For the order's files and `form_data`, use `GET /api/service-orders/{serviceOrder}`.
+Relations, when a route loads them:
+
+- `service` is the whole service page row, without its sections or images.
+- `invoice` is the whole invoice row, or `null`. A tracking of an after-deal order has no invoice of its own (`invoice_id: null`), even after the deal is paid; read the order's invoice instead.
+- `order` is the service order row named by `service_order_id`, or `null` for a tracking without an order. For the order's files and `form_data`, use `GET /api/service-orders/{serviceOrder}`.
 
 ### GET /api/service-trackings/mine
 
@@ -952,11 +1116,17 @@ The caller's trackings, newest first, with `service`, `order` and `invoice`.
 | --- | --- | --- |
 | `status` | string | `pending`, `in_progress`, `completed`, `cancelled` |
 | `current_phase` | string | A phase name |
-| `active_only` | boolean | `pending` and `in_progress` only |
+| `active_only` | boolean | `1` or `true` for `pending` and `in_progress` only |
 | `per_page` | integer | Default 10, 1 to 100 |
 | `page` | integer | |
 
-200 OK, a raw Laravel paginator inside `data`:
+```http
+GET /api/service-trackings/mine?active_only=1&per_page=10
+Accept: application/json
+Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
+```
+
+200 OK, a raw Laravel paginator inside `data`. No trackings is `200` with an empty `data.data`, not `404`:
 
 ```json
 {
@@ -964,38 +1134,115 @@ The caller's trackings, newest first, with `service`, `order` and `invoice`.
   "data": {
     "current_page": 1,
     "data": [
-      { "id": 95, "service_id": 7, "status": "in_progress", "current_phase": "planning", "...": "the tracking row", "service": { "id": 7, "slug": "logo-design", "...": "the service page row" }, "order": { "id": 118, "status": "pending", "...": "the service order row" }, "invoice": null }
+      {
+        "id": 95, "service_id": 7, "user_id": 42, "user_type": "user", "service_order_id": 118, "invoice_id": null,
+        "status": "in_progress", "current_phase": "planning",
+        "metadata": { "initial_setup": true },
+        "start_time": "2026-12-23T12:00:00.000000Z", "end_time": null, "created_at": "2026-12-23T09:20:11.000000Z",
+        "updated_at": "2026-12-23T12:00:00.000000Z",
+        "service": {
+          "id": 7, "slug": "logo-design", "price": "150.00", "price_before_discount": "200.00", "type": "one_time",
+          "payment_type": "after_deal", "status": "active", "is_active": true, "whatsapp_number": "+96891234567",
+          "orders_count": 12, "order": 1, "category_id": 3, "created_at": "2026-11-02T10:00:00.000000Z",
+          "updated_at": "2026-12-20T08:12:00.000000Z"
+        },
+        "order": {
+          "id": 118, "user_id": 42, "user_type": "user", "status": "pending", "deal_status": "pending",
+          "price_after_deal": "120.00", "subscription_status": null, "payment_status": "pending", "invoice_id": 301,
+          "service_page_id": 7,
+          "metadata": {
+            "items": { "metadata": [{ "key": "brand_name", "label": "Brand name", "value": "Nakhla Cafe", "type": "text" }] }
+          },
+          "is_deal": 1, "subscription_start_time": null, "subscription_end_time": null,
+          "created_at": "2026-12-23T09:20:11.000000Z", "updated_at": "2026-12-23T11:02:40.000000Z"
+        },
+        "invoice": null
+      }
     ],
-    "first_page_url": "https://api.example.com/api/service-trackings/mine?page=1",
-    "from": 1,
-    "last_page": 1,
+    "first_page_url": "https://api.example.com/api/service-trackings/mine?page=1", "from": 1, "last_page": 1,
     "last_page_url": "https://api.example.com/api/service-trackings/mine?page=1",
-    "links": [],
-    "next_page_url": null,
-    "path": "https://api.example.com/api/service-trackings/mine",
-    "per_page": 10,
-    "prev_page_url": null,
-    "to": 1,
-    "total": 1
+    "links": [
+      { "url": null, "label": "&laquo; Previous", "active": false },
+      { "url": "https://api.example.com/api/service-trackings/mine?page=1", "label": "1", "active": true },
+      { "url": null, "label": "Next &raquo;", "active": false }
+    ],
+    "next_page_url": null, "path": "https://api.example.com/api/service-trackings/mine", "per_page": 10, "prev_page_url": null,
+    "to": 1, "total": 1
   }
 }
 ```
 
+`links` is Laravel's own list of page buttons. Build the pager from `current_page` and `last_page` instead.
+
+An unknown `status` or `current_phase` answers `200` with an empty list. An empty one (`?status=`) answers `500` (see [Empty filters](#empty-filters-and-page-links)).
+
 ### GET /api/service-trackings/mine/active-count
+
+Counts the caller's `pending` and `in_progress` trackings. Use it for a badge.
+
+```http
+GET /api/service-trackings/mine/active-count
+Accept: application/json
+Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
+```
+
+200 OK:
 
 ```json
 { "success": true, "data": { "active_count": 2 } }
 ```
 
-Counts the caller's `pending` and `in_progress` trackings. Use it for a badge.
-
 ### GET /api/service-trackings/{serviceTracking}
 
-One tracking with `service`, `order`, `invoice`, and the owner as `user` (the users row without its hidden columns, as in the Auth plan's `account`) or `organization`. The owner or an admin; the admin route `GET /api/dashboard/service-trackings/{serviceTracking}` is the same.
+One tracking with `service`, `order`, `invoice` and its owner. The owner or an admin; the admin route `GET /api/dashboard/service-trackings/{serviceTracking}` answers the same.
+
+```http
+GET /api/service-trackings/95
+Accept: application/json
+Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
+```
+
+200 OK:
 
 ```json
-{ "success": true, "data": { "id": 95, "...": "the tracking row", "service": { "...": "page row" }, "order": { "id": 118, "...": "the service order row" }, "invoice": null, "user": { "id": 42, "name": "Mariam Al Hinai", "...": "user columns" } } }
+{
+  "success": true,
+  "data": {
+    "id": 95, "service_id": 7, "user_id": 42, "user_type": "user", "service_order_id": 118, "invoice_id": null,
+    "status": "in_progress", "current_phase": "planning",
+    "metadata": { "initial_setup": true },
+    "start_time": "2026-12-23T12:00:00.000000Z", "end_time": null, "created_at": "2026-12-23T09:20:11.000000Z",
+    "updated_at": "2026-12-23T12:00:00.000000Z",
+    "service": {
+      "id": 7, "slug": "logo-design", "price": "150.00", "price_before_discount": "200.00", "type": "one_time",
+      "payment_type": "after_deal", "status": "active", "is_active": true, "whatsapp_number": "+96891234567", "orders_count": 12,
+      "order": 1, "category_id": 3, "created_at": "2026-11-02T10:00:00.000000Z", "updated_at": "2026-12-20T08:12:00.000000Z"
+    },
+    "order": {
+      "id": 118, "user_id": 42, "user_type": "user", "status": "pending", "deal_status": "pending", "price_after_deal": "120.00",
+      "subscription_status": null, "payment_status": "pending", "invoice_id": 301, "service_page_id": 7,
+      "metadata": {
+        "items": { "metadata": [{ "key": "brand_name", "label": "Brand name", "value": "Nakhla Cafe", "type": "text" }] }
+      },
+      "is_deal": 1, "subscription_start_time": null, "subscription_end_time": null, "created_at": "2026-12-23T09:20:11.000000Z",
+      "updated_at": "2026-12-23T11:02:40.000000Z"
+    },
+    "invoice": null,
+    "user": {
+      "id": 42, "name": "Mariam Al Hinai", "email": "mariam.alhinai@example.com", "role": "user", "status": "active",
+      "failed_attempts": 0, "last_login_at": "2026-12-23T09:15:02.000000Z", "last_seen_at": null, "account_type": "user",
+      "image": "https://api.example.com/images/users/mariam_6769a1f2c3b4d.jpg",
+      "location": { "lat": 23.588, "lng": 58.3829 },
+      "phone": "+96891234567", "country": "Oman", "gender": "female", "birth_date": "1995-04-12", "social_id": null,
+      "social_type": null, "is_signed": 1, "email_verified_at": "2026-11-02T10:00:00.000000Z",
+      "email_verification_expires_at": null, "created_at": "2026-11-02T09:58:41.000000Z",
+      "updated_at": "2026-12-23T09:15:02.000000Z"
+    }
+  }
+}
 ```
+
+For a tracking of an organization, the owner comes in `organization` instead of `user`: the whole `organizations` row, as in the Auth plan's [`account`](auth.md#post-apiauthlogin).
 
 | Status | Body | When |
 | --- | --- | --- |
@@ -1006,31 +1253,107 @@ One tracking with `service`, `order`, `invoice`, and the owner as `user` (the us
 
 Cancels a `pending` tracking of the caller. No body. Sets `status: "cancelled"` and `end_time`. The order itself keeps its status.
 
+```http
+POST /api/service-trackings/95/cancel
+Accept: application/json
+Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
+```
+
+200 OK, the tracking row without relations:
+
 ```json
-{ "success": true, "message": "Tracking cancelled successfully", "data": { "id": 95, "status": "cancelled", "end_time": "2026-12-23T13:40:00.000000Z", "...": "the tracking row" } }
+{
+  "success": true, "message": "Tracking cancelled successfully",
+  "data": {
+    "id": 95, "service_id": 7, "user_id": 42, "user_type": "user", "service_order_id": 118, "invoice_id": null,
+    "status": "cancelled", "current_phase": "initiation",
+    "metadata": { "initial_setup": true },
+    "start_time": null, "end_time": "2026-12-23T13:40:00.000000Z", "created_at": "2026-12-23T09:20:11.000000Z",
+    "updated_at": "2026-12-23T13:40:00.000000Z"
+  }
+}
 ```
 
 | Status | Body | When |
 | --- | --- | --- |
 | 403 | `{"success": false, "message": "Unauthorized access to this tracking"}` | Not the caller's tracking (admins too) |
 | 400 | `{"success": false, "message": "Only pending trackings can be cancelled"}` | Already started, completed or cancelled |
+| 404 | Laravel's model message | No such tracking |
 
 ### GET /api/service-orders/{orderId}/tracking
 
-The first tracking of an order, with `service` and `invoice`. The owner only.
+The first tracking of an order, with `service` and `invoice`. The owner only: an admin gets 403 here for another account's order.
+
+```http
+GET /api/service-orders/118/tracking
+Accept: application/json
+Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
+```
+
+200 OK:
 
 ```json
-{ "success": true, "data": { "id": 95, "service_order_id": 118, "...": "the tracking row", "service": { "...": "page row" }, "invoice": null } }
+{
+  "success": true,
+  "data": {
+    "id": 95, "service_id": 7, "user_id": 42, "user_type": "user", "service_order_id": 118, "invoice_id": null,
+    "status": "in_progress", "current_phase": "planning",
+    "metadata": { "initial_setup": true },
+    "start_time": "2026-12-23T12:00:00.000000Z", "end_time": null, "created_at": "2026-12-23T09:20:11.000000Z",
+    "updated_at": "2026-12-23T12:00:00.000000Z",
+    "service": {
+      "id": 7, "slug": "logo-design", "price": "150.00", "price_before_discount": "200.00", "type": "one_time",
+      "payment_type": "after_deal", "status": "active", "is_active": true, "whatsapp_number": "+96891234567", "orders_count": 12,
+      "order": 1, "category_id": 3, "created_at": "2026-11-02T10:00:00.000000Z", "updated_at": "2026-12-20T08:12:00.000000Z"
+    },
+    "invoice": null
+  }
+}
 ```
 
 | Status | Body | When |
 | --- | --- | --- |
-| 404 | `{"success": false, "message": "No tracking found for this order"}` | No tracking yet. A direct-service order has none until its payment is confirmed |
+| 404 | `{"success": false, "message": "No tracking found for this order"}` | No tracking yet, or no such order. A direct-service order has none until its payment is confirmed |
 | 403 | `{"success": false, "message": "Unauthorized access to this tracking"}` | Another account's order |
 
 ### GET /api/invoices/{invoiceId}/tracking
 
 The tracking of an invoice, by the invoice's numeric `id` (not `invoice_number`), with `service` and `order`. The owner only. A tracking has an invoice when a direct-service payment created it, or when an admin set its `invoice_id`.
+
+```http
+GET /api/invoices/305/tracking
+Accept: application/json
+Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
+```
+
+200 OK, here for a direct service that was just paid:
+
+```json
+{
+  "success": true,
+  "data": {
+    "id": 97, "service_id": 9, "user_id": 42, "user_type": "user", "service_order_id": 121, "invoice_id": 305,
+    "status": "pending", "current_phase": "initiation",
+    "metadata": { "initial_setup": true },
+    "start_time": null, "end_time": null, "created_at": "2026-12-23T14:06:12.000000Z",
+    "updated_at": "2026-12-23T14:06:12.000000Z",
+    "service": {
+      "id": 9, "slug": "business-cards", "price": "25.00", "price_before_discount": "30.00", "type": "one_time",
+      "payment_type": "direct", "status": "active", "is_active": true, "whatsapp_number": "+96891234567", "orders_count": 41,
+      "order": 2, "category_id": 3, "created_at": "2026-11-02T10:00:00.000000Z", "updated_at": "2026-12-20T08:12:00.000000Z"
+    },
+    "order": {
+      "id": 121, "user_id": 42, "user_type": "user", "status": "pending", "deal_status": null, "price_after_deal": null,
+      "subscription_status": null, "payment_status": "paid", "invoice_id": 305, "service_page_id": 9,
+      "metadata": {
+        "items": { "metadata": [{ "key": "card_name", "label": "Name on the card", "value": "Mariam Al Hinai", "type": "text" }] }
+      },
+      "is_deal": 0, "subscription_start_time": "2026-12-23 14:06:12", "subscription_end_time": null,
+      "created_at": "2026-12-23T14:04:30.000000Z", "updated_at": "2026-12-23T14:06:12.000000Z"
+    }
+  }
+}
+```
 
 | Status | Body | When |
 | --- | --- | --- |
@@ -1065,22 +1388,43 @@ fields[classic_notes]=Old Muscat doors
 fields[logo_sample]=(sample.png)
 ```
 
+In multipart, send each choice of a `checkbox` or `multi_select` field as its own item: `fields[colors][]=green`, `fields[colors][]=gold`. Without files, the same answers can go as JSON:
+
+```http
+POST /api/service-forms/4/submissions
+Accept: application/json
+Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
+Content-Type: application/json
+
+{
+  "fields": { "brand_name": "Nakhla Cafe", "style": "classic", "classic_notes": "Old Muscat doors" }
+}
+```
+
 #### 201 Created
 
 ```json
 {
   "data": {
-    "service_form_id": 4,
-    "user_id": 42,
-    "user_type": "user",
-    "status": "pending",
-    "updated_at": "2026-12-23T09:10:00.000000Z",
-    "created_at": "2026-12-23T09:10:00.000000Z",
-    "id": 57,
+    "service_form_id": 4, "user_id": 42, "user_type": "user", "status": "pending", "updated_at": "2026-12-23T09:10:00.000000Z",
+    "created_at": "2026-12-23T09:10:00.000000Z", "id": 57,
     "values": [
-      { "id": 301, "submission_id": 57, "field_id": 15, "value": "Nakhla Cafe", "created_at": "2026-12-23T09:10:00.000000Z", "updated_at": "2026-12-23T09:10:00.000000Z" },
-      { "id": 302, "submission_id": 57, "field_id": 16, "value": "classic", "created_at": "2026-12-23T09:10:00.000000Z", "updated_at": "2026-12-23T09:10:00.000000Z" },
-      { "id": 303, "submission_id": 57, "field_id": 18, "value": "form_submissions/57/sample_6769a1f2c3b4d.png", "created_at": "2026-12-23T09:10:00.000000Z", "updated_at": "2026-12-23T09:10:00.000000Z" }
+      {
+        "id": 301, "submission_id": 57, "field_id": 15, "value": "Nakhla Cafe", "created_at": "2026-12-23T09:10:00.000000Z",
+        "updated_at": "2026-12-23T09:10:00.000000Z"
+      },
+      {
+        "id": 302, "submission_id": 57, "field_id": 16, "value": "classic", "created_at": "2026-12-23T09:10:00.000000Z",
+        "updated_at": "2026-12-23T09:10:00.000000Z"
+      },
+      {
+        "id": 303, "submission_id": 57, "field_id": 17, "value": "Old Muscat doors", "created_at": "2026-12-23T09:10:00.000000Z",
+        "updated_at": "2026-12-23T09:10:00.000000Z"
+      },
+      {
+        "id": 304, "submission_id": 57, "field_id": 18, "value": "form_submissions/57/sample_6769a1f2c3b4d.png",
+        "created_at": "2026-12-23T09:10:00.000000Z", "updated_at": "2026-12-23T09:10:00.000000Z"
+      }
     ]
   },
   "message": "Form submitted successfully"
@@ -1097,24 +1441,36 @@ fields[logo_sample]=(sample.png)
 | 422 | `{"success": false, "message": "Validation failed", "errors": {"fields.brand_name": ["Brand name is required"]}}` | A field failed. A missing required field reads `<label> is required`, with the label in the request's language; other messages are Laravel's defaults |
 | 400 | `{"message": "This form is not available"}` | The form is inactive |
 | 404 | Laravel's model message | No such form |
+| 500 | `{"message": "Something went wrong. Please try again later."}` | Server error. One known cause: a field's `pattern` holds an unescaped `/` |
 
 ### GET /api/form-submissions/mine
 
-The caller's submissions, newest first. Query: `status` (`pending`, `reviewed`, `approved`, `rejected`), `per_page` (default 10, 1 to 100), `page`. [`paginationResponse`](conventions.md#success-shapes) shape:
+The caller's submissions, newest first.
+
+| Query | Type | Notes |
+| --- | --- | --- |
+| `status` | string | `pending`, `reviewed`, `approved`, `rejected` |
+| `per_page` | integer | Default 10, 1 to 100 |
+| `page` | integer | |
+
+```http
+GET /api/form-submissions/mine?status=pending
+Accept: application/json
+Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
+```
+
+200 OK. No submissions is `200` with an empty `data`, not `404`:
 
 ```json
 {
   "data": [
     {
-      "id": 57,
-      "service_form_id": 4,
-      "user_id": 42,
-      "user_type": "user",
-      "status": "pending",
-      "service_tracking_id": null,
-      "created_at": "2026-12-23T09:10:00.000000Z",
-      "updated_at": "2026-12-23T09:10:00.000000Z",
-      "form": { "id": 4, "name_ar": "موجز الشعار", "name_en": "Logo brief", "service_page_id": 7, "service_page": { "id": 7, "slug": "logo-design" } }
+      "id": 57, "service_form_id": 4, "user_id": 42, "user_type": "user", "status": "pending", "service_tracking_id": null,
+      "created_at": "2026-12-23T09:10:00.000000Z", "updated_at": "2026-12-23T09:10:00.000000Z",
+      "form": {
+        "id": 4, "name_ar": "موجز الشعار", "name_en": "Logo brief", "service_page_id": 7,
+        "service_page": { "id": 7, "slug": "logo-design" }
+      }
     }
   ],
   "pagination": { "total": 1, "per_page": 10, "current_page": 1, "last_page": 1, "next_page_url": null, "prev_page_url": null },
@@ -1126,31 +1482,118 @@ The caller's submissions, newest first. Query: `status` (`pending`, `reviewed`, 
 
 ### GET /api/form-submissions/{submission}
 
-One submission. The owner or an admin; the admin route `GET /api/dashboard/form-submissions/{submission}` is the same.
+One submission. The owner or an admin; the admin route `GET /api/dashboard/form-submissions/{submission}` answers the same.
+
+```http
+GET /api/form-submissions/57
+Accept: application/json
+Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
+```
+
+200 OK:
 
 ```json
 {
   "data": {
     "submission": {
-      "id": 57,
-      "service_form_id": 4,
-      "status": "pending",
-      "...": "the submission row",
-      "form": { "id": 4, "service_page_id": 7, "name_ar": "موجز الشعار", "name_en": "Logo brief", "...": "the form row" },
-      "values": [{ "id": 301, "field_id": 15, "value": "Nakhla Cafe", "...": "value row", "field": { "id": 15, "field_key": "brand_name", "...": "the field row" } }],
-      "user": { "id": 42, "name": "Mariam Al Hinai", "...": "user columns" }
+      "id": 57, "service_form_id": 4, "user_id": 42, "user_type": "user", "status": "pending", "service_tracking_id": null,
+      "created_at": "2026-12-23T09:10:00.000000Z", "updated_at": "2026-12-23T09:10:00.000000Z",
+      "form": {
+        "id": 4, "service_page_id": 7, "name_ar": "موجز الشعار", "name_en": "Logo brief", "description_ar": "أخبرنا عن علامتك.",
+        "description_en": "Tell us about your brand.", "version": 3, "is_active": true,
+        "created_at": "2026-11-03T08:00:00.000000Z", "updated_at": "2026-12-20T08:12:00.000000Z"
+      },
+      "values": [
+        {
+          "id": 301, "submission_id": 57, "field_id": 15, "value": "Nakhla Cafe", "created_at": "2026-12-23T09:10:00.000000Z",
+          "updated_at": "2026-12-23T09:10:00.000000Z",
+          "field": {
+            "id": 15, "service_form_id": 4, "field_key": "brand_name", "field_type": "short_text", "label_ar": "اسم العلامة",
+            "label_en": "Brand name", "placeholder_ar": "اسم نشاطك", "placeholder_en": "Your business name", "options": null,
+            "validation_rules": { "min_length": 2, "max_length": 60 },
+            "order": 0, "visibility_logic": null, "is_required": true, "created_at": "2026-11-03T08:00:00.000000Z",
+            "updated_at": "2026-11-03T08:00:00.000000Z"
+          }
+        },
+        {
+          "id": 302, "submission_id": 57, "field_id": 16, "value": "classic", "created_at": "2026-12-23T09:10:00.000000Z",
+          "updated_at": "2026-12-23T09:10:00.000000Z",
+          "field": {
+            "id": 16, "service_form_id": 4, "field_key": "style", "field_type": "radio", "label_ar": "النمط", "label_en": "Style",
+            "placeholder_ar": null, "placeholder_en": null,
+            "options": {
+              "choices": [
+                { "value": "modern", "label_ar": "حديث", "label_en": "Modern" },
+                { "value": "classic", "label_ar": "كلاسيكي", "label_en": "Classic" }
+              ]
+            },
+            "validation_rules": null, "order": 1, "visibility_logic": null, "is_required": true,
+            "created_at": "2026-11-03T08:00:00.000000Z", "updated_at": "2026-11-03T08:00:00.000000Z"
+          }
+        },
+        {
+          "id": 303, "submission_id": 57, "field_id": 17, "value": "Old Muscat doors",
+          "created_at": "2026-12-23T09:10:00.000000Z", "updated_at": "2026-12-23T09:10:00.000000Z",
+          "field": {
+            "id": 17, "service_form_id": 4, "field_key": "classic_notes", "field_type": "long_text",
+            "label_ar": "ما الذي يجب أن يكون كلاسيكيا؟", "label_en": "What should feel classic?", "placeholder_ar": null,
+            "placeholder_en": null, "options": null,
+            "validation_rules": { "max_length": 500 },
+            "order": 2,
+            "visibility_logic": { "depends_on": "style", "condition": "equals", "value": "classic" },
+            "is_required": false, "created_at": "2026-11-03T08:00:00.000000Z", "updated_at": "2026-11-03T08:00:00.000000Z"
+          }
+        },
+        {
+          "id": 304, "submission_id": 57, "field_id": 18, "value": "form_submissions/57/sample_6769a1f2c3b4d.png",
+          "created_at": "2026-12-23T09:10:00.000000Z", "updated_at": "2026-12-23T09:10:00.000000Z",
+          "field": {
+            "id": 18, "service_form_id": 4, "field_key": "logo_sample", "field_type": "image_upload", "label_ar": "نموذج شعار",
+            "label_en": "Logo sample", "placeholder_ar": null, "placeholder_en": null, "options": null, "validation_rules": null,
+            "order": 3, "visibility_logic": null, "is_required": false, "created_at": "2026-11-03T08:00:00.000000Z",
+            "updated_at": "2026-11-03T08:00:00.000000Z"
+          }
+        }
+      ],
+      "user": {
+        "id": 42, "name": "Mariam Al Hinai", "email": "mariam.alhinai@example.com", "role": "user", "status": "active",
+        "failed_attempts": 0, "last_login_at": "2026-12-23T09:15:02.000000Z", "last_seen_at": null, "account_type": "user",
+        "image": "https://api.example.com/images/users/mariam_6769a1f2c3b4d.jpg",
+        "location": { "lat": 23.588, "lng": 58.3829 },
+        "phone": "+96891234567", "country": "Oman", "gender": "female", "birth_date": "1995-04-12", "social_id": null,
+        "social_type": null, "is_signed": 1, "email_verified_at": "2026-11-02T10:00:00.000000Z",
+        "email_verification_expires_at": null, "created_at": "2026-11-02T09:58:41.000000Z",
+        "updated_at": "2026-12-23T09:15:02.000000Z"
+      }
     },
     "values": [
       { "field_key": "brand_name", "field_type": "short_text", "label": "Brand name", "value": "Nakhla Cafe" },
-      { "field_key": "logo_sample", "field_type": "image_upload", "label": "Logo sample", "value": "https://api.example.com/storage/form_submissions/57/sample_6769a1f2c3b4d.png" }
+      { "field_key": "style", "field_type": "radio", "label": "Style", "value": "classic" },
+      {
+        "field_key": "classic_notes", "field_type": "long_text", "label": "What should feel classic?", "value": "Old Muscat doors"
+      },
+      {
+        "field_key": "logo_sample", "field_type": "image_upload", "label": "Logo sample",
+        "value": "https://api.example.com/storage/form_submissions/57/sample_6769a1f2c3b4d.png"
+      }
     ],
-    "owner": { "id": 42, "name": "Mariam Al Hinai", "...": "user columns" }
+    "owner": {
+      "id": 42, "name": "Mariam Al Hinai", "email": "mariam.alhinai@example.com", "role": "user", "status": "active",
+      "failed_attempts": 0, "last_login_at": "2026-12-23T09:15:02.000000Z", "last_seen_at": null, "account_type": "user",
+      "image": "https://api.example.com/images/users/mariam_6769a1f2c3b4d.jpg",
+      "location": { "lat": 23.588, "lng": 58.3829 },
+      "phone": "+96891234567", "country": "Oman", "gender": "female", "birth_date": "1995-04-12", "social_id": null,
+      "social_type": null, "is_signed": 1, "email_verified_at": "2026-11-02T10:00:00.000000Z",
+      "email_verification_expires_at": null, "created_at": "2026-11-02T09:58:41.000000Z",
+      "updated_at": "2026-12-23T09:15:02.000000Z"
+    }
   },
   "message": "Data Founded Successfully"
 }
 ```
 
-Show `data.values`: labels follow `Accept-Language`, files are full URLs, `checkbox` and `multi_select` values are arrays.
+- Show `data.values`: labels follow `Accept-Language`, files are full URLs, `checkbox` and `multi_select` values are arrays. `submission.values` holds the same answers as stored.
+- `owner` is the account that sent the submission, the same as `submission.user`. For an organization, `submission.organization` replaces `submission.user`, and `owner` is the `organizations` row.
 
 | Status | Body | When |
 | --- | --- | --- |
@@ -1163,54 +1606,202 @@ Show `data.values`: labels follow `Accept-Language`, files are full URLs, `check
 
 ### GET /api/dashboard/service-pages
 
-All pages, any status. [`paginationResponse`](conventions.md#success-shapes), `per_page` default 15 (1 to 100).
+All pages, any status. [`paginationResponse`](conventions.md#success-shapes).
 
-| Query | Notes |
-| --- | --- |
-| `category_id`, `type`, `status`, `min_price`, `max_price`, `search` (slug) | As the public list, plus `status` (`active`, `inactive`) |
-| `is_active` | boolean |
-| `from_date`, `to_date` | `created_at` dates, `Y-m-d` |
-| `sort_by` | `created_at`, `price`, `order`, `slug`, `updated_at`; anything else sorts by `order` |
-| `sort_order` | `desc`, anything else is `asc` |
+| Query | Type | Notes |
+| --- | --- | --- |
+| `category_id` | integer | |
+| `type` | string | `one_time` or `subscription` |
+| `status` | string | `active` or `inactive` |
+| `is_active` | boolean | `true`, `false`, `1`, `0` |
+| `min_price`, `max_price` | number | Compared with `price` |
+| `search` | string | Matches the page `slug` only |
+| `from_date`, `to_date` | date | `created_at` dates, `Y-m-d` |
+| `sort_by` | string | `created_at`, `price`, `order`, `slug`, `updated_at`; anything else sorts by `order` ascending |
+| `sort_order` | string | `desc`; anything else is `asc` |
+| `per_page` | integer | Default 15, 1 to 100 |
+| `page` | integer | |
 
-Each item: `id`, `slug`, `is_active`, `title` (hero title in the request language), `image` (first gallery image), `price`, `price_before_discount`, `type`, `payment_type`, `category` (`id`, `title_en`, `title_ar`, `icon_name`, `image`), `order`, `status`, `created_at`, `updated_at`.
+The query is not validated: a wrong value gives an empty list, not a 422. For empty values, see [Empty filters](#empty-filters-and-page-links).
+
+```http
+GET /api/dashboard/service-pages?status=active&sort_by=created_at&sort_order=desc&per_page=15
+Accept: application/json
+Authorization: Bearer 3|aD5mN8qR1tV4xZ7cF0gJ2kL6pS9uW3yB5eH8iO1
+```
+
+200 OK. No match is `200` with an empty `data`:
+
+```json
+{
+  "data": [
+    {
+      "id": 7, "slug": "logo-design", "is_active": true, "title": "Logo design",
+      "image": "https://api.example.com/images/service-pages/gallery/logo_6769a1f2c3b4d.png", "price": "150.00",
+      "price_before_discount": "200.00", "type": "one_time", "payment_type": "after_deal",
+      "category": {
+        "id": 3, "title_en": "Design", "title_ar": "تصميم", "icon_name": "pen",
+        "image": "https://api.example.com/images/cardcategories/design_6769a1f2c3b4d.png"
+      },
+      "order": 1, "status": "active", "created_at": "2026-11-02T10:00:00.000000Z", "updated_at": "2026-12-20T08:12:00.000000Z"
+    }
+  ],
+  "pagination": { "total": 1, "per_page": 15, "current_page": 1, "last_page": 1, "next_page_url": null, "prev_page_url": null },
+  "message": ""
+}
+```
+
+`title` is the hero title in the request's language, or `null` when the page has no hero section. `image` is the first gallery image, or `null`. `category` is `null` for a page without one.
 
 ### GET /api/dashboard/service-pages/{id}
 
-The raw page with every section, for the edit form. Section names are snake_case and keep both languages:
+The raw page with every section, for the edit form. Section names are snake_case and keep both languages.
+
+```http
+GET /api/dashboard/service-pages/7
+Accept: application/json
+Authorization: Bearer 3|aD5mN8qR1tV4xZ7cF0gJ2kL6pS9uW3yB5eH8iO1
+```
+
+200 OK:
 
 ```json
 {
   "data": {
-    "id": 7,
-    "slug": "logo-design",
-    "price": "150.00",
-    "...": "the other service page columns",
-    "hero_section": { "id": 7, "service_page_id": 7, "badge_ar": "الأكثر طلبا", "badge_en": "Best seller", "title_ar": "...", "title_en": "Logo design", "...": "hero columns", "hero_image": "https://api.example.com/images/service-pages/hero_6769a1f2c3b4d.jpg", "background_image": null },
-    "problem_section": { "id": 3, "title_en": "...", "items": [{ "id": 9, "icon": "eye-off", "title_en": "...", "order": 0 }] },
-    "solution_section": { "id": 3, "title_en": "...", "features": [{ "id": 11, "feature_key": "brand-kit", "icon": "palette", "color": "#0f766e", "order": 0, "preview_image": null }] },
-    "gallery_images": [{ "id": 31, "path": "https://api.example.com/images/service-pages/gallery/logo_6769a1f2c3b4d.png", "alt_ar": "شعار المقهى", "alt_en": "Cafe logo", "order": 0 }],
-    "stats": [{ "id": 5, "number": "250+", "label_ar": "شعار", "label_en": "Logos delivered", "order": 0 }],
-    "testimonials": [{ "id": 8, "name_ar": "سالم", "name_en": "Salim Al Harthy", "text_ar": "...", "text_en": "Fast and clear.", "rating": 5, "avatar": null, "order": 0 }],
-    "cta_section": { "id": 6, "testimonial_title_en": "What clients say", "cta_title_en": "Ready to start?", "...": "cta columns" },
-    "category": { "id": 3, "title_en": "Design", "...": "category columns" },
-    "contact_messages": [{ "id": 14, "name": "Mariam Al Hinai", "email": "mariam.alhinai@example.com", "phone": "+96891234567", "message": "Can you deliver the logo within a week?", "status": "pending", "service_page_id": 7, "created_at": "2026-12-22T18:00:00.000000Z", "updated_at": "2026-12-22T18:00:00.000000Z" }],
+    "id": 7, "slug": "logo-design", "price": "150.00", "price_before_discount": "200.00", "type": "one_time",
+    "payment_type": "after_deal", "status": "active", "is_active": true, "whatsapp_number": "+96891234567", "orders_count": 12,
+    "order": 1, "category_id": 3, "created_at": "2026-11-02T10:00:00.000000Z", "updated_at": "2026-12-20T08:12:00.000000Z",
+    "hero_section": {
+      "id": 7, "service_page_id": 7, "badge_ar": "الأكثر طلبا", "badge_en": "Best seller", "title_ar": "تصميم الشعار",
+      "title_en": "Logo design", "subtitle_ar": "تميز من اليوم الأول", "subtitle_en": "Stand out from day one",
+      "description_ar": "شعار وهوية مصممان لنشاطك.", "description_en": "A logo and brand kit made for your business.",
+      "watch_btn_ar": "شاهد الفيديو", "watch_btn_en": "Watch the video", "explore_btn_ar": "أعمالنا",
+      "explore_btn_en": "See our work", "hero_image": "https://api.example.com/images/service-pages/hero_6769a1f2c3b4d.jpg",
+      "background_image": null, "created_at": "2026-11-02T10:00:00.000000Z", "updated_at": "2026-11-02T10:00:00.000000Z"
+    },
+    "problem_section": {
+      "id": 3, "service_page_id": 7, "title_ar": "هل يصعب تذكر علامتك؟", "title_en": "Is your brand hard to remember?",
+      "subtitle_ar": "مشاكل شائعة نحلها", "subtitle_en": "Common problems we fix", "created_at": "2026-11-02T10:00:00.000000Z",
+      "updated_at": "2026-11-02T10:00:00.000000Z",
+      "items": [
+        {
+          "id": 9, "problem_section_id": 3, "icon": "eye-off", "title_ar": "لا هوية واضحة", "title_en": "No clear identity",
+          "description_ar": "العملاء لا يتعرفون عليك.", "description_en": "Customers do not recognise you.", "order": 0,
+          "created_at": "2026-11-02T10:00:00.000000Z", "updated_at": "2026-11-02T10:00:00.000000Z"
+        }
+      ]
+    },
+    "solution_section": {
+      "id": 3, "service_page_id": 7, "title_ar": "ما ستحصل عليه", "title_en": "What you get",
+      "subtitle_ar": "كل ما تحتاجه علامة جديدة", "subtitle_en": "Everything a new brand needs", "cta_text_ar": "اطلب الآن",
+      "cta_text_en": "Order now", "created_at": "2026-11-02T10:00:00.000000Z", "updated_at": "2026-11-02T10:00:00.000000Z",
+      "features": [
+        {
+          "id": 11, "solution_section_id": 3, "feature_key": "brand-kit", "icon": "palette", "color": "#0f766e",
+          "title_ar": "حزمة الهوية", "title_en": "Brand kit", "description_ar": "الشعار والألوان والخطوط في ملف واحد.",
+          "description_en": "Logo, colors and fonts in one file.", "preview_image": null, "order": 0,
+          "created_at": "2026-11-02T10:00:00.000000Z", "updated_at": "2026-11-02T10:00:00.000000Z"
+        }
+      ]
+    },
+    "gallery_images": [
+      {
+        "id": 31, "service_page_id": 7, "path": "https://api.example.com/images/service-pages/gallery/logo_6769a1f2c3b4d.png",
+        "alt_ar": "شعار المقهى", "alt_en": "Cafe logo", "order": 0, "created_at": "2026-11-02T10:00:00.000000Z",
+        "updated_at": "2026-11-02T10:00:00.000000Z"
+      }
+    ],
+    "stats": [
+      {
+        "id": 5, "service_page_id": 7, "number": "250+", "label_ar": "شعار", "label_en": "Logos delivered", "order": 0,
+        "created_at": "2026-11-02T10:00:00.000000Z", "updated_at": "2026-11-02T10:00:00.000000Z"
+      }
+    ],
+    "testimonials": [
+      {
+        "id": 8, "service_page_id": 7, "name_ar": "سالم الحارثي", "name_en": "Salim Al Harthy", "text_ar": "سريع وواضح.",
+        "text_en": "Fast and clear.", "rating": 5, "avatar": null, "order": 0, "created_at": "2026-11-02T10:00:00.000000Z",
+        "updated_at": "2026-11-02T10:00:00.000000Z"
+      }
+    ],
+    "cta_section": {
+      "id": 6, "service_page_id": 7, "testimonial_title_ar": "ماذا يقول العملاء", "testimonial_title_en": "What clients say",
+      "cta_title_ar": "هل أنت مستعد؟", "cta_title_en": "Ready to start?", "cta_subtitle_ar": "أخبرنا عن علامتك.",
+      "cta_subtitle_en": "Tell us about your brand.", "cta_button1_ar": "اطلب الآن", "cta_button1_en": "Order now",
+      "cta_button2_ar": "اسأل سؤالا", "cta_button2_en": "Ask a question", "created_at": "2026-11-02T10:00:00.000000Z",
+      "updated_at": "2026-11-02T10:00:00.000000Z"
+    },
+    "category": {
+      "id": 3, "title_en": "Design", "title_ar": "تصميم", "bg_color": "#0f766e", "icon_name": "pen",
+      "image": "https://api.example.com/images/cardcategories/design_6769a1f2c3b4d.png", "is_active": 1,
+      "created_at": "2026-11-02T09:58:41.000000Z", "updated_at": "2026-11-02T09:58:41.000000Z"
+    },
+    "contact_messages": [
+      {
+        "id": 14, "name": "Mariam Al Hinai", "email": "mariam.alhinai@example.com", "phone": "+96891234567",
+        "message": "Can you deliver the logo within a week?", "status": "pending", "service_page_id": 7,
+        "created_at": "2026-12-22T18:00:00.000000Z", "updated_at": "2026-12-22T18:00:00.000000Z"
+      }
+    ],
     "video": null,
-    "form": { "id": 4, "name_ar": "موجز الشعار", "name_en": "Logo brief", "version": 3, "is_active": true, "fields": [{ "id": 15, "field_key": "brand_name", "field_type": "short_text", "...": "field columns" }] }
+    "form": {
+      "id": 4, "service_page_id": 7, "name_ar": "موجز الشعار", "name_en": "Logo brief", "description_ar": "أخبرنا عن علامتك.",
+      "description_en": "Tell us about your brand.", "version": 3, "is_active": true, "created_at": "2026-11-03T08:00:00.000000Z",
+      "updated_at": "2026-12-20T08:12:00.000000Z",
+      "fields": [
+        {
+          "id": 15, "service_form_id": 4, "field_key": "brand_name", "field_type": "short_text", "label_ar": "اسم العلامة",
+          "label_en": "Brand name", "placeholder_ar": "اسم نشاطك", "placeholder_en": "Your business name", "options": null,
+          "validation_rules": { "min_length": 2, "max_length": 60 },
+          "order": 0, "visibility_logic": null, "is_required": true, "created_at": "2026-11-03T08:00:00.000000Z",
+          "updated_at": "2026-11-03T08:00:00.000000Z"
+        },
+        {
+          "id": 16, "service_form_id": 4, "field_key": "style", "field_type": "radio", "label_ar": "النمط", "label_en": "Style",
+          "placeholder_ar": null, "placeholder_en": null,
+          "options": {
+            "choices": [
+              { "value": "modern", "label_ar": "حديث", "label_en": "Modern" },
+              { "value": "classic", "label_ar": "كلاسيكي", "label_en": "Classic" }
+            ]
+          },
+          "validation_rules": null, "order": 1, "visibility_logic": null, "is_required": true,
+          "created_at": "2026-11-03T08:00:00.000000Z", "updated_at": "2026-11-03T08:00:00.000000Z"
+        },
+        {
+          "id": 17, "service_form_id": 4, "field_key": "classic_notes", "field_type": "long_text",
+          "label_ar": "ما الذي يجب أن يكون كلاسيكيا؟", "label_en": "What should feel classic?", "placeholder_ar": null,
+          "placeholder_en": null, "options": null,
+          "validation_rules": { "max_length": 500 },
+          "order": 2,
+          "visibility_logic": { "depends_on": "style", "condition": "equals", "value": "classic" },
+          "is_required": false, "created_at": "2026-11-03T08:00:00.000000Z", "updated_at": "2026-11-03T08:00:00.000000Z"
+        },
+        {
+          "id": 18, "service_form_id": 4, "field_key": "logo_sample", "field_type": "image_upload", "label_ar": "نموذج شعار",
+          "label_en": "Logo sample", "placeholder_ar": null, "placeholder_en": null, "options": null, "validation_rules": null,
+          "order": 3, "visibility_logic": null, "is_required": false, "created_at": "2026-11-03T08:00:00.000000Z",
+          "updated_at": "2026-11-03T08:00:00.000000Z"
+        }
+      ]
+    }
   },
   "message": "Data Founded Successfully"
 }
 ```
 
-`contact_messages` is the only place the dashboard reads a page's contact messages; there is no separate list route. Their `status` is `pending`, `processing` or `completed`.
+- A section the page lacks is `null` (`hero_section`, `problem_section`, `solution_section`, `cta_section`, `category`, `video`, `form`) or `[]` (`gallery_images`, `stats`, `testimonials`, `contact_messages`).
+- `contact_messages` is the only place the dashboard reads a page's contact messages; there is no separate list route. Their `status` is `pending`, `processing` or `completed`.
+- `form` here is the page's first form, active or not; the public routes show only an active one.
+- `video` is the website video whose `video_id` equals the slugified page slug, as on [the public page](#get-apiservice-pagesid).
 
-`form` here is the page's first form, active or not; the public routes show only an active one.
-
-A missing id answers `404` with Laravel's model message.
+| Status | Body | When |
+| --- | --- | --- |
+| 404 | Laravel's model message | No page with this id |
 
 ### POST /api/dashboard/service-pages and PUT /api/dashboard/service-pages/{id}
 
-Creates or updates a page with all its sections. Send `multipart/form-data`; for the update send `POST /api/dashboard/service-pages/{id}` with `_method=PUT` (see [conventions.md](conventions.md#files)). Each section can be a JSON string; the request decodes it before validation.
+Creates or updates a page with all its sections. Send `multipart/form-data`; for the update send `POST /api/dashboard/service-pages/{id}` with `_method=PUT` (see [conventions.md](conventions.md#files)). Each section can be a JSON string; the request decodes it before validation. An update without files can be plain JSON with `PUT`.
 
 Main fields:
 
@@ -1223,43 +1814,249 @@ Main fields:
 | `status` | required, `active` or `inactive` | sometimes, same values |
 | `order` | required, integer, not used by another page | sometimes, integer, not used by another page |
 | `category_id` | required, integer, must exist in `service_categories.id` | sometimes, must exist in `service_categories.id` |
-| `is_active` | boolean | boolean |
-| `whatsapp_number` | nullable, string, max 255 | same |
+| `is_active` | boolean, default `true` | boolean |
+| `whatsapp_number` | nullable, string, max 255 | same. `null` or an empty value keeps the old number: it cannot be cleared |
 | `hero_image` | required, image, `jpg, jpeg, png, webp`, max 5120 KB | nullable, same file rules. Replaces the old image |
 | `hero_background_image` | nullable, image, `jpg, jpeg, png, webp`, max 5120 KB | same. Replaces the old image. Shown as `hero.backgroundImage` on the public page |
 
-Sections (each is an object; on update, a section that is not sent stays as it is):
+Sections (each is an object or a list; on update, a section that is not sent stays as it is). `*` in a key stands for both `ar` and `en`:
 
 | Section | Keys | Rules from the request |
 | --- | --- | --- |
-| `hero_section` | `badge_*`, `title_*`, `subtitle_*`, `description_*`, `watch_btn_*`, `explore_btn_*` (`_ar` and `_en`) | Store: required, with both languages of `badge`, `title`, `subtitle` (max 255) and `description` (string). Update: the same keys are required when sent. Both: `watch_btn_*` and `explore_btn_*` nullable, max 100. The images are the separate `hero_image` and `hero_background_image` files; on update, either file can be sent without `hero_section`. A page that has no hero section yet needs `hero_image` with its first one (422 on `hero_image`) |
-| `problem_section` | `title_*`, `subtitle_*`, `items[]` of `icon` (max 50), `title_*` (max 255), `description_*`, `order` | Update: up to 10 items, each checked. On update, sending `items` replaces all items |
-| `solution_section` | `title_*`, `subtitle_*`, `cta_text_*` (max 100), `features[]` of `id` (to keep one), `feature_key`, `icon` (max 50), `color` (max 50), `title_*`, `description_*`, `order`, `preview_image` (file or URL) | Up to 10 features. On update, features whose `id` is not sent are deleted |
-| `gallery_images` | list of `{id?, alt_ar, alt_en, order}`, up to 20; the file of item `i` in `gallery_images[i][file]` or `gallery_images_files[i]` (up to 20) | Store and update: alt nullable, max 255; order nullable integer; each file an image, `jpg, jpeg, png, webp`, max 5120 KB. An item with an existing `id` updates that image; one without needs a file. Files without a `gallery_images` item are not saved |
-| `deleted_images` | list of `{id, path}` | Update only. Deletes those gallery images and their files |
-| `stats` | list of `{number (max 50), label_ar, label_en (max 100), order}` | Up to 10. On update, sending `stats` replaces all stats |
-| `testimonials` | list of `{id?, name_*, text_*, rating (1 to 5), avatar (file or URL), order}` | Up to 20. Update checks each item (name max 255, text, rating); on update, items whose `id` is not sent are deleted |
-| `cta_section` | `testimonial_title_*`, `cta_title_*`, `cta_subtitle_*`, `cta_button1_*`, `cta_button2_*` | object |
-| `form` | `title: {ar, en}`, `fields[]` | See below |
+| `hero_section` | `badge_*`, `title_*`, `subtitle_*`, `description_*`, `watch_btn_*`, `explore_btn_*` | Store: required, with both languages of `badge`, `title`, `subtitle` (max 255) and `description` (string). Update: each of these keys is optional, but cannot be empty when sent. Both: `watch_btn_*` and `explore_btn_*` nullable, max 100. The images are the separate `hero_image` and `hero_background_image` files; on update, either file can be sent without `hero_section`. A page that has no hero section yet needs `hero_image` with its first one (422 on `hero_image`) |
+| `problem_section` | `title_*`, `subtitle_*`, `items[]` of `icon` (max 50), `title_*` (max 255), `description_*`, `order` | Store: the keys are not checked. Update: up to 10 items, each checked (`order` optional, the rest required). On update, sending `items` replaces all items |
+| `solution_section` | `title_*` (max 255), `subtitle_*`, `cta_text_*` (max 100), `features[]` of `icon` (max 50), `color` (max 50), `title_*` (max 255), `description_*`, `order`, `preview_image` (file or URL) | Up to 10 features, each checked (`order` and `preview_image` optional, the rest required). On update, sending `features` replaces all features (see the warning below) |
+| `gallery_images` | list of `{id?, alt_ar, alt_en, order}`, up to 20; the file of item `i` in `gallery_images[i][file]` or `gallery_images_files[i]` (up to 20) | Store and update: alt nullable, max 255; order nullable integer; each file an image, `jpg, jpeg, png, webp`, max 5120 KB. An item with an existing `id` updates that image; one without needs a file, and is skipped without an error when it has none. Files without a `gallery_images` item are not saved |
+| `deleted_images` | list of `{id, path}` | Update only. Deletes those gallery images and their files. Images that are not listed stay |
+| `stats` | list of `{number (max 50), label_ar, label_en (max 100), order}` | Up to 10, each checked (`order` optional). On update, sending `stats` replaces all stats |
+| `testimonials` | list of `{name_*, text_*, rating, avatar (file or URL), order}` | Up to 20. Store: the keys are not checked. Update: each item checked (name max 255, text, rating an integer 1 to 5; `avatar` and `order` optional). On update, sending `testimonials` replaces all testimonials (see the warning below) |
+| `cta_section` | `testimonial_title_*`, `cta_title_*`, `cta_subtitle_*`, `cta_button1_*`, `cta_button2_*` | An object; the keys are not checked |
+| `form` | `title: {ar, en}`, `fields[]` | See [The `form` section](#the-form-section) |
 
-To upload a testimonial avatar or a feature preview image as a file, send that section as nested form fields (`testimonials[0][avatar]`), not as one JSON string.
+What the rules do not say:
 
-`form.fields[]` items: `name` (the field key), `type` (`text`, `textarea`, `email`, `image`, `file`, `number`, `dropdown`, `checkbox`, `radio`, or a stored type name), `label: {ar, en}`, `placeholder: {ar, en}`, `required`, `order`, `options` (list of `{value, label_ar, label_en}`), `width` (default `full`), `rows`, `accept`. On update, fields are matched by `name`: missing ones are deleted, and the form `version` goes up by 1. A new form is created active.
+- **Send every text of a section the first time.** The first `problem_section`, `solution_section` or `cta_section` of a page needs all its texts in both languages, because the columns are required in the database while the rules let them pass. That is `title_*` and `subtitle_*` for the problem and solution sections, `cta_text_*` for the solution section, and `testimonial_title_*`, `cta_title_*` and `cta_subtitle_*` for the CTA section. The same holds on create for every key of a problem item but `order`, and for the names and texts of a testimonial. A missing one answers `500`, not `422`. Only `cta_button1_*` and `cta_button2_*` (max 100) may be left out.
+- **Do not send `solution_section.preview_image`.** The rules accept it, but the table has no such column, so it answers `500`. Preview images belong to the features.
+- **Features and testimonials lose their `id` and their images on update.** The server drops the `id` of each item, and `feature_key` of each feature, because no rule names them. So it deletes every existing item with its uploaded image file and creates new ones. An image URL sent back stays in the row but its file is gone. Until this is fixed, leave `solution_section.features` and `testimonials` out of the request when nothing in them changed, and when something did, send every image of that list again as a file.
+- `feature_key`, shown as the feature's `id` on the public page, is always saved as `random0`, `random1` and so on, on create and on update. Do not use it as a stable key.
 
-Answers:
+To upload a testimonial avatar or a feature preview image as a file, send that section as nested form fields (`testimonials[0][avatar]`), not as one JSON string. The server does not check the type or the size of these two files; check them in the frontend (`jpg, jpeg, png, webp`, up to 5 MB).
 
-- Store: `201`, update: `200`, both `{"data": <page with its sections and contact_messages>, "message": "Data Founded Successfully"}`, without `video` and `form` (read them with the GET).
+#### The `form` section
+
+`title` is `{ar, en}`. `fields[]` items:
+
+| Key | Notes |
+| --- | --- |
+| `name` | The field key. Without it the key is `field_` and a generated part. Not checked: use the `field_key` pattern from [the field routes](#fields), and never the same name twice |
+| `type` | `text`, `textarea`, `email`, `image`, `file`, `number`, `dropdown`, `checkbox`, `radio`, or a stored type name such as `multi_select`. An unknown type answers `500` |
+| `label`, `placeholder` | `{ar, en}` |
+| `required` | boolean, default `false` |
+| `order` | integer; without it, the position in the list |
+| `options` | list of `{value, label_ar, label_en}` |
+| `width`, `rows`, `accept` | Shown on the public page's form block. `width` defaults to `full` |
+
+- On create, and on update when the page has no form, a new active form is made. Otherwise the page's first form is changed and its `version` goes up by 1.
+- On update, fields are matched by `name`: the ones not sent are deleted with their saved answers. Sending `form` without `fields` deletes every field.
+- On update, the `validation_rules` and `options` of every field sent are written again from this body. Rules set through [the field routes](#fields), such as `max_length`, are lost, except the image types and 5 MB size that `type: "image"` sets. Leave `form` out of the page update when the form did not change.
+
+#### Create: request example
+
+```http
+POST /api/dashboard/service-pages
+Accept: application/json
+Authorization: Bearer 3|aD5mN8qR1tV4xZ7cF0gJ2kL6pS9uW3yB5eH8iO1
+Content-Type: multipart/form-data; boundary=----form
+
+slug=premium-cards
+price=25
+price_before_discount=30
+type=one_time
+payment_type=direct
+status=active
+is_active=1
+order=12
+category_id=3
+whatsapp_number=+96891234567
+hero_section={"badge_ar":"جديد","badge_en":"New","title_ar":"بطاقات العمل","title_en":"Business cards","subtitle_ar":"انطباع أول قوي","subtitle_en":"A strong first impression","description_ar":"بطاقات مطبوعة على ورق فاخر.","description_en":"Cards printed on premium paper."}
+hero_image=(hero.jpg)
+gallery_images=[{"alt_ar":"الوجه الأمامي","alt_en":"Front side","order":0}]
+gallery_images_files[0]=(front.png)
+stats=[{"number":"48h","label_ar":"مدة الطباعة","label_en":"Printing time","order":0}]
+form={"title":{"ar":"موجز البطاقة","en":"Card brief"},"fields":[{"name":"card_name","type":"text","label":{"ar":"الاسم على البطاقة","en":"Name on the card"},"required":true,"order":0}]}
+```
+
+The other sections as JSON strings, when the page has them:
+
+```text
+problem_section={"title_ar":"هل بطاقتك قديمة؟","title_en":"Is your card out of date?","subtitle_ar":"مشاكل شائعة","subtitle_en":"Common problems","items":[{"icon":"clock","title_ar":"رقم قديم","title_en":"Old number","description_ar":"العملاء لا يصلون إليك.","description_en":"Customers cannot reach you.","order":0}]}
+cta_section={"testimonial_title_ar":"ماذا يقول العملاء","testimonial_title_en":"What clients say","cta_title_ar":"هل أنت مستعد؟","cta_title_en":"Ready to start?","cta_subtitle_ar":"اطلب بطاقتك.","cta_subtitle_en":"Order your cards.","cta_button1_ar":"اطلب الآن","cta_button1_en":"Order now"}
+```
+
+And the two sections that carry files, as nested form fields:
+
+```text
+solution_section[title_ar]=ما ستحصل عليه
+solution_section[title_en]=What you get
+solution_section[subtitle_ar]=كل ما تحتاجه
+solution_section[subtitle_en]=Everything you need
+solution_section[cta_text_ar]=اطلب الآن
+solution_section[cta_text_en]=Order now
+solution_section[features][0][icon]=palette
+solution_section[features][0][color]=#0f766e
+solution_section[features][0][title_ar]=ورق فاخر
+solution_section[features][0][title_en]=Premium paper
+solution_section[features][0][description_ar]=ورق 350 جم.
+solution_section[features][0][description_en]=350 gsm paper.
+solution_section[features][0][order]=0
+solution_section[features][0][preview_image]=(paper.jpg)
+testimonials[0][name_ar]=سالم الحارثي
+testimonials[0][name_en]=Salim Al Harthy
+testimonials[0][text_ar]=سريع وواضح.
+testimonials[0][text_en]=Fast and clear.
+testimonials[0][rating]=5
+testimonials[0][order]=0
+testimonials[0][avatar]=(salim.jpg)
+```
+
+#### Create: 201 Created
+
+The page with its sections, `category` and `contact_messages`, without `video` and `form` (read them with the GET). The page's own columns are the saved model before a reload: `category_id` and `order` come back as sent (strings in multipart), and `orders_count` is missing.
+
+```json
+{
+  "data": {
+    "slug": "premium-cards", "is_active": true, "price": "25.00", "price_before_discount": "30.00", "category_id": "3",
+    "type": "one_time", "payment_type": "direct", "order": "12", "status": "active", "whatsapp_number": "+96891234567",
+    "updated_at": "2026-12-23T16:00:00.000000Z", "created_at": "2026-12-23T16:00:00.000000Z", "id": 12,
+    "hero_section": {
+      "id": 12, "service_page_id": 12, "badge_ar": "جديد", "badge_en": "New", "title_ar": "بطاقات العمل",
+      "title_en": "Business cards", "subtitle_ar": "انطباع أول قوي", "subtitle_en": "A strong first impression",
+      "description_ar": "بطاقات مطبوعة على ورق فاخر.", "description_en": "Cards printed on premium paper.", "watch_btn_ar": null,
+      "watch_btn_en": null, "explore_btn_ar": null, "explore_btn_en": null,
+      "hero_image": "https://api.example.com/images/service-pages/hero_6769d1a2b3c4d.jpg", "background_image": null,
+      "created_at": "2026-12-23T16:00:00.000000Z", "updated_at": "2026-12-23T16:00:00.000000Z"
+    },
+    "problem_section": null, "solution_section": null,
+    "gallery_images": [
+      {
+        "id": 44, "service_page_id": 12, "path": "https://api.example.com/images/service-pages/gallery/front_6769d1a2b3c4e.png",
+        "alt_ar": "الوجه الأمامي", "alt_en": "Front side", "order": 0, "created_at": "2026-12-23T16:00:00.000000Z",
+        "updated_at": "2026-12-23T16:00:00.000000Z"
+      }
+    ],
+    "stats": [
+      {
+        "id": 21, "service_page_id": 12, "number": "48h", "label_ar": "مدة الطباعة", "label_en": "Printing time", "order": 0,
+        "created_at": "2026-12-23T16:00:00.000000Z", "updated_at": "2026-12-23T16:00:00.000000Z"
+      }
+    ],
+    "testimonials": [], "cta_section": null,
+    "category": {
+      "id": 3, "title_en": "Design", "title_ar": "تصميم", "bg_color": "#0f766e", "icon_name": "pen",
+      "image": "https://api.example.com/images/cardcategories/design_6769a1f2c3b4d.png", "is_active": 1,
+      "created_at": "2026-11-02T09:58:41.000000Z", "updated_at": "2026-11-02T09:58:41.000000Z"
+    },
+    "contact_messages": []
+  },
+  "message": "Data Founded Successfully"
+}
+```
+
+#### Update: request example
+
+One hero image, a new price and a new alt text; everything else stays:
+
+```http
+POST /api/dashboard/service-pages/12
+Accept: application/json
+Authorization: Bearer 3|aD5mN8qR1tV4xZ7cF0gJ2kL6pS9uW3yB5eH8iO1
+Content-Type: multipart/form-data; boundary=----form
+
+_method=PUT
+price=22
+hero_image=(hero-new.jpg)
+gallery_images=[{"id":44,"alt_en":"Front of the card","order":0}]
+```
+
+To delete a gallery image, add `deleted_images=[{"id":44,"path":"https://api.example.com/images/service-pages/gallery/front_6769d1a2b3c4e.png"}]`. Without `path`, the row goes and the file stays on the server.
+
+Without files, send JSON:
+
+```http
+PUT /api/dashboard/service-pages/12
+Accept: application/json
+Authorization: Bearer 3|aD5mN8qR1tV4xZ7cF0gJ2kL6pS9uW3yB5eH8iO1
+Content-Type: application/json
+
+{ "status": "inactive", "price": 22 }
+```
+
+#### Update: 200 OK
+
+The page read again from the database, with the same relations as the create answer. This is the answer to the multipart example:
+
+```json
+{
+  "data": {
+    "id": 12, "slug": "premium-cards", "price": "22.00", "price_before_discount": "30.00", "type": "one_time",
+    "payment_type": "direct", "status": "active", "is_active": true, "whatsapp_number": "+96891234567", "orders_count": 0,
+    "order": 12, "category_id": 3, "created_at": "2026-12-23T16:00:00.000000Z", "updated_at": "2026-12-23T16:30:00.000000Z",
+    "hero_section": {
+      "id": 12, "service_page_id": 12, "badge_ar": "جديد", "badge_en": "New", "title_ar": "بطاقات العمل",
+      "title_en": "Business cards", "subtitle_ar": "انطباع أول قوي", "subtitle_en": "A strong first impression",
+      "description_ar": "بطاقات مطبوعة على ورق فاخر.", "description_en": "Cards printed on premium paper.", "watch_btn_ar": null,
+      "watch_btn_en": null, "explore_btn_ar": null, "explore_btn_en": null,
+      "hero_image": "https://api.example.com/images/service-pages/hero-new_6769d8b2c3d4e.jpg", "background_image": null,
+      "created_at": "2026-12-23T16:00:00.000000Z", "updated_at": "2026-12-23T16:30:00.000000Z"
+    },
+    "problem_section": null, "solution_section": null,
+    "gallery_images": [
+      {
+        "id": 44, "service_page_id": 12, "path": "https://api.example.com/images/service-pages/gallery/front_6769d1a2b3c4e.png",
+        "alt_ar": "الوجه الأمامي", "alt_en": "Front of the card", "order": 0, "created_at": "2026-12-23T16:00:00.000000Z",
+        "updated_at": "2026-12-23T16:30:00.000000Z"
+      }
+    ],
+    "stats": [
+      {
+        "id": 21, "service_page_id": 12, "number": "48h", "label_ar": "مدة الطباعة", "label_en": "Printing time", "order": 0,
+        "created_at": "2026-12-23T16:00:00.000000Z", "updated_at": "2026-12-23T16:00:00.000000Z"
+      }
+    ],
+    "testimonials": [], "cta_section": null,
+    "category": {
+      "id": 3, "title_en": "Design", "title_ar": "تصميم", "bg_color": "#0f766e", "icon_name": "pen",
+      "image": "https://api.example.com/images/cardcategories/design_6769a1f2c3b4d.png", "is_active": 1,
+      "created_at": "2026-11-02T09:58:41.000000Z", "updated_at": "2026-11-02T09:58:41.000000Z"
+    },
+    "contact_messages": []
+  },
+  "message": "Data Founded Successfully"
+}
+```
+
+#### Errors
 
 | Status | Body | When |
 | --- | --- | --- |
-| 422 | Laravel default shape | A rule failed |
+| 422 | `{"message": "The slug has already been taken.", "errors": {"slug": ["The slug has already been taken."]}}` | A rule failed. Laravel default shape; nested keys use dots, such as `hero_section.title_ar`, `stats.0.number` or `gallery_images_files.0` |
+| 422 | `{"message": "The hero image field is required.", "errors": {"hero_image": ["The hero image field is required."]}}` | Create without `hero_image`. The first hero section of an existing page without it answers the same with `hero_image` in the text |
 | 400 | `{"message": "Another page already has this order number."}` | Another page has this `order`. In the request's language |
 | 404 | Laravel's model message | Update only: no page with this id |
-| 500 | `{"message": "Server Error"}` | Server error |
+| 500 | `{"message": "Server Error"}` | Server error, also for the missing section texts and the unknown field type above |
 
 ### DELETE /api/dashboard/service-pages/{id}
 
 Deletes a page that has no orders and no trackings, with its sections, its images, its forms and its contact messages. Confirm with the admin first.
+
+```http
+DELETE /api/dashboard/service-pages/12
+Accept: application/json
+Authorization: Bearer 3|aD5mN8qR1tV4xZ7cF0gJ2kL6pS9uW3yB5eH8iO1
+```
+
+200 OK:
 
 ```json
 { "data": [], "message": "Service page deleted successfully" }
@@ -1274,23 +2071,71 @@ Deletes a page that has no orders and no trackings, with its sections, its image
 
 ## Admin: service contact messages
 
+There is no list route: read a page's messages from `contact_messages` in [the admin page detail](#get-apidashboardservice-pagesid).
+
 ### PUT /api/dashboard/service-messages/{message}
 
 | Field | Type | Rules |
 | --- | --- | --- |
 | `status` | string | required, `pending`, `processing` or `completed` |
 
-200: `{"data": <the message row>, "message": "Data Founded Successfully"}`. An invalid `status` answers 422 in the Laravel default shape. A missing message answers `404`.
+```http
+PUT /api/dashboard/service-messages/14
+Accept: application/json
+Authorization: Bearer 3|aD5mN8qR1tV4xZ7cF0gJ2kL6pS9uW3yB5eH8iO1
+Content-Type: application/json
+
+{ "status": "completed" }
+```
+
+200 OK, the message row:
+
+```json
+{
+  "data": {
+    "id": 14, "name": "Mariam Al Hinai", "email": "mariam.alhinai@example.com", "phone": "+96891234567",
+    "message": "Can you deliver the logo within a week?", "status": "completed", "service_page_id": 7,
+    "created_at": "2026-12-22T18:00:00.000000Z", "updated_at": "2026-12-23T08:30:00.000000Z"
+  },
+  "message": "Data Founded Successfully"
+}
+```
+
+| Status | Body | When |
+| --- | --- | --- |
+| 422 | `{"message": "The selected status is invalid.", "errors": {"status": ["The selected status is invalid."]}}` | Not one of the three, or missing (`The status field is required.`) |
+| 404 | Laravel's model message | No such message |
 
 ### DELETE /api/dashboard/service-messages/{message}
 
-200: `{"data": <the deleted message row>, "message": "Data Founded Successfully"}`.
+```http
+DELETE /api/dashboard/service-messages/14
+Accept: application/json
+Authorization: Bearer 3|aD5mN8qR1tV4xZ7cF0gJ2kL6pS9uW3yB5eH8iO1
+```
+
+200 OK, the deleted message row:
+
+```json
+{
+  "data": {
+    "id": 14, "name": "Mariam Al Hinai", "email": "mariam.alhinai@example.com", "phone": "+96891234567",
+    "message": "Can you deliver the logo within a week?", "status": "completed", "service_page_id": 7,
+    "created_at": "2026-12-22T18:00:00.000000Z", "updated_at": "2026-12-23T08:30:00.000000Z"
+  },
+  "message": "Data Founded Successfully"
+}
+```
+
+| Status | Body | When |
+| --- | --- | --- |
+| 404 | Laravel's model message | No such message |
 
 ---
 
 ## Admin: service categories
 
-Store and update take `multipart/form-data`; for the update send `POST` with `_method=PUT`. All three write routes use the `BaseFormRequest` 422 shape.
+Store and update take `multipart/form-data`; for the update send `POST` with `_method=PUT`. All three write routes use the `BaseFormRequest` 422 shape. To list categories with the inactive ones, call [`GET /api/service-categories` or `/all`](#service-categories-public) with the admin token.
 
 ### POST /api/dashboard/service-categories
 
@@ -1302,7 +2147,37 @@ Store and update take `multipart/form-data`; for the update send `POST` with `_m
 | `image` | file | required, image, `jpg, jpeg, png, webp`, max 5120 KB |
 | `is_active` | boolean | optional; `1` or `0` in multipart. Without it the category starts inactive |
 
-201: `{"data": <the category row>, "message": "Data Founded Successfully"}`, with every column of the [category row](#service-categories-public), `is_active` included (`0` or `1`). A category created inactive stays hidden from the public lists until `PUT .../state` turns it on.
+```http
+POST /api/dashboard/service-categories
+Accept: application/json
+Authorization: Bearer 3|aD5mN8qR1tV4xZ7cF0gJ2kL6pS9uW3yB5eH8iO1
+Content-Type: multipart/form-data; boundary=----form
+
+title_en=Printing
+title_ar=طباعة
+bg_color=#1d4ed8
+icon_name=printer
+image=(printing.png)
+```
+
+201 Created:
+
+```json
+{
+  "data": {
+    "id": 4, "title_en": "Printing", "title_ar": "طباعة", "bg_color": "#1d4ed8", "icon_name": "printer",
+    "image": "https://api.example.com/images/cardcategories/printing_6769c3a1b2c3d.png", "is_active": 0,
+    "created_at": "2026-12-23T10:05:00.000000Z", "updated_at": "2026-12-23T10:05:00.000000Z"
+  },
+  "message": "Data Founded Successfully"
+}
+```
+
+A category created inactive stays hidden from the public lists until `PUT .../state` turns it on.
+
+| Status | Body | When |
+| --- | --- | --- |
+| 422 | `{"errors": {"image": "The image field is required.", "bg_color": "The bg color format is invalid."}}` | A rule failed |
 
 ### PUT /api/dashboard/service-categories/{id}
 
@@ -1312,7 +2187,47 @@ Store and update take `multipart/form-data`; for the update send `POST` with `_m
 | `bg_color` | string | sometimes, a hex color `#abc` or `#aabbcc` |
 | `image` | file | sometimes, image, `jpg, jpeg, png, webp`, max 5120 KB. Replaces the old image |
 
-200 with the category. A missing id answers `404` with Laravel's model message.
+`is_active` is ignored here; use the state route. With a new image:
+
+```http
+POST /api/dashboard/service-categories/4
+Accept: application/json
+Authorization: Bearer 3|aD5mN8qR1tV4xZ7cF0gJ2kL6pS9uW3yB5eH8iO1
+Content-Type: multipart/form-data; boundary=----form
+
+_method=PUT
+title_en=Print and packaging
+image=(packaging.png)
+```
+
+Without a file, JSON works too:
+
+```http
+PUT /api/dashboard/service-categories/4
+Accept: application/json
+Authorization: Bearer 3|aD5mN8qR1tV4xZ7cF0gJ2kL6pS9uW3yB5eH8iO1
+Content-Type: application/json
+
+{ "title_en": "Print and packaging" }
+```
+
+200 OK, here for the JSON example (with a new file, `image` holds the new URL):
+
+```json
+{
+  "data": {
+    "id": 4, "title_en": "Print and packaging", "title_ar": "طباعة", "bg_color": "#1d4ed8", "icon_name": "printer",
+    "image": "https://api.example.com/images/cardcategories/printing_6769c3a1b2c3d.png", "is_active": 0,
+    "created_at": "2026-12-23T10:05:00.000000Z", "updated_at": "2026-12-23T10:20:00.000000Z"
+  },
+  "message": "Data Founded Successfully"
+}
+```
+
+| Status | Body | When |
+| --- | --- | --- |
+| 422 | `{"errors": {"image": "The image must be a file of type: jpg, jpeg, png, webp."}}` | A rule failed |
+| 404 | Laravel's model message | No category with this id |
 
 ### PUT /api/dashboard/service-categories/{id}/state
 
@@ -1320,23 +2235,113 @@ Store and update take `multipart/form-data`; for the update send `POST` with `_m
 | --- | --- | --- |
 | `is_active` | boolean | required |
 
-200 with the category. A missing id answers `404`.
+```http
+PUT /api/dashboard/service-categories/4/state
+Accept: application/json
+Authorization: Bearer 3|aD5mN8qR1tV4xZ7cF0gJ2kL6pS9uW3yB5eH8iO1
+Content-Type: application/json
+
+{ "is_active": true }
+```
+
+200 OK:
+
+```json
+{
+  "data": {
+    "id": 4, "title_en": "Print and packaging", "title_ar": "طباعة", "bg_color": "#1d4ed8", "icon_name": "printer",
+    "image": "https://api.example.com/images/cardcategories/printing_6769c3a1b2c3d.png", "is_active": 1,
+    "created_at": "2026-12-23T10:05:00.000000Z", "updated_at": "2026-12-23T10:25:00.000000Z"
+  },
+  "message": "Data Founded Successfully"
+}
+```
+
+| Status | Body | When |
+| --- | --- | --- |
+| 422 | `{"errors": {"is_active": "The is active field is required."}}` | Missing or not a boolean |
+| 404 | Laravel's model message | No category with this id |
 
 ### GET /api/dashboard/service-categories/{id}
 
-200 with the category; `404` with Laravel's model message when missing.
+```http
+GET /api/dashboard/service-categories/3
+Accept: application/json
+Authorization: Bearer 3|aD5mN8qR1tV4xZ7cF0gJ2kL6pS9uW3yB5eH8iO1
+```
+
+200 OK:
+
+```json
+{
+  "data": {
+    "id": 3, "title_en": "Design", "title_ar": "تصميم", "bg_color": "#0f766e", "icon_name": "pen",
+    "image": "https://api.example.com/images/cardcategories/design_6769a1f2c3b4d.png", "is_active": 1,
+    "created_at": "2026-11-02T09:58:41.000000Z", "updated_at": "2026-11-02T09:58:41.000000Z"
+  },
+  "message": "Data Founded Successfully"
+}
+```
+
+| Status | Body | When |
+| --- | --- | --- |
+| 404 | Laravel's model message | No category with this id |
 
 ### GET /api/dashboard/service-categories/search
 
 | Query | Notes |
 | --- | --- |
-| `query` | Matches `title_ar` (Arabic letter variants match each other) or `title_en` |
+| `query` | required. Matches part of `title_ar` or `title_en`. In `title_ar`, the letters ة/ه, ى/ي, أ/إ/آ/ا and ؤ/و match each other; a word with ئ finds nothing |
+| `page` | 30 a page (fixed) |
 
-[`paginationResponse`](conventions.md#success-shapes), 30 a page. Without `query`: `422 {"message": "Enter a search term."}`, in the request's language.
+```http
+GET /api/dashboard/service-categories/search?query=design&page=1
+Accept: application/json
+Authorization: Bearer 3|aD5mN8qR1tV4xZ7cF0gJ2kL6pS9uW3yB5eH8iO1
+```
+
+200 OK, active and inactive ones. No match is `200` with an empty `data`, not `404`:
+
+```json
+{
+  "data": [
+    {
+      "id": 3, "title_en": "Design", "title_ar": "تصميم", "bg_color": "#0f766e", "icon_name": "pen",
+      "image": "https://api.example.com/images/cardcategories/design_6769a1f2c3b4d.png", "is_active": 1,
+      "created_at": "2026-11-02T09:58:41.000000Z", "updated_at": "2026-11-02T09:58:41.000000Z"
+    }
+  ],
+  "pagination": { "total": 1, "per_page": 30, "current_page": 1, "last_page": 1, "next_page_url": null, "prev_page_url": null },
+  "message": ""
+}
+```
+
+| Status | Body | When |
+| --- | --- | --- |
+| 422 | `{"message": "Enter a search term."}` | `query` is missing or empty. In the request's language |
 
 ### DELETE /api/dashboard/service-categories/{id}
 
-200: `{"data": {"name": "Design"}, "message": "Data Founded Successfully"}`. Pages in the category keep existing with `category_id: null`. A missing id answers `404` with Laravel's model message.
+Pages in the category keep existing with `category_id: null`. Its image file is deleted.
+
+```http
+DELETE /api/dashboard/service-categories/4
+Accept: application/json
+Authorization: Bearer 3|aD5mN8qR1tV4xZ7cF0gJ2kL6pS9uW3yB5eH8iO1
+```
+
+200 OK, with the English title of the deleted category:
+
+```json
+{
+  "data": { "name": "Print and packaging" },
+  "message": "Data Founded Successfully"
+}
+```
+
+| Status | Body | When |
+| --- | --- | --- |
+| 404 | Laravel's model message | No category with this id |
 
 ---
 
@@ -1344,7 +2349,7 @@ Store and update take `multipart/form-data`; for the update send `POST` with `_m
 
 ### GET /api/dashboard/service-orders
 
-[`paginationResponse`](conventions.md#success-shapes), `per_page` default 15 (1 to 100). Items are order rows as in `/api/service-orders/mine`, with `service` (page row plus `first_image`), `invoice`, `owner` (`id`, `name`, `email`, `image`, `account_type`) and `tracking_count`. Answers `404 {}` when nothing matches; this may change after the owner decides how empty lists answer.
+[`paginationResponse`](conventions.md#success-shapes), `per_page` default 15 (1 to 100).
 
 | Query | Rules | Notes |
 | --- | --- | --- |
@@ -1356,9 +2361,72 @@ Store and update take `multipart/form-data`; for the update send `POST` with `_m
 | `sort_by` | nullable, `id`, `created_at`, `updated_at`, `status`, `payment_status` or `price_after_deal` | Default `created_at` |
 | `sort_order` | nullable, `asc` or `desc` | Default `desc` |
 
-A value outside these rules answers 422 in the `BaseFormRequest` shape, for example `{"errors": {"sort_by": "The selected sort by is invalid."}}`.
+```http
+GET /api/dashboard/service-orders?order_type=1&payment_status=pending&sort_by=created_at&sort_order=desc
+Accept: application/json
+Authorization: Bearer 3|aD5mN8qR1tV4xZ7cF0gJ2kL6pS9uW3yB5eH8iO1
+```
+
+200 OK, order rows with `service` (the page row plus `first_image`), `invoice`, `owner` and `tracking_count`:
+
+```json
+{
+  "data": [
+    {
+      "id": 118, "user_id": 42, "user_type": "user", "status": "pending", "deal_status": "pending", "price_after_deal": "120.00",
+      "subscription_status": null, "payment_status": "pending", "invoice_id": 301, "service_page_id": 7,
+      "metadata": {
+        "items": { "metadata": [{ "key": "brand_name", "label": "Brand name", "value": "Nakhla Cafe", "type": "text" }] }
+      },
+      "is_deal": 1, "subscription_start_time": null, "subscription_end_time": null, "created_at": "2026-12-23T09:20:11.000000Z",
+      "updated_at": "2026-12-23T11:02:40.000000Z", "tracking_count": 1,
+      "service": {
+        "id": 7, "slug": "logo-design", "price": "150.00", "price_before_discount": "200.00", "type": "one_time",
+        "payment_type": "after_deal", "status": "active", "is_active": true, "whatsapp_number": "+96891234567",
+        "orders_count": 12, "order": 1, "category_id": 3, "created_at": "2026-11-02T10:00:00.000000Z",
+        "updated_at": "2026-12-20T08:12:00.000000Z",
+        "first_image": {
+          "id": 31, "service_page_id": 7, "path": "https://api.example.com/images/service-pages/gallery/logo_6769a1f2c3b4d.png",
+          "alt_ar": "شعار المقهى", "alt_en": "Cafe logo", "order": 0, "created_at": "2026-11-02T10:00:00.000000Z",
+          "updated_at": "2026-11-02T10:00:00.000000Z"
+        }
+      },
+      "invoice": {
+        "id": 301, "invoice_number": "invoice_6769b0c2d1e2f", "total_invoice": "120.00", "amount_minor": null,
+        "before_discount": null, "discount": null, "tax_amount": null, "ref_code": null, "invoice_type": "deal_service",
+        "owner_id": 42, "owner_type": "user", "status": "pending", "payment_date": null, "currency": "OMR",
+        "payment_method": "stripe", "gateway_session_id": null, "created_at": "2026-12-23T11:02:40.000000Z",
+        "updated_at": "2026-12-23T11:02:40.000000Z"
+      },
+      "owner": {
+        "id": 42, "name": "Mariam Al Hinai", "email": "mariam.alhinai@example.com",
+        "image": "https://api.example.com/images/users/mariam_6769a1f2c3b4d.jpg", "account_type": "user"
+      }
+    }
+  ],
+  "pagination": { "total": 1, "per_page": 15, "current_page": 1, "last_page": 1, "next_page_url": null, "prev_page_url": null },
+  "message": ""
+}
+```
+
+`first_image` is a gallery image row or `null`. `invoice` is `null` until there is one: an after-deal order without an invoice is waiting for a price. `owner` holds the same five keys for an organization, with its title in `name` and its logo in `image`.
+
+| Status | Body | When |
+| --- | --- | --- |
+| 404 | `{}` | Nothing matches. Show an empty list. This may change after the owner decides how empty lists answer |
+| 422 | `{"errors": {"sort_by": "The selected sort by is invalid."}}` | A value outside the rules. `BaseFormRequest` shape |
 
 ### GET /api/dashboard/service-orders/options
+
+The values for the filter and status dropdowns.
+
+```http
+GET /api/dashboard/service-orders/options
+Accept: application/json
+Authorization: Bearer 3|aD5mN8qR1tV4xZ7cF0gJ2kL6pS9uW3yB5eH8iO1
+```
+
+200 OK:
 
 ```json
 {
@@ -1372,13 +2440,69 @@ A value outside these rules answers 422 in the `BaseFormRequest` shape, for exam
 }
 ```
 
+### GET /api/dashboard/service-orders/{serviceOrder}
+
+One order with its service, invoice, trackings, files and form answers.
+
+```http
+GET /api/dashboard/service-orders/118
+Accept: application/json
+Authorization: Bearer 3|aD5mN8qR1tV4xZ7cF0gJ2kL6pS9uW3yB5eH8iO1
+```
+
+200 OK, exactly the answer of [`GET /api/service-orders/{serviceOrder}`](#get-apiservice-ordersserviceorder), which holds the full example.
+
+| Status | Body | When |
+| --- | --- | --- |
+| 404 | Laravel's model message | No such order |
+
 ### PUT /api/dashboard/service-orders/{serviceOrder}/status
 
 | Field | Type | Rules |
 | --- | --- | --- |
 | `status` | string | required, one of the `statuses` above |
 
-200: `{"data": {"id", "status", "metadata", "owner", "is_deal", "created_at", "form_data"}, "message": "Data Founded Successfully"}`. `owner` is the whole account row here. An invalid `status` answers 422 in the Laravel default shape. The order's trackings do not change.
+```http
+PUT /api/dashboard/service-orders/118/status
+Accept: application/json
+Authorization: Bearer 3|aD5mN8qR1tV4xZ7cF0gJ2kL6pS9uW3yB5eH8iO1
+Content-Type: application/json
+
+{ "status": "confirmed" }
+```
+
+200 OK. `owner` is the whole account row here, and there is no `invoice`, `service`, `user` or `trackings`; keep the ones the page already has:
+
+```json
+{
+  "data": {
+    "id": 118, "status": "confirmed",
+    "metadata": {
+      "items": { "metadata": [{ "key": "brand_name", "label": "Brand name", "value": "Nakhla Cafe", "type": "text" }] }
+    },
+    "owner": {
+      "id": 42, "name": "Mariam Al Hinai", "email": "mariam.alhinai@example.com", "role": "user", "status": "active",
+      "failed_attempts": 0, "last_login_at": "2026-12-23T09:15:02.000000Z", "last_seen_at": null, "account_type": "user",
+      "image": "https://api.example.com/images/users/mariam_6769a1f2c3b4d.jpg",
+      "location": { "lat": 23.588, "lng": 58.3829 },
+      "phone": "+96891234567", "country": "Oman", "gender": "female", "birth_date": "1995-04-12", "social_id": null,
+      "social_type": null, "is_signed": 1, "email_verified_at": "2026-11-02T10:00:00.000000Z",
+      "email_verification_expires_at": null, "created_at": "2026-11-02T09:58:41.000000Z",
+      "updated_at": "2026-12-23T09:15:02.000000Z"
+    },
+    "is_deal": 1, "created_at": "2026-12-23T09:20:11.000000Z",
+    "form_data": [{"key": "brand_name", "label": "Brand name", "value": "Nakhla Cafe", "type": "text"}]
+  },
+  "message": "Data Founded Successfully"
+}
+```
+
+The order's trackings do not change, and `canceled` or `refunded` moves no money.
+
+| Status | Body | When |
+| --- | --- | --- |
+| 422 | `{"message": "The selected status is invalid.", "errors": {"status": ["The selected status is invalid."]}}` | Not one of the statuses, or missing. Laravel default shape. The order spelling is `canceled`; a tracking uses `cancelled` |
+| 404 | Laravel's model message | No such order |
 
 ### POST /api/dashboard/service-orders/invoices
 
@@ -1395,14 +2519,40 @@ Prices an after-deal order. Laravel default 422 shape.
 
 Other fields, such as `invoice_number`, `user_id` or `user_type`, are ignored. The invoice is billed to the account that placed the order. Its number is generated; it is `pending`, `payment_method: "stripe"`, in the Stripe currency (`STRIPE_CURRENCY`, upper case). The order gets this invoice in `invoice_id`, `price_after_deal` and `deal_status: "pending"`.
 
-201: `{"data": <the invoice row>, "message": "Data Founded Successfully"}`.
+```http
+POST /api/dashboard/service-orders/invoices
+Accept: application/json
+Authorization: Bearer 3|aD5mN8qR1tV4xZ7cF0gJ2kL6pS9uW3yB5eH8iO1
+Content-Type: application/json
+
+{
+  "order_id": 118,
+  "invoice_type": "deal_service",
+  "total_invoice": 120
+}
+```
+
+201 Created, the invoice as saved: the amounts come back as sent (numbers here), and as two-decimal strings on later reads:
+
+```json
+{
+  "data": {
+    "invoice_number": "invoice_6769b0c2d1e2f", "total_invoice": 120, "invoice_type": "deal_service", "before_discount": null,
+    "discount": null, "ref_code": null, "tax_amount": null, "owner_id": 42, "owner_type": "user", "status": "pending",
+    "currency": "OMR", "payment_method": "stripe", "updated_at": "2026-12-23T11:02:40.000000Z",
+    "created_at": "2026-12-23T11:02:40.000000Z", "id": 301
+  },
+  "message": "Data Founded Successfully"
+}
+```
 
 | Status | Body | When |
 | --- | --- | --- |
-| 422 | Laravel default shape | A rule failed |
-| 409 | `{"message": "This order already has an invoice."}` | The order already has an invoice |
+| 422 | `{"message": "The total invoice field is required.", "errors": {"total_invoice": ["The total invoice field is required."]}}` | A rule failed |
+| 409 | `{"message": "This order already has an invoice."}` | The order already has an invoice. English in both languages |
 
-The buyer's checkout charges `price_after_deal` with an invoice of its own; this invoice stays `pending` (see [Step 4](#step-4-placing-the-order)).
+- No route changes the price after this. Ask the admin to confirm the amount before sending.
+- The buyer's checkout charges `price_after_deal` with an invoice of its own; this invoice stays `pending` (see [Step 4](#step-4-placing-the-order)). `tax_amount` and `discount` are saved here only and are not charged, so put the final amount in `total_invoice`.
 
 ---
 
@@ -1412,60 +2562,376 @@ Tracking routes answer `{"success": true, ...}`, except the create route. Their 
 
 ### GET /api/dashboard/service-trackings
 
-`{"success": true, "data": <raw paginator>}` with `service`, `order` and `invoice`. Query: `status`, `current_phase`, `service_id`, `user_type`, `user_id`, `from_date`, `to_date`, `sort_by` (`created_at`, `updated_at`, `status`, `current_phase`; others fall back to `created_at`), `sort_order` (`asc`, else `desc`), `per_page` (default 15).
+| Query | Type | Notes |
+| --- | --- | --- |
+| `status`, `current_phase` | string | Exact match |
+| `service_id`, `user_id` | integer | `service_id` is the page id |
+| `user_type` | string | `user` or `organization` |
+| `from_date`, `to_date` | date | `created_at` dates, `Y-m-d` |
+| `sort_by` | string | `created_at`, `updated_at`, `status`, `current_phase`; anything else sorts by `created_at` |
+| `sort_order` | string | `asc`; anything else is `desc` |
+| `per_page` | integer | Default 15, 1 to 100 |
+| `page` | integer | |
+
+The query is not validated: an unknown value gives an empty list. For empty values, see [Empty filters](#empty-filters-and-page-links).
+
+```http
+GET /api/dashboard/service-trackings?status=in_progress&sort_by=updated_at&per_page=15
+Accept: application/json
+Authorization: Bearer 3|aD5mN8qR1tV4xZ7cF0gJ2kL6pS9uW3yB5eH8iO1
+```
+
+200 OK, a raw paginator with `service`, `order` and `invoice`. No match is `200` with an empty `data.data`:
+
+```json
+{
+  "success": true,
+  "data": {
+    "current_page": 1,
+    "data": [
+      {
+        "id": 95, "service_id": 7, "user_id": 42, "user_type": "user", "service_order_id": 118, "invoice_id": null,
+        "status": "in_progress", "current_phase": "planning",
+        "metadata": { "initial_setup": true },
+        "start_time": "2026-12-23T12:00:00.000000Z", "end_time": null, "created_at": "2026-12-23T09:20:11.000000Z",
+        "updated_at": "2026-12-23T12:00:00.000000Z",
+        "service": {
+          "id": 7, "slug": "logo-design", "price": "150.00", "price_before_discount": "200.00", "type": "one_time",
+          "payment_type": "after_deal", "status": "active", "is_active": true, "whatsapp_number": "+96891234567",
+          "orders_count": 12, "order": 1, "category_id": 3, "created_at": "2026-11-02T10:00:00.000000Z",
+          "updated_at": "2026-12-20T08:12:00.000000Z"
+        },
+        "order": {
+          "id": 118, "user_id": 42, "user_type": "user", "status": "pending", "deal_status": "pending",
+          "price_after_deal": "120.00", "subscription_status": null, "payment_status": "pending", "invoice_id": 301,
+          "service_page_id": 7,
+          "metadata": {
+            "items": { "metadata": [{ "key": "brand_name", "label": "Brand name", "value": "Nakhla Cafe", "type": "text" }] }
+          },
+          "is_deal": 1, "subscription_start_time": null, "subscription_end_time": null,
+          "created_at": "2026-12-23T09:20:11.000000Z", "updated_at": "2026-12-23T11:02:40.000000Z"
+        },
+        "invoice": null
+      }
+    ],
+    "first_page_url": "https://api.example.com/api/dashboard/service-trackings?page=1", "from": 1, "last_page": 1,
+    "last_page_url": "https://api.example.com/api/dashboard/service-trackings?page=1",
+    "links": [
+      { "url": null, "label": "&laquo; Previous", "active": false },
+      { "url": "https://api.example.com/api/dashboard/service-trackings?page=1", "label": "1", "active": true },
+      { "url": null, "label": "Next &raquo;", "active": false }
+    ],
+    "next_page_url": null, "path": "https://api.example.com/api/dashboard/service-trackings", "per_page": 15,
+    "prev_page_url": null, "to": 1, "total": 1
+  }
+}
+```
+
+The owner is only in `user_id` and `user_type` here; the detail route returns the account.
 
 ### POST /api/dashboard/service-trackings
 
 | Field | Type | Rules |
 | --- | --- | --- |
 | `service_id` | integer | required, must exist in `service_pages.id` |
-| `user_id` | integer | required |
+| `user_id` | integer | required. The server does not check that the account exists |
 | `user_type` | string | required, `user` or `organization` |
 | `service_order_id` | integer | nullable, must exist in `service_orders.id`. The order this tracking follows |
 | `invoice_id` | integer | nullable, must exist in `invoices.id` |
-| `status` | string | nullable, a tracking status; default `pending` |
-| `current_phase` | string | nullable, a phase; default `initiation` |
-| `metadata` | any | nullable |
+| `status` | string | a tracking status; default `pending`. Leave it out for the default: `null` or an empty value answers `500` |
+| `current_phase` | string | a phase; default `initiation`. Leave it out for the default, as `status` |
+| `metadata` | object | nullable |
 | `start_time`, `end_time` | date | nullable; `end_time` after or equal to `start_time`. `start_time` is set to now whatever is sent |
 | `files`, `files.*` | files | nullable array; each file max 10240 KB, the temp-upload MIME types. Saved as tracking files with a public URL |
 
-Every pending upload of `service_order_id` is published onto the new tracking, beside the `files` sent with it. Send `multipart/form-data` when there are files. The user named by `user_id`/`user_type` gets a notification.
+- Every pending upload of `service_order_id` is published onto the new tracking, beside the `files` sent with it. The server does not check that the order belongs to `user_id` or to `service_id`: take all three from the same order.
+- The user named by `user_id`/`user_type` gets a notification.
+- Send `multipart/form-data` when there are files, and send `metadata` there as nested fields (`metadata[note]=...`). A JSON string is accepted but stored as text, so later reads return `metadata` as a string.
 
-201: `{"data": <tracking row with files>, "message": "Data Founded Successfully"}`. Messages for the custom rules: `Service is required`, `Selected service does not exist`, `User is required`, `User type is required`, `User type must be either user or organization`, `Invalid status value`, `Invalid phase value`, `End time must be after or equal to start time`.
+```http
+POST /api/dashboard/service-trackings
+Accept: application/json
+Authorization: Bearer 3|aD5mN8qR1tV4xZ7cF0gJ2kL6pS9uW3yB5eH8iO1
+Content-Type: multipart/form-data; boundary=----form
+
+service_id=7
+user_id=42
+user_type=user
+service_order_id=118
+metadata[note]=Second round of designs
+files[0]=(contract.pdf)
+```
+
+Without files, JSON works too:
+
+```http
+POST /api/dashboard/service-trackings
+Accept: application/json
+Authorization: Bearer 3|aD5mN8qR1tV4xZ7cF0gJ2kL6pS9uW3yB5eH8iO1
+Content-Type: application/json
+
+{
+  "service_id": 7,
+  "user_id": 42,
+  "user_type": "user",
+  "service_order_id": 118,
+  "metadata": { "note": "Second round of designs" }
+}
+```
+
+201 Created, here for the multipart example. The row is the saved model before a reload: ids come back as sent (strings in multipart), and a field that was not sent, such as `invoice_id`, is missing:
+
+```json
+{
+  "data": {
+    "service_id": "7", "user_id": "42", "user_type": "user", "service_order_id": "118", "status": "pending",
+    "current_phase": "initiation",
+    "metadata": { "note": "Second round of designs" },
+    "start_time": "2026-12-23T15:10:00.000000Z", "updated_at": "2026-12-23T15:10:00.000000Z",
+    "created_at": "2026-12-23T15:10:00.000000Z", "id": 98,
+    "files": [
+      {
+        "id": 214, "service_tracking_id": 98, "file_type": "attachment", "disk": "public_path",
+        "path": "https://api.example.com/uploads/service-tracking/contract_6769c9d4e5f6a.pdf", "original_name": "contract.pdf",
+        "mime_type": "application/pdf", "size": 91240, "uploaded_by": 1, "uploaded_by_type": "user",
+        "created_at": "2026-12-23T15:10:00.000000Z", "updated_at": "2026-12-23T15:10:00.000000Z"
+      }
+    ]
+  },
+  "message": "Data Founded Successfully"
+}
+```
+
+| Status | Body | When |
+| --- | --- | --- |
+| 422 | `{"message": "Service is required (and 1 more error)", "errors": {"service_id": ["Service is required"], "user_type": ["User type must be either user or organization"]}}` | A rule failed. The custom messages are `Service is required`, `Selected service does not exist`, `User is required`, `User type is required`, `User type must be either user or organization`, `Invalid status value`, `Invalid phase value`, `End time must be after or equal to start time` |
+| 500 | `{"message": "Something went wrong. Please try again later."}` | Server error |
+
+### GET /api/dashboard/service-trackings/{serviceTracking}
+
+One tracking with its owner.
+
+```http
+GET /api/dashboard/service-trackings/95
+Accept: application/json
+Authorization: Bearer 3|aD5mN8qR1tV4xZ7cF0gJ2kL6pS9uW3yB5eH8iO1
+```
+
+200 OK, exactly the answer of [`GET /api/service-trackings/{serviceTracking}`](#get-apiservice-trackingsservicetracking), which holds the full example. It has no files; read them from the order detail's `trackings[].files`. The files of a tracking without an order are returned only by the create answer.
+
+| Status | Body | When |
+| --- | --- | --- |
+| 404 | Laravel's model message | No such tracking |
 
 ### PUT /api/dashboard/service-trackings/{serviceTracking}
 
-All fields optional (`sometimes`): `service_id`, `user_id`, `user_type`, `status`, `current_phase` with the rules above; `invoice_id` (nullable, exists); `service_order_id` (nullable, must exist in `service_orders.id`); `metadata` (nullable, array); `start_time`, `end_time` (nullable, date); `files[]` (each max 10240 KB, the temp-upload MIME types). New files are saved as tracking files with a public URL. With files, send `POST` with `_method=PUT`.
+All fields are optional:
 
-200: `{"success": true, "message": "Service tracking updated successfully", "data": <tracking with service, order, invoice>}`.
+| Field | Type | Rules |
+| --- | --- | --- |
+| `service_id` | integer | must exist in `service_pages.id` |
+| `user_id` | integer | |
+| `user_type` | string | `user` or `organization` |
+| `service_order_id` | integer | nullable, must exist in `service_orders.id`. A new value does not publish that order's pending uploads |
+| `invoice_id` | integer | nullable, must exist in `invoices.id` |
+| `status`, `current_phase` | string | A tracking status, a phase. Changing `status` here sets no `start_time` or `end_time`; the status route does |
+| `metadata` | object | nullable. Replaces the old object. In multipart, nested fields only: a JSON string answers 422 |
+| `start_time`, `end_time` | date | nullable; `end_time` after or equal to `start_time` when both are sent |
+| `files`, `files.*` | files | nullable array; each file max 10240 KB, the temp-upload MIME types. Added to the tracking with a public URL; old files stay |
+
+```http
+PUT /api/dashboard/service-trackings/98
+Accept: application/json
+Authorization: Bearer 3|aD5mN8qR1tV4xZ7cF0gJ2kL6pS9uW3yB5eH8iO1
+Content-Type: application/json
+
+{
+  "status": "in_progress",
+  "current_phase": "execution",
+  "end_time": "2027-01-10"
+}
+```
+
+With files, send `POST` with `_method=PUT`:
+
+```http
+POST /api/dashboard/service-trackings/98
+Accept: application/json
+Authorization: Bearer 3|aD5mN8qR1tV4xZ7cF0gJ2kL6pS9uW3yB5eH8iO1
+Content-Type: multipart/form-data; boundary=----form
+
+_method=PUT
+files[0]=(final-design.pdf)
+```
+
+200 OK, here for the JSON example. The answer never holds the files:
+
+```json
+{
+  "success": true, "message": "Service tracking updated successfully",
+  "data": {
+    "id": 98, "service_id": 7, "user_id": 42, "user_type": "user", "service_order_id": 118, "invoice_id": null,
+    "status": "in_progress", "current_phase": "execution",
+    "metadata": { "note": "Second round of designs" },
+    "start_time": "2026-12-23T15:10:00.000000Z", "end_time": "2027-01-10T00:00:00.000000Z",
+    "created_at": "2026-12-23T15:10:00.000000Z", "updated_at": "2026-12-24T08:00:00.000000Z",
+    "service": {
+      "id": 7, "slug": "logo-design", "price": "150.00", "price_before_discount": "200.00", "type": "one_time",
+      "payment_type": "after_deal", "status": "active", "is_active": true, "whatsapp_number": "+96891234567", "orders_count": 12,
+      "order": 1, "category_id": 3, "created_at": "2026-11-02T10:00:00.000000Z", "updated_at": "2026-12-20T08:12:00.000000Z"
+    },
+    "order": {
+      "id": 118, "user_id": 42, "user_type": "user", "status": "pending", "deal_status": "pending", "price_after_deal": "120.00",
+      "subscription_status": null, "payment_status": "pending", "invoice_id": 301, "service_page_id": 7,
+      "metadata": {
+        "items": { "metadata": [{ "key": "brand_name", "label": "Brand name", "value": "Nakhla Cafe", "type": "text" }] }
+      },
+      "is_deal": 1, "subscription_start_time": null, "subscription_end_time": null, "created_at": "2026-12-23T09:20:11.000000Z",
+      "updated_at": "2026-12-23T11:02:40.000000Z"
+    },
+    "invoice": null
+  }
+}
+```
+
+| Status | Body | When |
+| --- | --- | --- |
+| 422 | `{"message": "Invalid phase value", "errors": {"current_phase": ["Invalid phase value"]}}` | A rule failed, with the messages of the create route |
+| 404 | Laravel's model message | No such tracking |
 
 ### PUT /api/dashboard/service-trackings/{serviceTracking}/status
 
-| Field | Rules |
-| --- | --- |
-| `status` | required, `pending`, `in_progress`, `completed`, `cancelled` |
+| Field | Type | Rules |
+| --- | --- | --- |
+| `status` | string | required, `pending`, `in_progress`, `completed`, `cancelled` |
 
-Going from `pending` to `in_progress` sets `start_time`; `completed` or `cancelled` sets `end_time`. 200: `{"success": true, "message": "Status updated successfully", "data": <tracking>}`. Messages: `Status is required`, `Status must be one of: pending, in_progress, completed, cancelled`.
+Going from `pending` to `in_progress` sets `start_time`; `completed` or `cancelled` sets `end_time`. Any status can follow any other.
+
+```http
+PUT /api/dashboard/service-trackings/95/status
+Accept: application/json
+Authorization: Bearer 3|aD5mN8qR1tV4xZ7cF0gJ2kL6pS9uW3yB5eH8iO1
+Content-Type: application/json
+
+{ "status": "in_progress" }
+```
+
+200 OK, the tracking row without relations:
+
+```json
+{
+  "success": true, "message": "Status updated successfully",
+  "data": {
+    "id": 95, "service_id": 7, "user_id": 42, "user_type": "user", "service_order_id": 118, "invoice_id": null,
+    "status": "in_progress", "current_phase": "initiation",
+    "metadata": { "initial_setup": true },
+    "start_time": "2026-12-23T12:00:00.000000Z", "end_time": null, "created_at": "2026-12-23T09:20:11.000000Z",
+    "updated_at": "2026-12-23T12:00:00.000000Z"
+  }
+}
+```
+
+| Status | Body | When |
+| --- | --- | --- |
+| 422 | `{"message": "Status must be one of: pending, in_progress, completed, cancelled", "errors": {"status": ["Status must be one of: pending, in_progress, completed, cancelled"]}}` | Not one of the statuses. Missing: `Status is required` |
+| 404 | Laravel's model message | No such tracking |
 
 ### PUT /api/dashboard/service-trackings/{serviceTracking}/phase
 
-| Field | Rules |
-| --- | --- |
-| `current_phase` | required, a phase name |
+| Field | Type | Rules |
+| --- | --- | --- |
+| `current_phase` | string | required, a phase name. Any phase, forward or back |
 
-200: `{"success": true, "message": "Phase updated successfully", "data": <tracking>}`. Messages: `Phase is required`, `Phase must be one of: initiation, planning, execution, monitoring, review, delivery, support`.
+```http
+PUT /api/dashboard/service-trackings/95/phase
+Accept: application/json
+Authorization: Bearer 3|aD5mN8qR1tV4xZ7cF0gJ2kL6pS9uW3yB5eH8iO1
+Content-Type: application/json
+
+{ "current_phase": "execution" }
+```
+
+200 OK:
+
+```json
+{
+  "success": true, "message": "Phase updated successfully",
+  "data": {
+    "id": 95, "service_id": 7, "user_id": 42, "user_type": "user", "service_order_id": 118, "invoice_id": null,
+    "status": "in_progress", "current_phase": "execution",
+    "metadata": { "initial_setup": true },
+    "start_time": "2026-12-23T12:00:00.000000Z", "end_time": null, "created_at": "2026-12-23T09:20:11.000000Z",
+    "updated_at": "2026-12-24T09:00:00.000000Z"
+  }
+}
+```
+
+| Status | Body | When |
+| --- | --- | --- |
+| 422 | `{"message": "Phase is required", "errors": {"current_phase": ["Phase is required"]}}` | Missing. Unknown: `Phase must be one of: initiation, planning, execution, monitoring, review, delivery, support` |
+| 404 | Laravel's model message | No such tracking |
 
 ### POST /api/dashboard/service-trackings/{serviceTracking}/advance-phase
 
-No body. 200: `{"success": true, "message": "Advanced to phase: planning", "data": <tracking>}`. At `support`: `400 {"success": false, "message": "Already at the final phase"}`.
+Moves the tracking to the next phase. No body. The `status` does not change.
+
+```http
+POST /api/dashboard/service-trackings/95/advance-phase
+Accept: application/json
+Authorization: Bearer 3|aD5mN8qR1tV4xZ7cF0gJ2kL6pS9uW3yB5eH8iO1
+```
+
+200 OK:
+
+```json
+{
+  "success": true, "message": "Advanced to phase: monitoring",
+  "data": {
+    "id": 95, "service_id": 7, "user_id": 42, "user_type": "user", "service_order_id": 118, "invoice_id": null,
+    "status": "in_progress", "current_phase": "monitoring",
+    "metadata": { "initial_setup": true },
+    "start_time": "2026-12-23T12:00:00.000000Z", "end_time": null, "created_at": "2026-12-23T09:20:11.000000Z",
+    "updated_at": "2026-12-24T10:00:00.000000Z"
+  }
+}
+```
+
+| Status | Body | When |
+| --- | --- | --- |
+| 400 | `{"success": false, "message": "Already at the final phase"}` | The phase is `support` |
+| 404 | Laravel's model message | No such tracking |
 
 ### DELETE /api/dashboard/service-trackings/{serviceTracking}
 
-200: `{"success": true, "message": "Service tracking deleted successfully"}`. Its file rows go too.
+Deletes the tracking and its file rows. The files themselves stay on the server.
+
+```http
+DELETE /api/dashboard/service-trackings/98
+Accept: application/json
+Authorization: Bearer 3|aD5mN8qR1tV4xZ7cF0gJ2kL6pS9uW3yB5eH8iO1
+```
+
+200 OK:
+
+```json
+{ "success": true, "message": "Service tracking deleted successfully" }
+```
+
+| Status | Body | When |
+| --- | --- | --- |
+| 404 | Laravel's model message | No such tracking |
 
 ### GET /api/dashboard/service-trackings/statistics
 
-Query: `from_date`, `to_date`.
+Query: `from_date`, `to_date` (`created_at` dates, `Y-m-d`). They apply to every count.
+
+```http
+GET /api/dashboard/service-trackings/statistics?from_date=2026-12-01&to_date=2026-12-31
+Accept: application/json
+Authorization: Bearer 3|aD5mN8qR1tV4xZ7cF0gJ2kL6pS9uW3yB5eH8iO1
+```
+
+200 OK:
 
 ```json
 {
@@ -1477,12 +2943,25 @@ Query: `from_date`, `to_date`.
     "completed": 4,
     "cancelled": 1,
     "by_phase": { "initiation": 3, "planning": 2, "execution": 4, "monitoring": 0, "review": 1, "delivery": 3, "support": 1 },
-    "by_service": [{ "service_id": 7, "count": 9, "service": { "id": 7, "slug": "logo-design" } }]
+    "by_service": [
+      { "service_id": 7, "count": 9, "service": { "id": 7, "slug": "logo-design" } },
+      { "service_id": 9, "count": 5, "service": { "id": 9, "slug": "business-cards" } }
+    ]
   }
 }
 ```
 
 ### GET /api/dashboard/service-trackings/options
+
+The values for the filter, status and phase dropdowns.
+
+```http
+GET /api/dashboard/service-trackings/options
+Accept: application/json
+Authorization: Bearer 3|aD5mN8qR1tV4xZ7cF0gJ2kL6pS9uW3yB5eH8iO1
+```
+
+200 OK:
 
 ```json
 {
@@ -1501,68 +2980,449 @@ Query: `from_date`, `to_date`.
 
 ### Forms
 
-A form row: `id`, `service_page_id`, `name_ar`, `name_en`, `description_ar`, `description_en`, `version`, `is_active` (boolean), `created_at`, `updated_at`.
+A form row: `id`, `service_page_id`, `name_ar`, `name_en`, `description_ar`, `description_en`, `version`, `is_active` (boolean), `created_at`, `updated_at`. Both public routes show a page's first active form, so keep one active form per page.
 
-| Route | Body or query | Answer |
+#### GET /api/dashboard/service-forms
+
+| Query | Type | Notes |
 | --- | --- | --- |
-| `GET /api/dashboard/service-forms` | Query `service_page_id`, `is_active`, `search` (Arabic or English name), `per_page` (default 15) | [`paginationResponse`](conventions.md#success-shapes); items with `service_page` (`id`, `slug`) and `fields`, newest first |
-| `POST /api/dashboard/service-forms` | Fields below | `201 {"data": <form with fields>, "message": "Service form created successfully"}` |
-| `GET /api/dashboard/service-forms/{serviceForm}` | — | `200` form with `service_page` and `fields` |
-| `PUT /api/dashboard/service-forms/{serviceForm}` | Fields below, all optional | `200 {"data": <form with fields>, "message": "Service form updated successfully"}`; `version` goes up by 1 |
-| `DELETE /api/dashboard/service-forms/{serviceForm}` | — | `200 {"data": [], "message": "Service form deleted successfully"}`. Its fields, submissions and answers are deleted too |
-| `POST /api/dashboard/service-forms/{serviceForm}/duplicate` | — | `201 {"data": <new form with fields>, "message": "Service form duplicated successfully"}`. The copy is inactive, `version` 1, same page |
-| `POST /api/dashboard/service-forms/{serviceForm}/toggle-active` | — | `200 {"data": <form>, "message": "Form activated"}` or `"Form deactivated"` |
+| `service_page_id` | integer | |
+| `is_active` | boolean | `true`, `false`, `1`, `0` |
+| `search` | string | Part of the Arabic or English name |
+| `per_page` | integer | Default 15, 1 to 100 |
+| `page` | integer | |
+
+```http
+GET /api/dashboard/service-forms?service_page_id=7
+Accept: application/json
+Authorization: Bearer 3|aD5mN8qR1tV4xZ7cF0gJ2kL6pS9uW3yB5eH8iO1
+```
+
+200 OK, newest first, with `service_page` and `fields`. No match is `200` with an empty `data`:
+
+```json
+{
+  "data": [
+    {
+      "id": 4, "service_page_id": 7, "name_ar": "موجز الشعار", "name_en": "Logo brief", "description_ar": "أخبرنا عن علامتك.",
+      "description_en": "Tell us about your brand.", "version": 3, "is_active": true, "created_at": "2026-11-03T08:00:00.000000Z",
+      "updated_at": "2026-12-20T08:12:00.000000Z",
+      "service_page": { "id": 7, "slug": "logo-design" },
+      "fields": [
+        {
+          "id": 15, "service_form_id": 4, "field_key": "brand_name", "field_type": "short_text", "label_ar": "اسم العلامة",
+          "label_en": "Brand name", "placeholder_ar": "اسم نشاطك", "placeholder_en": "Your business name", "options": null,
+          "validation_rules": { "min_length": 2, "max_length": 60 },
+          "order": 0, "visibility_logic": null, "is_required": true, "created_at": "2026-11-03T08:00:00.000000Z",
+          "updated_at": "2026-11-03T08:00:00.000000Z"
+        },
+        {
+          "id": 16, "service_form_id": 4, "field_key": "style", "field_type": "radio", "label_ar": "النمط", "label_en": "Style",
+          "placeholder_ar": null, "placeholder_en": null,
+          "options": {
+            "choices": [
+              { "value": "modern", "label_ar": "حديث", "label_en": "Modern" },
+              { "value": "classic", "label_ar": "كلاسيكي", "label_en": "Classic" }
+            ]
+          },
+          "validation_rules": null, "order": 1, "visibility_logic": null, "is_required": true,
+          "created_at": "2026-11-03T08:00:00.000000Z", "updated_at": "2026-11-03T08:00:00.000000Z"
+        }
+      ]
+    }
+  ],
+  "pagination": { "total": 1, "per_page": 15, "current_page": 1, "last_page": 1, "next_page_url": null, "prev_page_url": null },
+  "message": ""
+}
+```
+
+#### POST /api/dashboard/service-forms
 
 | Field | Store rules | Update rules |
 | --- | --- | --- |
 | `service_page_id` | required, must exist in `service_pages.id` | sometimes, exists |
 | `name_ar`, `name_en` | required, string, max 255 | sometimes, string, max 255 |
 | `description_ar`, `description_en` | nullable, string | same |
-| `is_active` | nullable, boolean; leave it out for the default `true` | nullable, boolean |
+| `is_active` | boolean; leave it out for the default `true`. `null` passes the rules and answers `500` | boolean, not `null` |
 
-Store messages: `Service page is required`, `Selected service page does not exist`, `Arabic name is required`, `English name is required`. Both public routes show a page's first active form, so keep one active form per page.
+```http
+POST /api/dashboard/service-forms
+Accept: application/json
+Authorization: Bearer 3|aD5mN8qR1tV4xZ7cF0gJ2kL6pS9uW3yB5eH8iO1
+Content-Type: application/json
+
+{
+  "service_page_id": 7,
+  "name_ar": "نموذج الطباعة",
+  "name_en": "Print brief",
+  "description_en": "Paper and quantity."
+}
+```
+
+201 Created. The row is the saved model before a reload: a field that was not sent is missing, and so is `version` (it is 1). `is_active` is missing too unless it was sent; read it as `true`:
+
+```json
+{
+  "data": {
+    "service_page_id": 7, "name_ar": "نموذج الطباعة", "name_en": "Print brief", "description_en": "Paper and quantity.",
+    "updated_at": "2026-12-23T17:00:00.000000Z", "created_at": "2026-12-23T17:00:00.000000Z", "id": 6, "fields": []
+  },
+  "message": "Service form created successfully"
+}
+```
+
+| Status | Body | When |
+| --- | --- | --- |
+| 422 | `{"message": "Selected service page does not exist", "errors": {"service_page_id": ["Selected service page does not exist"]}}` | A rule failed. Other custom messages: `Service page is required`, `Arabic name is required`, `English name is required` |
+
+#### GET /api/dashboard/service-forms/{serviceForm}
+
+```http
+GET /api/dashboard/service-forms/4
+Accept: application/json
+Authorization: Bearer 3|aD5mN8qR1tV4xZ7cF0gJ2kL6pS9uW3yB5eH8iO1
+```
+
+200 OK:
+
+```json
+{
+  "data": {
+    "id": 4, "service_page_id": 7, "name_ar": "موجز الشعار", "name_en": "Logo brief", "description_ar": "أخبرنا عن علامتك.",
+    "description_en": "Tell us about your brand.", "version": 3, "is_active": true, "created_at": "2026-11-03T08:00:00.000000Z",
+    "updated_at": "2026-12-20T08:12:00.000000Z",
+    "service_page": { "id": 7, "slug": "logo-design" },
+    "fields": [
+      {
+        "id": 15, "service_form_id": 4, "field_key": "brand_name", "field_type": "short_text", "label_ar": "اسم العلامة",
+        "label_en": "Brand name", "placeholder_ar": "اسم نشاطك", "placeholder_en": "Your business name", "options": null,
+        "validation_rules": { "min_length": 2, "max_length": 60 },
+        "order": 0, "visibility_logic": null, "is_required": true, "created_at": "2026-11-03T08:00:00.000000Z",
+        "updated_at": "2026-11-03T08:00:00.000000Z"
+      },
+      {
+        "id": 16, "service_form_id": 4, "field_key": "style", "field_type": "radio", "label_ar": "النمط", "label_en": "Style",
+        "placeholder_ar": null, "placeholder_en": null,
+        "options": {
+          "choices": [
+            { "value": "modern", "label_ar": "حديث", "label_en": "Modern" },
+            { "value": "classic", "label_ar": "كلاسيكي", "label_en": "Classic" }
+          ]
+        },
+        "validation_rules": null, "order": 1, "visibility_logic": null, "is_required": true,
+        "created_at": "2026-11-03T08:00:00.000000Z", "updated_at": "2026-11-03T08:00:00.000000Z"
+      }
+    ]
+  },
+  "message": "Data Founded Successfully"
+}
+```
+
+`fields` are not sorted here: sort by `order`, or use the fields route. `404` with Laravel's model message when there is no such form.
+
+#### PUT /api/dashboard/service-forms/{serviceForm}
+
+The fields of the store route, all optional.
+
+```http
+PUT /api/dashboard/service-forms/4
+Accept: application/json
+Authorization: Bearer 3|aD5mN8qR1tV4xZ7cF0gJ2kL6pS9uW3yB5eH8iO1
+Content-Type: application/json
+
+{ "name_en": "Logo and brand brief" }
+```
+
+200 OK; `version` goes up by 1:
+
+```json
+{
+  "data": {
+    "id": 4, "service_page_id": 7, "name_ar": "موجز الشعار", "name_en": "Logo and brand brief",
+    "description_ar": "أخبرنا عن علامتك.", "description_en": "Tell us about your brand.", "version": 4, "is_active": true,
+    "created_at": "2026-11-03T08:00:00.000000Z", "updated_at": "2026-12-23T17:00:00.000000Z",
+    "fields": [
+      {
+        "id": 15, "service_form_id": 4, "field_key": "brand_name", "field_type": "short_text", "label_ar": "اسم العلامة",
+        "label_en": "Brand name", "placeholder_ar": "اسم نشاطك", "placeholder_en": "Your business name", "options": null,
+        "validation_rules": { "min_length": 2, "max_length": 60 },
+        "order": 0, "visibility_logic": null, "is_required": true, "created_at": "2026-11-03T08:00:00.000000Z",
+        "updated_at": "2026-11-03T08:00:00.000000Z"
+      },
+      {
+        "id": 16, "service_form_id": 4, "field_key": "style", "field_type": "radio", "label_ar": "النمط", "label_en": "Style",
+        "placeholder_ar": null, "placeholder_en": null,
+        "options": {
+          "choices": [
+            { "value": "modern", "label_ar": "حديث", "label_en": "Modern" },
+            { "value": "classic", "label_ar": "كلاسيكي", "label_en": "Classic" }
+          ]
+        },
+        "validation_rules": null, "order": 1, "visibility_logic": null, "is_required": true,
+        "created_at": "2026-11-03T08:00:00.000000Z", "updated_at": "2026-11-03T08:00:00.000000Z"
+      }
+    ]
+  },
+  "message": "Service form updated successfully"
+}
+```
+
+| Status | Body | When |
+| --- | --- | --- |
+| 422 | `{"message": "Selected service page does not exist", "errors": {"service_page_id": ["Selected service page does not exist"]}}` | A rule failed |
+| 404 | Laravel's model message | No such form |
+
+#### DELETE /api/dashboard/service-forms/{serviceForm}
+
+Its fields, submissions and answers are deleted too. Confirm with the admin first.
+
+```http
+DELETE /api/dashboard/service-forms/4
+Accept: application/json
+Authorization: Bearer 3|aD5mN8qR1tV4xZ7cF0gJ2kL6pS9uW3yB5eH8iO1
+```
+
+200 OK, or `404` with Laravel's model message:
+
+```json
+{ "data": [], "message": "Service form deleted successfully" }
+```
+
+#### POST /api/dashboard/service-forms/{serviceForm}/duplicate
+
+Copies the form with its fields, on the same page. No body. The copy is inactive with `version` 1.
+
+```http
+POST /api/dashboard/service-forms/4/duplicate
+Accept: application/json
+Authorization: Bearer 3|aD5mN8qR1tV4xZ7cF0gJ2kL6pS9uW3yB5eH8iO1
+```
+
+201 Created, or `404` with Laravel's model message:
+
+```json
+{
+  "data": {
+    "service_page_id": 7, "name_ar": "موجز الشعار", "name_en": "Logo brief", "description_ar": "أخبرنا عن علامتك.",
+    "description_en": "Tell us about your brand.", "version": 1, "is_active": false, "updated_at": "2026-12-23T17:00:00.000000Z",
+    "created_at": "2026-12-23T17:00:00.000000Z", "id": 8,
+    "fields": [
+      {
+        "id": 31, "service_form_id": 8, "field_key": "brand_name", "field_type": "short_text", "label_ar": "اسم العلامة",
+        "label_en": "Brand name", "placeholder_ar": "اسم نشاطك", "placeholder_en": "Your business name", "options": null,
+        "validation_rules": { "min_length": 2, "max_length": 60 },
+        "order": 0, "visibility_logic": null, "is_required": true, "created_at": "2026-12-23T17:00:00.000000Z",
+        "updated_at": "2026-12-23T17:00:00.000000Z"
+      },
+      {
+        "id": 32, "service_form_id": 8, "field_key": "style", "field_type": "radio", "label_ar": "النمط", "label_en": "Style",
+        "placeholder_ar": null, "placeholder_en": null,
+        "options": {
+          "choices": [
+            { "value": "modern", "label_ar": "حديث", "label_en": "Modern" },
+            { "value": "classic", "label_ar": "كلاسيكي", "label_en": "Classic" }
+          ]
+        },
+        "validation_rules": null, "order": 1, "visibility_logic": null, "is_required": true,
+        "created_at": "2026-12-23T17:00:00.000000Z", "updated_at": "2026-12-23T17:00:00.000000Z"
+      }
+    ]
+  },
+  "message": "Service form duplicated successfully"
+}
+```
+
+#### POST /api/dashboard/service-forms/{serviceForm}/toggle-active
+
+Turns an active form off and an inactive one on. No body. It does not turn off the page's other forms.
+
+```http
+POST /api/dashboard/service-forms/4/toggle-active
+Accept: application/json
+Authorization: Bearer 3|aD5mN8qR1tV4xZ7cF0gJ2kL6pS9uW3yB5eH8iO1
+```
+
+200 OK, or `404` with Laravel's model message. The other way round, `message` is `Form activated`:
+
+```json
+{
+  "data": {
+    "id": 4, "service_page_id": 7, "name_ar": "موجز الشعار", "name_en": "Logo brief", "description_ar": "أخبرنا عن علامتك.",
+    "description_en": "Tell us about your brand.", "version": 3, "is_active": false, "created_at": "2026-11-03T08:00:00.000000Z",
+    "updated_at": "2026-12-23T17:00:00.000000Z"
+  },
+  "message": "Form deactivated"
+}
+```
 
 ### Fields
 
 A field row: `id`, `service_form_id`, `field_key`, `field_type`, `label_ar`, `label_en`, `placeholder_ar`, `placeholder_en`, `options` (object or `null`), `validation_rules` (object or `null`), `order`, `visibility_logic` (object or `null`), `is_required` (boolean), `created_at`, `updated_at`.
 
-| Route | Answer |
-| --- | --- |
-| `GET /api/dashboard/service-forms/{serviceForm}/fields` | `200` fields sorted by `order` |
-| `POST /api/dashboard/service-forms/{serviceForm}/fields` | `201 {"data": <the saved field>, "message": "Field added successfully"}`. Without `order`, it goes last. The form `version` goes up |
-| `GET /api/dashboard/service-form-fields/{serviceFormField}` | `200` the field |
-| `PUT /api/dashboard/service-form-fields/{serviceFormField}` | `200 {"data": <field>, "message": "Field updated successfully"}`. The form `version` goes up |
-| `DELETE /api/dashboard/service-form-fields/{serviceFormField}` | `200 {"data": [], "message": "Field deleted successfully"}`. Saved answers to this field are deleted too |
-| `PUT /api/dashboard/service-forms/{serviceForm}/fields/order` | `200 {"data": <fields sorted>, "message": "Fields reordered successfully"}` |
-| `GET /api/dashboard/service-form-fields/types` | Below |
+#### GET /api/dashboard/service-forms/{serviceForm}/fields
 
-Store fields (`StoreServiceFormFieldRequest`):
+```http
+GET /api/dashboard/service-forms/4/fields
+Accept: application/json
+Authorization: Bearer 3|aD5mN8qR1tV4xZ7cF0gJ2kL6pS9uW3yB5eH8iO1
+```
+
+200 OK, sorted by `order`, or `404` with Laravel's model message when there is no such form:
+
+```json
+{
+  "data": [
+    {
+      "id": 15, "service_form_id": 4, "field_key": "brand_name", "field_type": "short_text", "label_ar": "اسم العلامة",
+      "label_en": "Brand name", "placeholder_ar": "اسم نشاطك", "placeholder_en": "Your business name", "options": null,
+      "validation_rules": { "min_length": 2, "max_length": 60 },
+      "order": 0, "visibility_logic": null, "is_required": true, "created_at": "2026-11-03T08:00:00.000000Z",
+      "updated_at": "2026-11-03T08:00:00.000000Z"
+    },
+    {
+      "id": 16, "service_form_id": 4, "field_key": "style", "field_type": "radio", "label_ar": "النمط", "label_en": "Style",
+      "placeholder_ar": null, "placeholder_en": null,
+      "options": {
+        "choices": [
+          { "value": "modern", "label_ar": "حديث", "label_en": "Modern" },
+          { "value": "classic", "label_ar": "كلاسيكي", "label_en": "Classic" }
+        ]
+      },
+      "validation_rules": null, "order": 1, "visibility_logic": null, "is_required": true,
+      "created_at": "2026-11-03T08:00:00.000000Z", "updated_at": "2026-11-03T08:00:00.000000Z"
+    }
+  ],
+  "message": "Data Founded Successfully"
+}
+```
+
+A field made by the page editor also has `width`, `rows` and `accept` inside `options`.
+
+#### POST /api/dashboard/service-forms/{serviceForm}/fields
 
 | Field | Rules |
 | --- | --- |
-| `field_key` | required, string, max 100, `^[a-z][a-z0-9_]*$`, unique within this form (422 `Field key already exists in this form`) |
+| `field_key` | required, string, max 100, `^[a-z][a-z0-9_]*$`, unique within this form |
 | `field_type` | required, one of the types from `/types` |
 | `label_ar`, `label_en` | required, string, max 255 |
 | `placeholder_ar`, `placeholder_en` | nullable, string, max 255 |
-| `options` | nullable, object; `options.choices` nullable array of `{value, label_ar, label_en}` (all strings, required when `choices` is sent) |
-| `validation_rules` | nullable, object: `min_length` (integer ≥ 0), `max_length` (integer ≥ 1), `min_value`, `max_value` (numeric), `pattern` (string), `file_size_kb` (integer ≥ 1), `mime_types` (array, for example `["application/pdf", "image/png"]`), `min_date`, `max_date` (date) |
-| `order` | nullable, integer ≥ 0 |
+| `options` | nullable, object; `options.choices` nullable array of `{value, label_ar, label_en}` (all strings, required when `choices` is sent). Any other key in `options` is dropped |
+| `validation_rules` | nullable, object: `min_length` (integer ≥ 0), `max_length` (integer ≥ 1), `min_value`, `max_value` (numeric), `pattern` (string), `file_size_kb` (integer ≥ 1), `mime_types` (array, for example `["application/pdf", "image/png"]`), `min_date`, `max_date` (date). Any other key is dropped |
+| `order` | nullable, integer ≥ 0. Without it, the field goes last |
 | `visibility_logic` | nullable, object: `depends_on` (string, required with it), `condition` (required with it: `equals`, `not_equals`, `contains`, `not_empty`, `empty`), `value` |
-| `is_required` | nullable, boolean |
+| `is_required` | boolean; leave it out for the default `false`. `null` passes the rules and answers `500` |
 
-Messages: `Field key is required`, `Field key must start with a letter and contain only lowercase letters, numbers, and underscores`, `Field key already exists in this form`, `Field type is required`, `Invalid field type`, `Arabic label is required`, `English label is required`.
+What the submission check does with these values, so the field editor can warn the admin:
 
-Update (`UpdateServiceFormFieldRequest`): the same fields, all optional; `validation_rules` and `visibility_logic` are any object (their keys are not checked); `field_key` must be unique within the field's own form, this field aside (message `Field key already exists in this form`).
+- `pattern`: write a `/` as `\/`. With an unescaped one, every submission that answers the field gets a `500`.
+- `mime_types`: the part after `/` must be a file extension, so only types such as `application/pdf`, `image/png`, `image/jpeg` and `image/webp` work. The Word and Excel types refuse every file. For those, leave `mime_types` out.
+- A choice `value` of a `dropdown` or `radio` must not hold a comma: an answer with one is refused.
 
-Reorder body (inline validation, Laravel default 422 shape):
+```http
+POST /api/dashboard/service-forms/6/fields
+Accept: application/json
+Authorization: Bearer 3|aD5mN8qR1tV4xZ7cF0gJ2kL6pS9uW3yB5eH8iO1
+Content-Type: application/json
 
-```json
-{ "fields": [{ "id": 15, "order": 0 }, { "id": 16, "order": 1 }] }
+{
+  "field_key": "paper",
+  "field_type": "dropdown",
+  "label_ar": "الورق",
+  "label_en": "Paper",
+  "options": {
+    "choices": [
+      { "value": "matte", "label_ar": "مطفي", "label_en": "Matte" },
+      { "value": "glossy", "label_ar": "لامع", "label_en": "Glossy" }
+    ]
+  },
+  "is_required": true
+}
 ```
 
-`fields` required array; each `id` required and in `service_form_fields.id`, each `order` required integer ≥ 0. Ids of another form are skipped.
+201 Created. The row is the saved model before a reload: an optional field that was not sent is missing. The form `version` goes up by 1:
 
-Types:
+```json
+{
+  "data": {
+    "field_key": "paper", "field_type": "dropdown", "label_ar": "الورق", "label_en": "Paper",
+    "options": {
+      "choices": [
+        { "value": "matte", "label_ar": "مطفي", "label_en": "Matte" },
+        { "value": "glossy", "label_ar": "لامع", "label_en": "Glossy" }
+      ]
+    },
+    "is_required": true, "service_form_id": 6, "order": 1, "updated_at": "2026-12-23T17:00:00.000000Z",
+    "created_at": "2026-12-23T17:00:00.000000Z", "id": 40
+  },
+  "message": "Field added successfully"
+}
+```
+
+| Status | Body | When |
+| --- | --- | --- |
+| 422 | `{"message": "Field key already exists in this form", "errors": {"field_key": ["Field key already exists in this form"]}}` | A rule failed. Other custom messages: `Field key is required`, `Field key must start with a letter and contain only lowercase letters, numbers, and underscores`, `Field type is required`, `Invalid field type`, `Arabic label is required`, `English label is required` |
+| 404 | Laravel's model message | No such form |
+
+#### PUT /api/dashboard/service-forms/{serviceForm}/fields/order
+
+| Field | Rules |
+| --- | --- |
+| `fields` | required, array |
+| `fields.*.id` | required, must exist in `service_form_fields.id`. An id of another form is skipped |
+| `fields.*.order` | required, integer ≥ 0 |
+
+```http
+PUT /api/dashboard/service-forms/4/fields/order
+Accept: application/json
+Authorization: Bearer 3|aD5mN8qR1tV4xZ7cF0gJ2kL6pS9uW3yB5eH8iO1
+Content-Type: application/json
+
+{ "fields": [{ "id": 16, "order": 0 }, { "id": 15, "order": 1 }] }
+```
+
+200 OK, all the form's fields sorted. The form `version` goes up by 1:
+
+```json
+{
+  "data": [
+    {
+      "id": 16, "service_form_id": 4, "field_key": "style", "field_type": "radio", "label_ar": "النمط", "label_en": "Style",
+      "placeholder_ar": null, "placeholder_en": null,
+      "options": {
+        "choices": [
+          { "value": "modern", "label_ar": "حديث", "label_en": "Modern" },
+          { "value": "classic", "label_ar": "كلاسيكي", "label_en": "Classic" }
+        ]
+      },
+      "validation_rules": null, "order": 0, "visibility_logic": null, "is_required": true,
+      "created_at": "2026-11-03T08:00:00.000000Z", "updated_at": "2026-12-23T17:00:00.000000Z"
+    },
+    {
+      "id": 15, "service_form_id": 4, "field_key": "brand_name", "field_type": "short_text", "label_ar": "اسم العلامة",
+      "label_en": "Brand name", "placeholder_ar": "اسم نشاطك", "placeholder_en": "Your business name", "options": null,
+      "validation_rules": { "min_length": 2, "max_length": 60 },
+      "order": 1, "visibility_logic": null, "is_required": true, "created_at": "2026-11-03T08:00:00.000000Z",
+      "updated_at": "2026-12-23T17:00:00.000000Z"
+    }
+  ],
+  "message": "Fields reordered successfully"
+}
+```
+
+| Status | Body | When |
+| --- | --- | --- |
+| 422 | `{"message": "The fields field is required.", "errors": {"fields": ["The fields field is required."]}}` | A rule failed. Laravel default shape |
+| 404 | Laravel's model message | No such form |
+
+#### GET /api/dashboard/service-form-fields/types
+
+```http
+GET /api/dashboard/service-form-fields/types
+Accept: application/json
+Authorization: Bearer 3|aD5mN8qR1tV4xZ7cF0gJ2kL6pS9uW3yB5eH8iO1
+```
+
+200 OK:
 
 ```json
 {
@@ -1574,17 +3434,207 @@ Types:
 }
 ```
 
+#### GET /api/dashboard/service-form-fields/{serviceFormField}
+
+```http
+GET /api/dashboard/service-form-fields/15
+Accept: application/json
+Authorization: Bearer 3|aD5mN8qR1tV4xZ7cF0gJ2kL6pS9uW3yB5eH8iO1
+```
+
+200 OK, or `404` with Laravel's model message:
+
+```json
+{
+  "data": {
+    "id": 15, "service_form_id": 4, "field_key": "brand_name", "field_type": "short_text", "label_ar": "اسم العلامة",
+    "label_en": "Brand name", "placeholder_ar": "اسم نشاطك", "placeholder_en": "Your business name", "options": null,
+    "validation_rules": { "min_length": 2, "max_length": 60 },
+    "order": 0, "visibility_logic": null, "is_required": true, "created_at": "2026-11-03T08:00:00.000000Z",
+    "updated_at": "2026-11-03T08:00:00.000000Z"
+  },
+  "message": "Data Founded Successfully"
+}
+```
+
+#### PUT /api/dashboard/service-form-fields/{serviceFormField}
+
+The fields of the store route, all optional, with these differences:
+
+- `field_key` must be unique within the field's own form, this field aside.
+- `validation_rules` and `visibility_logic` are any object: their keys are not checked, and the object sent replaces the old one. `null` clears them.
+- `options` keeps `choices` only: `width`, `rows` and `accept` set by the page editor are lost when `options` is sent. `options: null` changes nothing.
+- `order` and `is_required` must not be `null`: that answers `500`.
+
+```http
+PUT /api/dashboard/service-form-fields/15
+Accept: application/json
+Authorization: Bearer 3|aD5mN8qR1tV4xZ7cF0gJ2kL6pS9uW3yB5eH8iO1
+Content-Type: application/json
+
+{
+  "label_en": "Business name",
+  "validation_rules": { "min_length": 2, "max_length": 80 }
+}
+```
+
+200 OK. The form `version` goes up by 1:
+
+```json
+{
+  "data": {
+    "id": 15, "service_form_id": 4, "field_key": "brand_name", "field_type": "short_text", "label_ar": "اسم العلامة",
+    "label_en": "Business name", "placeholder_ar": "اسم نشاطك", "placeholder_en": "Your business name", "options": null,
+    "validation_rules": { "min_length": 2, "max_length": 80 },
+    "order": 0, "visibility_logic": null, "is_required": true, "created_at": "2026-11-03T08:00:00.000000Z",
+    "updated_at": "2026-12-23T17:00:00.000000Z"
+  },
+  "message": "Field updated successfully"
+}
+```
+
+| Status | Body | When |
+| --- | --- | --- |
+| 422 | `{"message": "Invalid field type", "errors": {"field_type": ["Invalid field type"]}}` | A rule failed. Also `Field key already exists in this form` and the `field_key` pattern message above |
+| 404 | Laravel's model message | No such field |
+
+#### DELETE /api/dashboard/service-form-fields/{serviceFormField}
+
+Saved answers to this field are deleted too. The form `version` goes up by 1.
+
+```http
+DELETE /api/dashboard/service-form-fields/15
+Accept: application/json
+Authorization: Bearer 3|aD5mN8qR1tV4xZ7cF0gJ2kL6pS9uW3yB5eH8iO1
+```
+
+200 OK, or `404` with Laravel's model message:
+
+```json
+{ "data": [], "message": "Field deleted successfully" }
+```
+
 ---
 
 ## Admin: form submissions
 
-| Route | Answer |
-| --- | --- |
-| `GET /api/dashboard/form-submissions` | [`paginationResponse`](conventions.md#success-shapes), newest first, `per_page` default 15. Query: `service_form_id`, `status`, `user_type`, `from_date`, `to_date`. Items have `form` (`id`, `name_ar`, `name_en`, `service_page_id`, `service_page: {id, slug}`) |
-| `GET /api/dashboard/form-submissions/statistics` | `{"data": {"total", "pending", "reviewed", "approved", "rejected", "by_form": [{"service_form_id", "count", "form": {"id", "name_en"}}]}, "message": "Data Founded Successfully"}`. Query: `service_form_id`, `from_date`, `to_date`; they apply to every count, `by_form` included |
-| `GET /api/dashboard/form-submissions/{submission}` | As [the user detail](#get-apiform-submissionssubmission) |
-| `PUT /api/dashboard/form-submissions/{submission}/status` | Body `status`: `pending`, `reviewed`, `approved`, `rejected`. `200 {"data": <submission>, "message": "Status updated successfully"}`. An invalid value answers 422 in the Laravel default shape |
-| `DELETE /api/dashboard/form-submissions/{submission}` | `200 {"data": [], "message": "Submission deleted successfully"}`. Uploaded answer files are deleted from disk |
+### GET /api/dashboard/form-submissions
+
+| Query | Type | Notes |
+| --- | --- | --- |
+| `service_form_id` | integer | |
+| `status` | string | `pending`, `reviewed`, `approved`, `rejected` |
+| `user_type` | string | `user` or `organization` |
+| `from_date`, `to_date` | date | `created_at` dates, `Y-m-d` |
+| `per_page` | integer | Default 15, 1 to 100 |
+| `page` | integer | |
+
+```http
+GET /api/dashboard/form-submissions?service_form_id=4&status=pending
+Accept: application/json
+Authorization: Bearer 3|aD5mN8qR1tV4xZ7cF0gJ2kL6pS9uW3yB5eH8iO1
+```
+
+200 OK, newest first. No match is `200` with an empty `data`:
+
+```json
+{
+  "data": [
+    {
+      "id": 57, "service_form_id": 4, "user_id": 42, "user_type": "user", "status": "pending", "service_tracking_id": null,
+      "created_at": "2026-12-23T09:10:00.000000Z", "updated_at": "2026-12-23T09:10:00.000000Z",
+      "form": {
+        "id": 4, "name_ar": "موجز الشعار", "name_en": "Logo brief", "service_page_id": 7,
+        "service_page": { "id": 7, "slug": "logo-design" }
+      }
+    }
+  ],
+  "pagination": { "total": 1, "per_page": 15, "current_page": 1, "last_page": 1, "next_page_url": null, "prev_page_url": null },
+  "message": ""
+}
+```
+
+The sender is only in `user_id` and `user_type` here; the detail route returns the account and the answers.
+
+### GET /api/dashboard/form-submissions/statistics
+
+Query: `service_form_id`, `from_date`, `to_date`; they apply to every count, `by_form` included.
+
+```http
+GET /api/dashboard/form-submissions/statistics?service_form_id=4
+Accept: application/json
+Authorization: Bearer 3|aD5mN8qR1tV4xZ7cF0gJ2kL6pS9uW3yB5eH8iO1
+```
+
+200 OK:
+
+```json
+{
+  "data": {
+    "total": 9, "pending": 4, "reviewed": 2, "approved": 2, "rejected": 1,
+    "by_form": [{"service_form_id": 4, "count": 9, "form": {"id": 4, "name_en": "Logo brief"}}]
+  },
+  "message": "Data Founded Successfully"
+}
+```
+
+### GET /api/dashboard/form-submissions/{submission}
+
+```http
+GET /api/dashboard/form-submissions/57
+Accept: application/json
+Authorization: Bearer 3|aD5mN8qR1tV4xZ7cF0gJ2kL6pS9uW3yB5eH8iO1
+```
+
+200 OK, exactly the answer of [`GET /api/form-submissions/{submission}`](#get-apiform-submissionssubmission), which holds the full example. `404` with Laravel's model message when there is no such submission.
+
+### PUT /api/dashboard/form-submissions/{submission}/status
+
+| Field | Type | Rules |
+| --- | --- | --- |
+| `status` | string | required, `pending`, `reviewed`, `approved` or `rejected` |
+
+```http
+PUT /api/dashboard/form-submissions/57/status
+Accept: application/json
+Authorization: Bearer 3|aD5mN8qR1tV4xZ7cF0gJ2kL6pS9uW3yB5eH8iO1
+Content-Type: application/json
+
+{ "status": "approved" }
+```
+
+200 OK, the submission row. The sender gets no notification:
+
+```json
+{
+  "data": {
+    "id": 57, "service_form_id": 4, "user_id": 42, "user_type": "user", "status": "approved", "service_tracking_id": null,
+    "created_at": "2026-12-23T09:10:00.000000Z", "updated_at": "2026-12-24T09:30:00.000000Z"
+  },
+  "message": "Status updated successfully"
+}
+```
+
+| Status | Body | When |
+| --- | --- | --- |
+| 422 | `{"message": "The selected status is invalid.", "errors": {"status": ["The selected status is invalid."]}}` | Not one of the four, or missing. Laravel default shape |
+| 404 | Laravel's model message | No such submission |
+
+### DELETE /api/dashboard/form-submissions/{submission}
+
+Deletes the submission, its answers and the files uploaded with it.
+
+```http
+DELETE /api/dashboard/form-submissions/57
+Accept: application/json
+Authorization: Bearer 3|aD5mN8qR1tV4xZ7cF0gJ2kL6pS9uW3yB5eH8iO1
+```
+
+200 OK, or `404` with Laravel's model message:
+
+```json
+{ "data": [], "message": "Submission deleted successfully" }
+```
 
 ---
 
@@ -1595,11 +3645,14 @@ Types:
 - The server validates form answers only on form submissions. Validate the order form in the frontend with the field rules, and apply `visibility` yourself.
 - Uploads need an order: use `files[]` with the order, and `POST /api/uploads/temp` only for files added later. An added file stays private until the order's payment is confirmed (direct or after-deal) or an admin creates a tracking for the order.
 - Several lists answer `404 {}` when empty (`/api/service-orders/mine`, the category lists, the admin order list). Show an empty state, not an error. This may change after the owner decides how empty lists answer.
+- Create answers often hold the saved model before a reload: numbers and ids come back as sent, and fields that were not sent are missing. The sections say where. After a create, read the record with its GET when the screen needs every field.
+- In the page editor, send only what changed. Sending `solution_section.features`, `testimonials` or `form` rewrites the whole list, with the losses described in [the page update](#post-apidashboardservice-pages-and-put-apidashboardservice-pagesid).
+- Leave empty filters out of list queries, and build page links from `current_page` (see [Empty filters and page links](#empty-filters-and-page-links)).
 - Response envelopes differ by route: `{"data", "message"}`, `{"success", "data"}`, a raw paginator inside `data`, or `{"data", "pagination", "message"}`. Each section above shows which.
 - Money comes as two-decimal strings on raw rows (`"150.00"`) and as numbers in `ServiceOrderResource` (`150`).
 - A service page with orders or trackings cannot be deleted (409). Offer to set it `inactive` instead.
 - After a direct-service payment, poll [the Billing invoice status](billing.md#get-apipaymentinvoicesinvoicenumberstatus) until it is `paid`, then load `/api/service-orders/mine`: the tracking exists only after the webhook ran.
-- Deprecated aliases, do not call: `/api/add-service-message`, `/api/service/{slug}/form`, `/api/public-service-categories`, `/api/all-service-categories`, `/api/all-service-public-categories`, `/api/store-service-order`, `/api/user-service-orders`, `/api/user-service-orders/{id}`, `/api/my-service-trackings`, `/api/my-service-trackings/{id}`, `/api/my-active-trackings-count`, `/api/cancel-my-tracking/{id}`, `/api/tracking-by-order/{id}`, `/api/tracking-by-invoice/{id}`, `/api/submit-service-form/{id}`, `/api/my-form-submissions`, `/api/my-form-submission/{id}`, and every admin path in `routes/api/services.php` outside `/api/dashboard/...`.
+- Deprecated aliases, do not call: `/api/add-service-message`, `/api/service/{slug}/form`, `/api/public-service-categories`, `/api/all-service-categories`, `/api/all-service-public-categories`, `/api/store-service-order`, `/api/user-service-orders`, `/api/user-service-orders/{id}`, `/api/my-service-trackings`, `/api/my-service-trackings/{id}`, `/api/my-active-trackings-count`, `/api/cancel-my-tracking/{id}`, `/api/tracking-by-order/{id}`, `/api/tracking-by-invoice/{id}`, `/api/submit-service-form/{id}`, `/api/my-form-submissions`, `/api/my-form-submission/{id}`, and every admin path in `routes/api/services.php` outside `/api/dashboard/...`. `POST /api/dashboard/service-pages/{id}` without `_method=PUT` is an alias too; with it, the request is the current `PUT` route.
 
 ## Checklist for the frontend agent
 
@@ -1614,6 +3667,7 @@ Types:
 - [ ] Tracking timeline with status and phase, active-count badge, cancel button for `pending` trackings
 - [ ] "My form submissions" list and detail, if the site uses standalone form submissions
 - [ ] Dashboard: service pages list, editor (multipart, `_method=PUT`, hero and background images) and delete, with the 409 for a page that has orders
+- [ ] Dashboard: page editor sends images of features and testimonials again whenever it sends those lists, and leaves unchanged sections out
 - [ ] Dashboard: categories (create with optional `is_active`, edit, on/off, search, delete), contact messages status
 - [ ] Dashboard: orders list with filters and options, order status, invoice creation for after-deal orders (409 when already priced)
 - [ ] Dashboard: trackings list, create and update with files, status, phase, advance, statistics

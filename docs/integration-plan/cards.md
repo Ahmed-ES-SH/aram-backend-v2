@@ -491,7 +491,7 @@ This route builds its own body: `data.cards`, `data.owner` and a `pagination` bl
   {
     "id": 7,
     "title": "Al Noor Medical Center",
-    "logo": "https://api.example.com/images/logo/alnoor_6769a1f2c3b4d.png",
+    "logo": "https://api.example.com/images/logo-organizations/alnoor_6769a1f2c3b4d.png",
     "email": "info@alnoor.example.com"
   }
   ```

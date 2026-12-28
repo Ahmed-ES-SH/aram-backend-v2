@@ -9,7 +9,6 @@ use App\Support\Helpers\UploadRules;
 use App\Support\Http\ApiResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\File;
 use Illuminate\Validation\Rule;
 
 class WebsiteVideoController extends Controller
@@ -126,20 +125,11 @@ class WebsiteVideoController extends Controller
             $video->fill($data);
             $video->save();
 
-            /**
-             * 5️⃣ Delete old video safely AFTER save
-             */
-            if ($oldVideoUrl && isset($data['video_url'])) {
-                $oldName = basename(parse_url($oldVideoUrl, PHP_URL_PATH));
-                $oldPath = public_path('videos/website_videos/'.$oldName);
-
-                if (File::exists($oldPath)) {
-                    File::delete($oldPath);
-                }
-            }
+            // Saving a video with its own link keeps the file, because the row still names it.
+            $this->imageservice->deleteUnreferenced([$oldVideoUrl], 'videos/website_videos', WebsiteVideo::class, 'video_url');
 
             /**
-             * 6️⃣ Update image AFTER model exists
+             * 5️⃣ Update image AFTER model exists
              */
             if ($request->hasFile('video_image')) {
                 $this->imageservice->ImageUploaderwithvariable(

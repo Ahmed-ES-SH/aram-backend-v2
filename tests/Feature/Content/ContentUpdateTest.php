@@ -2,8 +2,10 @@
 
 use App\Models\About;
 use App\Models\Category;
+use App\Models\Coupon;
 use App\Models\HomePage;
 use App\Models\Member;
+use App\Models\Organization;
 use App\Models\SubCategory;
 use App\Models\TermsCondition;
 use App\Models\User;
@@ -261,4 +263,55 @@ it('says a terms point was deleted, not a policy', function () {
     $point = TermsCondition::create(['content_en' => 'English', 'content_ar' => 'عربي']);
 
     editorAt()->deleteJson("/api/dashboard/user-terms/{$point->id}")->assertOk()->assertJsonPath('message', 'Terms point deleted successfully');
+});
+
+it('keeps the file of a website video saved again with its own link, and deletes a replaced one (CONT-102)', function (bool $sameLink) {
+    $saved = storedFile('videos/website_videos', 'old-clip.mp4');
+    WebsiteVideo::create(['video_id' => 'main_page', 'video_url' => $saved]);
+
+    editorAt()->putJson('/api/dashboard/website-videos', [
+        'video_id' => 'main_page', 'video_url' => $sameLink ? $saved : 'https://www.youtube.com/watch?v=abc',
+    ])->assertOk();
+
+    $isKept = File::exists(fileOf($saved));
+    File::delete(fileOf($saved));
+    expect($isKept)->toBe($sameLink);
+})->with(['the same link' => true, 'another link' => false]);
+
+it('deletes the file of an About image that is cleared, unless another field uses it (CONT-209)', function (bool $isShared) {
+    $image = storedFile('images/companydetailes');
+    About::forceCreate(['id' => 1, 'first_section_image' => $image, 'logo' => $isShared ? $image : null]);
+
+    editorAt()->putJson('/api/dashboard/about', ['first_section_image' => null])->assertOk()->assertJsonPath('data.first_section_image', null);
+
+    $isKept = File::exists(fileOf($image));
+    File::delete(fileOf($image));
+    expect($isKept)->toBe($isShared);
+})->with(['used once' => false, 'also the logo' => true]);
+
+it('refuses to delete a category that is the main one of an offer or a coupon (CONT-101)', function (Closure $use) {
+    $category = categoryWithImage($image = storedFile('images/categories'));
+    $row = $use($category);
+
+    editorAt()->deleteJson("/api/dashboard/categories/{$category->id}")->assertStatus(409);
+
+    $isKept = File::exists(fileOf($image));
+    File::delete(fileOf($image));
+    expect($row->fresh())->not->toBeNull()->and($category->fresh())->not->toBeNull()->and($isKept)->toBeTrue();
+})->with([
+    'an offer' => [fn (Category $category) => offerFor(Organization::factory()->create(), ['category_id' => $category->id])],
+    'a coupon' => [fn (Category $category) => Coupon::forceCreate([
+        'code' => 'TEN', 'title' => 'Ten off', 'description' => 'd', 'type' => 'user', 'benefit_type' => 'percentage', 'discount_value' => 10,
+        'status' => 'active', 'category_id' => $category->id,
+    ])],
+]);
+
+it('deletes a category that only links organizations, and keeps them (CONT-101)', function () {
+    $category = categoryWithImage();
+    $organization = Organization::factory()->create();
+    $category->organizations()->attach($organization);
+
+    editorAt()->deleteJson("/api/dashboard/categories/{$category->id}")->assertOk();
+
+    expect($category->fresh())->toBeNull()->and($organization->fresh())->not->toBeNull();
 });

@@ -206,11 +206,16 @@ class CategoryController extends Controller
     /**
      * Delete a category with its sub-categories, and all their images.
      *
-     * Admin only.
+     * Admin only. Answers 409 while it is the category of an offer or a coupon, because they would be deleted with it.
      */
     public function destroy($id)
     {
         $category = Category::findOrFail($id);
+
+        if ($category->offers()->exists() || $category->coupons()->exists()) {
+            return $this->errorResponse(__('content.category_in_use'), 409);
+        }
+
         // The database deletes the sub-categories with their parent, so read their images first.
         $subCategoryImages = $category->sub_categories()->pluck('image');
 

@@ -2,7 +2,7 @@
 
 The reviews of the 11 integration plans on 2026-12-27 listed 81 problems. The notes written after the first round of fixes list 48 more, and 5 bugs from [the first plan](INTEGRATION_BUGS_PLAN.md) still wait for a decision. This plan checks all 134 against the code on `main` (`453b420`) and says how to fix each one without creating a new bug.
 
-Nothing here is fixed yet. The work starts when the owner says so.
+The owner asked for the fixes of groups 1 to 9 on 2026-12-28. The groups table shows where each one stands.
 
 | Result of the check | Entries |
 | --- | --- |
@@ -39,18 +39,18 @@ Of the 114, 98 are ready to fix in groups 1 to 9. The other 16 wait in group 10 
 
 ## Groups
 
-| Group | Fixes | Branch | Why here |
-| --- | --- | --- | --- |
-| [1 Data loss](#group-1-data-loss) | 7 | `fix/data-loss` | Each day of editing can destroy files or rows |
-| [2 Payments](#group-2-payments) | 12 | `fix/payments` | A buyer can be charged twice |
-| [3 Accounts and privacy](#group-3-accounts-and-privacy) | 9 | `fix/accounts-privacy` | Lock-outs and leaked details |
-| [4 Uploads](#group-4-uploads) | 9 | `fix/upload-limits` | Most uploads over 2 MB fail on the server |
-| [5 Organizations and dates](#group-5-organizations-and-dates) | 12 | `fix/organizations-dates` | Wrong bookings, offers and coupons |
-| [6 Search and lists](#group-6-search-and-lists) | 15 | `fix/search-lists` | Shared causes across all domains |
-| [7 Input limits](#group-7-input-limits) | 10 | `fix/input-limits` | 500 answers that should be 422 |
-| [8 Service forms and trackings](#group-8-service-forms-and-trackings) | 13 | `fix/service-forms` | Builds on the page saving fixed in group 1 |
-| [9 Small fixes](#group-9-small-fixes) | 11 | `fix/small-bugs` | No dependency |
-| [10 After the choices](#group-10-after-the-choices) | 16 | one branch per choice | Waits for the owner |
+| Group | Fixes | Branch | Why here | Status |
+| --- | --- | --- | --- | --- |
+| [1 Data loss](#group-1-data-loss) | 7 | `fix/data-loss` | Each day of editing can destroy files or rows | In review |
+| [2 Payments](#group-2-payments) | 12 | `fix/payments` | A buyer can be charged twice | Not started |
+| [3 Accounts and privacy](#group-3-accounts-and-privacy) | 9 | `fix/accounts-privacy` | Lock-outs and leaked details | Not started |
+| [4 Uploads](#group-4-uploads) | 9 | `fix/upload-limits` | Most uploads over 2 MB fail on the server | Not started |
+| [5 Organizations and dates](#group-5-organizations-and-dates) | 12 | `fix/organizations-dates` | Wrong bookings, offers and coupons | Not started |
+| [6 Search and lists](#group-6-search-and-lists) | 15 | `fix/search-lists` | Shared causes across all domains | Not started |
+| [7 Input limits](#group-7-input-limits) | 10 | `fix/input-limits` | 500 answers that should be 422 | Not started |
+| [8 Service forms and trackings](#group-8-service-forms-and-trackings) | 13 | `fix/service-forms` | Builds on the page saving fixed in group 1 | Not started |
+| [9 Small fixes](#group-9-small-fixes) | 11 | `fix/small-bugs` | No dependency | Not started |
+| [10 After the choices](#group-10-after-the-choices) | 16 | one branch per choice | Waits for the owner | Waits for the owner's choices |
 
 Dependencies: 3 before 5 (both change the organization requests), 4 before 8 (file rules), 1 before 8 (`ServicePageService`), 2 before the price correction in group 10. The rest are independent, but merge in order so each is tested on top of the last.
 
@@ -80,9 +80,9 @@ Dependencies: 3 before 5 (both change the organization requests), 4 before 8 (fi
 
 **Frontend:** `feature_key` starts to be saved. A category delete can answer 409. Nothing else changes.
 
-**Damaged data:** a command lists service page rows, videos and gallery rows whose file is missing. Lost images must be uploaded again; nothing can restore them. Rows with a `random…` key are listed for an admin to correct.
+**Damaged data:** `php artisan uploads:report-missing` lists the service page and website video rows whose file is missing, and changes nothing. Lost images must be uploaded again; nothing can restore them. Features saved as `random0` and so on get their real key when an admin saves them with one.
 
-**Gate:** the dry run of the missing-file command after a full edit of a seeded page reports nothing.
+**Gate:** the missing-file report shows no new row after a full edit of a seeded page.
 
 ### Group 2: Payments
 

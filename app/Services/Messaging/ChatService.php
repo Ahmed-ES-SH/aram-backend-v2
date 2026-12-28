@@ -6,8 +6,11 @@ use App\Events\Messaging\MessageSent;
 use App\Events\Messaging\UnreadMessageUpdated;
 use App\Models\Message;
 use App\Services\Media\ImageService;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Throwable;
 
 class ChatService
 {
@@ -21,14 +24,7 @@ class ChatService
     public function sendMessage(array $data)
     {
         try {
-            $message = Message::create(Arr::except($data, ['attachment']));
-
-            if (isset($data['attachment'])) {
-                $this->imageService->uploadChatAttachment($data['attachment'], $message);
-            }
-
-            // The conversation list is ordered by updated_at.
-            $message->conversation()->touch();
+            $message = $this->save(Arr::except($data, ['attachment']), $data['attachment'] ?? null);
 
             broadcast(new MessageSent($message));
 
@@ -40,6 +36,34 @@ class ChatService
         } catch (\Exception $e) {
             return ['success' => false, 'error' => $e->getMessage()];
         }
+    }
+
+    /**
+     * Saves the message with its attachment, or neither.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function save(array $data, ?UploadedFile $attachment): Message
+    {
+        return DB::transaction(function () use ($data, $attachment) {
+            $message = Message::create($data);
+
+            try {
+                if ($attachment !== null) {
+                    $this->imageService->uploadChatAttachment($attachment, $message);
+                }
+
+                // The conversation list is ordered by updated_at.
+                $message->conversation()->touch();
+            } catch (Throwable $e) {
+                // The rollback removes the row, not a file that is already in its folder.
+                $this->imageService->deleteStored([$message->attachment], 'attachments/messages');
+
+                throw $e;
+            }
+
+            return $message;
+        });
     }
 
     private function receiverIsViewing(Message $message): bool

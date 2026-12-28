@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Blog;
 
 use App\Http\Requests\BaseFormRequest;
+use App\Support\Helpers\UploadRules;
 
 class StoreArticleRequest extends BaseFormRequest
 {
@@ -26,7 +27,7 @@ class StoreArticleRequest extends BaseFormRequest
             'title_ar' => 'required|string|max:255',
             'content_en' => 'required|string',
             'content_ar' => 'required|string',
-            'image' => 'required|file|image|max:40960',
+            'image' => 'required|'.UploadRules::image(),
             'status' => 'sometimes|in:draft,published,archived',
             'category_id' => 'required|exists:article_categories,id',
             'author_id' => 'required|exists:users,id',

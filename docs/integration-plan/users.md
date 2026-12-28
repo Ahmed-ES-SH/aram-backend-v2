@@ -143,7 +143,7 @@ Send `multipart/form-data` when `image` is included, otherwise JSON.
 | `gender` | string | required, `male` or `female` | |
 | `birth_date` | string | required, a date | Send exactly `YYYY-MM-DD`. Other date formats can pass the rule and still be refused by the database with a 500 |
 | `id_number` | string | optional, max 50, not already registered (whitespace is ignored when comparing) | Stored only as hashes and never returned |
-| `image` | file | optional, Laravel's `image` rule (jpg, jpeg, png, gif, bmp or webp), max 4096 KB | Profile picture |
+| `image` | file | optional, jpg, jpeg, png or webp, max 5120 KB (5 MB) | Profile picture |
 | `country` | string | optional | Up to 255 characters; the length is not checked, and a longer value answers 500 |
 | `location` | string | optional | Plain text or a JSON string, see [the user object](#the-user-object) |
 | `ref_code` | string | optional | A promoter's referral code |
@@ -239,8 +239,8 @@ Content-Type: application/json
 | Status | Body | When |
 | --- | --- | --- |
 | 422 | `{"errors": {"email": "The email has already been taken.", "phone": "The phone format is invalid."}}` | A rule failed. One message per field, for every field that failed |
-| 422 | `{"errors": {"image": "The image may not be greater than 4096 kilobytes."}}` | The picture is too large |
-| 422 | `{"errors": {"image": "The image failed to upload."}}` | The picture is over the server's own PHP upload limit, which can be lower than 4096 KB. The `Dockerfile` sets no `upload_max_filesize`, so PHP's default of 2 MB applies there. Shrink pictures below 2 MB before sending |
+| 422 | `{"errors": {"image": "The image may not be greater than 5120 kilobytes."}}` | The picture is too large |
+| 422 | `{"errors": {"image": "The image failed to upload."}}` | The upload did not arrive whole, or is over the server's own limit (see [conventions.md](conventions.md#files)) |
 | 422 | `{"errors": {"id_number": "This ID number is already registered."}}` | The ID number is already on another user. Fixed English |
 | 422 | `{"errors": {"role": "The selected role is invalid."}}` | `role` other than `user` without an admin token |
 | 429 | `{"message": "Too Many Attempts."}` + `Retry-After` | More than the `sign-ups` limit from one IP |
@@ -464,7 +464,7 @@ An empty string counts as `null`: it clears `phone`, `country` and `location`, a
 | `email` | string | sometimes, email, unique in `users.email` (own row excluded) and in `organizations.email` | See side effects |
 | `password` | string | sometimes, string, min 8 | See side effects |
 | `current_password` | string | required when `password` is sent, or `email` differs from the current one (case-insensitive); must match the password | Only when the caller edits their own account. Left out of validation when an admin edits another user |
-| `image` | file | nullable, file, Laravel's `image` rule (jpg, jpeg, png, gif, bmp or webp), max 4096 KB | Replaces the old picture, whose file is deleted. An empty or `null` `image` leaves the picture as it is; this route cannot remove it |
+| `image` | file | nullable, file, jpg, jpeg, png or webp, max 5120 KB (5 MB) | Replaces the old picture, whose file is deleted. An empty or `null` `image` leaves the picture as it is; this route cannot remove it |
 | `phone` | string | nullable, digits only, 10 to 15, unique in `users.phone` (own row excluded) and in `organizations.phone_number` | `null` clears it |
 | `country` | string | nullable | `null` clears it. Up to 255 characters; the length is not checked, and a longer value answers 500 |
 | `gender` | string | sometimes, `male` or `female` | |
@@ -587,8 +587,8 @@ An account made with Google sign-in has a random password that nobody knows (`Go
 | 403 | `{"message": "This action is unauthorized."}` | Not this user and not an admin, or an organization token |
 | 422 | `{"errors": {"current_password": "The current password field is required."}}` | Changing own email or password without it |
 | 422 | `{"errors": {"current_password": "The current password is incorrect."}}` | Wrong current password. Fixed English |
-| 422 | `{"errors": {"image": "The image may not be greater than 4096 kilobytes."}}` | The picture is too large |
-| 422 | `{"errors": {"image": "The image failed to upload."}}` | The picture is over the server's own PHP upload limit, which can be lower than 4096 KB. The `Dockerfile` sets no `upload_max_filesize`, so PHP's default of 2 MB applies there. Shrink pictures below 2 MB before sending |
+| 422 | `{"errors": {"image": "The image may not be greater than 5120 kilobytes."}}` | The picture is too large |
+| 422 | `{"errors": {"image": "The image failed to upload."}}` | The upload did not arrive whole, or is over the server's own limit (see [conventions.md](conventions.md#files)) |
 | 422 | `{"errors": {"name": "The name has already been taken."}}` | A rule failed, for example a name, email or phone that another user has. One message per field |
 | 404 | `{"message": "No query results for model [App\\Models\\User] 999"}` | An admin sent an id that does not exist |
 
@@ -1257,7 +1257,7 @@ Authorization: Bearer <token>
 - After sign-up, call `POST /api/email-verification` with the same email and show "check your inbox", then send the person to sign in. Offer a "send the link again" button that calls the same route and respects `Retry-After`. Its 200 does not say whether a link was sent, so do not show "email not found" or "already verified" from it.
 - Sign-up is limited to 5 tries a minute and 50 a day per IP, refused tries included. Validate the form before sending, and show a "try again later" message on 429 with `Retry-After`.
 - The `/login` page must read `?verification=` (see [the verify route](#get-apiemail-verificationid)).
-- Shrink the picture below 2 MB before sending it (see [the update route's errors](#put-apiusersid)).
+- Check the picture before sending it: jpg, jpeg, png or webp, up to 5 MB.
 - Validate `phone` in the form as 10 to 15 digits with no `+`. The API refuses anything else.
 - The profile form should send only the fields that changed, with `location` as a string and no empty `password` (see [the update route](#put-apiusersid)). Ask for the current password when the email or password changes. After a password change other devices are signed out; after an email change, show that the new address needs verifying. Leave `image` out to keep the picture; there is no way to remove it.
 - An admin creating another admin uses `POST /api/users` with the admin's Bearer token and `role`. An admin changing a role uses `PUT /api/users/{id}` with `role` `user`, `admin` or `super_admin`.

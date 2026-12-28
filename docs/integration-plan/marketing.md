@@ -1676,7 +1676,7 @@ All fields optional. Send `POST` with `_method=PUT` in multipart form data when 
 | `code` | string | max 50, unique except this coupon | Sending the current code back is fine |
 | `title` | string | max 255 | |
 | `description` | string | | |
-| `image` | file | image: jpg, jpeg, png or webp, max 5120 KB (5 MB) | Replaces the old file. Leave it out to keep the current image: its URL sent back as text answers 422, and `null` changes nothing, so an image cannot be removed |
+| `image` | file | image: jpg, jpeg, png or webp, max 5120 KB (5 MB) | Replaces the old file. Leave it out to keep the current image: its URL sent back as text is ignored, and `null` changes nothing, so an image cannot be removed |
 | `type` | string | in: `user`, `organization`, `general` | |
 | `benefit_type` | string | in: `percentage`, `fixed`, `free_card` | |
 | `discount_value` | number | numeric, min 0 | |
@@ -1921,7 +1921,7 @@ An unknown id answers `404 {"message": "No query results for model [App\\Models\
 
 ### PUT /api/dashboard/newsletters/{newsletter}
 
-Same fields as create, all optional; `subject`, when sent, may not be empty. Send `POST` with `_method=PUT` in multipart form data for new images. A new image replaces the old file. A text field sent as `null` is cleared. An image cannot be removed: `null` changes nothing, and its URL sent back as text answers 422, so leave out the image fields you do not change.
+Same fields as create, all optional; `subject`, when sent, may not be empty. Send `POST` with `_method=PUT` in multipart form data for new images. A new image replaces the old file. A text field sent as `null` is cleared. An image cannot be removed: `null` changes nothing, and its URL sent back as text is ignored, so leave out the image fields you do not change.
 
 ```http
 PUT /api/dashboard/newsletters/4
@@ -2046,7 +2046,7 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
 - `discount_percentage` on promoter create and update is a number from 0 to 100 with at most 2 decimals; a plain `5` works. A taken `referral_code` answers 422 on that field.
 - The promoter totals count paid purchases only, and `total_earnings` counts sign-ups only once the member verified their email. The top promoters and top buyers reports count paid purchases only.
 - Coupon form: send `end_date` with a time, or the coupon ends as its last day begins. Convert both dates from Oman time to UTC and send them as `YYYY-MM-DD HH:MM:SS`: a last day of 28 February in Oman is `2027-02-28 19:59:59`.
-- Edit forms: never send a saved image URL back in an image field. Send the field only when the person picked a new file.
+- Edit forms: send an image field only when the person picked a new file. A saved URL sent back is ignored.
 - Decimal fields (`discount_percentage`, `total_earnings`, `commission_amount`, `discount_value`, the ratios) come as strings such as `"5.00"`. Parse before doing math.
 - The old URLs `/api/promotion-visit`, `/api/get-promoter/{accountId}`, `/api/check-promoter-code`, `/api/promoter-activities`, `/api/account-coupons`, `/api/check-coupon`, `/api/distribute-coupon`, `/api/get-coupon/{coupon}`, `/api/newsletters...`, `/api/get-ratios`, `/api/update-ratios`, `/api/promoter-data`, `/api/top-promoters-data`, `/api/promoter-activities-by-type`, `/api/top-referred-buyers`, `/api/promoters` (admin list), `/api/search-for-promoter`, `/api/add-promoter`, `/api/update-promoter/{promoter}`, `/api/delete-promoter/{promoter}`, `/api/dashboard/active-coupons`, `/api/dashboard/add-coupon`, `/api/dashboard/send-coupon`, `/api/dashboard/update-coupon/{coupon}` and `/api/dashboard/delete-coupon/{coupon}` are deprecated aliases. Do not call them.
 

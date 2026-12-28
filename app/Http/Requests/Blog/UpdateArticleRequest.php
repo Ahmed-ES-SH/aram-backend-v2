@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Blog;
 
 use App\Http\Requests\BaseFormRequest;
+use App\Support\Helpers\UploadRules;
 
 class UpdateArticleRequest extends BaseFormRequest
 {
@@ -26,7 +27,7 @@ class UpdateArticleRequest extends BaseFormRequest
             'title_ar' => 'sometimes|string|max:255',
             'content_en' => 'sometimes|string',
             'content_ar' => 'sometimes|string',
-            'image' => 'sometimes|file|image|max:40960',
+            'image' => UploadRules::newImage($this->input('image'), 'sometimes'),
             'status' => 'sometimes|in:draft,published,archived',
             'category_id' => 'sometimes|exists:article_categories,id',
             'author_id' => 'sometimes|exists:users,id',

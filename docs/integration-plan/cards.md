@@ -733,7 +733,7 @@ Updates a card. Every field is optional; a field left out keeps its value. With 
 | `price` | number | if sent: required, min 0 | |
 | `price_before_discount` | number | optional, min 0, can be `null` | |
 | `duration` | integer | if sent: required, min 1 | Months |
-| `image` | file | optional, image, `jpg`, `jpeg`, `png` or `webp`, max 5120 KB (5 MB) | Same rule as on create. Replaces the old image. Leave the field out to keep the image: sending the current URL back answers 422 |
+| `image` | file | optional, image, `jpg`, `jpeg`, `png` or `webp`, max 5120 KB (5 MB) | Same rule as on create. Replaces the old image. Leave the field out to keep the image; the current URL sent back is ignored |
 | `active` | boolean | if sent: required | `1` or `0` |
 | `order` | integer | optional, whole number, min 0, can be `null` | `null` removes the card's position |
 | `category_id` | integer | if sent: required, must exist in `card_categories` | |
@@ -1010,7 +1010,7 @@ Updates a category. Every field is optional. With an image, send `POST` with `_m
 | `title_ar` | string | optional, max 255 |
 | `bg_color` | string | optional, must match `#rgb` or `#rrggbb` (for example `#0f766e`) |
 | `icon_name` | string | optional, max 255 |
-| `image` | file | optional, image, `jpg`, `jpeg`, `png` or `webp`, max 5120 KB (5 MB). Replaces the old image. Leave it out to keep the image: sending the current URL back answers 422 |
+| `image` | file | optional, image, `jpg`, `jpeg`, `png` or `webp`, max 5120 KB (5 MB). Replaces the old image. Leave it out to keep the image; the current URL sent back is ignored |
 
 `is_active` is not changed here; use the state route.
 

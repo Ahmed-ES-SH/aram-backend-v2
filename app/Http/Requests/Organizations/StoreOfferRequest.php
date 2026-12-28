@@ -5,6 +5,7 @@ namespace App\Http\Requests\Organizations;
 use App\Http\Requests\BaseFormRequest;
 use App\Http\Requests\Concerns\DecodesJsonFields;
 use App\Support\Auth\AccountAccess;
+use App\Support\Helpers\UploadRules;
 
 class StoreOfferRequest extends BaseFormRequest
 {
@@ -28,7 +29,7 @@ class StoreOfferRequest extends BaseFormRequest
         return [
             'title' => 'required|string|max:255',
             'description' => 'nullable|string',
-            'image' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
+            'image' => 'nullable|'.UploadRules::image(),
             'discount_type' => 'required|in:percentage,fixed',
             'discount_value' => 'required|numeric|min:0',
             'usage_limit' => 'nullable|integer|min:1',

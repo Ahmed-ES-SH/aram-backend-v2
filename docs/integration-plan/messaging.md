@@ -619,8 +619,8 @@ With an attachment, the answer to the second request above:
 | --- | --- | --- |
 | 422 | `{"errors": {"attachment": "The attachment must be a file of type: jpg, jpeg, png, mp3, webm, pdf, docx."}}` | A rule failed |
 | 422 | `{"errors": {"attachment": "The attachment may not be greater than 21960 kilobytes."}}` | File too large |
-| 422 | `{"errors": {"attachment": "The attachment failed to upload."}}` | The file is over the server's own PHP upload limit. The `Dockerfile` sets no `upload_max_filesize`, so PHP's default of 2 MB applies there |
-| 413 | A message only, no `errors` | The whole request is over PHP's `post_max_size`, 8 MB by default and also not set in the `Dockerfile` |
+| 422 | `{"errors": {"attachment": "The attachment failed to upload."}}` | The upload did not arrive whole, or is over the server's own limit (see [conventions.md](conventions.md#files)) |
+| 413 | HTML from Nginx, not JSON | The whole request is over 50 MB |
 | 422 | `{"errors": {"message_type": "The selected message type is invalid."}}` | `message_type` is not one of the four values |
 | 422 | `{"errors": {"conversation_id": "The selected conversation id is invalid."}}` | No conversation with that id |
 | 404 | `{"message": "This conversation does not exist."}` | The caller is not a participant |

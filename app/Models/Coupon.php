@@ -2,11 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasDateRange;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
 class Coupon extends Model
 {
+    use HasDateRange;
+
     protected $fillable = [
         'title',
         'description',

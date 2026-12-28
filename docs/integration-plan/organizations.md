@@ -102,7 +102,7 @@ Other patterns to handle once, in one place:
 - **Bilingual messages.** Many appointment answers put both languages in `message` (or in `data`), whatever `Accept-Language` says: `{"message": {"ar": "...", "en": "..."}}`. Pick the key for the current language.
 - **Arabic validation texts.** The Form Requests here set some custom messages in Arabic only (for example `email.unique` on sign-up). Rules without a custom message follow `Accept-Language`.
 - **Empty lists answer 404.** Several lists answer `404` with an empty body (`{}`) when nothing matches, instead of an empty list. Each one is marked. `GET /api/organizations`, `GET /api/dashboard/organizations` and the reviews list also answer `404` for a page past the last one; the other lists answer that with `"data": []` and 200. Treat that `404` as "no results", not as an error page. This may change to an empty list with 200 after the owner decides.
-- **Page links drop the filters.** `next_page_url` and `prev_page_url` carry only `page`, never `query`, `categories`, `status` or the other query fields. Build the next request from your own filters plus `page`, and stop at `last_page`.
+- **Page links keep the filters.** `next_page_url` and `prev_page_url` carry `query`, `categories`, `status` and the other query fields. `next_page_url` is `null` on the last page.
 - **Server errors.** Every `500` from `ApiResponse::errorResponse` reads `{"message": "Something went wrong. Please try again later."}`, even where the code passes a more specific text.
 - **Numbers and flags.** Decimal columns come as strings (`"confirmation_price": "5.00"`, `"rating": "4.50"`, `"discount_value": "20.00"`). Boolean columns read from the database come as `0` or `1`; the appointment `is_paid` is the exception and is always `true` or `false`. Values the API has just saved from a multipart form come back as the strings you sent (`"1"`, `"5"`).
 - **Times.** Appointment `start_time` and `end_time` are clock times in Oman (`Asia/Muscat`) without a zone, always `Y-m-d H:i:s`. Send them as Oman clock time too. Other timestamps (`created_at`, `confirmed_at` and the like) are ISO 8601 in UTC.
@@ -337,7 +337,7 @@ Published organizations, 12 a page, ordered by `order`, then `rating` (high firs
 
 | Query | Type | Rules | Notes |
 | --- | --- | --- | --- |
-| `query` | string | optional | Searches `title`, `email` and `description`, ignoring Arabic letter variants (`ة/ه`, `ى/ي`, `أ/إ/آ/ا`, `ؤ/و`) |
+| `query` | string | optional | Searches `title`, `email` and `description`, see [How search matches](conventions.md#how-search-matches) |
 | `rating` | number | optional, 0 to 5 | Minimum rating |
 | `number_of_reservations` | number | optional, min 0 | Minimum |
 | `categories` | string | optional | Comma-separated category ids, `2,5` |
@@ -2531,7 +2531,7 @@ Errors: none besides `500`.
 
 #### GET /api/dashboard/offers
 
-All offers, any status, 12 a page. The API sets no order, so do not rely on the newest offer coming first.
+All offers, any status, 12 a page. Newest first.
 
 | Query | Type | Rules | Notes |
 | --- | --- | --- | --- |
@@ -2539,7 +2539,7 @@ All offers, any status, 12 a page. The API sets no order, so do not rely on the 
 | `status` | string | optional | `waiting`, `active` or `expired` |
 | `category_id` | integer | optional | Matched against the extra `categories` |
 | `discount_type` | string | optional | `percentage` or `fixed` |
-| `start_date`, `end_date` | date | optional | With both: offers that start or end inside the range. With one: offers that start or end on the matching side of it |
+| `start_date`, `end_date` | date | optional | Offers that are valid on at least one day of the range. With one of the two, the range has no limit on the other side |
 | `per_page` | integer | optional, 1 to 100 | Default 12 |
 | `page` | integer | optional | |
 
@@ -2951,7 +2951,6 @@ Errors: `404` for an unknown id.
 - Read the organization id for "my" screens from `/api/auth/me` (`data.id` when `type` is `organization`) and put it in the path. The API checks that the path matches the token.
 - One client-side error reader handles this domain if it accepts `errors[field]` as a string or an array, and `message` as a string, an `{"ar", "en"}` object, or (booking and respond) an object of field arrays.
 - Treat `404` with `{}` on lists as an empty list. Treat the reviews `404` "No reviews Founded For THis Organization" the same way.
-- Do not follow `next_page_url` from a filtered or searched list: it drops the filters. Send your own query fields plus `page`.
 - On edit forms, leave `image` and `logo` out unless the person picked a new file.
 - `POST /api/organizations/{organization}/password-check` answers `422` on `errors.password` for a wrong password, and `429` after 5 checks a minute.
 - Use `available-times` or `all-times` for booking pickers. They already leave out (or mark `booked`) times that have passed and slots that would end after closing.

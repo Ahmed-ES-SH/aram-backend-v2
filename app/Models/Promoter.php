@@ -54,6 +54,14 @@ class Promoter extends Model
     }
 
     /**
+     * Promoters whose user or organization still exists.
+     */
+    public function scopeWithExistingAccount(Builder $query): Builder
+    {
+        return $query->whereHasMorph('promoter', [User::class, Organization::class]);
+    }
+
+    /**
      * Match the account's name, email or phone, or the promoter's referral code.
      * Arabic letter variants match each other.
      */
@@ -63,18 +71,13 @@ class Promoter extends Model
             return $query;
         }
 
-        $like = '%'.TextNormalizer::normalizeArabic($term).'%';
-        $matches = fn (string $column) => TextNormalizer::sqlNormalizeColumn($column).' LIKE ?';
-
-        return $query->where(function ($q) use ($like, $matches) {
-            $q->whereRaw($matches('referral_code'), [$like])
-                ->orWhereHasMorph('promoter', [User::class, Organization::class], function ($account, string $type) use ($like, $matches) {
-                    [$name, $phone] = $type === User::class ? ['name', 'phone'] : ['title', 'phone_number'];
-
-                    $account->whereRaw($matches($name), [$like])
-                        ->orWhereRaw($matches('email'), [$like])
-                        ->orWhereRaw($matches($phone), [$like]);
-                });
+        return $query->where(function (Builder $q) use ($term) {
+            $q->where(fn (Builder $code) => TextNormalizer::whereContains($code, ['referral_code'], $term))
+                ->orWhereHasMorph('promoter', [User::class, Organization::class], fn (Builder $account, string $type) => TextNormalizer::whereContains(
+                    $account,
+                    $type === User::class ? ['name', 'email', 'phone'] : ['title', 'email', 'phone_number'],
+                    $term,
+                ));
         });
     }
 

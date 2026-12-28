@@ -549,7 +549,7 @@ Accept: application/json
 Authorization: Bearer 3|aB4cD5eF6gH7iJ8kL9mN0oP1qR2sT3uV4wX5
 ```
 
-`next_page_url` and `prev_page_url` carry only `page`. Without `user_id` and `type` they would show the admin's own history, so add both again or build the URL from `current_page` and `last_page`.
+`next_page_url` and `prev_page_url` keep `user_id` and `type`.
 
 What the API records today:
 
@@ -939,7 +939,7 @@ Authorization: Bearer 3|aB4cD5eF6gH7iJ8kL9mN0oP1qR2sT3uV4wX5
 - `amount` is a decimal string here.
 - With no matching request, the answer is 200 with an empty `data` array and `total` 0, not 404.
 - `note` is the admin's rejection note, or `null`.
-- The page links (`first_page_url`, `next_page_url` and the others) carry only `page`. Add the filters again when you follow them.
+- The page links (`first_page_url`, `next_page_url` and the others) keep the filters.
 
 #### Errors
 

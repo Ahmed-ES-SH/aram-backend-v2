@@ -36,21 +36,9 @@ class OfferController extends Controller
         try {
             $query = $request->get('query', '');
 
-            // ✅ Normalize the input query
-            $normalizedQuery = TextNormalizer::normalizeArabic($query);
-
-            // ✅ SQL normalization expressions for columns
-            $normalizedTitle = "LOWER(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(title, 'ة', 'ه'), 'ى', 'ي'), 'أ', 'ا'), 'إ', 'ا'), 'آ', 'ا'), 'ؤ', 'و'))";
-            $normalizedDescription = "LOWER(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(description, 'ة', 'ه'), 'ى', 'ي'), 'أ', 'ا'), 'إ', 'ا'), 'آ', 'ا'), 'ؤ', 'و'))";
-
             // ✅ Start building the query
             $builder = Offer::with(['organization:id,title,description,image,rating', 'category', 'categories'])
-                ->when($query, function ($q) use ($normalizedQuery, $normalizedTitle, $normalizedDescription) {
-                    $q->where(function ($subQ) use ($normalizedQuery, $normalizedTitle, $normalizedDescription) {
-                        $subQ->whereRaw("$normalizedTitle LIKE ?", ["%$normalizedQuery%"])
-                            ->orWhereRaw("$normalizedDescription LIKE ?", ["%$normalizedQuery%"]);
-                    });
-                })
+                ->when($query, fn ($q) => TextNormalizer::whereContains($q, ['title', 'description'], $query))
                 ->when($request->filled('status'), function ($q) use ($request) {
                     $q->where('status', $request->status);
                 })
@@ -60,32 +48,9 @@ class OfferController extends Controller
                 ->when($request->filled('discount_type'), function ($q) use ($request) {
                     $q->where('discount_type', $request->discount_type);
                 })
-                ->when($request->filled('start_date') || $request->filled('end_date'), function ($q) use ($request) {
-                    $dateFrom = $request->get('start_date');
-                    $dateTo = $request->get('end_date');
-
-                    // لو الاتنين موجودين
-                    if ($dateFrom && $dateTo) {
-                        $q->where(function ($subQ) use ($dateFrom, $dateTo) {
-                            $subQ->whereBetween('start_date', [$dateFrom, $dateTo])
-                                ->orWhereBetween('end_date', [$dateFrom, $dateTo]);
-                        });
-                    }
-                    // لو بس dateFrom موجود
-                    elseif ($dateFrom) {
-                        $q->where(function ($subQ) use ($dateFrom) {
-                            $subQ->where('start_date', '>=', $dateFrom)
-                                ->orWhere('end_date', '>=', $dateFrom);
-                        });
-                    }
-                    // لو بس dateTo موجود
-                    elseif ($dateTo) {
-                        $q->where(function ($subQ) use ($dateTo) {
-                            $subQ->where('start_date', '<=', $dateTo)
-                                ->orWhere('end_date', '<=', $dateTo);
-                        });
-                    }
-                });
+                ->overlapping($request->input('start_date'), $request->input('end_date'))
+                ->latest()
+                ->latest('id');
 
             // ✅ Apply pagination
             $perPage = $request->get('per_page', 12); // default = 10
@@ -113,22 +78,10 @@ class OfferController extends Controller
             $query = $request->get('query', '');
             $sortBy = $request->get('sort_by', 'newest'); // Default to newest
 
-            // ✅ Normalize the input query
-            $normalizedQuery = TextNormalizer::normalizeArabic($query);
-
-            // ✅ SQL normalization expressions for columns
-            $normalizedTitle = "LOWER(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(title, 'ة', 'ه'), 'ى', 'ي'), 'أ', 'ا'), 'إ', 'ا'), 'آ', 'ا'), 'ؤ', 'و'))";
-            $normalizedDescription = "LOWER(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(description, 'ة', 'ه'), 'ى', 'ي'), 'أ', 'ا'), 'إ', 'ا'), 'آ', 'ا'), 'ؤ', 'و'))";
-
             // ✅ Start building the query
             $builder = Offer::with(['organization:id,title,description,image,rating', 'category:id,title_en,title_ar,bg_color,icon_name', 'categories'])
                 ->publiclyVisible()
-                ->when($query, function ($q) use ($normalizedQuery, $normalizedTitle, $normalizedDescription) {
-                    $q->where(function ($subQ) use ($normalizedQuery, $normalizedTitle, $normalizedDescription) {
-                        $subQ->whereRaw("$normalizedTitle LIKE ?", ["%$normalizedQuery%"])
-                            ->orWhereRaw("$normalizedDescription LIKE ?", ["%$normalizedQuery%"]);
-                    });
-                })
+                ->when($query, fn ($q) => TextNormalizer::whereContains($q, ['title', 'description'], $query))
                 ->when($request->filled('category'), function ($q) use ($request) {
                     $q->filterByCategories($request->category);
                 });

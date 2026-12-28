@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Content;
 use App\Http\Controllers\Controller;
 use App\Mail\NewsletterConfirmation;
 use App\Models\Member;
+use App\Support\Helpers\TextNormalizer;
 use App\Support\Http\ApiResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -28,11 +29,10 @@ class MemberController extends Controller
         $members = Member::query();
 
         if ($request->filled('query')) {
-            $search = $request->input('query');
-            $members->where('email', 'LIKE', "%{$search}%");
+            TextNormalizer::whereContains($members, ['email'], $request->input('query'));
         }
 
-        $members = $members->paginate(20)->withQueryString();
+        $members = $members->paginate(20);
 
         if ($members->isEmpty()) {
             return $this->noContentResponse();

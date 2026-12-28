@@ -101,7 +101,7 @@ Every value is an integer: a plain count of all rows in one table, with no filte
 | --- | --- | --- |
 | `usersCount` | integer | All rows in `users`: every role (`user`, `admin`, `super_admin`) and every status (`active`, `inactive`, `banned`). Organizations are not included. |
 | `organizationsCount` | integer | All rows in `organizations`, whatever their `status` (`published`, `not_published`, `under_review`). |
-| `promotersCount` | integer | All rows in `promoters`: user and organization promoters, `active` and `disabled`. It includes promoters whose account was deleted, which the promoter list in [marketing.md](marketing.md) leaves out, so this total can be higher than the list's. |
+| `promotersCount` | integer | User and organization promoters, `active` and `disabled`. Promoters whose account was deleted are left out, as in the promoter list in [marketing.md](marketing.md). |
 | `servicesCount` | integer | All rows in `service_pages`, active or not. |
 | `offersCount` | integer | All rows in `offers`: `waiting`, `active` and `expired`. |
 | `couponsCount` | integer | All rows in `coupons`: `active`, `inactive` and `expired`. |

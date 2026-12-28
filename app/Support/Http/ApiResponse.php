@@ -17,9 +17,12 @@ trait ApiResponse
         ], $status);
     }
 
-    // success pagination response for successful data founded
+    // The page links keep the request's filters, so page 2 is page 2 of the same list. They are
+    // added here, after any cache was read, so one visitor's query never reaches another.
     protected function paginationResponse($data, $status = 200, $message = '')
     {
+        $data->withQueryString();
+
         return response()->json([
             'data' => $data->items(),
             'pagination' => [

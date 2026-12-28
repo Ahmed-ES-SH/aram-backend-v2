@@ -365,7 +365,7 @@ A row includes `email` and `phone` only when `query` is exactly that user's emai
 { "id": 42, "name": "Mariam Al Hinai", "email": "mariam.alhinai@example.com", "image": null, "phone": "96891234567" }
 ```
 
-`next_page_url` and `prev_page_url` carry only `page`; add `query` yourself when you load the next page.
+`next_page_url` and `prev_page_url` keep `query`.
 
 ### Errors
 
@@ -1109,7 +1109,7 @@ Authorization: Bearer <token>
 }
 ```
 
-With `for_promoters`, an empty result is 200 with `"data": []`. Without it, no match is `404 {}`, and a `page` past the last one is 200 with `"data": []`. As in the lookup, `next_page_url` and `prev_page_url` carry only `page`: add `query` and `for_promoters` yourself.
+With `for_promoters`, an empty result is 200 with `"data": []`. Without it, no match is `404 {}`, and a `page` past the last one is 200 with `"data": []`. `next_page_url` and `prev_page_url` keep `query` and `for_promoters`.
 
 In a query string `for_promoters` must be `1` or `0`; the words `true` and `false` arrive as text and answer 422:
 
@@ -1176,7 +1176,7 @@ Authorization: Bearer <token>
 }
 ```
 
-As in the lookup, `next_page_url` and `prev_page_url` carry only `page`: add `query` yourself. A `page` past the last one is 200 with `"data": []`.
+`next_page_url` and `prev_page_url` keep `query`. A `page` past the last one is 200 with `"data": []`.
 
 | Status | Body | When |
 | --- | --- | --- |

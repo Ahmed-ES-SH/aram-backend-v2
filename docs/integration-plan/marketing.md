@@ -969,7 +969,7 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
 }
 ```
 
-Unlike the list, a search that matches the referral code also returns a promoter whose account was deleted, with `"promoter": null`. Handle that row.
+Like the list, the search leaves out promoters whose account was deleted.
 
 | Status | Body | When |
 | --- | --- | --- |
@@ -1158,12 +1158,12 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
       }
     }
   ],
-  "pagination": { "total": 37, "per_page": 15, "current_page": 1, "last_page": 3, "next_page_url": "https://api.example.com/api/dashboard/promoters/activities?page=2", "prev_page_url": null },
+  "pagination": { "total": 37, "per_page": 15, "current_page": 1, "last_page": 3, "next_page_url": "https://api.example.com/api/dashboard/promoters/activities?account_type=user&account_id=42&page=2", "prev_page_url": null },
   "message": ""
 }
 ```
 
-For an organization member, `name` is its title, `image` its logo and `phone` its phone number. On a `purchase` row `member` is `null` here, though `member_id` and `member_type` are set; the next report gives the buyer. A promoter with no activities gets `200` with `"data": []`. `next_page_url` and `prev_page_url` carry only `page`, not `account_type` and `account_id`, so build the next request yourself.
+For an organization member, `name` is its title, `image` its logo and `phone` its phone number. On a `purchase` row `member` is `null` here, though `member_id` and `member_type` are set; the next report gives the buyer. A promoter with no activities gets `200` with `"data": []`. `next_page_url` and `prev_page_url` keep `account_type` and `account_id`.
 
 | Status | Body | When |
 | --- | --- | --- |
@@ -1243,7 +1243,7 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
 
 - `member` is `{id, name, email, image, role}` for a user and `{id, name, email, image}` for an organization. There is no `phone` here. It is `null` on a visit, and when the member's account was deleted.
 - A purchase not yet paid is listed too, with `is_active: 0` and `commission_amount: null`.
-- Page links carry only `page`; add the other three queries yourself.
+- Page links keep the other three queries.
 
 | Status | Body | When |
 | --- | --- | --- |
@@ -1269,6 +1269,7 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
     "data": [
       {
         "id": 42,
+        "promoter_type": "user",
         "name": "Mariam Al Hinai",
         "sales": "2.00",
         "avatar": "https://api.example.com/images/users/mariam_6769a1f2c3b4d.jpg",
@@ -1281,12 +1282,11 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
 }
 ```
 
-- `id` is the promoter's account id. `sales` is the sum of purchase commissions, not sales value.
+- `id` is the promoter's account id, and `promoter_type` says whether it is a `user` or an `organization`. `sales` is the sum of purchase commissions, not sales value.
 - `avatar` is `/defaults/male-noimage.jpg` (a path, not a URL) when the account has no image. `name` is `null` when the account was deleted.
 - `trend` lists each paid purchase's commission, oldest payment first; use it for a sparkline.
 - `total` counts all promoters.
 - With no paid purchase yet, the inner `data` is `[]`, still with 200.
-- The row does not say whether the promoter is a user or an organization, so `id` alone is not enough to link to a profile.
 
 ### GET /api/dashboard/promoters/top-buyers
 
@@ -1432,7 +1432,7 @@ Newest first, 12 a page, each with `category` and `sub_categories_count`.
 | `benefit_type` | string | optional, in: `percentage`, `fixed`, `free_card` | |
 | `status` | string | optional, in: `active`, `inactive`, `expired` | |
 | `category_id` | string | optional, max 255 | One id, or several separated by commas: `3,5` |
-| `dateFrom`, `dateTo` | date | optional | Keeps coupons whose `start_date` or `end_date` falls in the range. A coupon that starts before the range and ends after it is left out. With one of the two, keeps coupons that start or end on that side of it |
+| `dateFrom`, `dateTo` | date | optional | Keeps coupons that are valid on at least one day of the range. With one of the two, the range has no limit on the other side. A coupon without a date has no limit on that side |
 | `page` | integer | optional | |
 
 ```http
@@ -1476,12 +1476,12 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
       }
     }
   ],
-  "pagination": { "total": 14, "per_page": 12, "current_page": 1, "last_page": 2, "next_page_url": "https://api.example.com/api/dashboard/coupons?page=2", "prev_page_url": null },
+  "pagination": { "total": 14, "per_page": 12, "current_page": 1, "last_page": 2, "next_page_url": "https://api.example.com/api/dashboard/coupons?status=active&benefit_type=fixed&category_id=3%2C5&page=2", "prev_page_url": null },
   "message": ""
 }
 ```
 
-`next_page_url` does not keep the filters; add them yourself. The list also reads `benefitType` as an older name of `benefit_type`; send `benefit_type`.
+`next_page_url` keeps the filters. The list also reads `benefitType` as an older name of `benefit_type`; send `benefit_type`.
 
 | Status | Body | When |
 | --- | --- | --- |
@@ -2042,7 +2042,6 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
 - Coupon messages follow `Accept-Language`; send the header so the person gets their language, and branch on the status, not on the text.
 - Coupon images and newsletter section images take jpg, jpeg, png or webp up to 5 MB. Check type and size in the form before upload.
 - Several lists answer `404 {}` when they are empty (`noContentResponse`): `GET /api/coupons/account`, `GET /api/dashboard/coupons`, `GET /api/dashboard/promoters`, `GET /api/dashboard/promoters/search`, `GET /api/dashboard/promoters/activities-by-type`. Show an empty state for these, not an error. This may change to `200` with an empty list after the owner decides, so treat both as empty.
-- Paged answers in this domain build `next_page_url` and `prev_page_url` with `page` only. Search and filter queries (`query`, `status`, `account_id` and so on) are not in them; add them yourself.
 - `discount_percentage` on promoter create and update is a number from 0 to 100 with at most 2 decimals; a plain `5` works. A taken `referral_code` answers 422 on that field.
 - The promoter totals count paid purchases only, and `total_earnings` counts sign-ups only once the member verified their email. The top promoters and top buyers reports count paid purchases only.
 - Coupon form: send `end_date` as `YYYY-MM-DD` for a whole last day in Oman, or as a time with its zone (`toISOString()`) for an exact end.

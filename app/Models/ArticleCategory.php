@@ -3,11 +3,12 @@
 namespace App\Models;
 
 use App\Models\Concerns\FlushesBlogCache;
+use App\Models\Concerns\SearchesTitle;
 use Illuminate\Database\Eloquent\Model;
 
 class ArticleCategory extends Model
 {
-    use FlushesBlogCache;
+    use FlushesBlogCache, SearchesTitle;
 
     protected $fillable = [
         'title_en',

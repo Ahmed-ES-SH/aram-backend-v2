@@ -62,7 +62,7 @@ class DashboardMainPageController extends Controller
     {
         $usersCount = User::count();
         $organizationsCount = Organization::count();
-        $promotersCount = Promoter::count();
+        $promotersCount = Promoter::withExistingAccount()->count();
         $servicesCount = ServicePage::count();
         $offersCount = Offer::count();
         $couponsCount = Coupon::count();

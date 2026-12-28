@@ -48,7 +48,8 @@ class HomePageController extends Controller
             'main_page' => 'nullable|boolean',
         ]);
 
-        $limit = $request->input('limit_number', 30);
+        // An empty limit_number arrives as null.
+        $limit = $request->input('limit_number') ?? 30;
 
         $section = HomePage::findOrFail($id);
 

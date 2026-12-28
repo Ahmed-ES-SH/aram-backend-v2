@@ -23,15 +23,12 @@ class CouponFetchService
         $benefitType = $filters['benefit_type'] ?? $filters['benefitType'] ?? null;
 
         return Coupon::query()
-            ->when($filters['query'] ?? null, fn (Builder $q, string $term) => $this->search($q, $term, normalized: true))
+            ->when($filters['query'] ?? null, fn (Builder $q, string $term) => $this->search($q, $term))
             ->when($filters['type'] ?? null, fn (Builder $q, string $type) => $q->where('type', $type))
             ->when($benefitType, fn (Builder $q, string $type) => $q->where('benefit_type', $type))
             ->when($filters['status'] ?? null, fn (Builder $q, string $status) => $q->where('status', $status))
             ->when($filters['category_id'] ?? null, fn (Builder $q, string $ids) => $q->whereIn('category_id', explode(',', $ids)))
-            ->when(
-                ($filters['dateFrom'] ?? null) || ($filters['dateTo'] ?? null),
-                fn (Builder $q) => $this->overlapping($q, $filters['dateFrom'] ?? null, $filters['dateTo'] ?? null)
-            )
+            ->overlapping($filters['dateFrom'] ?? null, $filters['dateTo'] ?? null)
             ->withCount('subCategories')
             ->with('category')
             ->latest()
@@ -39,7 +36,7 @@ class CouponFetchService
     }
 
     /**
-     * Active coupons whose dates include today, with an optional plain-text search.
+     * Active coupons whose dates include today, with an optional search.
      */
     public function active(?string $term): Collection
     {
@@ -47,7 +44,7 @@ class CouponFetchService
             ->with('category')
             ->where(fn (Builder $q) => $q->whereNull('start_date')->orWhere('start_date', '<=', now()))
             ->notEnded()
-            ->when($term, fn (Builder $q, string $term) => $this->search($q, $term, normalized: false))
+            ->when($term, fn (Builder $q, string $term) => $this->search($q, $term))
             ->get();
     }
 
@@ -67,34 +64,10 @@ class CouponFetchService
     }
 
     /**
-     * Match the code, title or description. Normalized search folds Arabic letter variants.
+     * Match the code, title or description.
      */
-    private function search(Builder $query, string $term, bool $normalized): void
+    private function search(Builder $query, string $term): Builder
     {
-        $columns = ['code', 'title', 'description'];
-
-        $query->where(function (Builder $q) use ($columns, $term, $normalized) {
-            foreach ($columns as $column) {
-                $normalized
-                    ? $q->orWhereRaw(TextNormalizer::sqlNormalizeColumn($column).' LIKE ?', ['%'.TextNormalizer::normalizeArabic($term).'%'])
-                    : $q->orWhere($column, 'LIKE', "%{$term}%");
-            }
-        });
-    }
-
-    /**
-     * Coupons whose start or end date falls in the given range.
-     */
-    private function overlapping(Builder $query, ?string $from, ?string $to): void
-    {
-        $query->where(function (Builder $q) use ($from, $to) {
-            if ($from && $to) {
-                $q->whereBetween('start_date', [$from, $to])->orWhereBetween('end_date', [$from, $to]);
-            } elseif ($from) {
-                $q->where('start_date', '>=', $from)->orWhere('end_date', '>=', $from);
-            } else {
-                $q->where('start_date', '<=', $to)->orWhere('end_date', '<=', $to);
-            }
-        });
+        return TextNormalizer::whereContains($query, ['code', 'title', 'description'], $term);
     }
 }

@@ -7,6 +7,7 @@ use App\Http\Requests\Services\StoreServiceFormRequest;
 use App\Http\Requests\Services\UpdateServiceFormRequest;
 use App\Models\ServiceForm;
 use App\Models\ServicePage;
+use App\Support\Helpers\TextNormalizer;
 use App\Support\Http\ApiResponse;
 use App\Support\Http\PerPage;
 use Exception;
@@ -38,22 +39,18 @@ class ServiceFormController extends Controller
             $query = ServiceForm::with(['servicePage:id,slug', 'fields']);
 
             // Filter by service page
-            if ($request->has('service_page_id')) {
+            if ($request->filled('service_page_id')) {
                 $query->where('service_page_id', $request->service_page_id);
             }
 
             // Filter by status
-            if ($request->has('is_active')) {
+            if ($request->filled('is_active')) {
                 $query->where('is_active', filter_var($request->is_active, FILTER_VALIDATE_BOOLEAN));
             }
 
             // Search
-            if ($request->has('search')) {
-                $search = $request->search;
-                $query->where(function ($q) use ($search) {
-                    $q->where('name_ar', 'like', "%{$search}%")
-                        ->orWhere('name_en', 'like', "%{$search}%");
-                });
+            if ($request->filled('search')) {
+                TextNormalizer::whereContains($query, ['name_ar', 'name_en'], $request->search);
             }
 
             $perPage = PerPage::from($request);

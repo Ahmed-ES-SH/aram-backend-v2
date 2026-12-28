@@ -118,6 +118,17 @@ There is no single envelope. The common ones are:
 
 Each endpoint in the plans shows the shape it returns. Pages are chosen with `?page=N`, starting at 1.
 
+The page links keep the request's other query parameters, so `next_page_url` is the next page of the same filtered list and can be called as it is.
+
+## How search matches
+
+Every text search compares through `App\Support\Helpers\TextNormalizer`, so the same rules hold in each domain:
+
+- The term is found anywhere in the searched fields, in any letter case.
+- أ, إ, آ and ا match each other. So do ى, ئ and ي, ؤ and و, and ة and ه: `عايله` finds `عائلة`.
+- Tashkeel and the tatweel (ـ) don't count, in the term or in the stored text.
+- `%` and `_` are looked for as they are.
+
 ## Deprecated URLs
 
 The API still serves 283 old URLs as aliases of the current ones. An alias answers exactly like its successor and adds two headers:

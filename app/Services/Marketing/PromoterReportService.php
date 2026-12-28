@@ -96,6 +96,7 @@ class PromoterReportService
 
                 return [
                     'id' => $row->promoter_id,
+                    'promoter_type' => $row->promoter_type,
                     'name' => $account?->name,
                     'sales' => $row->sales,
                     'avatar' => $account?->image ?? '/defaults/male-noimage.jpg',

@@ -174,17 +174,7 @@ class Organization extends Model
             return $query;
         }
 
-        $normalizedQuery = TextNormalizer::normalizeArabic($term);
-
-        $normalizedTitle = "LOWER(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(title, 'ة', 'ه'), 'ى', 'ي'), 'أ', 'ا'), 'إ', 'ا'), 'آ', 'ا'), 'ؤ', 'و'))";
-        $normalizedEmail = "LOWER(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(email, 'ة', 'ه'), 'ى', 'ي'), 'أ', 'ا'), 'إ', 'ا'), 'آ', 'ا'), 'ؤ', 'و'))";
-        $normalizedDescription = "LOWER(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(description, 'ة', 'ه'), 'ى', 'ي'), 'أ', 'ا'), 'إ', 'ا'), 'آ', 'ا'), 'ؤ', 'و'))";
-
-        return $query->where(function ($q) use ($normalizedQuery, $normalizedTitle, $normalizedEmail, $normalizedDescription) {
-            $q->whereRaw("$normalizedTitle LIKE ?", ["%$normalizedQuery%"])
-                ->orWhereRaw("$normalizedEmail LIKE ?", ["%$normalizedQuery%"])
-                ->orWhereRaw("$normalizedDescription LIKE ?", ["%$normalizedQuery%"]);
-        });
+        return TextNormalizer::whereContains($query, ['title', 'email', 'description'], $term);
     }
 
     public static function generateUniqueOrder()

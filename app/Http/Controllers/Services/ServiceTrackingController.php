@@ -48,35 +48,35 @@ class ServiceTrackingController extends Controller
         $query = ServiceTracking::with(['service', 'order', 'invoice']);
 
         // Filter by status
-        if ($request->has('status')) {
+        if ($request->filled('status')) {
             $query->status($request->status);
         }
 
         // Filter by phase
-        if ($request->has('current_phase')) {
+        if ($request->filled('current_phase')) {
             $query->phase($request->current_phase);
         }
 
         // Filter by service
-        if ($request->has('service_id')) {
+        if ($request->filled('service_id')) {
             $query->where('service_id', $request->service_id);
         }
 
         // Filter by user type
-        if ($request->has('user_type')) {
+        if ($request->filled('user_type')) {
             $query->where('user_type', $request->user_type);
         }
 
         // Filter by user_id
-        if ($request->has('user_id')) {
+        if ($request->filled('user_id')) {
             $query->where('user_id', $request->user_id);
         }
 
         // Filter by date range
-        if ($request->has('from_date')) {
+        if ($request->filled('from_date')) {
             $query->whereDate('created_at', '>=', $request->from_date);
         }
-        if ($request->has('to_date')) {
+        if ($request->filled('to_date')) {
             $query->whereDate('created_at', '<=', $request->to_date);
         }
 
@@ -87,7 +87,7 @@ class ServiceTrackingController extends Controller
         $sortOrder = $request->get('sort_order') === 'asc' ? 'asc' : 'desc';
         $query->orderBy($sortBy, $sortOrder);
 
-        $trackings = $query->paginate(PerPage::from($request));
+        $trackings = $query->paginate(PerPage::from($request))->withQueryString();
 
         return response()->json([
             'success' => true,
@@ -265,10 +265,10 @@ class ServiceTrackingController extends Controller
         $query = ServiceTracking::query();
 
         // Apply date filters if provided
-        if ($request->has('from_date')) {
+        if ($request->filled('from_date')) {
             $query->whereDate('created_at', '>=', $request->from_date);
         }
-        if ($request->has('to_date')) {
+        if ($request->filled('to_date')) {
             $query->whereDate('created_at', '<=', $request->to_date);
         }
 
@@ -331,12 +331,12 @@ class ServiceTrackingController extends Controller
             ->with(['service', 'order', 'invoice']);
 
         // Filter by status
-        if ($request->has('status')) {
+        if ($request->filled('status')) {
             $query->status($request->status);
         }
 
         // Filter by phase
-        if ($request->has('current_phase')) {
+        if ($request->filled('current_phase')) {
             $query->phase($request->current_phase);
         }
 
@@ -346,7 +346,8 @@ class ServiceTrackingController extends Controller
         }
 
         $trackings = $query->orderBy('created_at', 'desc')
-            ->paginate(PerPage::from($request, 10));
+            ->paginate(PerPage::from($request, 10))
+            ->withQueryString();
 
         return response()->json([
             'success' => true,

@@ -105,7 +105,7 @@ Every article answer carries the `articles` columns:
 | `status` | string | `draft`, `published` or `archived` |
 | `views` | integer | Counted once per visitor per hour on the article page |
 | `category_id`, `author_id` | integer | |
-| `created_at`, `updated_at` | string | ISO 8601, in UTC. `updated_at` also changes when a view is counted, so do not show it as "last edited". There is no publication date: "newest" always means `created_at`, so an old draft published today does not become the newest article |
+| `created_at`, `updated_at` | string | ISO 8601, in UTC. `updated_at` changes with an edit, not with a view. There is no publication date: "newest" always means `created_at`, so an old draft published today does not become the newest article |
 
 Each route adds some of these relations and counts (the section of each route says which):
 
@@ -203,7 +203,7 @@ Accept-Language: ar
       ]
     }
   ],
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -257,7 +257,7 @@ Accept: application/json
       ]
     }
   ],
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -319,7 +319,7 @@ Accept: application/json
       }
     }
   ],
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -608,7 +608,7 @@ The token is optional. Send it when the reader is signed in, so their view is co
       }
     ]
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -697,7 +697,7 @@ Accept: application/json
       "updated_at": "2026-10-01T10:00:00.000000Z"
     }
   ],
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -736,7 +736,7 @@ Accept: application/json
       "updated_at": "2026-10-01T10:00:00.000000Z"
     }
   ],
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -762,7 +762,7 @@ Accept: application/json
     { "id": 8, "tag": "رمضان", "created_at": "2026-10-20T09:00:00.000000Z", "updated_at": "2026-10-20T09:00:00.000000Z" },
     { "id": 7, "tag": "sleep", "created_at": "2026-10-18T12:30:00.000000Z", "updated_at": "2026-10-18T12:30:00.000000Z" }
   ],
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -824,7 +824,7 @@ Authorization: Bearer <token>
 ```json
 {
   "data": { "interaction_type": "love" },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -833,7 +833,7 @@ Authorization: Bearer <token>
 ```json
 {
   "data": { "interaction_type": null },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -875,7 +875,7 @@ Authorization: Bearer <token>
     "updated_at": "2026-12-23T10:41:05.000000Z",
     "totalReactions": 34
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -904,7 +904,7 @@ Authorization: Bearer <token>
 ```json
 {
   "data": "Interaction removed successfully.",
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -988,7 +988,7 @@ Authorization: Bearer <token>
 }
 ```
 
-The answer does not say whether the caller liked a comment. `status` is `approved`, `pending` or `rejected`; new comments are `approved`, and no route changes it. A comment's `updated_at` also changes when someone likes it or takes a like back, so it cannot tell you that a comment was edited.
+The answer does not say whether the caller liked a comment. `status` is `approved`, `pending` or `rejected`; new comments are `approved`, and no route changes it. A like does not change a comment's `updated_at`.
 
 | Status | Body | When |
 | --- | --- | --- |
@@ -1040,7 +1040,7 @@ Authorization: Bearer <token>
     },
     "user": { "id": 42, "name": "Mariam Al Hinai", "image": null }
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -1098,7 +1098,7 @@ Authorization: Bearer <token>
     },
     "user": { "id": 42, "name": "Mariam Al Hinai", "image": null }
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -1134,7 +1134,7 @@ The `200` answers carry the message in both languages in `data`, whatever `Accep
 ```json
 {
   "data": { "ar": "تم تسجيل إعجابك بالتعليق.", "en": "You have liked the comment." },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -1143,7 +1143,7 @@ The `200` answers carry the message in both languages in `data`, whatever `Accep
 ```json
 {
   "data": { "ar": "تم إلغاء إعجابك بالتعليق.", "en": "You have unliked the comment." },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -1359,7 +1359,7 @@ image=<file sleep.jpg>
     "created_at": "2026-12-23T11:20:00.000000Z",
     "updated_at": "2026-12-23T11:20:00.000000Z"
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -1423,7 +1423,7 @@ image=<file sleep-2.jpg>
     "created_at": "2026-12-23T11:20:00.000000Z",
     "updated_at": "2026-12-23T15:40:09.000000Z"
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -1451,7 +1451,7 @@ Authorization: Bearer <token>
 ```json
 {
   "data": { "message": "Article deleted.", "title": "Sleep and screen time" },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -1557,7 +1557,7 @@ image=<file nutrition.png>
     "created_at": "2026-12-23T11:30:00.000000Z",
     "id": 9
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -1594,7 +1594,7 @@ Authorization: Bearer <token>
     "created_at": "2026-12-23T11:30:00.000000Z",
     "updated_at": "2026-12-23T11:30:00.000000Z"
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -1649,7 +1649,7 @@ image=<file nutrition-2.png>
     "created_at": "2026-12-23T11:30:00.000000Z",
     "updated_at": "2026-12-23T12:05:18.000000Z"
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -1675,7 +1675,7 @@ Authorization: Bearer <token>
 ```json
 {
   "data": { "name": "Nutrition and diet" },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -1691,7 +1691,7 @@ The `409` message follows `Accept-Language`. Show it to the admin as it is, or d
 ## Frontend notes
 
 - Treat a `404` with an empty body from a list route as "nothing here yet". `/api/articles/random`, `/api/tags` and `/api/dashboard/article-categories/search` answer `200` with an empty list instead. The empty `404` may change after the owner decides.
-- Do not build an "edited" label or a "last updated" date from `updated_at`: a counted view changes an article's, and a like changes a comment's.
+- Views and likes counted before this was fixed changed `updated_at`, so an "edited" label can be wrong on articles and comments from before then.
 - Content is bilingual. Pick `title_ar`/`content_ar` or `title_en`/`content_en` by the site language; `Accept-Language` does not change these fields. A comment like or unlike that went through answers in both languages in one answer; its `400` and `404` errors, and the category delete `409`, answer one string in the request's language.
 - `content_en` and `content_ar` are stored as the admin typed them. If the editor saves HTML, sanitize it before rendering.
 - Send the Bearer token on the public article routes when the person is signed in. It counts their view per account, and it lets an admin see drafts and archived articles on `/api/articles/status/{status}` and `/api/articles/{article}`.

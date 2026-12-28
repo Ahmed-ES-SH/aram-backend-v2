@@ -32,7 +32,7 @@ class StoreServiceOrderService
     {
         $order = null;
 
-        // A referral is recorded at checkout, from the order's ref_code, when the order is paid.
+        // A referral code counts only when it is sent with the checkout that pays for the order.
         $files = $data['files'] ?? [];
 
         DB::transaction(function () use (&$order, $files, $data) {

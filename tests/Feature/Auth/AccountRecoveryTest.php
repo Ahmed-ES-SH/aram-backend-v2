@@ -127,6 +127,21 @@ it('counts a referred sign-up when the member verifies, not a purchase they made
     expect(PromotionActivity::where('is_active', true)->pluck('activity_type')->all())->toBe(['signup']);
 });
 
+it('shows admins the promoter\'s new totals right after a referred member verifies (MKT-203)', function () {
+    $promoter = User::factory()->create();
+    Promoter::forceCreate(['promoter_id' => $promoter->id, 'promoter_type' => 'user', 'referral_code' => 'FRIEND', 'status' => 'active']);
+    $member = User::factory()->create(['email_verified_at' => null]);
+    PromotionActivity::create([
+        'promoter_id' => $promoter->id, 'promoter_type' => 'user', 'activity_type' => 'signup', 'ref_code' => 'FRIEND',
+        'member_id' => $member->id, 'member_type' => 'user', 'is_active' => false, 'commission_amount' => 1.5,
+    ]);
+
+    $token = app(EmailVerificationTokenService::class)->issue($member);
+    $this->get("/api/email-verification/{$member->id}?account_type=user&token={$token}")->assertRedirect();
+
+    expect(Promoter::sole())->total_signups->toBe(1)->total_earnings->toEqual(1.5);
+});
+
 it('counts an organization and a user with the same id apart in a rate limit (ADM-101)', function () {
     $admin = User::factory()->create(['role' => 'admin']);
     $organization = Organization::factory()->create();

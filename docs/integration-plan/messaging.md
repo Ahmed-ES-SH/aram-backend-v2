@@ -64,7 +64,7 @@ The error tables below list what is particular to an endpoint. These answers app
 | 404 | `{"message": "The route api/conversations/abc could not be found."}` | An id that is not digits, or a `{type}` other than `user` or `organization` |
 | 429 | `{"message": "Too Many Attempts."}` + `Retry-After` | A route with a rate limit, over that limit |
 
-These texts are English in every language, and so is every other fixed message in this plan unless its section says that it follows `Accept-Language`. The field texts inside `errors` do follow it, except `participants`.
+These texts are English in every language. The `message` of the conversation, message and notification routes follows `Accept-Language` (`lang/en/messaging.php`, `lang/ar/messaging.php`), and the examples show the English text, except `Data found successfully.` and `This action is unauthorized.`, which stay English. Every other fixed message in this plan is English unless its section says otherwise. The field texts inside `errors` follow `Accept-Language` too, except `participants`. Show these texts, and branch on the status, never on the text.
 
 ## Validation shape for this domain
 
@@ -161,7 +161,7 @@ Authorization: Bearer <admin token>
       "updated_at": "2026-12-23T09:20:11.000000Z"
     }
   ],
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -353,7 +353,7 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
     ],
     "has_more_messages": false
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -498,7 +498,7 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
 POST 200 OK:
 
 ```json
-{ "data": "User has been blocked successfully", "message": "Data Founded Successfully" }
+{ "data": "User has been blocked successfully", "message": "Data found successfully." }
 ```
 
 ```http
@@ -510,7 +510,7 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
 DELETE 200 OK:
 
 ```json
-{ "data": "User has been unblocked successfully", "message": "Data Founded Successfully" }
+{ "data": "User has been unblocked successfully", "message": "Data found successfully." }
 ```
 
 | Status | Body | When |
@@ -584,6 +584,7 @@ attachment=@lab-results.pdf
     "sender_type": "user",
     "receiver_id": 7,
     "receiver_type": "organization",
+    "is_read": false,
     "updated_at": "2026-12-23T09:12:40.000000Z",
     "created_at": "2026-12-23T09:12:40.000000Z",
     "id": 311
@@ -603,6 +604,7 @@ With an attachment, the answer to the second request above:
     "sender_type": "user",
     "receiver_id": 7,
     "receiver_type": "organization",
+    "is_read": false,
     "updated_at": "2026-12-23T09:14:05.000000Z",
     "created_at": "2026-12-23T09:14:05.000000Z",
     "id": 313,
@@ -611,7 +613,7 @@ With an attachment, the answer to the second request above:
 }
 ```
 
-- The saved model is returned as built, so `is_read` is missing (it is `0` in the database), `message` is missing when you did not send it, and `attachment` is present only when a file was sent.
+- The saved model is returned as built, so `message` is missing when you did not send it, and `attachment` is present only when a file was sent.
 - Ids are numbers, also when the request was `multipart/form-data`.
 - The file name in `attachment` keeps only `A-Z`, `a-z`, `0-9`, `_` and `-` of the original, cut at 80 characters; every other character becomes `_`, so an Arabic file name is lost. To show the original name, send it as the `message` text.
 
@@ -724,15 +726,14 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
     "recipient_type": "organization",
     "sender_id": 42,
     "sender_type": "user",
+    "is_read": false,
     "updated_at": "2026-12-23T09:25:00.000000Z",
     "created_at": "2026-12-23T09:25:00.000000Z",
     "id": 902
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
-
-`is_read` is missing from this answer; it is `false` in the database.
 
 | Status | Body | When |
 | --- | --- | --- |
@@ -760,7 +761,7 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
 200 OK:
 
 ```json
-{ "data": "All notifications have been marked as read.", "message": "Data Founded Successfully" }
+{ "data": "All notifications have been marked as read.", "message": "Data found successfully." }
 ```
 
 | Status | Body | When |
@@ -864,7 +865,7 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
       }
     }
   ],
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -918,7 +919,7 @@ Accept-Language: en
     "created_at": "2026-12-23T10:02:17.000000Z",
     "id": 58
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -1224,7 +1225,7 @@ One notification per account in `user_ids`, a repeated id included once. The ans
       "id": 904
     }
   ],
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -1305,7 +1306,7 @@ Authorization: Bearer <admin token>
     "created_at": "2026-12-23T10:02:17.000000Z",
     "updated_at": "2026-12-23T10:02:17.000000Z"
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -1343,7 +1344,7 @@ Authorization: Bearer <admin token>
     "created_at": "2026-12-23T10:02:17.000000Z",
     "updated_at": "2026-12-23T11:40:52.000000Z"
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -1376,7 +1377,7 @@ Authorization: Bearer <admin token>
     "created_at": "2026-12-23T10:02:17.000000Z",
     "updated_at": "2026-12-23T11:40:52.000000Z"
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 

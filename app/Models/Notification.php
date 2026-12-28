@@ -15,6 +15,9 @@ class Notification extends Model
         'recipient_id',
     ];
 
+    // The column's default, so the answer to a create has it too.
+    protected $attributes = ['is_read' => false];
+
     protected $casts = [
         'sender_id' => 'integer',
         'recipient_id' => 'integer',

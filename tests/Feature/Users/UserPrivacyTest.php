@@ -18,7 +18,7 @@ it('shows another user only their public profile', function () {
         ->assertOk()
         ->assertExactJson([
             'data' => ['id' => $other->id, 'name' => $other->name, 'image' => $other->image],
-            'message' => 'Data Founded Successfully',
+            'message' => 'Data found successfully.',
         ]);
 });
 

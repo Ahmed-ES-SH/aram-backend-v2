@@ -63,19 +63,6 @@ class StoreCouponRequest extends BaseFormRequest
 
     public function messages(): array
     {
-        return [
-            'code.required' => 'Coupon code is required.',
-            'code.unique' => 'This coupon code is already taken.',
-            'title.required' => 'Coupon title is required.',
-            'description.required' => 'Coupon description is required.',
-            'type.in' => 'Coupon type must be either user or organization , general',
-            'benefit_type.in' => 'Benefit type must be one of: percentage, fixed, free_card.',
-            'discount_value.required' => 'Discount value is required.',
-            'discount_value.numeric' => 'Discount value must be numeric.',
-            'start_date.before_or_equal' => 'Start date must be before or equal to end date.',
-            'end_date.after_or_equal' => 'End date must be after or equal to start date.',
-            'category_id.exists' => 'Selected category does not exist.',
-            'status.in' => 'Status must be active, inactive, or expired.',
-        ];
+        return __('coupons.validation');
     }
 }

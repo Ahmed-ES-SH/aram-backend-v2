@@ -196,7 +196,7 @@ Accept: application/json
       ]
     }
   ],
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -259,7 +259,7 @@ Accept: application/json
       "updated_at": "2026-10-01T09:00:00.000000Z"
     }
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -358,7 +358,7 @@ Accept: application/json
       "cards_count": 4
     }
   ],
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -405,7 +405,7 @@ Accept: application/json
       "cards_count": 4
     }
   ],
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -694,7 +694,7 @@ A price with more than 2 decimals is stored rounded (`12.345` becomes `12.35`), 
       }
     ]
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -787,7 +787,7 @@ The whole card as stored, with the sent fields as sent, plus `benefits` and `key
       { "id": 8, "title": "pharmacy", "created_at": "2026-10-01T09:00:00.000000Z", "updated_at": "2026-10-01T09:00:00.000000Z", "pivot": { "card_id": 15, "keyword_id": 8, "created_at": "2026-12-23T11:02:05.000000Z", "updated_at": "2026-12-23T11:02:05.000000Z" } }
     ]
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -920,7 +920,7 @@ image=<travel.png>
     "created_at": "2026-12-23T10:20:00.000000Z",
     "updated_at": "2026-12-23T10:20:00.000000Z"
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -976,7 +976,7 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
       }
     ]
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -1040,7 +1040,7 @@ image=<wellness.png>
     "created_at": "2026-10-01T09:00:00.000000Z",
     "updated_at": "2026-12-23T10:30:00.000000Z"
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -1100,7 +1100,7 @@ Content-Type: application/json
       }
     ]
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -1128,7 +1128,7 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
 200 OK, with the deleted category's English title:
 
 ```json
-{ "data": { "name": "Travel" }, "message": "Data Founded Successfully" }
+{ "data": { "name": "Travel" }, "message": "Data found successfully." }
 ```
 
 | Status | Body | When |

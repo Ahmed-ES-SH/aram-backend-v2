@@ -34,10 +34,10 @@ class ConversationService
 
         // check existence of participants
         if (! $p1Type::find($data['participant_one_id'])) {
-            throw new \Exception('Participant one not found.', 404);
+            throw new \Exception(__('messaging.participant_one_not_found'), 404);
         }
         if (! $p2Type::find($data['participant_two_id'])) {
-            throw new \Exception('Participant two not found.', 404);
+            throw new \Exception(__('messaging.participant_two_not_found'), 404);
         }
 
         // check if conversation already exists
@@ -87,11 +87,11 @@ class ConversationService
     {
         $modelType = $this->typeMap[$participantType] ?? null;
         if (! $modelType) {
-            throw new \Exception('Invalid participant type', 422);
+            throw new \Exception(__('messaging.participant_type_invalid'), 422);
         }
 
         if (! $modelType::find($participantId)) {
-            throw new \Exception('Participant not found.', 404);
+            throw new \Exception(__('messaging.participant_not_found'), 404);
         }
 
         $conversation = Conversation::with(['participantOne', 'participantTwo'])
@@ -166,7 +166,7 @@ class ConversationService
     {
         $participantModelClass = $this->typeMap[$participantTypeShort] ?? null;
         if (! $participantModelClass) {
-            throw new \Exception('Invalid participant_type', 422);
+            throw new \Exception(__('messaging.participant_type_invalid'), 422);
         }
 
         // Load conversations
@@ -333,7 +333,7 @@ class ConversationService
                 'blocked_id' => $other['id'],
             ]);
         } catch (UniqueConstraintViolationException) {
-            throw new \Exception('User is already blocked', 400);
+            throw new \Exception(__('messaging.already_blocked'), 400);
         }
     }
 
@@ -345,7 +345,7 @@ class ConversationService
         $deleted = ConversationBlock::where('conversation_id', $conversation->id)->blockedBy($account)->delete();
 
         if (! $deleted) {
-            throw new \Exception('No block record found', 404);
+            throw new \Exception(__('messaging.not_blocked'), 404);
         }
     }
 

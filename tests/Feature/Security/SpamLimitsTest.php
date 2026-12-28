@@ -171,4 +171,16 @@ describe('newsletter (CONT-1)', function () {
 
         expect(Member::count())->toBe(0);
     });
+
+    it('sends the links of a removed member to the frontend, but still refuses them unsigned (CONT-107)', function (string $link, string $result) {
+        $member = Member::create(['email' => 'reader@example.com']);
+        $url = parse_url($member->{$link}());
+        $member->delete();
+
+        $this->get($url['path'].'?'.$url['query'])->assertRedirectContains("newsletter={$result}");
+        $this->get($url['path'])->assertForbidden();
+    })->with([
+        'unsubscribe' => ['unsubscribeUrl', 'unsubscribed'],
+        'confirm' => ['confirmUrl', 'invalid'],
+    ]);
 });

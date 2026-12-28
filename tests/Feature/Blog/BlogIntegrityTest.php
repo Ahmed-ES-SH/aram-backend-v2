@@ -71,3 +71,24 @@ it('answers the top articles from the cache and shows a newly published one', fu
 
     $this->getJson('/api/articles/top')->assertOk()->assertJsonPath('data.0.title_en', 'Fresh');
 });
+
+it('does not mark an article as edited when it is viewed (BLOG-101)', function () {
+    $article = blogArticle();
+
+    $this->travel(1)->days();
+    $this->getJson("/api/articles/{$article->id}")->assertOk();
+
+    expect($article->fresh())->views->toBe(1)->updated_at->toEqual($article->updated_at);
+});
+
+it('does not mark a comment as edited when it is liked or unliked (BLOG-102)', function () {
+    $comment = ArticleComment::create(['content' => 'Nice', 'article_id' => blogArticle()->id, 'user_id' => User::factory()->create()->id]);
+    $liker = actingAsAccount(User::factory()->create());
+    $this->travel(1)->days();
+
+    $liker->postJson("/api/comments/{$comment->id}/like")->assertOk();
+    expect($comment->fresh())->likes_count->toBe(1)->updated_at->toEqual($comment->updated_at);
+
+    $liker->deleteJson("/api/comments/{$comment->id}/like")->assertOk();
+    expect($comment->fresh())->likes_count->toBe(0)->updated_at->toEqual($comment->updated_at);
+});

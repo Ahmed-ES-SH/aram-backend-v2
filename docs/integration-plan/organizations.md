@@ -186,7 +186,7 @@ Content-Type: application/json
 200 OK:
 
 ```json
-{ "data": [], "message": "Data Founded Successfully" }
+{ "data": [], "message": "Data found successfully." }
 ```
 
 | Status | Body | When |
@@ -311,7 +311,7 @@ offer[image]: (file) offer.jpg
       "image": "https://api.example.com/images/offers/offer_6769a1f2c3d02.jpg"
     }
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -466,7 +466,7 @@ Accept: application/json
       "category": { "id": 2, "title_en": "Dental", "title_ar": "أسنان", "bg_color": "#E6F4F1", "icon_name": "tooth", "pivot": { "organization_id": 7, "category_id": 2 } }
     }
   ],
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -545,7 +545,7 @@ Accept: application/json
       }
     }
   ],
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -609,7 +609,7 @@ Accept: application/json
 200 OK. Each id is wrapped in an object:
 
 ```json
-{ "data": [ { "id": 3 }, { "id": 7 }, { "id": 12 } ], "message": "Data Founded Successfully" }
+{ "data": [ { "id": 3 }, { "id": 7 }, { "id": 12 } ], "message": "Data found successfully." }
 ```
 
 Errors: none besides `500`.
@@ -626,7 +626,7 @@ Accept: application/json
 200 OK:
 
 ```json
-{ "data": 41, "message": "Data Founded Successfully" }
+{ "data": 41, "message": "Data found successfully." }
 ```
 
 Errors: none besides `500`.
@@ -643,7 +643,7 @@ Accept: application/json
 200 OK. Plain ids:
 
 ```json
-{ "data": [15, 22], "message": "Data Founded Successfully" }
+{ "data": [15, 22], "message": "Data found successfully." }
 ```
 
 Errors: none besides `500`.
@@ -669,7 +669,7 @@ Accept: application/json
     { "id": 7, "location": { "address": "Al Khuwair, Muscat", "coordinates": { "lat": 23.5957, "lng": 58.4305 } } },
     { "id": 12, "location": null }
   ],
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -785,7 +785,7 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
       "pivot": { "organization_id": 7, "category_id": 2 }
     }
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -827,7 +827,7 @@ Accept: application/json
   "data": [
     { "id": 2, "title_en": "Dental", "title_ar": "أسنان", "icon_name": "tooth", "pivot": { "organization_id": 7, "category_id": 2 } }
   ],
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -847,7 +847,7 @@ Accept: application/json
 ```json
 {
   "data": { "open_at": "09:00", "close_at": "21:00", "confirmation_price": "5.00", "confirmation_status": 1 },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -946,7 +946,7 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
     "created_at": "2026-10-01T08:00:00.000000Z",
     "updated_at": "2026-12-23T10:02:44.000000Z"
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -986,7 +986,7 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
 200 OK:
 
 ```json
-{ "data": { "Message": "Password is Correct" }, "message": "Data Founded Successfully" }
+{ "data": { "Message": "Password is Correct" }, "message": "Data found successfully." }
 ```
 
 | Status | Body | When |
@@ -1009,7 +1009,7 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
 200 OK:
 
 ```json
-{ "data": { "message": "Organization deleted successfully" }, "message": "Data Founded Successfully" }
+{ "data": { "message": "Organization deleted successfully" }, "message": "Data found successfully." }
 ```
 
 When the organization deletes itself, clear the stored token and leave the organization area.
@@ -1071,7 +1071,7 @@ Accept: application/json
 ```json
 {
   "data": { "date": "2026-12-24", "available_times": ["09:00", "09:30", "11:00", "11:30"] },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -1105,7 +1105,7 @@ Accept: application/json
       { "time": "10:30", "status": "booked" }
     ]
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -1138,7 +1138,7 @@ Accept: application/json
     ],
     "count": 3
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -1191,7 +1191,7 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
       "id": 55
     }
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -1240,7 +1240,7 @@ Authorization: Bearer 7|Lm2Qa9Vt4Rk8Wn1Pz6Xc3Hb5Jd0Fs7Gu2Ye
 ```json
 {
   "data": { "message": "Appointments added successfully", "inserted_count": 2 },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -1294,7 +1294,7 @@ Authorization: Bearer 7|Lm2Qa9Vt4Rk8Wn1Pz6Xc3Hb5Jd0Fs7Gu2Ye
     "created_at": "2026-12-23T09:15:02.000000Z",
     "updated_at": "2026-12-23T11:40:10.000000Z"
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -1385,7 +1385,7 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
 200 OK:
 
 ```json
-{ "data": "The appointment was cancelled successfully.", "message": "Data Founded Successfully" }
+{ "data": "The appointment was cancelled successfully.", "message": "Data found successfully." }
 ```
 
 Side effects: the other party gets a notification (live on its `notifications.{type}.{id}` channel) and an email. Show the cancel button only on `pending` and `confirmed` bookings. To free a blocked time (`user_id` `null`), delete it instead.
@@ -1411,7 +1411,7 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
 ```json
 {
   "data": { "ar": "تم حذف الموعد بنجاح.", "en": "The appointment was deleted successfully.", "appointment_id": 55 },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -1539,7 +1539,7 @@ One organization's offers that the public may see (active, started and not ended
 
 The answer shape depends on the query:
 
-- `limit` without `page`: a plain list, `{"data": [ ... ], "message": "Data Founded Successfully"}`, for a "top offers" strip.
+- `limit` without `page`: a plain list, `{"data": [ ... ], "message": "Data found successfully."}`, for a "top offers" strip.
 - Otherwise: `paginationResponse` as in `GET /api/offers`.
 
 ```http
@@ -1593,7 +1593,7 @@ Accept: application/json
       ]
     }
   ],
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -1781,7 +1781,7 @@ image: (file) checkup.jpg
       }
     ]
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -1843,7 +1843,7 @@ Authorization: Bearer 7|Lm2Qa9Vt4Rk8Wn1Pz6Xc3Hb5Jd0Fs7Gu2Ye
       "rating": "4.50"
     }
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -2010,7 +2010,7 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
       "updated_at": "2026-12-23T09:15:02.000000Z"
     }
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -2035,7 +2035,7 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
 200 OK:
 
 ```json
-{ "data": "Review deleted successfully.", "message": "Data Founded Successfully" }
+{ "data": "Review deleted successfully.", "message": "Data found successfully." }
 ```
 
 | Status | Body | When |
@@ -2136,7 +2136,7 @@ Accept: application/json
       "updated_at": "2026-09-01T08:00:00.000000Z"
     }
   ],
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -2164,7 +2164,7 @@ Accept: application/json
       "updated_at": "2026-09-01T08:00:00.000000Z"
     }
   ],
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -2391,7 +2391,7 @@ location: {"address":"Al Seeb","coordinates":{"lat":23.6703,"lng":58.1891}}
     "image": "https://api.example.com/images/organizations/centre_676a0d2ab1c33.jpg",
     "logo": "https://api.example.com/images/logo-organizations/logo_676a0d2ab1d07.png"
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -2464,7 +2464,7 @@ Authorization: Bearer 3|Ad9Kq2Lm7Rt4Wx1Vb8Nc5Hp0Jz6Fs3Gy2Ue
 200 OK. Plain ids (the public `ids` route wraps each in an object; this one does not):
 
 ```json
-{ "data": [3, 7, 12, 41, 42], "message": "Data Founded Successfully" }
+{ "data": [3, 7, 12, 41, 42], "message": "Data found successfully." }
 ```
 
 Errors: none besides `500`.
@@ -2492,7 +2492,7 @@ Authorization: Bearer 3|Ad9Kq2Lm7Rt4Wx1Vb8Nc5Hp0Jz6Fs3Gy2Ue
     { "id": 42, "title": "Seeb Physiotherapy Centre", "logo": "https://api.example.com/images/logo-organizations/logo_676a0d2ab1d07.png" },
     { "id": 7, "title": "Al Noor Dental Clinic", "logo": "https://api.example.com/images/logo-organizations/logo_6769a1f2c3c11.png" }
   ],
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -2709,7 +2709,7 @@ Authorization: Bearer 3|Ad9Kq2Lm7Rt4Wx1Vb8Nc5Hp0Jz6Fs3Gy2Ue
       "rating": "4.50"
     }
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -2780,7 +2780,7 @@ Authorization: Bearer 3|Ad9Kq2Lm7Rt4Wx1Vb8Nc5Hp0Jz6Fs3Gy2Ue
 200 OK:
 
 ```json
-{ "data": [], "message": "Data Founded Successfully" }
+{ "data": [], "message": "Data found successfully." }
 ```
 
 Errors: `404` for an unknown offer.
@@ -2889,7 +2889,7 @@ Authorization: Bearer 3|Ad9Kq2Lm7Rt4Wx1Vb8Nc5Hp0Jz6Fs3Gy2Ue
     "created_at": "2026-12-23T12:50:00.000000Z",
     "id": 6
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -2919,7 +2919,7 @@ Authorization: Bearer 3|Ad9Kq2Lm7Rt4Wx1Vb8Nc5Hp0Jz6Fs3Gy2Ue
     "created_at": "2026-12-23T12:50:00.000000Z",
     "updated_at": "2026-12-23T12:55:00.000000Z"
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -2939,7 +2939,7 @@ Authorization: Bearer 3|Ad9Kq2Lm7Rt4Wx1Vb8Nc5Hp0Jz6Fs3Gy2Ue
 200 OK:
 
 ```json
-{ "data": "Terms point deleted successfully.", "message": "Data Founded Successfully" }
+{ "data": "Terms point deleted successfully.", "message": "Data found successfully." }
 ```
 
 Errors: `404` for an unknown id.

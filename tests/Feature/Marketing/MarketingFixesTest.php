@@ -206,3 +206,12 @@ it('does not show a database error at the coupon check (MKT-104)', function () {
 
     actingAsAccount($user)->postJson('/api/coupons/check', ['code' => $coupon->code])->assertStatus(500)->assertExactJson(['message' => 'Server Error']);
 });
+
+it('explains a refused coupon in the language of the request (MKT-204)', function (string $language, string $text) {
+    actingAsAccount(User::factory()->create(['role' => 'admin']))
+        ->postJson('/api/dashboard/coupons', [], ['Accept-Language' => $language])
+        ->assertJsonValidationErrors(['code' => $text]);
+})->with([
+    'English, as before' => ['en', 'Coupon code is required.'],
+    'Arabic' => ['ar', 'رمز الكوبون مطلوب.'],
+]);

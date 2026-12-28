@@ -91,7 +91,7 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
     "offersCount": 57,
     "couponsCount": 24
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -106,7 +106,7 @@ Every value is an integer: a plain count of all rows in one table, with no filte
 | `offersCount` | integer | All rows in `offers`: `waiting`, `active` and `expired`. |
 | `couponsCount` | integer | All rows in `coupons`: `active`, `inactive` and `expired`. |
 
-`message` is always the English text `Data Founded Successfully`, whatever `Accept-Language` says. Do not show it.
+`message` is always the English text `Data found successfully.`, whatever `Accept-Language` says. Do not show it.
 
 ### Errors
 
@@ -171,7 +171,7 @@ With `Accept-Language: en`:
       { "name": "Unknown city", "value": 8, "color": "#9CA3AF" }
     ]
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -215,7 +215,7 @@ With `Accept-Language: ar` the shape is the same, and only `month` and `name` ch
       { "name": "مدينة غير محددة", "value": 8, "color": "#9CA3AF" }
     ]
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -241,11 +241,11 @@ On a new site with no service pages and no organizations, `services` and `organi
     "services": [],
     "organizations": []
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
-`message` is always the English text `Data Founded Successfully`, whatever `Accept-Language` says. Do not show it.
+`message` is always the English text `Data found successfully.`, whatever `Accept-Language` says. Do not show it.
 
 ### `data.users`: sign-ups per month, this year
 

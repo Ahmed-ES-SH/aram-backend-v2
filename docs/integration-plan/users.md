@@ -185,7 +185,7 @@ image=<file mariam.jpg>
     "id": 42,
     "image": "https://api.example.com/images/users/mariam_6769a1f2c3b4d.jpg"
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -226,7 +226,7 @@ Content-Type: application/json
     "created_at": "2026-12-23T11:20:00.000000Z",
     "id": 43
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -395,7 +395,7 @@ Authorization: Bearer <token>
     "name": "Mariam Al Balushi",
     "image": null
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -427,7 +427,7 @@ Authorization: Bearer <token>
     "created_at": "2026-11-02T09:58:41.000000Z",
     "updated_at": "2026-12-23T09:15:02.000000Z"
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -568,7 +568,7 @@ Content-Type: application/json
     "created_at": "2026-11-02T09:58:41.000000Z",
     "updated_at": "2026-12-23T10:05:00.000000Z"
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -695,7 +695,7 @@ Authorization: Bearer <token>
       "user": { "id": 42, "name": "Mariam Al Hinai", "image": "https://api.example.com/images/users/mariam_6769a1f2c3b4d.jpg" }
     }
   ],
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -730,7 +730,7 @@ Authorization: Bearer <token>
       "member": { "id": 42, "name": "Mariam Al Hinai", "image": "https://api.example.com/images/users/mariam_6769a1f2c3b4d.jpg" }
     }
   ],
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -771,7 +771,7 @@ Content-Type: application/json
     "user": { "id": 42, "name": "Mariam Al Hinai", "image": "https://api.example.com/images/users/mariam_6769a1f2c3b4d.jpg" },
     "member": { "id": 63, "name": "Salim Al Hinai", "image": null }
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -1195,7 +1195,7 @@ Authorization: Bearer <token>
 200 OK:
 
 ```json
-{ "data": [3, 7, 42, 57], "message": "Data Founded Successfully" }
+{ "data": [3, 7, 42, 57], "message": "Data found successfully." }
 ```
 
 ### GET /api/dashboard/users/active-ids
@@ -1210,7 +1210,7 @@ Authorization: Bearer <token>
 200 OK:
 
 ```json
-{ "data": [{ "id": 3 }, { "id": 42 }], "message": "Data Founded Successfully" }
+{ "data": [{ "id": 3 }, { "id": 42 }], "message": "Data found successfully." }
 ```
 
 An empty result is 200 with `"data": []`.
@@ -1227,7 +1227,7 @@ Authorization: Bearer <token>
 200 OK. `data` is a number:
 
 ```json
-{ "data": 57, "message": "Data Founded Successfully" }
+{ "data": 57, "message": "Data found successfully." }
 ```
 
 ### DELETE /api/dashboard/users/{id}

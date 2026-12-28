@@ -25,8 +25,7 @@ class InvoiceController extends Controller
             ->when($request->validated('status'), fn ($query, string $status) => $query->where('status', $status))
             ->when($request->validated('invoice_type'), fn ($query, string $type) => $query->where('invoice_type', $type))
             ->latest('id')
-            ->paginate(20)
-            ->withQueryString();
+            ->paginate(20);
 
         return $this->paginationResponse($invoices->through(fn (Invoice $invoice) => new InvoiceResource($invoice)));
     }

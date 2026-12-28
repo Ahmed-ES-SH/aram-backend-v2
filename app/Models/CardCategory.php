@@ -3,11 +3,12 @@
 namespace App\Models;
 
 use App\Models\Concerns\FlushesCardCache;
+use App\Models\Concerns\SearchesTitle;
 use Illuminate\Database\Eloquent\Model;
 
 class CardCategory extends Model
 {
-    use FlushesCardCache;
+    use FlushesCardCache, SearchesTitle;
 
     protected $fillable = [
         'title_en',

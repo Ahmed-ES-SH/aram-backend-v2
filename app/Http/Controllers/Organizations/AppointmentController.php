@@ -131,7 +131,7 @@ class AppointmentController extends Controller
                 ->when($type === 'organization', fn ($q) => $q->where('organization_id', $id));
 
             // Optional filters
-            if ($request->has('status')) {
+            if ($request->filled('status')) {
                 $query->where('status', $request->get('status'));
             }
 

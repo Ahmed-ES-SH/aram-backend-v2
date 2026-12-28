@@ -60,11 +60,7 @@ Right after a card create or a card update, the fields you sent come back as you
 
 ## How search matches
 
-`query` on `GET /api/cards`, `GET /api/dashboard/cards` and `GET /api/dashboard/card-categories/search` finds the text anywhere in the searched fields, in any letter case. ة and ه, ى and ي, أ إ آ and ا, ؤ and و match each other. Three limits of the current code:
-
-- A `query` that contains ئ, such as `عائلية`, finds nothing, even when a title has that word. The code turns ئ into ي in the query but not in the stored text.
-- Arabic diacritics are removed from the query only. A title stored with diacritics (`خَصم`) is not found by `خصم`.
-- `%` and `_` in the query are wildcards: `query=%` (sent as `%25`) matches every row.
+`query` on `GET /api/cards`, `GET /api/dashboard/cards` and `GET /api/dashboard/card-categories/search` follows the rules in [conventions.md](conventions.md#how-search-matches).
 
 ---
 
@@ -136,7 +132,7 @@ Accept-Language: ar
 
 - The list has no benefits; use `benefits_count` on the list and `GET /api/cards/{card}` for the details page.
 - An empty result is `200` with `"data": []`.
-- `next_page_url` and `prev_page_url` carry only `page`, not `query`, `category_id` or `limit`. Build page links from your own state.
+- `next_page_url` and `prev_page_url` keep `query`, `category_id` and `limit`.
 - Cards of a switched-off category (`is_active` = 0) are left out, even when they are active themselves.
 
 ### Errors
@@ -882,7 +878,7 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
 }
 ```
 
-No match answers `200` with `"data": []`, not the 404 of the public category lists. The page links leave out `query`; build them from your own state.
+No match answers `200` with `"data": []`, not the 404 of the public category lists. The page links keep `query`.
 
 | Status | Body | When |
 | --- | --- | --- |
@@ -1163,7 +1159,6 @@ Warn the admin before the call that every card in the category goes with it.
 - `card_number` on `/api/owned-cards` is already masked (`**** **** **** 1234`) and there is no security code. Show the number as it comes.
 - Admin forms: send keywords as `[{"id": 5}]` on create and on update. Card and category images are `jpg`, `jpeg`, `png` or `webp`, up to 5 MB. `order` is a whole number from 0. `bg_color` is a hex color on create and update. A new category is inactive unless the form sends `is_active=1`.
 - Check in the card form what the API does not: prices below `1000000` with at most 2 decimals, and no keyword picked twice (see [Limits the API does not check](#limits-the-api-does-not-check)).
-- Searching for a word with ئ finds nothing today (see [How search matches](#how-search-matches)). Do not read an empty result as proof that the card does not exist.
 - Checkout and coupon messages follow `Accept-Language`; do not match on their text.
 - Card form errors come mostly in Arabic whatever the language; category form errors come as one string per field.
 - The old URLs `/api/public-cards`, `/api/eight-public-cards`, `/api/get-card/{card}`, `/api/card-categories-by-state`, `/api/all-card-categories`, `/api/cards-account`, `/api/dashboard/add-card`, `/api/dashboard/update-card/{card}`, `/api/dashboard/delete-card/{card}`, `/api/add-card-category`, `POST /api/card-categories/search`, `/api/card-category/{category}`, `/api/update-card-category/{category}` and `/api/delete-card-category/{category}` are deprecated aliases. Do not call them.

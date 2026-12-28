@@ -2,11 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasDateRange;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
 class Offer extends Model
 {
+    use HasDateRange;
+
     /** The most the discount_value column, decimal(10,2), can hold. */
     public const MAX_DISCOUNT_VALUE = 99999999.99;
 

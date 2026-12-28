@@ -61,7 +61,7 @@ class SubCategoryController extends Controller
             $categories->whereTitleLike((string) $request->query('query'));
         }
 
-        $categories = $categories->orderBy('created_at', 'desc')->paginate(12)->withQueryString();
+        $categories = $categories->orderBy('created_at', 'desc')->paginate(12);
 
         if ($categories->total() === 0) {
             return $this->noContentResponse();
@@ -79,7 +79,7 @@ class SubCategoryController extends Controller
     {
         $query = $request->validate(['query' => 'required|string|max:255'])['query'];
 
-        $results = SubCategory::with('parent')->whereTitleLike($query)->paginate(30)->withQueryString();
+        $results = SubCategory::with('parent')->whereTitleLike($query)->paginate(30);
 
         return $this->paginationResponse($results, 200);
     }
@@ -91,9 +91,9 @@ class SubCategoryController extends Controller
      */
     public function activeSubCategories(Request $request)
     {
-        $state = $request->state;
+        $state = $request->validate(['state' => 'required|boolean'])['state'];
 
-        $Categories = SubCategory::orderBy('created_at', 'desc')->where('is_active', $state)->paginate(30)->withQueryString();
+        $Categories = SubCategory::orderBy('created_at', 'desc')->where('is_active', $state)->paginate(30);
         if ($Categories->total() === 0) {
             return $this->noContentResponse();
         }

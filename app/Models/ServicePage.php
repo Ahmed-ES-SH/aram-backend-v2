@@ -137,12 +137,6 @@ class ServicePage extends Model
             return $query;
         }
 
-        $normalizedQuery = TextNormalizer::normalizeArabic($term);
-
-        $normalizedName = "LOWER(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(slug, 'ة', 'ه'), 'ى', 'ي'), 'أ', 'ا'), 'إ', 'ا'), 'آ', 'ا'), 'ؤ', 'و'))";
-
-        return $query->where(function ($q) use ($normalizedQuery, $normalizedName) {
-            $q->whereRaw("$normalizedName LIKE ?", ["%$normalizedQuery%"]);
-        });
+        return TextNormalizer::whereContains($query, ['slug'], $term);
     }
 }

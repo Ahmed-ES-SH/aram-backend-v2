@@ -12,7 +12,6 @@ use App\Models\CardCategory;
 use App\Models\OwnedCard;
 use App\Services\Media\ImageService;
 use App\Support\Cache\VersionedCache;
-use App\Support\Helpers\TextNormalizer;
 use App\Support\Http\ApiResponse;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
@@ -88,14 +87,8 @@ class CardCategoryController extends Controller
      */
     public function search(SearchCardCategoriesRequest $request): JsonResponse
     {
-        $term = TextNormalizer::normalizeArabic($request->validated('query'));
-        $titleAr = TextNormalizer::sqlNormalizeColumn('title_ar');
-
         $results = CardCategory::withCount('cards')
-            ->where(function ($q) use ($term, $titleAr) {
-                $q->whereRaw("$titleAr LIKE ?", ["%$term%"])
-                    ->orWhere('title_en', 'LIKE', "%$term%");
-            })
+            ->whereTitleLike($request->validated('query'))
             ->paginate(30);
 
         return $this->paginationResponse($results, 200);

@@ -33,7 +33,7 @@ class PromoterController extends Controller
      */
     public function index()
     {
-        $promoters = Promoter::whereHasMorph('promoter', [User::class, Organization::class])
+        $promoters = Promoter::withExistingAccount()
             ->withAccount()
             ->paginate(15);
 
@@ -47,7 +47,8 @@ class PromoterController extends Controller
      */
     public function search(SearchPromotersRequest $request)
     {
-        $promoters = Promoter::withAccount()
+        $promoters = Promoter::withExistingAccount()
+            ->withAccount()
             ->searchInPromoterData($request->validated('query'))
             ->paginate(15);
 

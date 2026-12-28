@@ -140,7 +140,7 @@ class ServiceFormSubmissionController extends Controller
                 ->with(['form:id,name_ar,name_en,service_page_id', 'form.servicePage:id,slug']);
 
             // Filter by status
-            if ($request->has('status')) {
+            if ($request->filled('status')) {
                 $query->where('status', $request->status);
             }
 
@@ -167,25 +167,25 @@ class ServiceFormSubmissionController extends Controller
             ]);
 
             // Filter by form
-            if ($request->has('service_form_id')) {
+            if ($request->filled('service_form_id')) {
                 $query->where('service_form_id', $request->service_form_id);
             }
 
             // Filter by status
-            if ($request->has('status')) {
+            if ($request->filled('status')) {
                 $query->where('status', $request->status);
             }
 
             // Filter by user type
-            if ($request->has('user_type')) {
+            if ($request->filled('user_type')) {
                 $query->where('user_type', $request->user_type);
             }
 
             // Filter by date range
-            if ($request->has('from_date')) {
+            if ($request->filled('from_date')) {
                 $query->whereDate('created_at', '>=', $request->from_date);
             }
-            if ($request->has('to_date')) {
+            if ($request->filled('to_date')) {
                 $query->whereDate('created_at', '<=', $request->to_date);
             }
 
@@ -283,14 +283,14 @@ class ServiceFormSubmissionController extends Controller
         try {
             $query = ServiceFormSubmission::query();
 
-            if ($request->has('service_form_id')) {
+            if ($request->filled('service_form_id')) {
                 $query->where('service_form_id', $request->service_form_id);
             }
 
-            if ($request->has('from_date')) {
+            if ($request->filled('from_date')) {
                 $query->whereDate('created_at', '>=', $request->from_date);
             }
-            if ($request->has('to_date')) {
+            if ($request->filled('to_date')) {
                 $query->whereDate('created_at', '<=', $request->to_date);
             }
 

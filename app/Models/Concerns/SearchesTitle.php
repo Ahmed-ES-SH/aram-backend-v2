@@ -13,12 +13,6 @@ trait SearchesTitle
 {
     public function scopeWhereTitleLike(Builder $query, string $term): Builder
     {
-        $normalizedTerm = TextNormalizer::normalizeArabic($term);
-        $normalizedTitle = TextNormalizer::sqlNormalizeColumn('title_ar');
-
-        return $query->where(function (Builder $q) use ($normalizedTerm, $normalizedTitle) {
-            $q->whereRaw("$normalizedTitle LIKE ?", ["%$normalizedTerm%"])
-                ->orWhere('title_en', 'LIKE', "%$normalizedTerm%");
-        });
+        return TextNormalizer::whereContains($query, ['title_ar', 'title_en'], $term);
     }
 }

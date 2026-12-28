@@ -46,7 +46,7 @@ Of the 114, 98 are ready to fix in groups 1 to 9. The other 16 wait in group 10 
 | [3 Accounts and privacy](#group-3-accounts-and-privacy) | 9 | `fix/accounts-privacy` | Lock-outs and leaked details | In review |
 | [4 Uploads](#group-4-uploads) | 9 | `fix/upload-limits` | Most uploads over 2 MB fail on the server | In review |
 | [5 Organizations and dates](#group-5-organizations-and-dates) | 12 | `fix/organizations-dates` | Wrong bookings, offers and coupons | In review |
-| [6 Search and lists](#group-6-search-and-lists) | 15 | `fix/search-lists` | Shared causes across all domains | Not started |
+| [6 Search and lists](#group-6-search-and-lists) | 15 | `fix/search-lists` | Shared causes across all domains | In review |
 | [7 Input limits](#group-7-input-limits) | 10 | `fix/input-limits` | 500 answers that should be 422 | Not started |
 | [8 Service forms and trackings](#group-8-service-forms-and-trackings) | 13 | `fix/service-forms` | Builds on the page saving fixed in group 1 | Not started |
 | [9 Small fixes](#group-9-small-fixes) | 11 | `fix/small-bugs` | No dependency | Not started |
@@ -247,7 +247,7 @@ Dependencies: 3 before 5 (both change the organization requests), 4 before 8 (fi
 - `User` already escapes its search. Escaping twice would break it, so its own escaping goes when it moves to the helper. `CodeReviewFindingsTest` and the user lookup tests cover this.
 - Term and column must change together. A test runs every letter and mark in the shared list through both methods and compares.
 - Some lists are cached. The query is added to the links when the answer is built, after the cache is read, so one visitor's parameters cannot reach another. `CachePublicResponse` keys on the whole query and skips parameters it doesn't know.
-- More `REPLACE` calls make a search slower. These searches already read the whole table. Compare the time on 10,000 rows before and after; the fulltext searches are not touched.
+- More `REPLACE` calls make a search slower. These searches already read the whole table. Compare the time on 10,000 rows before and after; the fulltext searches are not touched. `REGEXP_REPLACE` would be shorter, but MySQL stops it with a timeout error on a long article **(run)**.
 - An empty filter now means "no filter". That is a 500 today, so no client relies on it.
 
 **Tests that fail today:** one search with `ئ`, one with stored diacritics and one with `%` per domain; `next_page_url` keeps every filter, in one data-driven test over the lists; each empty filter answers 200; a coupon that covers the range is found.

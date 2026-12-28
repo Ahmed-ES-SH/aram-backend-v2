@@ -143,20 +143,7 @@ class User extends Authenticatable
             return $query;
         }
 
-        // % and _ would match anything in LIKE, so they are searched for as plain characters.
-        $normalizedQuery = addcslashes(TextNormalizer::normalizeArabic($term), '\\%_');
-
-        $normalizedName = "LOWER(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(name, 'ة', 'ه'), 'ى', 'ي'), 'أ', 'ا'), 'إ', 'ا'), 'آ', 'ا'), 'ؤ', 'و'))";
-        $normalizedEmail = "LOWER(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(email, 'ة', 'ه'), 'ى', 'ي'), 'أ', 'ا'), 'إ', 'ا'), 'آ', 'ا'), 'ؤ', 'و'))";
-        $normalizedPhone = "LOWER(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(phone, 'ة', 'ه'), 'ى', 'ي'), 'أ', 'ا'), 'إ', 'ا'), 'آ', 'ا'), 'ؤ', 'و'))";
-        $normalizedCountry = "LOWER(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(country, 'ة', 'ه'), 'ى', 'ي'), 'أ', 'ا'), 'إ', 'ا'), 'آ', 'ا'), 'ؤ', 'و'))";
-
-        return $query->where(function ($q) use ($normalizedQuery, $normalizedName, $normalizedEmail, $normalizedPhone, $normalizedCountry) {
-            $q->whereRaw("$normalizedName LIKE ?", ["%$normalizedQuery%"])
-                ->orWhereRaw("$normalizedEmail LIKE ?", ["%$normalizedQuery%"])
-                ->orWhereRaw("$normalizedPhone LIKE ?", ["%$normalizedQuery%"])
-                ->orWhereRaw("$normalizedCountry LIKE ?", ["%$normalizedQuery%"]);
-        });
+        return TextNormalizer::whereContains($query, ['name', 'email', 'phone', 'country'], $term);
     }
 
     public function scopeFilterNonPromoters($query)

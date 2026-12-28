@@ -86,19 +86,11 @@ Most lists answer `404` with an empty JSON body (`{}`) when there is nothing to 
 
 ### Pagination links drop your filters
 
-Paged answers use the `pagination` object from [conventions.md](conventions.md#success-shapes). Its `next_page_url` and `prev_page_url` carry only `?page=N`: the paginators do not keep the other query parameters. Build the next request yourself from your current filters plus `page`, and use `current_page` and `last_page` to know when to stop.
+Paged answers use the `pagination` object from [conventions.md](conventions.md#success-shapes). Its `next_page_url` and `prev_page_url` keep the filters. `next_page_url` is `null` on the last page.
 
 ### How search matches
 
-`search_content` on the two article searches, `query` on `/api/articles/status/{status}` and `search` on `/api/dashboard/articles` find the term anywhere in `title_en`, `title_ar`, `content_en` or `content_ar`. Letter case does not matter. The API evens out Arabic letters before comparing (`App\Support\Helpers\TextNormalizer`): أ, إ and آ count as ا, ى as ي, ؤ as و, and ة as ه.
-
-Three limits to know about:
-
-- A term with ئ, such as `عائلة`, finds nothing through that letter: the API turns ئ into ي in the term but not in the stored text.
-- Diacritics are removed from the term only, so stored text written with them (`صِحَّة`) is not found.
-- `%` and `_` in the term are wildcards: `%` stands for any text and `_` for any one character.
-
-`GET /api/dashboard/article-categories/search` works the same way on `title_ar`, and looks for the evened-out term in `title_en`.
+`search_content` on the two article searches, `query` on `/api/articles/status/{status}` and `search` on `/api/dashboard/articles` look in `title_en`, `title_ar`, `content_en` and `content_ar`. `GET /api/dashboard/article-categories/search` looks in `title_ar` and `title_en`. The rules are in [conventions.md](conventions.md#how-search-matches).
 
 ### The article object
 
@@ -333,7 +325,7 @@ Accept: application/json
 
 ### GET /api/articles/search
 
-Search published articles by text, most viewed first, 20 per page. The term matches either title or either body, and most Arabic letter variants are treated as equal (for example `مقاله` finds `مقالة`), see [How search matches](#how-search-matches).
+Search published articles by text, most viewed first, 20 per page. The term matches either title or either body, and Arabic letter variants are treated as equal (for example `مقاله` finds `مقالة`), see [How search matches](#how-search-matches).
 
 | Query | Type | Rules | Notes |
 | --- | --- | --- | --- |
@@ -1699,7 +1691,6 @@ The `409` message follows `Accept-Language`. Show it to the admin as it is, or d
 ## Frontend notes
 
 - Treat a `404` with an empty body from a list route as "nothing here yet". `/api/articles/random`, `/api/tags` and `/api/dashboard/article-categories/search` answer `200` with an empty list instead. The empty `404` may change after the owner decides.
-- Do not follow `next_page_url` from a filtered or searched list: it drops the filters. Send your own query plus `page`.
 - Do not build an "edited" label or a "last updated" date from `updated_at`: a counted view changes an article's, and a like changes a comment's.
 - Content is bilingual. Pick `title_ar`/`content_ar` or `title_en`/`content_en` by the site language; `Accept-Language` does not change these fields. A comment like or unlike that went through answers in both languages in one answer; its `400` and `404` errors, and the category delete `409`, answer one string in the request's language.
 - `content_en` and `content_ar` are stored as the admin typed them. If the editor saves HTML, sanitize it before rendering.

@@ -131,8 +131,8 @@ Most custom messages in this domain are fixed English strings. Four follow `Acce
 
 ### Empty filters and page links
 
-- **Leave an unused filter out of the query.** The list routes other than `GET /api/dashboard/service-orders` do not validate their query. An empty value (`?status=`) still counts as a filter, so the list usually comes back empty. An empty `min_price`, `max_price`, `from_date` or `to_date` answers `500`, and so does an empty `status` or `current_phase` on the tracking lists.
-- **Build page links yourself.** `next_page_url` and `prev_page_url` on every list here hold only `page`: they drop the filters, the sort and `per_page`. Send the current query again with a new `page`.
+- **An empty filter is no filter.** `?status=` lists every status. The list routes other than `GET /api/dashboard/service-orders` do not validate their query.
+- **Page links keep the query.** `next_page_url` and `prev_page_url` on every list here carry the filters, the sort and `per_page`.
 
 ---
 
@@ -292,7 +292,7 @@ Accept-Language: en
 - `title`, `subtitle`, `badge` and `description` come from the hero section and are `null` when the page has none. `image` is the first gallery image, or `null`.
 - `category` is `null` for a page without a category.
 
-An empty result is `200` with `"data": []`. The query is not validated: an unknown `type` or `category_id` gives an empty list. An empty `min_price` or `max_price` answers `500` (see [Empty filters](#empty-filters-and-page-links)).
+An empty result is `200` with `"data": []`. The query is not validated: an unknown `type` or `category_id` gives an empty list.
 
 ---
 
@@ -1174,7 +1174,7 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
 
 `links` is Laravel's own list of page buttons. Build the pager from `current_page` and `last_page` instead.
 
-An unknown `status` or `current_phase` answers `200` with an empty list. An empty one (`?status=`) answers `500` (see [Empty filters](#empty-filters-and-page-links)).
+An unknown `status` or `current_phase` answers `200` with an empty list.
 
 ### GET /api/service-trackings/mine/active-count
 
@@ -2291,7 +2291,7 @@ Authorization: Bearer 3|aD5mN8qR1tV4xZ7cF0gJ2kL6pS9uW3yB5eH8iO1
 
 | Query | Notes |
 | --- | --- |
-| `query` | required. Matches part of `title_ar` or `title_en`. In `title_ar`, the letters ة/ه, ى/ي, أ/إ/آ/ا and ؤ/و match each other; a word with ئ finds nothing |
+| `query` | required. Matches part of `title_ar` or `title_en`, see [How search matches](conventions.md#how-search-matches) |
 | `page` | 30 a page (fixed) |
 
 ```http
@@ -3647,7 +3647,6 @@ Authorization: Bearer 3|aD5mN8qR1tV4xZ7cF0gJ2kL6pS9uW3yB5eH8iO1
 - Several lists answer `404 {}` when empty (`/api/service-orders/mine`, the category lists, the admin order list). Show an empty state, not an error. This may change after the owner decides how empty lists answer.
 - Create answers often hold the saved model before a reload: numbers and ids come back as sent, and fields that were not sent are missing. The sections say where. After a create, read the record with its GET when the screen needs every field.
 - In the page editor, send only what changed. Sending `solution_section.features`, `testimonials` or `form` rewrites the whole list, with the losses described in [the page update](#post-apidashboardservice-pages-and-put-apidashboardservice-pagesid).
-- Leave empty filters out of list queries, and build page links from `current_page` (see [Empty filters and page links](#empty-filters-and-page-links)).
 - Response envelopes differ by route: `{"data", "message"}`, `{"success", "data"}`, a raw paginator inside `data`, or `{"data", "pagination", "message"}`. Each section above shows which.
 - Money comes as two-decimal strings on raw rows (`"150.00"`) and as numbers in `ServiceOrderResource` (`150`).
 - A service page with orders or trackings cannot be deleted (409). Offer to set it `inactive` instead.

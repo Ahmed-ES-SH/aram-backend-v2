@@ -56,30 +56,30 @@ class ServicePageController extends Controller
                 ->with(['heroSection', 'galleryImages', 'category:id,title_en,title_ar,icon_name']);
 
             // Filter by category
-            if ($request->has('category_id')) {
+            if ($request->filled('category_id')) {
                 $query->where('category_id', $request->category_id);
             }
 
             // Filter by type
-            if ($request->has('type')) {
+            if ($request->filled('type')) {
                 $query->where('type', $request->type);
             }
 
             // Filter by price range
-            if ($request->has('min_price')) {
+            if ($request->filled('min_price')) {
                 $query->where('price', '>=', $request->min_price);
             }
-            if ($request->has('max_price')) {
+            if ($request->filled('max_price')) {
                 $query->where('price', '<=', $request->max_price);
             }
 
             // Filter by is_active
-            if ($request->has('is_active')) {
+            if ($request->filled('is_active')) {
                 $query->where('is_active', filter_var($request->is_active, FILTER_VALIDATE_BOOLEAN));
             }
 
             // Search in slug
-            if ($request->has('search')) {
+            if ($request->filled('search')) {
                 $query->searchNormalized($request->search);
             }
 
@@ -165,43 +165,43 @@ class ServicePageController extends Controller
                 ->with(['heroSection', 'category:id,title_en,title_ar,icon_name,image']);
 
             // Filter by category
-            if ($request->has('category_id')) {
+            if ($request->filled('category_id')) {
                 $query->where('category_id', $request->category_id);
             }
 
             // Filter by type
-            if ($request->has('type')) {
+            if ($request->filled('type')) {
                 $query->where('type', $request->type);
             }
 
             // Filter by status
-            if ($request->has('status')) {
+            if ($request->filled('status')) {
                 $query->where('status', $request->status);
             }
 
             // Filter by is_active
-            if ($request->has('is_active')) {
+            if ($request->filled('is_active')) {
                 $query->where('is_active', filter_var($request->is_active, FILTER_VALIDATE_BOOLEAN));
             }
 
             // Filter by price range
-            if ($request->has('min_price')) {
+            if ($request->filled('min_price')) {
                 $query->where('price', '>=', $request->min_price);
             }
-            if ($request->has('max_price')) {
+            if ($request->filled('max_price')) {
                 $query->where('price', '<=', $request->max_price);
             }
 
             // Search in slug
-            if ($request->has('search')) {
+            if ($request->filled('search')) {
                 $query->searchNormalized($request->search);
             }
 
             // Filter by date range
-            if ($request->has('from_date')) {
+            if ($request->filled('from_date')) {
                 $query->whereDate('created_at', '>=', $request->from_date);
             }
-            if ($request->has('to_date')) {
+            if ($request->filled('to_date')) {
                 $query->whereDate('created_at', '<=', $request->to_date);
             }
 

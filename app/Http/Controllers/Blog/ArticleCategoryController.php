@@ -9,7 +9,6 @@ use App\Http\Requests\Content\UpdateCategoryRequest;
 use App\Models\ArticleCategory;
 use App\Services\Media\ImageService;
 use App\Support\Cache\VersionedCache;
-use App\Support\Helpers\TextNormalizer;
 use App\Support\Http\ApiResponse;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
@@ -72,13 +71,7 @@ class ArticleCategoryController extends Controller
      */
     public function search(SearchArticleCategoriesRequest $request): JsonResponse
     {
-        $term = TextNormalizer::normalizeArabic($request->validated('query'));
-        $titleAr = TextNormalizer::sqlNormalizeColumn('title_ar');
-
-        $results = ArticleCategory::where(function ($q) use ($term, $titleAr) {
-            $q->whereRaw("$titleAr LIKE ?", ["%$term%"])
-                ->orWhere('title_en', 'LIKE', "%$term%");
-        })->paginate(30);
+        $results = ArticleCategory::whereTitleLike($request->validated('query'))->paginate(30);
 
         return $this->paginationResponse($results, 200);
     }

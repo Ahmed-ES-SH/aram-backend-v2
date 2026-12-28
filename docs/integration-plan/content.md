@@ -136,7 +136,7 @@ Messages name a field with spaces for underscores, so `bg_color` reads `The bg c
 - A field marked boolean takes `true`, `false`, `1` or `0` in a JSON body. In a query string or form data send `1` or `0`: the words `true` and `false` arrive as text and answer 422, for example `The is active field must be true or false.`
 - Laravel turns an empty string into `null` before it checks the rules, in JSON, form data and query strings.
 - A body field marked "optional" can be left out, but when it is sent it must have a value: `null` or an empty string answers 422. A field marked "nullable" can be left out too, and takes `null`; its section says what `null` does.
-- An empty query parameter counts as left out, except `limit_number` on home sections and `state` on the by-state lists.
+- An empty query parameter counts as left out. `state` on the by-state lists is required, so there it answers 422.
 
 ### Limits the API does not check
 
@@ -160,11 +160,7 @@ FAQs (`question`, `answer`), keywords (`title`) and footer list titles (`title`)
 
 ## How search matches
 
-`query` on the category search, the sub-category search, `/api/sub-categories/by-parent` and `/api/keywords` finds the text anywhere in the title, in any letter case. ة and ه, ى and ي, أ إ آ and ا, ؤ and و match each other.
-
-- A `query` with ئ finds no Arabic title that has ئ: the code turns ئ into ي in the query but not in the stored title.
-- Arabic diacritics are removed from the query only, so a title stored with them is not found without them.
-- `%` and `_` in the query are wildcards.
+`query` on the category search, the sub-category search, `/api/sub-categories/by-parent` and `/api/keywords` looks in the title. The rules are in [conventions.md](conventions.md#how-search-matches).
 
 ## Files and image URLs
 
@@ -206,7 +202,7 @@ Accept: application/json
 | Field | In | Type | Rules | Notes |
 | --- | --- | --- | --- | --- |
 | `id` | path | integer | digits | The section id |
-| `limit_number` | query | integer | optional, 1 to 30 | How many columns to return, from `column_1`. Default 30. Leave it out rather than send it empty: an empty value returns no columns |
+| `limit_number` | query | integer | optional, 1 to 30 | How many columns to return, from `column_1`. Default 30, also for an empty value |
 | `main_page` | query | boolean | optional | `1` swaps `image` and `video` for the `main_video` and `demo_video` records. The word `true` answers 422 |
 
 Validation errors use Laravel's default shape.
@@ -1244,7 +1240,7 @@ Public list routes show only active categories to guests and non-admins, and eve
 
 All are newest first. `sub_categories` inside these lists follows the same active rule as the categories. The 404 body is an empty object (`ApiResponse::noContentResponse`).
 
-`/api/categories/by-state` takes `state`: `1` for active, `0` for inactive (not the words `true` and `false`). Without `state`, nothing matches and it answers 404. For guests `state=0` always answers 404. Its page links keep `state`.
+`/api/categories/by-state` takes `state`: `1` for active, `0` for inactive. Without `state`, or with the words `true` and `false`, it answers 422. For guests `state=0` always answers 404. Its page links keep `state`.
 
 A page past the last one answers `200` with an empty `data` on `/api/categories` and `/api/categories/by-state`, and `404` on `/api/categories/featured`.
 
@@ -2100,7 +2096,7 @@ Admin. 30 per page, newest first, no relations. The page links keep `state`.
 
 | Query | Type | Rules | Notes |
 | --- | --- | --- | --- |
-| `state` | integer | none | `1` for active, `0` for inactive (not the words `true` and `false`). Without it, nothing matches |
+| `state` | integer | required, boolean | `1` for active, `0` for inactive (not the words `true` and `false`) |
 | `page` | integer | optional | |
 
 ```http
@@ -2141,7 +2137,8 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
 
 | Status | Body | When |
 | --- | --- | --- |
-| 404 | `{}` | No sub-category has this state, or `state` was left out |
+| 404 | `{}` | No sub-category has this state |
+| 422 | `{"message": "The state field is required.", "errors": {"state": ["The state field is required."]}}` | `state` is missing, empty or not a boolean |
 
 ### GET /api/dashboard/sub-categories/{id}
 
@@ -3379,7 +3376,6 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
 - Category and sub-category `bg_color` must be a hex color on create and on update. Use a color picker that sends `#RRGGBB`.
 - For `column_N` fields (home sections and variable data), keep one agreed JSON shape per column. Send it as an object in a JSON body, or as a JSON string in multipart. Every answer, admin writes included, returns the columns decoded.
 - Image fields that already hold a URL (About images, slide `image`) ignore the URL when it is sent back, so an edit form can post every field. Category and sub-category `image`, home section `image` and website video `video_image` refuse a text value with 422: send them only when a new file is picked.
-- Pagination links keep their filters (`parent_id`, `query`, `state`), so `next_page_url` and `prev_page_url` can be called as they are.
 - The newsletter confirm and unsubscribe links land on the home page with `?newsletter=confirmed` or `?newsletter=unsubscribed`. Show a short notice for each and remove the parameter from the address bar.
 - Every public read in this domain can be served from the guest cache for up to 10 minutes, but any admin edit to Content clears it, so an admin's change shows on the public site at once.
 - These old URLs are deprecated aliases. Do not call them: `/api/all-lists`, `/api/get-variable-data`, `/api/get-main-sections`, `/api/social-contact-info`, `/api/get-whatsapp-number`, `/api/get-video`, `/api/get-main-page-videos`, `/api/get-section/{id}`, `/api/active-hero-section`, `/api/active-slides`, `/api/public-categories`, `/api/all-public-categories`, `/api/categories-by-state`, `/api/categories-with-subcategories`, `/api/sub-categories-by-parent`, `/api/public-sub-categories`, `/api/all-public-sub-categories`, `/api/users-points`, `/api/users-terms`, `/api/details`, `/api/get-logo`, `/api/get-cooperation-file`, `/api/approvedQuestions`, `/api/subscribe`, and the admin ones `/api/update-variable-data`, `/api/update-video`, `/api/update-section/{id}`, `/api/update-social-contact-info`, `/api/update-details`, `/api/update-uploadcooperation-file`, `/api/add-keyword`, `/api/delete-keyword`, `GET /api/slides`, `/api/add-slide`, `/api/get-slide/{id}`, `/api/update-slide/{id}`, `/api/delete-slide/{id}`, `/api/add-category`, `POST /api/categories/search`, `/api/category/{id}`, `/api/update-category/{id}`, `/api/update-category-state/{id}`, `/api/delete-category/{id}`, `/api/add-sub-category`, `POST /api/sub-categories/search`, `/api/sub-categories-by-state`, `/api/sub-category/{id}`, `/api/update-sub-category/{id}`, `/api/update-sub-category-state/{id}`, `/api/delete-sub-category/{id}`, `/api/all-faqs`, `/api/add-faq`, `/api/get-faq/{id}`, `/api/update-faq/{id}`, `/api/delete-faq/{id}`, `/api/add-link`, `/api/get-link/{id}`, `/api/update-link/{id}`, `/api/delete-link/{id}`, `/api/add-user-point`, `/api/update-user-point/{id}`, `/api/user-point/{id}`, `/api/add-user-term`, `/api/update-user-term/{id}`, `/api/user-term/{id}`, `GET /api/members`, `/api/get-members-emails`, `/api/unsubscribe/{id}`.

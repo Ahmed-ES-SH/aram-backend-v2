@@ -26,13 +26,7 @@ class KeywordController extends Controller
 
         // ✅ إذا تم إرسال query → بحث
         if (! empty($query)) {
-            // Normalize the input query
-            $normalizedQuery = TextNormalizer::normalizeArabic($query);
-
-            // ✅ SQL normalization expressions for columns
-            $normalizedTitle = "LOWER(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(title, 'ة', 'ه'), 'ى', 'ي'), 'أ', 'ا'), 'إ', 'ا'), 'آ', 'ا'), 'ؤ', 'و'))";
-
-            $keywords = Keyword::whereRaw("$normalizedTitle LIKE ?", ['%'.$normalizedQuery.'%'])->get();
+            $keywords = TextNormalizer::whereContains(Keyword::query(), ['title'], $query)->get();
 
             return $this->successResponse($keywords, 200);
         }

@@ -37,7 +37,8 @@ class WithdrawRequestController extends Controller
             ->when($request->filled('user_id'), fn ($query) => $query->where('user_id', $request->input('user_id')))
             ->when($request->filled('account_type'), fn ($query) => $query->where('account_type', $request->input('account_type')))
             ->latest()
-            ->paginate(20);
+            ->paginate(20)
+            ->withQueryString();
 
         $withdrawRequests->getCollection()->each->useAccountAsUser();
 

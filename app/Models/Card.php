@@ -69,13 +69,6 @@ class Card extends Model
      */
     public function scopeSearch(Builder $query, string $term): Builder
     {
-        $normalized = '%'.TextNormalizer::normalizeArabic($term).'%';
-        $title = TextNormalizer::sqlNormalizeColumn('title');
-        $description = TextNormalizer::sqlNormalizeColumn('description');
-
-        return $query->where(function (Builder $q) use ($normalized, $title, $description) {
-            $q->whereRaw("$title LIKE ?", [$normalized])
-                ->orWhereRaw("$description LIKE ?", [$normalized]);
-        });
+        return TextNormalizer::whereContains($query, ['title', 'description'], $term);
     }
 }

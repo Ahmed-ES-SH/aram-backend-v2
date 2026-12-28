@@ -50,13 +50,12 @@ class CategoryController extends Controller
      */
     public function activeCategories(Request $request)
     {
-        $state = $request->state;
+        $state = $request->validate(['state' => 'required|boolean'])['state'];
 
         $Categories = Category::visibleTo(auth('sanctum')->user())->withCount(['sub_categories', 'organizations'])
             ->orderBy('created_at', 'desc')
             ->where('is_active', $state)
-            ->paginate(30)
-            ->withQueryString();
+            ->paginate(30);
 
         if ($Categories->total() === 0) {
             return $this->noContentResponse();
@@ -98,8 +97,7 @@ class CategoryController extends Controller
         $results = Category::with('sub_categories')
             ->withCount(['sub_categories', 'organizations'])
             ->whereTitleLike($query)
-            ->paginate(30)
-            ->withQueryString();
+            ->paginate(30);
 
         return $this->paginationResponse($results, 200);
     }

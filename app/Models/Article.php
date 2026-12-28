@@ -61,13 +61,6 @@ class Article extends Model
      */
     public function scopeSearch(Builder $query, string $term): Builder
     {
-        $normalized = '%'.TextNormalizer::normalizeArabic($term).'%';
-        $columns = ['title_en', 'title_ar', 'content_en', 'content_ar'];
-
-        return $query->where(function (Builder $q) use ($normalized, $columns) {
-            foreach ($columns as $column) {
-                $q->orWhereRaw(TextNormalizer::sqlNormalizeColumn($column).' LIKE ?', [$normalized]);
-            }
-        });
+        return TextNormalizer::whereContains($query, ['title_en', 'title_ar', 'content_en', 'content_ar'], $term);
     }
 }

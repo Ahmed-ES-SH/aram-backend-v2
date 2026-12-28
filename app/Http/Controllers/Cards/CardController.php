@@ -98,19 +98,20 @@ class CardController extends Controller
     }
 
     /**
-     * Show one card with its benefits, keywords and category. A switched-off card answers 404,
-     * except to admins.
+     * Show one card with its benefits, keywords and category. A switched-off card, or one in a
+     * switched-off category, answers 404, except to admins.
      *
      * @unauthenticated
      */
     public function show(Card $card): JsonResponse
     {
+        $card->load(['benefits', 'keywords', 'category'])->loadCount('benefits');
+        $isOnSale = $card->active && $card->category->is_active;
+
         // A switched-off card is being prepared or was withdrawn: only admins see it.
-        if (! $card->active && ! AccountAccess::isAdmin(auth('sanctum')->user())) {
+        if (! $isOnSale && ! AccountAccess::isAdmin(auth('sanctum')->user())) {
             return $this->errorResponse('Card not found.', 404);
         }
-
-        $card->load(['benefits', 'keywords', 'category'])->loadCount('benefits');
 
         return $this->successResponse($card, 200);
     }

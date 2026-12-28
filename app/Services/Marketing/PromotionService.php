@@ -53,8 +53,7 @@ class PromotionService
     {
         PromotionActivity::whereKey($activityId)->update([
             'is_active' => true,
-            // Commission ratios live in a single settings row.
-            'commission_amount' => PromoterRatio::findOrFail(1)->purchase_ratio,
+            'commission_amount' => PromoterRatio::current()->purchase_ratio,
             'activity_at' => now(),
         ]);
     }

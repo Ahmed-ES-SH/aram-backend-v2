@@ -52,7 +52,8 @@ class WithdrawRequestService
             $locked->update(['status' => 'rejected', 'note' => $note]);
             Wallet::lockedFor($locked->account_type, (int) $locked->user_id)
                 ->increment('available_balance', $locked->amount);
-            $this->transactionOf($locked)?->update(['status' => 'failed']);
+            // The account reads its transactions, not its withdraw requests, so the reason goes there too.
+            $this->transactionOf($locked)?->update(array_filter(['status' => 'failed', 'note' => $note]));
 
             return true;
         });

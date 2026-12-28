@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Services\Messaging\NotificationService;
 use App\Support\Http\ApiResponse;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Throwable;
 
 class ProcessServiceDealPayment
@@ -22,6 +23,32 @@ class ProcessServiceDealPayment
     public function __construct(NotificationService $notificationService)
     {
         $this->notificationService = $notificationService;
+    }
+
+    /**
+     * The order was already paid by another invoice. Nothing is delivered twice; an admin refunds this one.
+     */
+    private function holdForRefund(Invoice $invoice, ProvisionalData $provisionalData, ServiceOrder $order): void
+    {
+        $invoice->update(['status' => Invoice::STATUS_REFUND_DUE, 'payment_date' => now()]);
+        $provisionalData->delete();
+
+        Log::critical('A service order was paid twice; refund the second payment.', [
+            'invoice' => $invoice->invoice_number,
+            'order' => $order->id,
+        ]);
+    }
+
+    /**
+     * The invoice an admin priced the order with is replaced by the one that was paid. An invoice
+     * with a payment page stays: its payment can still arrive.
+     */
+    private function cancelUnpaidInvoiceOf(ServiceOrder $order): void
+    {
+        Invoice::whereKey($order->invoice_id)
+            ->where('status', 'pending')
+            ->whereNull('gateway_session_id')
+            ->update(['status' => 'canceled']);
     }
 
     public function processServiceDealPayment($data)
@@ -40,10 +67,20 @@ class ProcessServiceDealPayment
                 $service_id = $decodedMetadata['items']['id'];
 
                 $service = ServicePage::where('id', $service_id)->firstOrFail();
-                $order = ServiceOrder::where('id', $provisionalData->service_order_id)->firstOrFail();
+                // Every payment locks its invoice first and the order second, so two can't deadlock.
                 $invoice = Invoice::where('invoice_number', $data['invoice_number'])
                     ->lockForUpdate()
                     ->firstOrFail();
+                $order = ServiceOrder::whereKey($provisionalData->service_order_id)->lockForUpdate()->firstOrFail();
+
+                // The buyer may have paid from two open payment pages. Only the locked row is current.
+                if ($order->payment_status === 'paid') {
+                    $this->holdForRefund($invoice, $provisionalData, $order);
+
+                    return;
+                }
+
+                $this->cancelUnpaidInvoiceOf($order);
 
                 $order->update([
                     'payment_status' => 'paid',
@@ -80,7 +117,7 @@ class ProcessServiceDealPayment
 
                 // Prepare notification data for afterCommit
                 $allAdminIds = User::admins()->pluck('id')->toArray();
-                $sender = User::admins()->where('id', 1)->first();
+                $sender = User::notificationSender();
 
                 $notificationData = [
                     'user_ids' => $allAdminIds,

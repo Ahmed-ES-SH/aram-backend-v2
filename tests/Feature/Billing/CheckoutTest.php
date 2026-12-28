@@ -23,7 +23,7 @@ afterEach(fn () => ApiRequestor::setHttpClient(null));
 function checkoutCard(string $price, bool $active = true): Card
 {
     $categoryId = DB::table('card_categories')->insertGetId([
-        'title_en' => 'Gold', 'title_ar' => 'ذهبي', 'bg_color' => '#000', 'icon_name' => 'star', 'image' => 'x.png',
+        'title_en' => 'Gold', 'title_ar' => 'ذهبي', 'bg_color' => '#000', 'icon_name' => 'star', 'image' => 'x.png', 'is_active' => true,
     ]);
 
     return Card::forceCreate([
@@ -72,6 +72,39 @@ it('refuses a card that is no longer on sale', function () {
     ])->assertUnprocessable();
 
     expect($this->stripe->requests)->toBeEmpty()->and(Invoice::count())->toBe(0);
+});
+
+it('refuses a card whose category is switched off (CARD-201)', function () {
+    $card = checkoutCard('12.50');
+    $card->category->update(['is_active' => false]);
+    actingAsAccount(User::factory()->create());
+
+    $this->postJson('/api/payment/create-session', [
+        'data_type' => 'cards', 'items' => [['id' => $card->id, 'quantity' => 1]],
+    ])->assertUnprocessable();
+
+    expect(Invoice::count())->toBe(0);
+});
+
+it('answers 422 for answers that are not valid JSON, and keeps valid ones (BILL-108)', function (string $answers, int $status, ?array $saved) {
+    actingAsAccount(User::factory()->create())->postJson('/api/payment/create-session', [
+        'data_type' => 'service', 'service_id' => checkoutService()->id, 'service_metadata' => $answers,
+    ])->assertStatus($status);
+
+    expect(ServiceOrder::first()?->metadata)->toBe($saved);
+})->with([
+    'valid JSON' => ['{"size":"A4"}', 201, ['size' => 'A4']],
+    'cut off' => ['{"size":"A4"', 422, null],
+]);
+
+it('answers a refused booking in English when the app language has no text for it (BILL-202)', function () {
+    $organization = Organization::factory()->create();
+    $organization->forceFill(['booking_status' => true, 'confirmation_price' => '7.00'])->save();
+    config(['app.locale' => 'fr']);
+
+    actingAsAccount(User::factory()->create())->postJson('/api/payment/create-session', [
+        'data_type' => 'book', 'organization_id' => $organization->id, 'start_time' => now()->subDay()->toDateTimeString(),
+    ])->assertJsonValidationErrorFor('start_time');
 });
 
 it('charges a booking at the organization\'s confirmation price', function () {

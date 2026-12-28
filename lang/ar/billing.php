@@ -12,6 +12,7 @@ return [
     'pending_released' => 'تم تحرير الرصيد المعلق',
     'pending_too_small' => 'الرصيد المعلق غير كاف.',
     'balance_too_small' => 'الرصيد غير كاف',
+    'balance_too_large' => 'سيتجاوز الرصيد الحد الأقصى للمحفظة.',
     'withdrawal_requested' => 'تم إرسال طلب السحب بنجاح.',
     'withdrawal_approved' => 'تمت الموافقة على طلب السحب.',
     'withdrawal_rejected' => 'تم رفض طلب السحب وإعادة المبلغ.',

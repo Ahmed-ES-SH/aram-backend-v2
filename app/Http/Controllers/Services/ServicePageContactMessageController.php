@@ -36,7 +36,7 @@ class ServicePageContactMessageController extends Controller
             'user_ids' => User::admins()->pluck('id')->toArray(),
             'sender_type' => 'user',
             'content' => 'لديك رسالة جديدة من صفحة الخدمة '.$message->servicePage()->value('slug'),
-        ], User::admins()->where('id', 1)->first());
+        ], User::notificationSender());
 
         return $this->successResponse($message, 201);
     }

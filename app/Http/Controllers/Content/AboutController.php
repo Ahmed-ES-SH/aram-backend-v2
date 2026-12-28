@@ -65,12 +65,13 @@ class AboutController extends Controller
     /**
      * Update the company details and their images.
      *
-     * Admin only. Send multipart with `_method=PUT`; each image field replaces the old file.
+     * Admin only. Send multipart with `_method=PUT`; each image field replaces the old file, and `null` deletes it.
      */
     public function update(UpdateAboutContentRequest $request)
     {
         $detailes = About::findOrFail(1);
         $files = array_filter(self::FILE_FIELDS, fn (string $field) => $request->hasFile($field));
+        $oldUrls = array_filter($detailes->only(self::FILE_FIELDS));
         // The uploader sets these, and needs the old values to delete their files.
         $detailes->fill($request->safe()->except($files));
 
@@ -79,6 +80,10 @@ class AboutController extends Controller
         }
 
         $detailes->save();
+
+        $savedUrls = array_filter($detailes->only(self::FILE_FIELDS));
+        $clearedUrls = array_diff(array_diff_key($oldUrls, $savedUrls), $savedUrls);
+        $this->imageservice->deleteStored($clearedUrls, 'images/companydetailes');
 
         return $this->successResponse($detailes, 200);
     }

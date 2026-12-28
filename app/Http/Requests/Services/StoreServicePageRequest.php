@@ -4,6 +4,7 @@ namespace App\Http\Requests\Services;
 
 use App\Support\Helpers\UploadRules;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class StoreServicePageRequest extends FormRequest
 {
@@ -56,6 +57,7 @@ class StoreServicePageRequest extends FormRequest
             'solution_section.cta_text_en' => 'sometimes|nullable|string|max:100',
             'solution_section.preview_image' => 'nullable|string',
             'solution_section.features' => 'array|max:10',
+            'solution_section.features.*.feature_key' => 'nullable|string|max:50',
             'solution_section.features.*.icon' => 'required|string|max:50',
             'solution_section.features.*.color' => 'required|string|max:50',
             'solution_section.features.*.title_ar' => 'required|string|max:255',
@@ -63,7 +65,7 @@ class StoreServicePageRequest extends FormRequest
             'solution_section.features.*.description_ar' => 'required|string',
             'solution_section.features.*.description_en' => 'required|string',
             'solution_section.features.*.order' => 'integer',
-            'solution_section.features.*.preview_image' => 'nullable',
+            'solution_section.features.*.preview_image' => Rule::forEach(UploadRules::imageOrSavedUrl(...)),
 
             // Gallery: each new image is a file, in `gallery_images.N.file` or in `gallery_images_files.N`.
             'gallery_images' => 'nullable|array|max:20',
@@ -83,6 +85,13 @@ class StoreServicePageRequest extends FormRequest
 
             // Testimonials
             'testimonials' => 'array|max:20',
+            'testimonials.*.name_ar' => 'required|string|max:255',
+            'testimonials.*.name_en' => 'required|string|max:255',
+            'testimonials.*.text_ar' => 'required|string',
+            'testimonials.*.text_en' => 'required|string',
+            'testimonials.*.rating' => 'integer|min:1|max:5',
+            'testimonials.*.avatar' => Rule::forEach(UploadRules::imageOrSavedUrl(...)),
+            'testimonials.*.order' => 'integer',
 
             // CTA Section
             'cta_section' => 'nullable|array',

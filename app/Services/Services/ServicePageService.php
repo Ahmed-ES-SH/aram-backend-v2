@@ -21,7 +21,6 @@ use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 
@@ -277,7 +276,7 @@ class ServicePageService
         }
 
         $hero->fill($fields)->save();
-        $this->imageService->deleteStored($replaced, self::IMAGE_FOLDER);
+        DB::afterCommit(fn () => $this->imageService->deleteStored($replaced, self::IMAGE_FOLDER));
     }
 
     private function storeImage(UploadedFile $file, string $folder): string
@@ -381,12 +380,12 @@ class ServicePageService
 
                 DB::transaction(function () use ($servicePage, $features, $storagePath) {
                     $existing = $servicePage->solutionSection->features->keyBy('id');
+                    $savedImages = $existing->pluck('preview_image')->all();
                     $incomingIds = collect($features)->pluck('id')->filter()->values()->all();
 
                     // 1) Delete removed features
                     foreach ($existing as $id => $model) {
                         if (! in_array($id, $incomingIds)) {
-                            $this->imageService->deleteStored([$model->preview_image], $storagePath);
                             $model->delete();
                         }
                     }
@@ -398,7 +397,7 @@ class ServicePageService
                             $model = $existing->get($feature['id']);
                             $imageInput = $feature['preview_image'] ?? null;
 
-                            $imagePath = $this->storeAvatarIfUploaded($imageInput, $storagePath, $model->preview_image);
+                            $imagePath = $this->storeAvatarIfUploaded($imageInput, $storagePath);
 
                             $model->update(array_merge($feature, [
                                 'preview_image' => $imagePath ?? ($feature['preview_image'] ?? $model->preview_image),
@@ -417,6 +416,8 @@ class ServicePageService
                             ]));
                         }
                     }
+
+                    $this->imageService->deleteUnreferenced($savedImages, $storagePath, ServicePageSolutionFeature::class, 'preview_image');
                 });
             }
         } else {
@@ -446,28 +447,10 @@ class ServicePageService
 
         $storagePath = 'images/service-pages/gallery';
 
-        // 1. Delete images marked for deletion
-        foreach ($deletedImages as $image) {
-            Log::info('deleted_image', is_array($image) ? $image : ['value' => $image]);
-            $old_image = $image['path'] ?? null;
+        // An id counts only among this page's own images, and the file to delete is the one its row names.
+        $savedPaths = $servicePage->galleryImages()->pluck('path')->all();
+        $servicePage->galleryImages()->whereKey(collect($deletedImages)->pluck('id')->filter()->all())->delete();
 
-            // Delete old image file
-            if ($old_image) {
-                $old_image_name = basename(parse_url($old_image, PHP_URL_PATH));
-                $file_path = public_path($storagePath.'/'.$old_image_name);
-
-                if (File::exists($file_path)) {
-                    File::delete($file_path);
-                }
-            }
-
-            // Delete record
-            if (isset($image['id'])) {
-                ServicePageGalleryImage::where('id', $image['id'])->delete();
-            }
-        }
-
-        // 2. Process new/updated images
         foreach ($newImages as $index => $image) {
             // Ensure image is an array
             if (! is_array($image)) {
@@ -492,7 +475,7 @@ class ServicePageService
             // Try to find existing record in database (not just check if ID is present)
             $galleryImage = null;
             if ($id) {
-                $galleryImage = ServicePageGalleryImage::find($id);
+                $galleryImage = $servicePage->galleryImages()->find($id);
             }
 
             if ($galleryImage) {
@@ -505,16 +488,6 @@ class ServicePageService
 
                 // If a new file is uploaded, replace the old one
                 if ($file instanceof \Illuminate\Http\UploadedFile) {
-                    // Delete old file
-                    $oldPath = $galleryImage->path;
-                    if ($oldPath) {
-                        $oldName = basename(parse_url($oldPath, PHP_URL_PATH));
-                        $oldFilePath = public_path($storagePath.'/'.$oldName);
-                        if (File::exists($oldFilePath)) {
-                            File::delete($oldFilePath);
-                        }
-                    }
-
                     // Upload new file
                     $originalName = \App\Support\Helpers\UploadExtension::safeBaseName($file);
                     $extension = \App\Support\Helpers\UploadExtension::for($file);
@@ -549,6 +522,8 @@ class ServicePageService
                 }
             }
         }
+
+        $this->imageService->deleteUnreferenced($savedPaths, $storagePath, ServicePageGalleryImage::class, 'path');
     }
 
     // =========================================================================
@@ -576,15 +551,13 @@ class ServicePageService
     // =========================================================================
 
     /**
-     * Saves an uploaded image and deletes the one it replaces. Text (an existing URL) is returned as it is.
+     * Saves an uploaded image. Text (an existing URL) is returned as it is.
      */
-    private function storeAvatarIfUploaded(mixed $avatar, string $storagePath, ?string $oldUrl = null): ?string
+    private function storeAvatarIfUploaded(mixed $avatar, string $storagePath): ?string
     {
         if (! $avatar instanceof UploadedFile) {
             return $avatar;
         }
-
-        $this->imageService->deleteStored([$oldUrl], $storagePath);
 
         return $this->storeImage($avatar, $storagePath);
     }
@@ -613,6 +586,7 @@ class ServicePageService
 
             // Existing testimonials keyed by id (if id exists)
             $existing = $servicePage->testimonials->keyBy('id');
+            $savedAvatars = $existing->pluck('avatar')->all();
 
             // collect incoming ids (only numeric/non-empty ids)
             $incomingIds = collect($testimonials)->pluck('id')->filter()->values()->all();
@@ -620,22 +594,19 @@ class ServicePageService
             // 1) Delete testimonials that were removed in the incoming payload
             foreach ($existing as $id => $model) {
                 if (! in_array($id, $incomingIds)) {
-                    $this->imageService->deleteStored([$model->avatar], $storagePath);
                     $model->delete();
                 }
             }
 
             // 2) Update existing or create new
             foreach ($testimonials as $index => $testimonial) {
-                // Update path for avatar if a file is uploaded. The helper deletes old image when replacing with file.
                 if (! empty($testimonial['id']) && $existing->has($testimonial['id'])) {
                     // update existing
                     $model = $existing->get($testimonial['id']);
 
                     $avatarInput = $testimonial['avatar'] ?? null;
 
-                    // If avatarInput is UploadedFile, store it and delete old via helper.
-                    $avatarPath = $this->storeAvatarIfUploaded($avatarInput, $storagePath, $model->avatar);
+                    $avatarPath = $this->storeAvatarIfUploaded($avatarInput, $storagePath);
 
                     $model->update(array_merge($testimonial, [
                         'avatar' => $avatarPath ?? ($testimonial['avatar'] ?? $model->avatar),
@@ -652,6 +623,8 @@ class ServicePageService
                     ]));
                 }
             }
+
+            $this->imageService->deleteUnreferenced($savedAvatars, $storagePath, ServicePageTestimonial::class, 'avatar');
         });
     }
 

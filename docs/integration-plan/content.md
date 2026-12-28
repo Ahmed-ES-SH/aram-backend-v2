@@ -654,15 +654,13 @@ Admin. Creates the video for `video_id`, or updates it when it exists.
 | --- | --- | --- | --- |
 | `video_id` | string | required, max 255 | The key of the video to create or update |
 | `video` | file | nullable, `mp4`, `webm` or `mov`, max 40960 KB | Saved, and its URL becomes `video_url` |
-| `video_url` | string | nullable, a URL; required for a new record sent without a `video` file | A YouTube link. An existing record keeps its link when this is left out. A `video` file in the same request wins over it. Never send back the saved URL of an uploaded video (see below) |
+| `video_url` | string | nullable, a URL; required for a new record sent without a `video` file | A YouTube link. An existing record keeps its link when this is left out. A `video` file in the same request wins over it. |
 | `video_image` | file | nullable, `jpg`, `jpeg`, `png`, `gif`, `bmp` or `webp` (Laravel's `image` rule), max 5120 KB | Cover image; replaces the old one. A text value answers 422 |
 | `aspect_ratio` | string | nullable | For example `16:9` or `9:16` |
 | `video_type` | string | nullable, `file` or `youtube` | The API does not set it from the upload; send it |
 | `is_file` | boolean | nullable, boolean | The API does not set it from the upload; send it |
 
-Validation errors use Laravel's default shape. A field left out, empty or `null` keeps its saved value. Whenever a new `video` or a `video_url` is sent, the previously uploaded video file is deleted from the server.
-
-**That happens even when `video_url` is the URL already saved**: the file is deleted while the record still points at it, and the video stops playing. In an edit form, send `video_url` only when the person typed a new link.
+Validation errors use Laravel's default shape. A field left out, empty or `null` keeps its saved value. When a new `video` or another `video_url` replaces an uploaded video, its file is deleted from the server. Sending back the saved URL changes nothing.
 
 With a YouTube link, send JSON:
 
@@ -847,7 +845,7 @@ Admin. Updates row 1. Only the fields sent change. Send multipart (`POST` with `
 | --- | --- | --- | --- |
 | `first_section_title_en`, `first_section_title_ar`, and the same for `second_`, `thired_`, `fourth_` | string | optional, string | An empty value answers 422, so a saved text can be changed but not emptied. Leave out the empty ones |
 | `first_section_content_en`, `first_section_content_ar`, and the same for `second_`, `thired_`, `fourth_` | string | optional, string | An empty value answers 422, so a saved text can be changed but not emptied. Leave out the empty ones |
-| `first_section_image`, `second_section_image`, `thired_section_image`, `fourth_section_image`, `logo` | file or `null` | nullable, `jpg`, `jpeg`, `png` or `webp`, max 5120 KB | A file replaces the image. `null` (or an empty multipart value) clears it. A string, such as the current URL sent back, is ignored |
+| `first_section_image`, `second_section_image`, `thired_section_image`, `fourth_section_image`, `logo` | file or `null` | nullable, `jpg`, `jpeg`, `png` or `webp`, max 5120 KB | A file replaces the image. `null` (or an empty multipart value) clears it and deletes the file. A string, such as the current URL sent back, is ignored |
 | `cooperation_pdf` | file or string | a file: `pdf`, `doc`, `docx`, `xls`, `xlsx`, `jpg`, `jpeg`, `png` or `webp`, max 5120 KB; a string: nullable, max 2048 | A file replaces the cooperation file. A string (a link) is stored as is, and `null` clears it |
 | `main_video`, `link_video` | string | nullable, string | Send a link as text; these fields do not take file uploads. `null` clears one |
 | `show_map` | boolean | optional, boolean | `1` or `0` in form data |
@@ -1763,14 +1761,12 @@ Turning a category off does not turn off its sub-categories: they stay in `/api/
 
 ### DELETE /api/dashboard/categories/{id}
 
-Admin. Deletes the category and its image file. **The database deletes everything that points at the category with it** (foreign keys with `cascade`):
+Admin. Deletes the category and its image file. Answers 409 while the category is the main category (`category_id`) of an offer or a coupon: move or delete those first. The database deletes with it (foreign keys with `cascade`):
 
 - its sub-categories (the API deletes their image files too)
-- every organization offer in the category (`offers.category_id`)
-- every coupon in the category (`coupons.category_id`), with its links to accounts and its usage records
-- its links to organizations; the organizations themselves stay
+- its links to organizations, and to offers that list it as an extra category; the organizations and offers themselves stay
 
-None of this can be undone, and the API gives no warning. Ask the admin to confirm, and offer the state route as the safe choice.
+This cannot be undone. Ask the admin to confirm, and offer the state route as the safe choice.
 
 ```http
 DELETE /api/dashboard/categories/3
@@ -1789,6 +1785,7 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
 
 | Status | Body | When |
 | --- | --- | --- |
+| 409 | `{"message": "This category has offers or coupons. Move or delete them first."}` (`ar`: `يحتوي هذا القسم على عروض أو كوبونات. انقلها أو احذفها أولا.`) | An offer or a coupon has this category as its main one |
 | 404 | `{"message": "No query results for model [App\\Models\\Category] 99"}` | No category has this id |
 
 ---
@@ -3379,8 +3376,7 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
 - Most success messages here are the fixed text `Data Founded Successfully`. Do not show them to people; use your own texts.
 - Several lists answer `404` with an empty object instead of an empty list (category and sub-category lists except `with-sub-categories` and the two dashboard searches, `/api/website-videos`, `/api/dashboard/members`). Treat that 404 as "no items" and show an empty state, not an error page. This may change to `200` with an empty list after the owner decides.
 - The admin screens for categories and sub-categories list rows through the public routes (`/api/categories`, `/api/sub-categories`, `/api/categories/by-state`) with the admin token; the token makes them show inactive rows and skip the guest cache.
-- Deleting a category also deletes its sub-categories, its offers and its coupons (see [the delete route](#delete-apidashboardcategoriesid)). Show that in the confirm dialog and offer the on/off switch instead.
-- In the website video form, never send the saved URL of an uploaded video back as `video_url`: the API deletes the file (see [the update route](#put-apidashboardwebsite-videos)).
+- Deleting a category also deletes its sub-categories, and answers 409 while an offer or a coupon has it as its main category (see [the delete route](#delete-apidashboardcategoriesid)). Show that in the confirm dialog and offer the on/off switch instead.
 - Check every file's size in the browser before sending: 2 MB a file and 8 MB a request with PHP's defaults (see [Files and image URLs](#files-and-image-urls)).
 - New categories and sub-categories start inactive unless the create form sends `is_active`. Offer the on/off switch in the create form, or call the state route afterwards.
 - Category and sub-category `bg_color` must be a hex color on create and on update. Use a color picker that sends `#RRGGBB`.
@@ -3406,7 +3402,7 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
 - [ ] Dashboard: website video editor (`video_id` required; a file or a YouTube link for a new video; an uploaded video's saved URL is never sent back)
 - [ ] Dashboard: About editor (image files or `null` to clear; cooperation file as a file or a link)
 - [ ] Dashboard: slides list, create (multipart with an image file), edit and delete
-- [ ] Dashboard: categories and sub-categories: list, search, create (with an optional `is_active`), edit, on/off switch, delete with a warning that a category's sub-categories, offers and coupons go too
+- [ ] Dashboard: categories and sub-categories: list, search, create (with an optional `is_active`), edit, on/off switch, delete with a warning that a category's sub-categories go too, and 409 handling
 - [ ] Dashboard: FAQs, footer links, privacy points, terms points, keywords CRUD
 - [ ] Dashboard: social accounts form with the phone and Gmail rules
 - [ ] Dashboard: newsletter members list with search, delete, and the confirmed-emails list

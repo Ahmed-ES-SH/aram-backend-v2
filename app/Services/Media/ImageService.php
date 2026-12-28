@@ -4,6 +4,7 @@ namespace App\Services\Media;
 
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Intervention\Image\Facades\Image;
 
@@ -97,6 +98,27 @@ class ImageService
                 File::delete(public_path($storagePath.'/'.$fileName));
             }
         }
+    }
+
+    /**
+     * Once the open transaction commits, deletes the files that no row's column names any more.
+     * Compares file names, not whole URLs, because a client may send the same file back under
+     * another host or as a path. Without an open transaction it deletes at once.
+     *
+     * @param  iterable<string|null>  $urls
+     * @param  class-string<\Illuminate\Database\Eloquent\Model>  $model
+     */
+    public function deleteUnreferenced(iterable $urls, string $storagePath, string $model, string $column): void
+    {
+        DB::afterCommit(function () use ($urls, $storagePath, $model, $column) {
+            $unreferenced = collect($urls)->filter()->reject(function (string $url) use ($model, $column) {
+                $fileName = addcslashes(basename((string) parse_url($url, PHP_URL_PATH)), '\\%_');
+
+                return $model::where($column, 'like', '%'.$fileName)->exists();
+            });
+
+            $this->deleteStored($unreferenced, $storagePath);
+        });
     }
 
     public function uploadChatAttachment(UploadedFile $file, $model, string $storagePath = 'attachments/messages', string $variable = 'attachment'): ?string

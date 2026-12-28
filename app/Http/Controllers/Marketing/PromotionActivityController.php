@@ -7,6 +7,7 @@ use App\Http\Requests\Marketing\ListActivitiesByTypeRequest;
 use App\Http\Requests\Marketing\ListPromoterActivitiesRequest;
 use App\Http\Requests\Marketing\StorePromoterActivity;
 use App\Http\Requests\Marketing\TopReferredBuyersRequest;
+use App\Http\Resources\Marketing\OwnPromotionActivityResource;
 use App\Models\Promoter;
 use App\Services\Marketing\PromoterReportService;
 use App\Services\Marketing\PromotionService;
@@ -26,6 +27,8 @@ class PromotionActivityController extends Controller
 
     /**
      * List the signed-in account's own promoter activities, newest first.
+     *
+     * Leaves out who the visitor or buyer was and what they sent.
      */
     public function mine(Request $request)
     {
@@ -36,7 +39,9 @@ class PromotionActivityController extends Controller
             return $this->errorResponse('Promoter profile not found.', 404);
         }
 
-        return $this->paginationResponse($this->reports->activities($type, $account->id), 200);
+        $activities = $this->reports->activities($type, $account->id);
+
+        return $this->paginationResponse($activities->through(fn ($activity) => new OwnPromotionActivityResource($activity)), 200);
     }
 
     /**

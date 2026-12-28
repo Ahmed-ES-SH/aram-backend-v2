@@ -14,12 +14,12 @@ use App\Http\Requests\Marketing\UpdateCouponRequest;
 use App\Models\Coupon;
 use App\Services\Marketing\CouponAuthorizationService;
 use App\Services\Marketing\CouponFetchService;
+use App\Services\Marketing\CouponRefused;
 use App\Services\Marketing\CouponService;
 use App\Services\Marketing\CouponUsageService;
 use App\Services\Media\ImageService;
 use App\Support\Auth\AccountAccess;
 use App\Support\Http\ApiResponse;
-use Exception;
 use Illuminate\Http\Request;
 
 class CouponController extends Controller
@@ -93,11 +93,8 @@ class CouponController extends Controller
             // The organization that passed the coupon on to this user, if any.
             $distributingOrgId = $this->authorization->authorize($user, $coupon);
             $result = $this->usage->apply($user, $coupon, $distributingOrgId, $request->validated());
-        } catch (Exception $e) {
-            // The coupon services report a refusal as an exception whose code is the HTTP status.
-            $status = $e->getCode() >= 100 && $e->getCode() <= 599 ? $e->getCode() : 400;
-
-            return $this->errorResponse($e->getMessage(), $status);
+        } catch (CouponRefused $refused) {
+            return $this->errorResponse($refused->getMessage(), $refused->getCode());
         }
 
         if ($coupon->benefit_type === 'free_card') {

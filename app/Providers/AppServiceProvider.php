@@ -76,7 +76,7 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('google-exchange', fn (Request $request) => Limit::perMinute(10)->by('google-exchange-ip:'.$request->ip()));
 
         // Generous for a person at the dashboard; it caps what a stolen admin token can pull.
-        RateLimiter::for('admin', fn (Request $request) => Limit::perMinute(300)->by('admin:'.$request->user()?->getKey()));
+        RateLimiter::for('admin', fn (Request $request) => Limit::perMinute(300)->by('admin:'.AccountAccess::type($request->user()).':'.$request->user()?->getKey()));
 
         // New orders, checkouts and their uploads, per account: each one stores files and may open a Stripe session.
         RateLimiter::for('orders', fn (Request $request) => Limit::perMinute(10)->by('orders:'.AccountAccess::type($request->user()).':'.$request->user()?->getKey()));
@@ -88,10 +88,10 @@ class AppServiceProvider extends ServiceProvider
         ]);
 
         // Each family request notifies its target, so one user can send only a few.
-        RateLimiter::for('family-requests', fn (Request $request) => Limit::perHour(10)->by('family:'.$request->user()?->getKey()));
+        RateLimiter::for('family-requests', fn (Request $request) => Limit::perHour(10)->by('family:'.AccountAccess::type($request->user()).':'.$request->user()?->getKey()));
 
         // Reviews move an organization's rating, so each account may post or change only a few an hour.
-        RateLimiter::for('reviews', fn (Request $request) => Limit::perHour(10)->by('reviews:'.$request->user()?->getKey()));
+        RateLimiter::for('reviews', fn (Request $request) => Limit::perHour(10)->by('reviews:'.AccountAccess::type($request->user()).':'.$request->user()?->getKey()));
 
         // Notifications reach another account's inbox.
         RateLimiter::for('notifications', fn (Request $request) => Limit::perMinute(20)

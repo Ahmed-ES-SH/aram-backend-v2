@@ -6,6 +6,7 @@ use App\Http\Requests\BaseFormRequest;
 use App\Http\Requests\Concerns\ConfirmsCurrentPassword;
 use App\Http\Requests\Concerns\DecodesJsonFields;
 use App\Models\Organization;
+use App\Services\Auth\AccountLoginService;
 use App\Support\Auth\AccountAccess;
 use App\Support\Helpers\UploadRules;
 use Illuminate\Validation\Rule;
@@ -40,16 +41,20 @@ class UpdateOrganizationRequest extends BaseFormRequest
         $organization = $this->route('organization');
         $orgId = (int) ($organization->id ?? $organization);
 
+        $current = Organization::find($orgId);
+        // A phone saved before this rule may not match it, and must not block changes to other fields.
+        $phoneFormat = $this->input('phone_number') === $current?->phone_number ? [] : ['regex:'.AccountLoginService::PHONE_PATTERN];
+
         $rules = [
             'email' => 'sometimes|required|email|max:255|unique:organizations,email,'.$orgId.'|unique:users,email',
             'password' => 'sometimes|nullable|string|min:8',
-            'current_password' => $this->currentPasswordRules(Organization::find($orgId)),
+            'current_password' => $this->currentPasswordRules($current),
             'title' => ['sometimes', 'required', 'string', 'max:255', Rule::unique('organizations', 'title')->ignore($orgId)],
             'description' => 'sometimes|required|string',
             'accaptable_message' => 'nullable|string',
             'unaccaptable_message' => 'nullable|string',
             'location' => 'nullable|json',
-            'phone_number' => ['sometimes', 'required', 'string', 'max:20', Rule::unique('organizations', 'phone_number')->ignore($orgId), 'unique:users,phone'],
+            'phone_number' => ['sometimes', 'required', 'string', 'max:20', ...$phoneFormat, Rule::unique('organizations', 'phone_number')->ignore($orgId), 'unique:users,phone'],
             'confirmation_price' => 'nullable|numeric',
             'confirmation_status' => 'nullable|boolean',
             'open_at' => 'nullable|string',
@@ -94,6 +99,7 @@ class UpdateOrganizationRequest extends BaseFormRequest
             'title.required' => 'اسم المؤسسة مطلوب.',
             'description.required' => 'الوصف مطلوب.',
             'phone_number.required' => 'رقم الهاتف مطلوب.',
+            'phone_number.regex' => 'رقم الهاتف يجب أن يتكون من 8 إلى 15 رقمًا، ويمكن أن يبدأ بعلامة +.',
             'confirmation_price.numeric' => 'سعر التأكيد يجب أن يكون رقم.',
             'status.in' => 'الحالة يجب أن تكون published أو not_published أو under_review.',
             'rateing.max' => 'التقييم يجب ألا يزيد عن 5.',

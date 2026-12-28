@@ -67,6 +67,7 @@ class AuthController extends Controller
      * - `google_email_unverified`: Google has not verified this email.
      * - `account_email_unverified`: an account with this email exists but has not verified it;
      *   the person signs in with their password and verifies their email first.
+     * - `organization_email`: the email belongs to an organization, which signs in with its password.
      * - `linked_to_other_google_account`: the account is already linked to another Google account.
      * - `google_login_failed`: anything else, such as denied consent.
      *
@@ -151,7 +152,7 @@ class AuthController extends Controller
     /**
      * Send a password reset code.
      *
-     * Mails a 6-digit code to a registered user. A new request replaces the previous code. The answer
+     * Mails a 6-digit code to a registered user or organization. A new request replaces the previous code. The answer
      * is the same whether or not the email is registered, so it cannot be used to find accounts.
      *
      * @unauthenticated
@@ -184,7 +185,7 @@ class AuthController extends Controller
     /**
      * Reset the password with a code.
      *
-     * Sets the new password and uses up the code. Answers 400 when the code is wrong or expired.
+     * Sets the new password, signs the account out on every device and uses up the code. Answers 400 when the code is wrong or expired.
      *
      * @unauthenticated
      */

@@ -14,7 +14,8 @@ use Illuminate\Support\Facades\Hash;
  */
 class AccountLoginService
 {
-    private const PHONE_PATTERN = '/^\+?[0-9]{8,15}$/';
+    /** A phone number that can sign in; a phone saved in another form cannot. */
+    public const PHONE_PATTERN = '/^\+?[0-9]{8,15}$/';
 
     public function isValidLogin(string $login): bool
     {
@@ -87,11 +88,18 @@ class AccountLoginService
         return (string) AccountAccess::type($account);
     }
 
+    /**
+     * The account an email belongs to. Users come before organizations, as they do at sign-in.
+     */
+    public static function accountByEmail(string $email): User|Organization|null
+    {
+        return User::where('email', $email)->first() ?? Organization::where('email', $email)->first();
+    }
+
     private function findAccount(string $login): User|Organization|null
     {
         if (filter_var($login, FILTER_VALIDATE_EMAIL) !== false) {
-            return User::where('email', $login)->first()
-                ?? Organization::where('email', $login)->first();
+            return self::accountByEmail($login);
         }
 
         return User::where('phone', $login)->first()

@@ -4,6 +4,7 @@ namespace App\Http\Requests\Organizations;
 
 use App\Http\Requests\BaseFormRequest;
 use App\Http\Requests\Concerns\DecodesJsonFields;
+use App\Services\Auth\AccountLoginService;
 use App\Support\Helpers\UploadRules;
 
 class StoreOrganizationRequest extends BaseFormRequest
@@ -33,7 +34,7 @@ class StoreOrganizationRequest extends BaseFormRequest
             'accaptable_message' => 'nullable|string',
             'unaccaptable_message' => 'nullable|string',
             'location' => 'nullable|json',
-            'phone_number' => 'nullable|string|max:20|unique:organizations,phone_number|unique:users,phone',
+            'phone_number' => ['nullable', 'string', 'regex:'.AccountLoginService::PHONE_PATTERN, 'unique:organizations,phone_number', 'unique:users,phone'],
             'confirmation_price' => 'nullable|numeric',
             'confirmation_status' => 'required|boolean',
             'open_at' => 'required|string',
@@ -80,6 +81,7 @@ class StoreOrganizationRequest extends BaseFormRequest
             'title.required' => 'اسم المؤسسة مطلوب.',
             'description.required' => 'الوصف مطلوب.',
             'phone_number.required' => 'رقم الهاتف مطلوب.',
+            'phone_number.regex' => 'رقم الهاتف يجب أن يتكون من 8 إلى 15 رقمًا، ويمكن أن يبدأ بعلامة +.',
             'confirmation_price.numeric' => 'سعر التأكيد يجب أن يكون رقم.',
             'status.in' => 'الحالة يجب أن تكون published أو not_published أو under_review.',
             'rating.max' => 'التقييم يجب ألا يزيد عن 5.',

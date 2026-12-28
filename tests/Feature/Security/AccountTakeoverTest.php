@@ -64,6 +64,13 @@ describe('AUTH-1: Google sign-in and existing accounts', function () {
         expect(User::where('email', 'fresh@example.com')->sole()->email_verified_at)->not->toBeNull();
     });
 
+    it('refuses an email that belongs to an organization and creates no user (AUTH-101)', function () {
+        Organization::factory()->create(['email' => 'clinic@example.com']);
+
+        expect(googleCallbackFor('g-clinic', 'clinic@example.com'))->toBe(['error' => GoogleAccountResolver::ERROR_ORGANIZATION_EMAIL])
+            ->and(User::count())->toBe(0);
+    });
+
     it('finds a linked account by its Google id even after the email changed', function () {
         $user = User::factory()->create(['email' => 'renamed@example.com', 'email_verified_at' => now(), 'social_id' => 'g-same', 'social_type' => 'google']);
 

@@ -574,7 +574,7 @@ Content-Type: application/json
 
 Side effects:
 
-- **New email:** the account becomes unverified (`email_verified_at` is `null`), a verification link is mailed to the new address, and a notice goes to the old address (`ReverifiesChangedEmail`). Show "check your new inbox to verify it". A change of letter case only does the same, though it needs no `current_password`.
+- **New email:** the account becomes unverified (`email_verified_at` is `null`), a verification link is mailed to the new address, and a notice goes to the old address (`ReverifiesChangedEmail`). Show "check your new inbox to verify it". A change of letter case only is saved without any of this, and needs no `current_password`.
 - **New password:** every other device of this user is signed out; the device that made the change stays signed in (`HasDeviceSessions`). When an admin changes another user's password, all of that user's devices are signed out.
 - **`status` set to `inactive` or `banned` by an admin:** the user is signed out on every device (`User::booted`).
 

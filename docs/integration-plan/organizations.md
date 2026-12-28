@@ -204,7 +204,7 @@ Send `multipart/form-data`. Validation: `StoreOrganizationWithOfferRequest` (`Ba
 | `password` | string | required, min 8 | |
 | `title` | string | required, max 255, unique in `organizations.title` | |
 | `description` | string | required | |
-| `phone_number` | string | required, unique in `organizations.phone_number` and `users.phone` | |
+| `phone_number` | string | required, 8 to 15 digits with an optional leading `+`, unique in `organizations.phone_number` and `users.phone` | |
 | `open_at` | string | required, format `H:i` | `09:00` |
 | `close_at` | string | required, format `H:i` | `21:00` |
 | `confirmation_price` | number | required, numeric, min 0 | |
@@ -873,7 +873,7 @@ Updates an organization. Allowed for the organization itself or an admin (`Updat
 | `accaptable_message` | string | nullable | |
 | `unaccaptable_message` | string | nullable | |
 | `location` | string | nullable, valid JSON string | Send the object encoded as a string, for example `"{\"address\":\"Al Khuwair, Muscat\",\"coordinates\":{\"lat\":23.5957,\"lng\":58.4305}}"`. An object fails the `json` rule |
-| `phone_number` | string | sometimes, required, max 20, unique in `organizations.phone_number` (except this one) and `users.phone` | |
+| `phone_number` | string | sometimes, required, max 20, 8 to 15 digits with an optional leading `+`, unique in `organizations.phone_number` (except this one) and `users.phone` | A number saved in another form is accepted unchanged |
 | `confirmation_price` | number | nullable, numeric | |
 | `confirmation_status` | boolean | nullable | |
 | `open_at`, `close_at` | string | nullable | Keep the `H:i` format used at sign-up; the format is not checked. `null` clears the value, and with either one empty the slot routes answer 400 |
@@ -2321,7 +2321,7 @@ Creates an organization from the dashboard, without an offer and without a verif
 | `description` | string | required | |
 | `accaptable_message`, `unaccaptable_message` | string | nullable | |
 | `location` | string | nullable, valid JSON string | |
-| `phone_number` | string | nullable, max 20, unique in `organizations.phone_number` and `users.phone` | |
+| `phone_number` | string | nullable, 8 to 15 digits with an optional leading `+`, unique in `organizations.phone_number` and `users.phone` | |
 | `confirmation_price` | number | nullable, numeric | |
 | `confirmation_status` | boolean | required | |
 | `open_at`, `close_at` | string | required | Use `H:i` |

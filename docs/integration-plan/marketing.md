@@ -137,7 +137,7 @@ In `GET /api/auth/me`, the row has no nested `promoter`. For an `active` promote
 
 ## The activity record
 
-Every visit, sign-up and purchase brought in by a code is one row in `promotion_activities`. Lists in this plan return these rows.
+Every visit, sign-up and purchase brought in by a code is one row in `promotion_activities`. The admin lists return these rows. A promoter gets fewer fields, see [the promoter's own view](#the-promoters-own-view).
 
 | Field | Type | Notes |
 | --- | --- | --- |
@@ -159,7 +159,7 @@ Every visit, sign-up and purchase brought in by a code is one row in `promotion_
 - Visit from `POST /api/promotion-activities`: `ip_address`, `country`, `device_type`, `ref_code`, `activity_type`, `browser`.
 - Visit from `POST /api/promoters/track-visit`: `url` (the `Referer` header) and `user_agent`.
 - Sign-up: `user_id` (the new account's id) and `account_type`.
-- Purchase: `data_type`, `items`, `country`, `device_type`, `total_invoice`, `before_discount`, `discount`, `invoice_id` (the invoice number) and `service_order_id`. `items` is the buyer's cart: a list of cards for `cards`, one object for the other types. For a booking it holds the organization, the time and the buyer's `notes`. The promoter's own routes return it too, so do not show `items` or `invoice_id` on the promoter's screens.
+- Purchase: `data_type`, `items`, `country`, `device_type`, `total_invoice`, `before_discount`, `discount`, `invoice_id` (the invoice number) and `service_order_id`. `items` is the buyer's cart: a list of cards for `cards`, one object for the other types. For a booking it holds the organization, the time and the buyer's `notes`.
 
 ```json
 {
@@ -181,6 +181,17 @@ Every visit, sign-up and purchase brought in by a code is one row in `promotion_
   "updated_at": "2026-12-21T14:30:45.000000Z"
 }
 ```
+
+### The promoter's own view
+
+`GET /api/promoters/me/activities`, and `GET /api/promoters/{accountId}?activities=1` for anyone but an admin, return only: `id`, `activity_type`, `ref_code`, `country`, `device_type`, `commission_amount`, `is_active`, `activity_at` and `created_at`, as above, plus:
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| `data_type` | string or null | What was bought: `cards`, `book`, `service` or `deal_service`. `null` for visits and sign-ups |
+| `total_invoice` | string (decimal) or null | The amount the buyer paid, such as `"7.000"`. `null` for visits and sign-ups |
+
+Who visited, signed up or bought is not in it (`OwnPromotionActivityResource`).
 
 ---
 
@@ -409,21 +420,16 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
       "data": [
         {
           "id": 318,
-          "promoter_type": "user",
-          "promoter_id": 42,
           "activity_type": "signup",
-          "metadata": { "user_id": 77, "account_type": "user" },
-          "is_active": 1,
-          "member_id": 77,
-          "member_type": "user",
-          "ip_address": "203.0.113.25",
+          "ref_code": "MARIAM5",
           "country": null,
           "device_type": "mobile",
-          "ref_code": "MARIAM5",
           "commission_amount": "1.00",
+          "is_active": 1,
           "activity_at": "2026-12-21T14:02:10.000000Z",
           "created_at": "2026-12-21T14:02:10.000000Z",
-          "updated_at": "2026-12-21T14:30:45.000000Z"
+          "data_type": null,
+          "total_invoice": null
         }
       ],
       "last_page": 4,
@@ -435,7 +441,7 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
 }
 ```
 
-Without `activities`, `data` holds only `promoter`. The activities page uses `?page=N` and has no set order; `GET /api/promoters/me/activities` gives the same rows newest first. The totals here are the stored ones; `/api/auth/me` recounts them first.
+This is what the promoter gets. For an admin, each activity is the full record of [the activity record](#the-activity-record). Without `activities`, `data` holds only `promoter`. The activities page uses `?page=N` and has no set order; `GET /api/promoters/me/activities` gives the same rows newest first. The totals here are the stored ones; `/api/auth/me` recounts them first.
 
 ### Errors
 
@@ -465,21 +471,16 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
   "data": [
     {
       "id": 319,
-      "promoter_type": "user",
-      "promoter_id": 42,
       "activity_type": "visit",
-      "metadata": { "url": "https://www.example.com/?ref=MARIAM5", "user_agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) ..." },
-      "is_active": 0,
-      "member_id": null,
-      "member_type": null,
-      "ip_address": "198.51.100.4",
+      "ref_code": "MARIAM5",
       "country": null,
       "device_type": "mobile",
-      "ref_code": "MARIAM5",
       "commission_amount": null,
+      "is_active": 0,
       "activity_at": "2026-12-23T08:41:00.000000Z",
       "created_at": "2026-12-23T08:41:00.000000Z",
-      "updated_at": "2026-12-23T08:41:00.000000Z"
+      "data_type": null,
+      "total_invoice": null
     }
   ],
   "pagination": {

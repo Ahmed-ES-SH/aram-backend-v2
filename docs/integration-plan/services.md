@@ -292,7 +292,7 @@ Accept-Language: en
 - `title`, `subtitle`, `badge` and `description` come from the hero section and are `null` when the page has none. `image` is the first gallery image, or `null`.
 - `category` is `null` for a page without a category.
 
-An empty result is `200` with `"data": []`. The query is not validated: an unknown `type` or `category_id` gives an empty list. An empty `min_price` or `max_price` answers `500` (see [Empty filters](#empty-filters-and-page-links)).
+An empty result is `200` with `"data": []`. The query is not validated: an unknown `type` or `category_id` gives an empty list.
 
 ---
 
@@ -1174,7 +1174,7 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
 
 `links` is Laravel's own list of page buttons. Build the pager from `current_page` and `last_page` instead.
 
-An unknown `status` or `current_phase` answers `200` with an empty list. An empty one (`?status=`) answers `500` (see [Empty filters](#empty-filters-and-page-links)).
+An unknown `status` or `current_phase` answers `200` with an empty list.
 
 ### GET /api/service-trackings/mine/active-count
 

@@ -4,6 +4,7 @@ namespace App\Http\Requests\Marketing;
 
 use App\Http\Requests\BaseFormRequest;
 use App\Http\Requests\Concerns\ConvertsDates;
+use App\Models\Coupon;
 use App\Support\Helpers\UploadRules;
 
 class StoreCouponRequest extends BaseFormRequest
@@ -32,11 +33,11 @@ class StoreCouponRequest extends BaseFormRequest
             'image' => 'nullable|'.UploadRules::image(),
             'type' => 'required|in:user,organization,general',
             'benefit_type' => 'required|in:percentage,fixed,free_card',
-            'discount_value' => 'nullable|numeric|min:0',
+            'discount_value' => 'nullable|numeric|min:0|max:'.Coupon::maxDiscount($this->input('benefit_type')),
             'start_date' => 'required|date|before_or_equal:end_date',
             'end_date' => 'required|date|after_or_equal:start_date',
             'category_id' => 'required|exists:categories,id',
-            'usage_limit' => 'nullable|integer|min:1',
+            'usage_limit' => 'nullable|integer|min:1|max:2147483647',
             'status' => 'required|in:active,inactive,expired',
             'sub_categories' => 'sometimes|array',
             'sub_categories.*' => 'integer|exists:sub_categories,id',

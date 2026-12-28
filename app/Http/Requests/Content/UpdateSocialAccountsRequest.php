@@ -23,22 +23,22 @@ class UpdateSocialAccountsRequest extends BaseFormRequest
     {
         return [
             'whatsapp_number' => ['nullable', 'string', 'regex:/^\+?[0-9]{7,16}$/'], // رقم هاتف بصيغة صحيحة
-            'gmail_account' => ['nullable', 'email', 'ends_with:@gmail.com'], // يجب أن يكون بريد Gmail
-            'official_account' => ['nullable', 'string'], // يجب أن يكون رابط URL
-            'facebook_account' => ['nullable', 'string'], // يجب أن يكون رابط URL
-            'x_account' => ['nullable', 'string'], // X (تويتر سابقًا)
-            'youtube_account' => ['nullable', 'string'], // رابط يوتيوب
-            'instgram_account' => ['nullable', 'string'], // رابط انستجرام
-            'snapchat_account' => ['nullable', 'string'], // رابط سناب شات
-            'tiktok_account' => ['nullable', 'string'], // رابط سناب شات
-            'official_state' => ['nullable', 'boolean'],
-            'gmail_state' => ['nullable', 'boolean'],
-            'facebook_state' => ['nullable', 'boolean'],
-            'x_state' => ['nullable', 'boolean'],
-            'youtube_state' => ['nullable', 'boolean'],
-            'instgram_state' => ['nullable', 'boolean'],
-            'snapchat_state' => ['nullable', 'boolean'],
-            'tiktok_state' => ['nullable', 'boolean'],
+            'gmail_account' => ['nullable', 'email', 'max:255', 'ends_with:@gmail.com'], // يجب أن يكون بريد Gmail
+            'official_account' => ['nullable', 'string', 'max:255'], // يجب أن يكون رابط URL
+            'facebook_account' => ['nullable', 'string', 'max:255'], // يجب أن يكون رابط URL
+            'x_account' => ['nullable', 'string', 'max:255'], // X (تويتر سابقًا)
+            'youtube_account' => ['nullable', 'string', 'max:255'], // رابط يوتيوب
+            'instgram_account' => ['nullable', 'string', 'max:255'], // رابط انستجرام
+            'snapchat_account' => ['nullable', 'string', 'max:255'], // رابط سناب شات
+            'tiktok_account' => ['nullable', 'string', 'max:255'], // رابط سناب شات
+            'official_state' => ['sometimes', 'boolean'],
+            'gmail_state' => ['sometimes', 'boolean'],
+            'facebook_state' => ['sometimes', 'boolean'],
+            'x_state' => ['sometimes', 'boolean'],
+            'youtube_state' => ['sometimes', 'boolean'],
+            'instgram_state' => ['sometimes', 'boolean'],
+            'snapchat_state' => ['sometimes', 'boolean'],
+            'tiktok_state' => ['sometimes', 'boolean'],
         ];
     }
 }

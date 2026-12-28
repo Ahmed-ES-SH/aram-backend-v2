@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Messaging;
 
 use App\Http\Requests\BaseFormRequest;
+use App\Models\Message;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Validator;
 
@@ -23,7 +24,7 @@ class SendBulkNotificationRequest extends BaseFormRequest
             // The ids of the accounts that get the notification.
             'user_ids' => 'required|array|min:1',
             'user_ids.*' => 'integer',
-            'content' => 'required|string',
+            'content' => 'required|string|max:'.Message::MAX_LENGTH,
             // The account shown as the sender: both fields, or neither for the caller.
             'sender_id' => 'nullable|required_with:sender_type|integer',
             'sender_type' => 'nullable|required_with:sender_id|in:user,organization',

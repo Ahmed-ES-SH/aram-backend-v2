@@ -7,6 +7,7 @@ use App\Http\Requests\Concerns\ConvertsDates;
 use App\Models\Coupon;
 use App\Support\Helpers\UploadRules;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
 
 class UpdateCouponRequest extends BaseFormRequest
 {
@@ -40,16 +41,37 @@ class UpdateCouponRequest extends BaseFormRequest
             'image' => UploadRules::newImage($this->input('image')),
             'type' => 'sometimes|in:user,organization,general',
             'benefit_type' => 'sometimes|in:percentage,fixed,free_card',
-            'discount_value' => 'nullable|numeric|min:0',
+            'discount_value' => 'nullable|numeric|min:0|max:'.Coupon::MAX_DISCOUNT_VALUE,
             'start_date' => ['sometimes', 'date', ...($end ? ['before_or_equal:'.$end] : [])],
             'end_date' => ['sometimes', 'date', ...($start ? ['after_or_equal:'.$start] : [])],
             'category_id' => 'sometimes|required|integer|exists:categories,id',
-            'usage_limit' => 'nullable|integer|min:1',
+            'usage_limit' => 'nullable|integer|min:1|max:2147483647',
             'status' => 'sometimes|in:active,inactive,expired',
             // Replaces the coupon's sub-categories when given.
             'sub_categories' => 'sometimes|array',
             'sub_categories.*' => 'integer|exists:sub_categories,id',
         ];
+    }
+
+    /**
+     * Refuse a percentage over 100, whichever of the two fields makes it one. A coupon already
+     * saved like that can still have its other fields changed.
+     *
+     * @return array<int, callable>
+     */
+    public function after(): array
+    {
+        return [function (Validator $validator) {
+            /** @var Coupon $coupon */
+            $coupon = $this->route('coupon');
+            $type = $this->input('benefit_type', $coupon->benefit_type);
+            $value = $this->input('discount_value', $coupon->discount_value);
+            $isUnchanged = $type === $coupon->benefit_type && $value == $coupon->discount_value;
+
+            if ($validator->errors()->isEmpty() && ! $isUnchanged && $value > Coupon::maxDiscount($type)) {
+                $validator->errors()->add('discount_value', __('validation.max.numeric', ['attribute' => 'discount value', 'max' => Coupon::maxDiscount($type)]));
+            }
+        }];
     }
 
     protected function prepareForValidation(): void

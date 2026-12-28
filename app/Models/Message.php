@@ -6,6 +6,9 @@ use Illuminate\Database\Eloquent\Model;
 
 class Message extends Model
 {
+    /** In characters. In emoji it still fits the `message` column and one Reverb event (config/reverb.php). */
+    public const MAX_LENGTH = 5000;
+
     protected $fillable = [
         'message',
         'message_type',

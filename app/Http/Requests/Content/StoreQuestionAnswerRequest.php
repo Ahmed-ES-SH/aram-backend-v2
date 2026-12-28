@@ -25,7 +25,7 @@ class StoreQuestionAnswerRequest extends BaseFormRequest
             'question' => 'required|string',
             'answer' => 'required|string',
             'user_id' => 'nullable|exists:users,id',
-            'is_visible' => 'nullable|boolean', // تحديد النوع كـ boolean
+            'is_visible' => 'sometimes|boolean',
         ];
     }
 }

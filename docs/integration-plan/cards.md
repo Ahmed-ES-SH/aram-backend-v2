@@ -630,12 +630,12 @@ Creates a card. Send `multipart/form-data`, because the image is required.
 | --- | --- | --- | --- |
 | `title` | string | required, max 255 | |
 | `description` | string | required | |
-| `price` | number | required, min 0 | Up to `999999.99`, stored with 2 decimals. See [Limits the API does not check](#limits-the-api-does-not-check) |
-| `price_before_discount` | number | optional, min 0, can be `null` | The crossed-out price. Same limits as `price` |
+| `price` | number | required, min 0, max 999999.99 | Stored with 2 decimals |
+| `price_before_discount` | number | optional, min 0, max 999999.99, can be `null` | The crossed-out price |
 | `duration` | integer | required, min 1 | Months |
 | `image` | file | required, image, `jpg`, `jpeg`, `png` or `webp`, max 5120 KB (5 MB) | |
 | `active` | boolean | required | Send `1` or `0` in a form |
-| `order` | integer | optional, whole number, min 0, can be `null` | Sort position on the public lists. Cards without one come after the ordered ones |
+| `order` | integer | optional, whole number, min 0, max 2147483647, can be `null` | Sort position on the public lists. Cards without one come after the ordered ones |
 | `category_id` | integer | required, must exist in `card_categories` | |
 | `benefits` | array or JSON string | optional | `[{"title": "..."}]`. Each `title` is a required string |
 | `keywords` | array or JSON string | optional | `[{"id": 5}]`. Each `id` is a required integer that exists in `keywords`. `{"keyword_id": 5}` is still read as `{"id": 5}` |
@@ -661,13 +661,7 @@ benefits=[{"title":"Free yearly check-up"},{"title":"15% off pharmacy items"}]
 keywords=[{"id":5}]
 ```
 
-#### Limits the API does not check
-
-These pass validation and then fail or change in the database. Check them in the form, on create and on update:
-
-- `price` or `price_before_discount` of `1000000` or more, or `order` above `2147483647`: the route answers `500` with `{"message": "Server Error"}`.
-- The same keyword id twice in `keywords` on **create**: `500` too, and no card is saved. Update drops the repeat.
-- More than 2 decimals in a price: stored rounded (`12.345` becomes `12.35`), while the create or update answer still shows the number you sent.
+A price with more than 2 decimals is stored rounded (`12.345` becomes `12.35`), while the create or update answer still shows the number you sent. A keyword sent twice is attached once.
 
 ### 201 Created
 
@@ -712,7 +706,6 @@ The values are the ones sent (strings from the form). Fields not sent, such as `
 | --- | --- | --- |
 | 422 | `{"message": "السعر مطلوب. (and 1 more error)", "errors": {"price": ["السعر مطلوب."], "image": ["الصورة مطلوبة."]}}` | A rule failed. Most messages are fixed Arabic texts |
 | 422 | `{"message": "The selected keywords.0.id is invalid.", "errors": {"keywords.0.id": ["The selected keywords.0.id is invalid."]}}` | A keyword id does not exist |
-| 500 | `{"message": "Server Error"}` | A value over the [limits above](#limits-the-api-does-not-check), or a repeated keyword id |
 
 ---
 
@@ -726,12 +719,12 @@ Updates a card. Every field is optional; a field left out keeps its value. With 
 | --- | --- | --- | --- |
 | `title` | string | if sent: required, max 255 | |
 | `description` | string | if sent: required | |
-| `price` | number | if sent: required, min 0 | |
-| `price_before_discount` | number | optional, min 0, can be `null` | |
+| `price` | number | if sent: required, min 0, max 999999.99 | |
+| `price_before_discount` | number | optional, min 0, max 999999.99, can be `null` | |
 | `duration` | integer | if sent: required, min 1 | Months |
 | `image` | file | optional, image, `jpg`, `jpeg`, `png` or `webp`, max 5120 KB (5 MB) | Same rule as on create. Replaces the old image. Leave the field out to keep the image; the current URL sent back is ignored |
 | `active` | boolean | if sent: required | `1` or `0` |
-| `order` | integer | optional, whole number, min 0, can be `null` | `null` removes the card's position |
+| `order` | integer | optional, whole number, min 0, max 2147483647, can be `null` | `null` removes the card's position |
 | `category_id` | integer | if sent: required, must exist in `card_categories` | |
 | `benefits` | array or JSON string | optional | `[{"title": "..."}]`. Replaces **all** benefits |
 | `keywords` | array or JSON string | optional | `[{"id": 5}]`, the same as on create (`keyword_id` is read too). Replaces **all** keyword links |
@@ -806,7 +799,6 @@ Replaced benefits get new ids. After the form example, `price` is the string `"1
 | --- | --- | --- |
 | 422 | `{"message": "السعر يجب أن يكون رقم.", "errors": {"price": ["السعر يجب أن يكون رقم."]}}` | A rule failed. Arabic messages for most rules |
 | 404 | `{"message": "No query results for model [App\\Models\\Card] 999"}` | No card has this id |
-| 500 | `{"message": "Server Error"}` | A value over the [limits the API does not check](#limits-the-api-does-not-check) |
 
 ---
 
@@ -1158,7 +1150,7 @@ Warn the admin before the call that every card in the category goes with it.
 - After a card purchase, wait for the invoice to be `paid` before reading `/api/owned-cards`; the cards are issued after Stripe confirms the payment, not by the checkout call. Stop polling on `canceled`, `refund_due` and `needs_review` as well, and show that no card was issued.
 - `card_number` on `/api/owned-cards` is already masked (`**** **** **** 1234`) and there is no security code. Show the number as it comes.
 - Admin forms: send keywords as `[{"id": 5}]` on create and on update. Card and category images are `jpg`, `jpeg`, `png` or `webp`, up to 5 MB. `order` is a whole number from 0. `bg_color` is a hex color on create and update. A new category is inactive unless the form sends `is_active=1`.
-- Check in the card form what the API does not: prices below `1000000` with at most 2 decimals, and no keyword picked twice (see [Limits the API does not check](#limits-the-api-does-not-check)).
+- Allow at most 2 decimals in the card form's prices: the API rounds the rest.
 - Checkout and coupon messages follow `Accept-Language`; do not match on their text.
 - Card form errors come mostly in Arabic whatever the language; category form errors come as one string per field.
 - The old URLs `/api/public-cards`, `/api/eight-public-cards`, `/api/get-card/{card}`, `/api/card-categories-by-state`, `/api/all-card-categories`, `/api/cards-account`, `/api/dashboard/add-card`, `/api/dashboard/update-card/{card}`, `/api/dashboard/delete-card/{card}`, `/api/add-card-category`, `POST /api/card-categories/search`, `/api/card-category/{category}`, `/api/update-card-category/{category}` and `/api/delete-card-category/{category}` are deprecated aliases. Do not call them.

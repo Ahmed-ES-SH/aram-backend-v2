@@ -537,7 +537,7 @@ Sends a message in a conversation the caller is part of. The receiver is always 
 | Field | Type | Rules | Notes |
 | --- | --- | --- | --- |
 | `conversation_id` | integer | required, must exist in `conversations` | |
-| `message` | string | optional, nullable | No length rule, but the column holds 65,535 bytes (about 32,000 Arabic letters); a longer text answers `500`. Long texts also miss the live events, see [Long messages](#long-messages-are-not-pushed-live) |
+| `message` | string | optional, nullable, max 5000 | |
 | `message_type` | string | required, one of `text`, `pdf`, `image`, `audio` | Not checked against the file |
 | `attachment` | file | optional, mimes `jpg`, `jpeg`, `png`, `mp3`, `webm`, `pdf`, `docx`, max 21960 KB | Send as `multipart/form-data`. The server's own upload limit can be far lower, see the errors below |
 
@@ -1050,9 +1050,7 @@ Events are queued on the `broadcasts` queue and sent after the database transact
 
 There are only these three events. Nothing is sent live when a message is deleted or read, when a conversation is started, blocked or unblocked, when notifications are marked as read, or when a contact message comes in.
 
-#### Long messages are not pushed live
-
-Reverb refuses an event whose request is over 10,000 bytes (`max_request_size` in `config/reverb.php`). The message is still saved and the REST answers show it, but neither `MessageSent` nor `UnreadMessageUpdated` arrives. An Arabic letter takes about 7 bytes in that request, so by calculation the limit is near 1,300 Arabic letters or 9,000 Latin ones. Cap the message input at 1,000 characters, and reload the open conversation when the tab regains focus or the socket reconnects. The admin bulk notification has the same limit.
+Reverb refuses an event over 100,000 bytes (`max_request_size` in `config/reverb.php`). The longest message or bulk notification, 5,000 characters, fits in any language. Reload the open conversation when the tab regains focus or the socket reconnects, since nothing sent in between arrives.
 
 ### Event: MessageSent
 
@@ -1162,7 +1160,7 @@ Sends the same notification to many accounts of one type.
 | --- | --- | --- | --- |
 | `recipient_type` | string | required, `user` or `organization` | Type of every recipient |
 | `user_ids` | array of integers | required, at least 1 item; every id must exist in `users` or `organizations` (by `recipient_type`) | |
-| `content` | string | required | No length rule. The column holds 65,535 bytes; a longer text answers `500`. Keep it under 1,000 characters so that it also goes out [live](#long-messages-are-not-pushed-live) |
+| `content` | string | required, max 5000 | |
 | `sender_id` | integer | required with `sender_type` | The account shown as sender. Leave both out for the admin |
 | `sender_type` | string | required with `sender_id`, `user` or `organization` | |
 
@@ -1495,7 +1493,7 @@ x-api-key: YOUR_SMS_API_KEY
 - [ ] "Message" button on a profile that calls `POST /api/conversations` with the caller and the other account, then opens `data.id`
 - [ ] Chat screen: load, mark read, mark active, listen to `.MessageSent` with de-duplication by `id`, clear active and leave on exit
 - [ ] Scroll-up history with `GET /api/conversations/{id}/messages?before_id=...` until `has_more` is `false`
-- [ ] Composer: text, or a file as `multipart/form-data` (jpg, jpeg, png, mp3, webm, pdf, docx up to 21960 KB, or the server's lower PHP limit) with a matching `message_type`; text capped at 1,000 characters; shows 403, 404, 413 and 422 messages
+- [ ] Composer: text, or a file as `multipart/form-data` (jpg, jpeg, png, mp3, webm, pdf, docx up to 21960 KB, or the server's lower PHP limit) with a matching `message_type`; text capped at 5,000 characters; shows 403, 404, 413 and 422 messages
 - [ ] Attachments shown by type: image preview, audio player, PDF/document link
 - [ ] Delete own message (`DELETE /api/messages/{id}`) and remove it locally
 - [ ] Block and unblock from the chat header, with the input disabled while blocked

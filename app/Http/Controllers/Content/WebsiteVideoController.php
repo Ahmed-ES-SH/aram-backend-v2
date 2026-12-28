@@ -76,7 +76,7 @@ class WebsiteVideoController extends Controller
             'video' => 'nullable|'.UploadRules::video(),
             // A new video needs a file or a link; an existing one keeps what it has.
             'video_url' => [Rule::requiredIf(fn () => ! $request->hasFile('video') && ! $this->videoExists($request)), 'nullable', 'string', 'url'],
-            'aspect_ratio' => 'nullable|string',
+            'aspect_ratio' => 'nullable|string|max:255',
             'video_type' => 'nullable|in:file,youtube',
             'is_file' => 'nullable|boolean',
         ]);

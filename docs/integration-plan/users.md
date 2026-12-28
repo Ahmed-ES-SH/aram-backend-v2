@@ -136,19 +136,19 @@ Send `multipart/form-data` when `image` is included, otherwise JSON.
 
 | Field | Type | Rules | Notes |
 | --- | --- | --- | --- |
-| `name` | string | required, unique in `users.name` | Two users cannot share a name. Keep it to 3 to 255 characters in the form: sign-up does not check the length, the profile update refuses fewer than 3, and more than 255 does not fit the column and answers 500 |
-| `email` | string | required, email, unique in `users.email` and in `organizations.email` | |
+| `name` | string | required, max 255, unique in `users.name` | Two users cannot share a name. Ask for at least 3 characters in the form: sign-up does not check that, and the profile update refuses fewer |
+| `email` | string | required, email, max 255, unique in `users.email` and in `organizations.email` | |
 | `password` | string | required, string, min 8 | No confirmation field; check the match in the frontend |
 | `phone` | string | required, digits only, 10 to 15 (`^[0-9]{10,15}$`), unique in `users.phone` and in `organizations.phone_number` | No `+`, spaces or dashes |
 | `gender` | string | required, `male` or `female` | |
 | `birth_date` | string | required, a date | Send `YYYY-MM-DD`. Another clear form, such as `1 January 2000`, is saved as its date. A time with a zone, such as `toISOString()` gives, answers 422 unless it is midnight, because it can fall on another day |
 | `id_number` | string | optional, max 50, not already registered (whitespace is ignored when comparing) | Stored only as hashes and never returned |
 | `image` | file | optional, jpg, jpeg, png or webp, max 5120 KB (5 MB) | Profile picture |
-| `country` | string | optional | Up to 255 characters; the length is not checked, and a longer value answers 500 |
+| `country` | string | optional, max 255 | |
 | `location` | string | optional | Plain text or a JSON string, see [the user object](#the-user-object) |
 | `ref_code` | string | optional | A promoter's referral code |
 | `device_type` | string | optional | Stored on the referral record only, when `ref_code` matches |
-| `role` | string | optional. Without an admin token: only `user`. With an admin's Bearer token: `admin`, `user` or `super_admin` | Leave it out on the public sign-up form. Never send it empty or `null`: that passes the rule and answers 500 |
+| `role` | string | optional. Without an admin token: only `user`. With an admin's Bearer token: `admin`, `user` or `super_admin` | Leave it out on the public sign-up form. Empty or `null` answers 422 |
 
 ```http
 POST /api/users
@@ -461,19 +461,19 @@ An empty string counts as `null`: it clears `phone`, `country` and `location`, a
 | Field | Type | Rules | Notes |
 | --- | --- | --- | --- |
 | `name` | string | sometimes, string, min 3, max 255, unique in `users.name` (own row excluded) | |
-| `email` | string | sometimes, email, unique in `users.email` (own row excluded) and in `organizations.email` | See side effects |
+| `email` | string | sometimes, email, max 255, unique in `users.email` (own row excluded) and in `organizations.email` | See side effects |
 | `password` | string | sometimes, string, min 8 | See side effects |
 | `current_password` | string | required when `password` is sent, or `email` differs from the current one (case-insensitive); must match the password | Only when the caller edits their own account. Left out of validation when an admin edits another user |
 | `image` | file | nullable, file, jpg, jpeg, png or webp, max 5120 KB (5 MB) | Replaces the old picture, whose file is deleted. An empty or `null` `image` leaves the picture as it is; this route cannot remove it |
 | `phone` | string | nullable, digits only, 10 to 15, unique in `users.phone` (own row excluded) and in `organizations.phone_number` | `null` clears it |
-| `country` | string | nullable | `null` clears it. Up to 255 characters; the length is not checked, and a longer value answers 500 |
+| `country` | string | nullable, max 255 | `null` clears it |
 | `gender` | string | sometimes, `male` or `female` | |
 | `birth_date` | string | sometimes, a date | `YYYY-MM-DD`, as for sign-up |
 | `location` | string | nullable | `null` clears it. Plain text or a JSON string, see [the user object](#the-user-object) |
 | `role` | string | admins only: sometimes, `user`, `admin` or `super_admin` | `super_admin` has the same rights as `admin` for now |
 | `status` | string | admins only: sometimes, `active`, `inactive` or `banned` | |
-| `failed_attempts` | integer | admins only: sometimes | The type is not checked: a value that is not a number can answer 500 |
-| `last_login_at` | string | admins only: sometimes | A date and time. Not checked either: a value that is not a date can answer 500 |
+| `failed_attempts` | integer | admins only: sometimes, min 0, max 2147483647 | |
+| `last_login_at` | string | admins only: nullable, a date from 1970 to January 2038 | `null` clears it. A time with a zone is converted to UTC, one without is read as UTC |
 
 When a non-admin sends `role`, `status`, `failed_attempts` or `last_login_at`, the fields are dropped without an error. `is_signed` is dropped for everyone: the API keeps it in step with the signed-in devices. `id_number` cannot be changed.
 

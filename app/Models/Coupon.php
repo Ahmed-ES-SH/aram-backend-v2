@@ -10,6 +10,9 @@ class Coupon extends Model
 {
     use HasDateRange;
 
+    /** The most the discount_value column, decimal(10,2), can hold. */
+    public const MAX_DISCOUNT_VALUE = 99999999.99;
+
     protected $fillable = [
         'title',
         'description',
@@ -24,6 +27,11 @@ class Coupon extends Model
         'usage_limit',
         'status',
     ];
+
+    public static function maxDiscount(mixed $benefitType): float
+    {
+        return $benefitType === 'percentage' ? 100 : self::MAX_DISCOUNT_VALUE;
+    }
 
     /**
      * Coupons whose end has not passed. An end saved as a date alone is midnight; it lasts to the

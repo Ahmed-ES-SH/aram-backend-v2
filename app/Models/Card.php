@@ -11,6 +11,9 @@ class Card extends Model
 {
     use FlushesCardCache;
 
+    /** The most the price columns, decimal(8,2), can hold. */
+    public const MAX_PRICE = 999999.99;
+
     protected $fillable = [
         'title',
         'description',

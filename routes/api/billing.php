@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Billing\CheckoutController;
 use App\Http\Controllers\Billing\CurrencyController;
+use App\Http\Controllers\Billing\InvoiceController;
 use App\Http\Controllers\Billing\StripeWebhookController;
 use App\Http\Controllers\Billing\TransactionController;
 use App\Http\Controllers\Billing\WalletController;
@@ -46,6 +47,8 @@ Route::middleware(['auth:sanctum', 'checkAdmin', 'throttle:admin'])->prefix('das
         Route::post('/{withdrawRequest}/approve', 'approve')->whereNumber('withdrawRequest')->name('approve');
         Route::post('/{withdrawRequest}/reject', 'reject')->whereNumber('withdrawRequest')->name('reject');
     });
+
+    Route::get('/invoices', [InvoiceController::class, 'index'])->name('invoices.index');
 
     Route::controller(CurrencyController::class)->prefix('currencies')->name('currencies.')->group(function () {
         Route::post('/', 'store')->name('store');

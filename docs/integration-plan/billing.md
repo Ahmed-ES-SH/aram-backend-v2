@@ -1,9 +1,9 @@
 # Billing: frontend integration plan
 
-Paying with Stripe Checkout (cards, paid bookings, services and agreed service deals), the payment result pages, the account's wallet and transaction history, withdraw requests, the currency list, and the admin screens for wallets, withdraw requests and currencies.
+Paying with Stripe Checkout (cards, paid bookings, services and agreed service deals), the payment result pages, the account's wallet and transaction history, withdraw requests, the currency list, and the admin screens for invoices, wallets, withdraw requests and currencies.
 
 - Routes: `routes/api/billing.php`
-- Controllers: `App\Http\Controllers\Billing\CheckoutController`, `WalletController`, `TransactionController`, `WithdrawRequestController`, `CurrencyController`, `StripeWebhookController`
+- Controllers: `App\Http\Controllers\Billing\CheckoutController`, `InvoiceController`, `WalletController`, `TransactionController`, `WithdrawRequestController`, `CurrencyController`, `StripeWebhookController`
 - Requests: `app/Http/Requests/Billing/`
 - Services: `App\Services\Billing\CheckoutService`, `StripeGateway`, `Checkout\CartBuilder`, `WalletService`, `WithdrawRequestService`, and the queued job `App\Jobs\Billing\FulfillInvoiceJob`
 - Shared rules (headers, token, error shapes): [conventions.md](conventions.md)
@@ -21,6 +21,7 @@ What a payment delivers (issued cards, the appointment, the service order) is sh
 | GET | `/api/transactions` | Signed in | none |
 | POST | `/api/withdraw-requests` | Signed in | none |
 | GET | `/api/currencies` | Public | none |
+| GET | `/api/dashboard/invoices` | Admin | `admin` |
 | POST | `/api/dashboard/wallets/{type}/{accountId}/deposit` | Admin | `admin` |
 | POST | `/api/dashboard/wallets/{type}/{accountId}/pending` | Admin | `admin` |
 | POST | `/api/dashboard/wallets/{type}/{accountId}/pending/release` | Admin | `admin` |
@@ -49,7 +50,7 @@ No Billing route uses `cache.public`.
 Two shapes, depending on the endpoint:
 
 - `POST /api/payment/create-session` uses `CreateCheckoutRequest`, which extends Laravel's `FormRequest`: Laravel's default 422 shape (`message` plus an array per field). Its business errors (an unavailable card, a time that cannot be booked) use the same shape. See [conventions.md](conventions.md#422-validation-laravels-default).
-- The wallet, transaction, withdraw and currency requests (`AccountQueryRequest`, `AdjustWalletRequest`, `StoreWithdrawRequest`, `ListWithdrawRequestsRequest`, `RejectWithdrawRequest`, `StoreCurrencyRequest`, `UpdateCurrencyRequest`) extend `BaseFormRequest`: `{"errors": {"field": "message"}}`. See [conventions.md](conventions.md#422-validation-from-a-baseformrequest).
+- The invoice list, wallet, transaction, withdraw and currency requests (`AccountQueryRequest`, `ListInvoicesRequest`, `AdjustWalletRequest`, `StoreWithdrawRequest`, `ListWithdrawRequestsRequest`, `RejectWithdrawRequest`, `StoreCurrencyRequest`, `UpdateCurrencyRequest`) extend `BaseFormRequest`: `{"errors": {"field": "message"}}`. See [conventions.md](conventions.md#422-validation-from-a-baseformrequest).
 
 Rule messages and the Billing business messages (`lang/{ar,en}/billing.php`, and the booking-time errors) follow `Accept-Language`. The examples below show the `en` texts. Do not match on a message's text; use the status and the field. These stay fixed English texts whatever the language: `Data Founded Successfully`, `Forbidden` on the invoice status, `Invalid signature` on the webhook, `Access denied. Admins only.`, and Laravel's own `Unauthenticated.`, `This action is unauthorized.`, 404 messages and `Too Many Attempts.`.
 
@@ -109,7 +110,7 @@ Send JSON, or `multipart/form-data` for a `service` with files. Leave out the fi
 | `start_time` | string | required when `data_type` is `book`; format `Y-m-d H:i` or `Y-m-d H:i:s` | The appointment start, as a clock time in Oman without a zone, for example `2026-12-28 10:00` or `2026-12-28 10:00:00`. A time that has passed in Oman is refused |
 | `notes` | string | optional, max 1000 | Saved on the appointment (`book`) |
 | `service_id` | integer | required when `data_type` is `service`; must exist in `service_pages` | |
-| `service_metadata` | object | optional | The service form answers (`service`), in the shape shown in [the service example](#request-examples). In `multipart/form-data`, send it as a JSON string; the server decodes it. A string that is not valid JSON is saved as no answers, without an error |
+| `service_metadata` | object | optional | The service form answers (`service`), in the shape shown in [the service example](#request-examples). In `multipart/form-data`, send it as a JSON string; the server decodes it. A string that is not valid JSON answers 422 |
 | `files` | file[] | optional, at most 5 files | Attached to the new service order (`service` only; ignored for other types) |
 | `files.*` | file | `pdf`, `doc`, `docx`, `xls`, `xlsx`, `jpg`, `jpeg`, `png`, `webp`; max 5120 KB each | |
 | `order_id` | integer | required when `data_type` is `deal_service`; must exist in `service_orders` | A service order with an agreed price |
@@ -246,7 +247,7 @@ The answer has the same shape for every `data_type`.
 | 422 | `errors["items.0.quantity"]`: `The items.0.quantity must be at least 1.` | A rule on a row failed. The key holds the row's position, as it does for `items.0.id` and `files.0` |
 | 422 | `errors.organization_id`, `errors.service_id` or `errors.order_id`: `The selected organization id is invalid.` (`service id`, `order id`) | No such record |
 | 422 | `errors.ref_code`: `The selected ref code is invalid.` | No promoter has this code |
-| 422 | `{"message": "One of the cards is not available.", "errors": {"items": ["One of the cards is not available."]}}` | A card is missing or not active |
+| 422 | `{"message": "One of the cards is not available.", "errors": {"items": ["One of the cards is not available."]}}` | A card is missing, not active, or in a switched-off category |
 | 422 | `errors.organization_id`: `This organization does not take paid bookings.` | Booking is off or the organization has no price |
 | 422 | `errors.start_time`: `Selected time has already passed.` | `start_time` is before now in Oman |
 | 422 | `errors.start_time`: `Selected time is outside working hours.` | The slot is outside `open_at`–`close_at` |
@@ -322,7 +323,7 @@ While the payment is being processed, the same body comes with another `status`:
 | --- | --- | --- |
 | `pending` | Not paid yet, or paid and still being delivered | Keep polling |
 | `paid` | Paid and delivered | Success, with a link to the cards, the appointment or the service order |
-| `refund_due` | Paid, but the booked time was taken by someone else during payment. Only for `book` | The booking could not be made and an admin will refund the payment |
+| `refund_due` | Paid, but not delivered: for `book`, the time was taken by someone else during payment; for `deal_service`, the order was already paid from another payment page | The payment could not be used and an admin will refund it |
 | `needs_review` | A payment arrived, but its amount or currency is not the one the invoice asked for. Nothing was delivered | The payment is being checked by the team, who will contact the person. Do not offer to pay again |
 | `canceled` | The Stripe session expired, a delayed payment failed, or Stripe refused to open the session | The payment did not go through; offer to try again |
 
@@ -338,7 +339,7 @@ While the payment is being processed, the same body comes with another `status`:
 | 403 | `{"message": "Forbidden"}` | The invoice belongs to another account. Admins get this too |
 | 404 | `{"message": "No query results for model [App\\Models\\Invoice]."}` | Unknown invoice number |
 
-No Billing route lists invoices, for the account or for admins. The invoice of a `service` purchase also shows inside its order (Services plan). For the other types, a `refund_due` or `needs_review` invoice shows only here, to its owner, and in the server log.
+No Billing route lists an account's own invoices. The invoice of a `service` purchase also shows inside its order (Services plan). Admins find `refund_due` and `needs_review` invoices with [`GET /api/dashboard/invoices`](#admin-invoices).
 
 ### POST /api/stripe/webhook
 
@@ -388,10 +389,10 @@ Stripe-Signature: t=1798020000,v1=<signature>
 
 What delivery does, by `invoice_type`. Each records the time of payment on the invoice (`payment_date`, nullable); the status endpoint does not return it.
 
-- `cards`: issues the cards to the payer (Cards plan). It records no transaction, so a card purchase does not show in `GET /api/transactions`.
+- `cards`: issues the cards to the payer (Cards plan) and records a `purchase` transaction `out` for the payer with the amount paid.
 - `book`: creates an appointment with `status` `pending` and `is_paid` true, records a `book` transaction `out` for the user with the amount paid (after any referral discount) and `in` for the organization with the organization's full `confirmation_price`, and adds that full price to the organization's `pending_balance`. If the time was taken meanwhile, the invoice becomes `refund_due` and nothing is booked. A time that started while the person was paying is still booked.
 - `service`: marks the service order paid, creates its tracking, attaches the files sent with the checkout to it, and records a `purchase` transaction `out` for the payer with the amount paid (Services plan).
-- `deal_service`: marks the deal order paid and approved, attaches the files uploaded for the order to its tracking, and records a `purchase` transaction `out` for the payer with the amount paid (Services plan).
+- `deal_service`: marks the deal order paid and approved, attaches the files uploaded for the order to its tracking, and records a `purchase` transaction `out` for the payer with the amount paid (Services plan). The invoice an admin priced the order with becomes `canceled`. If the order was already paid by another invoice, this one becomes `refund_due` and nothing is delivered again.
 - When the purchase used a referral code that gave a discount, the promoter's purchase commission is recorded once the invoice is `paid` (Marketing plan).
 
 ---
@@ -459,7 +460,6 @@ Authorization: Bearer 3|aB4cD5eF6gH7iJ8kL9mN0oP1qR2sT3uV4wX5
   ```
 
 - `user_id` holds the account id for both users and organizations; `account_type` says which.
-- For an admin, an account id that does not exist also answers 200 with zero balances, not 404. Take the id from a user or organization list.
 
 ### Errors
 
@@ -470,6 +470,7 @@ Authorization: Bearer 3|aB4cD5eF6gH7iJ8kL9mN0oP1qR2sT3uV4wX5
 | 422 | `{"errors": {"type": "The selected type is invalid."}}` | An admin sent both fields, with a `type` other than `user` or `organization`. Anyone else gets the 403 below |
 | 422 | `{"errors": {"user_id": "The user id must be an integer."}}` | An admin sent both fields, with a `user_id` that is not an integer. Anyone else gets the 403 below |
 | 403 | `{"message": "This action is unauthorized."}` | Another account's wallet, and the caller is not an admin |
+| 404 | `{"message": "No query results for model [App\\Models\\User] 999"}` | An admin named an account that does not exist (`Organization` for `type` `organization`) |
 
 ---
 
@@ -553,14 +554,14 @@ What the API records today:
 
 | `type` | `direction` | `status` | `note` | Recorded when |
 | --- | --- | --- | --- | --- |
-| `purchase` | `out` | `completed` | `null` | A `service` or `deal_service` payment is delivered. Not for `cards` |
+| `purchase` | `out` | `completed` | `null` | A `cards`, `service` or `deal_service` payment is delivered. For `cards`, `source_type` is `invoices` and `source_id` the invoice id |
 | `book` | `out` for the user, `in` for the organization | `completed` | `null` | A paid booking is made |
-| `withdrawal` | `out` | `pending`, then `completed` or `failed` | `Withdrawal request` | A withdraw request is sent, then decided |
+| `withdrawal` | `out` | `pending`, then `completed` or `failed` | `Withdrawal request`; when `failed`, the admin's reason if one was given | A withdraw request is sent, then decided |
 | `deposit` | `in` | `completed` | `Simulated deposit` | An admin deposits |
 | `sale` | `in` | `pending`; it stays so after a release | `Service sale - pending earnings` | An admin adds pending balance |
 | `transfer` | `in` | `completed` | `Released from pending to available` | An admin releases pending balance |
 
-The API records no `commission` or `refund` transaction yet, though both are allowed values. The notes are fixed English texts; label the rows by `type` instead.
+The API records no `commission` or `refund` transaction yet, though both are allowed values. Apart from the reason on a rejected withdrawal, the notes are fixed English texts; label the rows by `type` instead.
 
 Transactions are a history, not only wallet movements: a Stripe purchase (`purchase`, `book` with `direction` `out`) is listed but does not change the payer's wallet. Its `amount` is what the payer paid, after any referral discount. The organization's `book` transaction (`direction` `in`) holds the full booking price.
 
@@ -640,7 +641,7 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
 
 The status is `200`, not `201`. The two records are returned as they were saved, so `amount` is a number here (it is a decimal string when read back later). Refetch `GET /api/wallet` afterwards to show the new balance.
 
-Withdraw request `status` values: `pending`, then `approved` or `rejected`. Its transaction goes from `pending` to `completed` (approved) or `failed` (rejected). There is no route for an account to list its own withdraw requests; show them from `GET /api/transactions` (`type` `withdrawal`). An admin's rejection `note` is not in the transaction, so the account cannot read the reason through the API.
+Withdraw request `status` values: `pending`, then `approved` or `rejected`. Its transaction goes from `pending` to `completed` (approved) or `failed` (rejected). There is no route for an account to list its own withdraw requests; show them from `GET /api/transactions` (`type` `withdrawal`). When an admin rejects one with a `note`, that note replaces the transaction's `note`: show it as the reason.
 
 ### Errors
 
@@ -696,6 +697,70 @@ Accept: application/json
 
 ---
 
+## Admin: invoices
+
+### GET /api/dashboard/invoices
+
+Lists invoices, newest first, 20 a page. It only shows them. Use it for the payments an admin settles by hand: `refund_due` (refund it in Stripe) and `needs_review` (the amount did not match).
+
+| Query | Type | Rules | Notes |
+| --- | --- | --- | --- |
+| `status` | string | optional; `pending`, `canceled`, `paid`, `refund_due` or `needs_review` | |
+| `invoice_type` | string | optional; `cards`, `book`, `service` or `deal_service` | |
+| `page` | integer | optional | |
+
+```http
+GET /api/dashboard/invoices?status=refund_due
+Accept: application/json
+Authorization: Bearer 3|aB4cD5eF6gH7iJ8kL9mN0oP1qR2sT3uV4wX5
+```
+
+#### 200 OK
+
+```json
+{
+  "data": [
+    {
+      "id": 88,
+      "invoice_number": "0b7e4c52-6f0e-4f0e-9a53-0d7c1c5f8e21",
+      "invoice_type": "deal_service",
+      "status": "refund_due",
+      "total_invoice": "40.00",
+      "currency": "OMR",
+      "payment_date": "2026-12-28T09:15:02.000000Z",
+      "created_at": "2026-12-28T09:12:40.000000Z",
+      "owner": {
+        "id": 42,
+        "account_type": "user",
+        "name": "Sara Ali",
+        "email": "sara@example.com"
+      }
+    }
+  ],
+  "pagination": {
+    "total": 1,
+    "per_page": 20,
+    "current_page": 1,
+    "last_page": 1,
+    "next_page_url": null,
+    "prev_page_url": null
+  },
+  "message": ""
+}
+```
+
+- `owner` is `null` if the account was deleted. For an organization, `name` is its title.
+- With no matching invoice, `data` is empty.
+- The page links keep the filters.
+
+#### Errors
+
+| Status | Body | When |
+| --- | --- | --- |
+| 422 | `{"errors": {"status": "The selected status is invalid."}}` | `status` or `invoice_type` is not one of the values |
+
+---
+
 ## Admin: wallets
 
 Three routes change an account's balances. Each records a transaction for that account.
@@ -709,7 +774,7 @@ All three take one field:
 
 | Field | Type | Rules | Notes |
 | --- | --- | --- | --- |
-| `amount` | number | required, numeric, at least 1 | No upper limit is checked, but a balance cannot pass `99999999.99`; more answers 500 |
+| `amount` | number | required, numeric, from 1 to 99999999.99 | The balance cannot pass `99999999.99` either |
 
 ### POST /api/dashboard/wallets/{type}/{accountId}/deposit
 
@@ -777,6 +842,7 @@ To show an account's wallet and history in the dashboard, call `GET /api/wallet?
 | Status | Body | When |
 | --- | --- | --- |
 | 422 | `{"errors": {"amount": "The amount must be at least 1."}}` | A rule failed |
+| 422 | `{"message": "The balance would be larger than a wallet can hold.", "errors": {"amount": ["The balance would be larger than a wallet can hold."]}}` | The new balance would pass `99999999.99`. Nothing changes. Note the array, as in Laravel's default shape |
 | 422 | `{"message": "Not enough pending balance."}` | Release: `pending_balance` is smaller than `amount`. Nothing changes |
 | 404 | `{"message": "No query results for model [App\\Models\\Organization] 7"}` | No such account (the model name is `User` for `type` `user`) |
 | 404 | `{"message": "The route api/dashboard/wallets/... could not be found."}` | `{type}` is not one of the two values, or `{accountId}` is not a number |
@@ -965,7 +1031,7 @@ Authorization: Bearer 3|aB4cD5eF6gH7iJ8kL9mN0oP1qR2sT3uV4wX5
 
 | Field | Type | Rules | Notes |
 | --- | --- | --- | --- |
-| `note` | string | optional, nullable, text, max 1000 characters | The reason. Only the two admin routes above return it |
+| `note` | string | optional, nullable, text, max 1000 characters | The reason. The two admin routes above return it, and the account reads it as the `note` of its transaction |
 
 ```http
 POST /api/dashboard/withdraw-requests/15/reject
@@ -976,7 +1042,7 @@ Authorization: Bearer 3|aB4cD5eF6gH7iJ8kL9mN0oP1qR2sT3uV4wX5
 { "note": "The IBAN does not match the account holder." }
 ```
 
-Marks the request `rejected`, saves `note`, returns `amount` to the account's `available_balance` and marks its transaction `failed`.
+Marks the request `rejected`, saves `note` on it and on its transaction, returns `amount` to the account's `available_balance` and marks the transaction `failed`.
 
 200 OK:
 
@@ -1157,6 +1223,7 @@ Making a currency the default (`"is_default": true` on create or update) sets `i
 - [ ] Transactions list with pagination, empty state on 404, and labels for `type`, `direction` and `status`; an admin's view of another account sends `user_id` and `type` on every page
 - [ ] Withdraw form: amount (at most the available balance), bank number, method, optional details; handles `Insufficient balance`
 - [ ] Currency list from `/api/currencies` where a currency picker or symbol is needed
+- [ ] Admin: invoices list with `status` and `invoice_type` filters, starting on `refund_due` and `needs_review`
 - [ ] Admin: account wallet view with deposit, add pending and release pending forms
 - [ ] Admin: withdraw requests list with `status` filter, an account filter that sends `user_id` and `account_type` together, and pagination, detail view, approve, reject with a note, and the "already processed" case
 - [ ] Admin: currencies list, create, edit, delete; refetch the list after a default change

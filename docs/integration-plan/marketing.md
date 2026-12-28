@@ -1346,7 +1346,7 @@ One settings row holds the amount stored as `commission_amount` on new activitie
 | `visit_ratio` | Not used: visits earn nothing |
 | `service_ratio` | Not used: service purchases use `purchase_ratio` |
 
-The two unused ratios may be removed after the owner decides. Changing a ratio does not change commissions already stored. A sign-up takes the ratio in force when it is logged; a purchase takes the one in force when its payment is confirmed.
+The two unused ratios may be removed after the owner decides. Changing a ratio does not change commissions already stored. A sign-up takes the ratio in force when it is logged; a purchase takes the one in force when its payment is confirmed. Without the settings row, commissions are recorded as 0 and an error is logged.
 
 ### GET /api/dashboard/promoter-ratios
 

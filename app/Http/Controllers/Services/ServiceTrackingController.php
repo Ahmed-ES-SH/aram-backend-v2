@@ -101,7 +101,7 @@ class ServiceTrackingController extends Controller
     public function store(StoreServiceTrackingRequest $request): JsonResponse
     {
         try {
-            $sender = User::select('id', 'name', 'email', 'phone', 'image')->where('id', 1)->first();
+            $sender = User::notificationSender();
             $service = ServicePage::select('id', 'slug')->where('id', $request->service_id)->first();
             $data = $request->validated();
             $data['start_time'] = now();
@@ -109,7 +109,7 @@ class ServiceTrackingController extends Controller
             $notificationData = [
                 'recipient_id' => $request->user_id,
                 'recipient_type' => $request->user_type,
-                'sender_id' => 1,
+                'sender_id' => $sender->id,
                 'sender_type' => 'user',
                 'content' => 'هناك تحديث جديد بخصوص الطلب ذو الرقم '.($data['service_order_id'] ?? '-').' بخصوص الخدمة '.$service->slug,
             ];

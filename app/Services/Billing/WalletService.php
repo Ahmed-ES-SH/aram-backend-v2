@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Models\Wallet;
 use App\Support\Auth\AccountAccess;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Admin changes to a wallet's balances. Each change locks the wallet row and records a
@@ -18,7 +19,7 @@ class WalletService
     public function deposit(User|Organization $account, float $amount): void
     {
         DB::transaction(function () use ($account, $amount) {
-            $this->lockedWalletOf($account)->increment('available_balance', $amount);
+            $this->add($this->lockedWalletOf($account), 'available_balance', $amount);
             $this->record($account, $amount, 'deposit', 'completed', 'Simulated deposit', ['method' => 'manual']);
         });
     }
@@ -26,7 +27,7 @@ class WalletService
     public function addPending(User|Organization $account, float $amount): void
     {
         DB::transaction(function () use ($account, $amount) {
-            $this->lockedWalletOf($account)->increment('pending_balance', $amount);
+            $this->add($this->lockedWalletOf($account), 'pending_balance', $amount);
             $this->record($account, $amount, 'sale', 'pending', 'Service sale - pending earnings');
         });
     }
@@ -45,11 +46,23 @@ class WalletService
             }
 
             $wallet->decrement('pending_balance', $amount);
-            $wallet->increment('available_balance', $amount);
+            $this->add($wallet, 'available_balance', $amount);
             $this->record($account, $amount, 'transfer', 'completed', 'Released from pending to available');
 
             return true;
         });
+    }
+
+    /**
+     * @throws ValidationException when the balance would pass what its column can hold
+     */
+    private function add(Wallet $wallet, string $balance, float $amount): void
+    {
+        if ($wallet->{$balance} + $amount > Wallet::MAX_BALANCE) {
+            throw ValidationException::withMessages(['amount' => __('billing.balance_too_large')]);
+        }
+
+        $wallet->increment($balance, $amount);
     }
 
     private function lockedWalletOf(User|Organization $account): Wallet

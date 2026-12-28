@@ -126,7 +126,7 @@ class WithdrawRequestController extends Controller
      * Reject a pending withdraw request.
      *
      * Admin only. Returns the amount to the wallet and marks its transaction failed. An
-     * optional `note` is saved for the account. Answers 422 when it was already handled.
+     * optional `note` becomes the note of that transaction, where the account reads it. Answers 422 when it was already handled.
      */
     public function reject(RejectWithdrawRequest $request, WithdrawRequest $withdrawRequest, WithdrawRequestService $decisions): JsonResponse
     {

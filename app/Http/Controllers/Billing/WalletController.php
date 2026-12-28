@@ -27,12 +27,13 @@ class WalletController extends Controller
      * Show a wallet.
      *
      * Without `user_id` and `type`, shows the signed-in account's wallet. A wallet is created
-     * with zero balances the first time it is read.
+     * with zero balances the first time it is read. Answers 404 when the named account does not exist.
      */
     public function show(AccountQueryRequest $request): JsonResponse
     {
         [$type, $accountId] = $request->account();
 
+        $this->findAccount($type, $accountId);
         $wallet = Wallet::forAccount($type, $accountId);
 
         $wallet['total_balance'] = $wallet->available_balance + $wallet->pending_balance;

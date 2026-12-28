@@ -1,6 +1,9 @@
 <?php
 
 use App\Models\Currency;
+use App\Models\Invoice;
+use App\Models\Organization;
+use App\Models\Transaction;
 use App\Models\User;
 use App\Models\Wallet;
 use App\Models\WithdrawRequest;
@@ -89,4 +92,92 @@ it('answers in the language of the request (BILL-8)', function () {
         ->postJson('/api/withdraw-requests', ['amount' => 30, 'bank_number' => 'OM00TEST', 'method' => 'bank'], ['Accept-Language' => 'ar'])
         ->assertStatus(422)
         ->assertJsonPath('message', 'الرصيد غير كاف');
+});
+
+it('answers 404 for the wallet of an account that does not exist, and creates none (BILL-105)', function () {
+    actingAsAccount(User::factory()->create(['role' => 'admin']))->getJson('/api/wallet?type=user&user_id=999')->assertNotFound();
+
+    expect(Wallet::count())->toBe(0);
+});
+
+it('shows the account why its withdrawal was rejected (BILL-106)', function (?string $note, string $shown) {
+    $account = User::factory()->create();
+    Wallet::create(['user_id' => $account->id, 'account_type' => 'user', 'available_balance' => 50, 'pending_balance' => 0]);
+    actingAsAccount($account)->postJson('/api/withdraw-requests', ['amount' => 10, 'bank_number' => 'OM1', 'method' => 'bank'])->assertOk();
+
+    actingAsAccount(User::factory()->create(['role' => 'admin']))
+        ->postJson('/api/dashboard/withdraw-requests/'.WithdrawRequest::sole()->id.'/reject', ['note' => $note])->assertOk();
+
+    actingAsAccount($account)->getJson('/api/transactions')->assertJsonPath('data.0.status', 'failed')->assertJsonPath('data.0.note', $shown);
+})->with([
+    'with a note' => ['Wrong IBAN', 'Wrong IBAN'],
+    'without one' => [null, 'Withdrawal request'],
+]);
+
+it('answers 422 for a deposit that a wallet cannot hold (BILL-107)', function (float $balance, float $amount, int $status) {
+    $account = User::factory()->create();
+    Wallet::create(['user_id' => $account->id, 'account_type' => 'user', 'available_balance' => $balance, 'pending_balance' => 0]);
+
+    actingAsAccount(User::factory()->create(['role' => 'admin']))
+        ->postJson("/api/dashboard/wallets/user/{$account->id}/deposit", ['amount' => $amount])->assertStatus($status);
+
+    expect((float) Wallet::sole()->available_balance)->toBe($status === 200 ? $balance + $amount : $balance);
+})->with([
+    'up to the most' => [99999990, 9.99, 200],
+    'one baisa over in total' => [99999990, 10, 422],
+    'over on its own' => [0, 100000000, 422],
+]);
+
+it('lists the payments an admin has to settle, with their payer (BILL-104)', function () {
+    $payer = Organization::factory()->create();
+    foreach (['paid', 'refund_due', 'refund_due'] as $number => $status) {
+        Invoice::forceCreate([
+            'invoice_number' => "inv-{$number}", 'total_invoice' => 5, 'invoice_type' => $number === 2 ? 'book' : 'cards',
+            'owner_id' => $payer->id, 'owner_type' => 'organization', 'status' => $status,
+        ]);
+    }
+    $admin = actingAsAccount(User::factory()->create(['role' => 'admin']));
+
+    $admin->getJson('/api/dashboard/invoices?status=refund_due&invoice_type=cards')->assertOk()
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.invoice_number', 'inv-1')
+        ->assertJsonPath('data.0.owner', ['id' => $payer->id, 'account_type' => 'organization', 'name' => $payer->title, 'email' => $payer->email]);
+    $admin->getJson('/api/dashboard/invoices')->assertJsonPath('pagination.total', 3)->assertJsonPath('data.0.invoice_number', 'inv-2');
+    $admin->getJson('/api/dashboard/invoices?status=canceled')->assertOk()->assertExactJsonStructure(['data', 'pagination', 'message'])->assertJsonPath('data', []);
+    $admin->getJson('/api/dashboard/invoices?status=lost')->assertStatus(422);
+});
+
+it('adds the missing transaction of a paid card invoice once (BILL-103)', function () {
+    $buyer = User::factory()->create();
+    foreach (['cards' => 'paid', 'book' => 'paid', 'service' => 'pending'] as $type => $status) {
+        Invoice::forceCreate([
+            'invoice_number' => "inv-{$type}", 'total_invoice' => 12, 'invoice_type' => $type, 'owner_id' => $buyer->id,
+            'owner_type' => 'user', 'status' => $status, 'payment_date' => '2026-05-01 10:00:00',
+        ]);
+    }
+
+    $this->artisan('transactions:backfill-cards --dry-run')->expectsOutputToContain('1 transactions would be added')->assertSuccessful();
+    expect(Transaction::count())->toBe(0);
+
+    $this->artisan('transactions:backfill-cards')->assertSuccessful();
+    $this->artisan('transactions:backfill-cards')->expectsOutputToContain('0 transactions added')->assertSuccessful();
+
+    expect(Transaction::sole()->created_at->toDateTimeString())->toBe('2026-05-01 10:00:00');
+});
+
+it('lists deals that look paid twice and changes nothing (BILL-101)', function () {
+    foreach ([[1, 40], [1, 40], [1, 55], [2, 40]] as $number => [$owner, $total]) {
+        Invoice::forceCreate([
+            'invoice_number' => "deal-{$number}", 'total_invoice' => $total, 'invoice_type' => 'deal_service',
+            'owner_id' => $owner, 'owner_type' => 'user', 'status' => 'paid',
+        ]);
+    }
+
+    $this->artisan('invoices:report-double-deals')
+        ->expectsOutputToContain('deal-0, deal-1')
+        ->doesntExpectOutputToContain('deal-2')
+        ->doesntExpectOutputToContain('deal-3')
+        ->assertSuccessful();
+
+    expect(Invoice::where('status', 'paid')->count())->toBe(4);
 });

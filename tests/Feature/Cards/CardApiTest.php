@@ -96,6 +96,14 @@ it('shows one card with its category', function () {
         ->assertJsonPath('data.category.id', $card->category_id);
 });
 
+it('shows a card of a switched-off category to admins only (CARD-201)', function () {
+    $card = makeCard();
+    $card->category->update(['is_active' => false]);
+
+    $this->getJson("/api/cards/{$card->id}")->assertNotFound();
+    actingAsAccount(cardsAdmin())->getJson("/api/cards/{$card->id}")->assertOk();
+});
+
 it('answers 404 for a card that does not exist', function () {
     $this->getJson('/api/cards/999999')->assertNotFound();
 });

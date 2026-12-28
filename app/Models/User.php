@@ -128,6 +128,15 @@ class User extends Authenticatable
         return $query->whereIn('role', AccountAccess::ADMIN_ROLES);
     }
 
+    /**
+     * The account that system notifications come from: the first admin. Null only on a site
+     * without admins.
+     */
+    public static function notificationSender(): ?self
+    {
+        return self::admins()->orderBy('id')->first();
+    }
+
     public function scopeSearchNormalized($query, $term)
     {
         if (! $term) {

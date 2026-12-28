@@ -38,7 +38,7 @@ class CartBuilder
 
     private function cards(array $requested, string $currency): CheckoutCart
     {
-        $cards = Card::whereIn('id', array_column($requested, 'id'))->where('active', true)->get()->keyBy('id');
+        $cards = Card::onPublicSite()->whereIn('id', array_column($requested, 'id'))->get()->keyBy('id');
         $lines = [];
         $items = [];
 
@@ -65,7 +65,7 @@ class CartBuilder
         $refusal = $this->appointments->whyNotOffered($organization, $start)
             ?? $this->appointments->whyUnbookable($organization, $start, $start->copy()->addMinutes(Appointment::DEFAULT_MINUTES));
         if ($refusal !== null) {
-            throw ValidationException::withMessages(['start_time' => $refusal[app()->getLocale()]]);
+            throw ValidationException::withMessages(['start_time' => $refusal[app()->getLocale()] ?? $refusal['en']]);
         }
 
         $items = [

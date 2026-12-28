@@ -172,7 +172,7 @@ Most custom messages in this domain are fixed English strings. Four follow `Acce
 
 The checkout creates the invoice and the order (`invoice_id` set, `payment_status: "pending"`), keeps the files private, and returns a Stripe URL. When the payment is confirmed, the webhook marks the invoice and order paid, creates the tracking, moves the order's pending files onto the tracking (`ProcessServicePayment`), and adds 1 to the page's `orders_count`. The answer shape and errors are in [billing.md](billing.md#post-apipaymentcreate-session); the result page polls [the invoice status](billing.md#get-apipaymentinvoicesinvoicenumberstatus).
 
-**After-deal services** (`payment_type: "after_deal"`) start with `POST /api/service-orders` (below). An admin then sets the price with `POST /api/dashboard/service-orders/invoices`. The buyer pays with `POST /api/payment/create-session`, `data_type: "deal_service"`, `order_id: <order id>`. Checkout refuses an order that is not a deal, is already paid, or has no price yet: 422 `{"message": "This order has nothing to pay.", "errors": {"order_id": ["This order has nothing to pay."]}}`, in the request's language. The checkout charges the order's `price_after_deal` and creates its own invoice. After payment the order gets `payment_status: "paid"`, `deal_status: "approved"` and the checkout's invoice in `invoice_id`, the files uploaded for the order are published onto its first tracking, and the page's `orders_count` goes up by 1 (`ProcessServiceDealPayment`). The invoice the admin created stays `pending`.
+**After-deal services** (`payment_type: "after_deal"`) start with `POST /api/service-orders` (below). An admin then sets the price with `POST /api/dashboard/service-orders/invoices`. The buyer pays with `POST /api/payment/create-session`, `data_type: "deal_service"`, `order_id: <order id>`. Checkout refuses an order that is not a deal, is already paid, or has no price yet: 422 `{"message": "This order has nothing to pay.", "errors": {"order_id": ["This order has nothing to pay."]}}`, in the request's language. The checkout charges the order's `price_after_deal` and creates its own invoice. After payment the order gets `payment_status: "paid"`, `deal_status: "approved"` and the checkout's invoice in `invoice_id`, the files uploaded for the order are published onto its first tracking, and the page's `orders_count` goes up by 1 (`ProcessServiceDealPayment`). The invoice the admin created becomes `canceled`. If the buyer pays the same order from two payment pages, the second payment is not delivered: its invoice becomes `refund_due`.
 
 ### Form answers in the order
 
@@ -2552,7 +2552,7 @@ Content-Type: application/json
 | 409 | `{"message": "This order already has an invoice."}` | The order already has an invoice. English in both languages |
 
 - No route changes the price after this. Ask the admin to confirm the amount before sending.
-- The buyer's checkout charges `price_after_deal` with an invoice of its own; this invoice stays `pending` (see [Step 4](#step-4-placing-the-order)). `tax_amount` and `discount` are saved here only and are not charged, so put the final amount in `total_invoice`.
+- The buyer's checkout charges `price_after_deal` with an invoice of its own; this invoice becomes `canceled` once the buyer has paid (see [Step 4](#step-4-placing-the-order)). `tax_amount` and `discount` are saved here only and are not charged, so put the final amount in `total_invoice`.
 
 ---
 

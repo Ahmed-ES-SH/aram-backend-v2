@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Billing;
 
+use App\Http\Requests\Concerns\DecodesJsonFields;
 use App\Models\ServiceOrder;
 use App\Support\Auth\AccountAccess;
 use App\Support\Helpers\UploadRules;
@@ -12,12 +13,11 @@ use Illuminate\Foundation\Http\FormRequest;
  */
 class CreateCheckoutRequest extends FormRequest
 {
+    use DecodesJsonFields;
+
     protected function prepareForValidation(): void
     {
-        // Multipart forms (service orders with files) send this as a JSON string.
-        if (is_string($this->service_metadata)) {
-            $this->merge(['service_metadata' => json_decode($this->service_metadata, true)]);
-        }
+        $this->decodeJsonFields('service_metadata');
     }
 
     public function authorize(): bool

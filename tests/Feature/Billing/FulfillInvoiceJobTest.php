@@ -3,12 +3,14 @@
 use App\Jobs\Billing\FulfillInvoiceJob;
 use App\Models\Appointment;
 use App\Models\Invoice;
+use App\Models\Notification;
 use App\Models\Organization;
 use App\Models\OwnedCard;
 use App\Models\Promoter;
 use App\Models\PromoterRatio;
 use App\Models\PromotionActivity;
 use App\Models\ProvisionalData;
+use App\Models\ServiceOrder;
 use App\Models\Transaction;
 use App\Models\User;
 use App\Models\Wallet;
@@ -95,7 +97,7 @@ it('records what the buyer paid and what the organization earned when a discount
         ->and(Transaction::where('direction', 'in')->value('amount'))->toEqual(7);
 });
 
-it('delivers a card bought with a referral code and pays the promoter', function () {
+it('delivers a card bought with a referral code, records the purchase (BILL-103) and pays the promoter', function () {
     PromoterRatio::forceCreate(['id' => 1, 'purchase_ratio' => 2.5]);
     $buyer = User::factory()->create();
     $promoter = User::factory()->create();
@@ -122,8 +124,107 @@ it('delivers a card bought with a referral code and pays the promoter', function
 
     (new FulfillInvoiceJob('inv-2', 18000, 'omr'))->handle();
 
-    expect($invoice->refresh()->status)->toBe('paid')
+    $purchase = Transaction::sole();
+    expect($purchase->only(['user_id', 'account_type', 'type', 'direction', 'status']))
+        ->toBe(['user_id' => $buyer->id, 'account_type' => 'user', 'type' => 'purchase', 'direction' => 'out', 'status' => 'completed'])
+        ->and($purchase->amount)->toEqual(18)
+        ->and($invoice->refresh()->status)->toBe('paid')
         ->and(OwnedCard::where('owner_id', $buyer->id)->count())->toBe(1)
         ->and($activity->refresh()->commission_amount)->toEqual(2.5)
         ->and($activity->is_active)->toBeTruthy();
+});
+
+/** An after-deal order that an admin priced at 40, with an open payment page for each invoice number. */
+function dealOrder(string ...$invoiceNumbers): ServiceOrder
+{
+    $buyer = User::factory()->create();
+    $page = servicePage();
+    $priced = Invoice::forceCreate([
+        'invoice_number' => 'priced', 'total_invoice' => 40, 'invoice_type' => 'deal_service', 'owner_id' => $buyer->id, 'owner_type' => 'user', 'status' => 'pending',
+    ]);
+    $order = ServiceOrder::forceCreate([
+        'service_page_id' => $page->id, 'user_id' => $buyer->id, 'user_type' => 'user', 'invoice_id' => $priced->id,
+        'status' => 'pending', 'payment_status' => 'pending', 'is_deal' => true, 'price_after_deal' => 40,
+    ]);
+
+    foreach ($invoiceNumbers as $number) {
+        Invoice::forceCreate([
+            'invoice_number' => $number, 'total_invoice' => 40, 'amount_minor' => 40000, 'currency' => 'OMR', 'invoice_type' => 'deal_service',
+            'owner_id' => $buyer->id, 'owner_type' => 'user', 'status' => 'pending', 'payment_method' => 'stripe', 'gateway_session_id' => 'cs_'.$number,
+        ]);
+        ProvisionalData::forceCreate([
+            'uniqueId' => 'provisional_'.$number, 'payment_id' => $number, 'expire_at' => now()->addHour(), 'service_order_id' => $order->id,
+            'metadata' => json_encode(['items' => ['id' => $page->id]]),
+        ]);
+    }
+
+    return $order;
+}
+
+/** Marks the payment of a deal invoice as referred by a promoter, who is paid once it is delivered. */
+function referDeal(ServiceOrder $order, string $invoiceNumber): PromotionActivity
+{
+    $promoter = User::factory()->create();
+    Promoter::forceCreate(['promoter_id' => $promoter->id, 'promoter_type' => 'user', 'referral_code' => 'DEAL', 'status' => 'active']);
+    $activity = PromotionActivity::create([
+        'promoter_id' => $promoter->id, 'promoter_type' => 'user', 'activity_type' => 'purchase',
+        'ref_code' => 'DEAL', 'commission_amount' => 0, 'is_active' => false,
+    ]);
+    ProvisionalData::where('payment_id', $invoiceNumber)->update([
+        'metadata' => json_encode(['activity_id' => $activity->id, 'items' => ['id' => $order->service_page_id]]),
+    ]);
+
+    return $activity;
+}
+
+function statusOf(string $invoiceNumber): string
+{
+    return Invoice::where('invoice_number', $invoiceNumber)->value('status');
+}
+
+it('delivers a deal paid from two payment pages once, and holds the second payment for a refund (BILL-101)', function () {
+    $order = dealOrder('first', 'second');
+    PromoterRatio::forceCreate(['id' => 1, 'purchase_ratio' => 2.5]);
+    $activity = referDeal($order, 'second');
+
+    foreach (['first', 'second', 'second'] as $delivery) {
+        (new FulfillInvoiceJob($delivery, 40000, 'omr'))->handle();
+    }
+
+    expect([statusOf('first'), statusOf('second')])->toBe(['paid', Invoice::STATUS_REFUND_DUE])
+        ->and($order->refresh()->invoice_id)->toBe(Invoice::firstWhere('invoice_number', 'first')->id)
+        ->and($order->service->orders_count)->toBe(1)
+        ->and(Transaction::count())->toBe(1)
+        ->and((bool) $activity->refresh()->is_active)->toBeFalse();
+});
+
+it('cancels the invoice an admin priced the order with, but not one that has a payment page (SVC-201)', function (?string $session, string $status) {
+    dealOrder('paid-one');
+    Invoice::where('invoice_number', 'priced')->update(['gateway_session_id' => $session]);
+
+    (new FulfillInvoiceJob('paid-one', 40000, 'omr'))->handle();
+
+    expect(statusOf('priced'))->toBe($status)->and(statusOf('paid-one'))->toBe('paid');
+})->with([
+    'never had one' => [null, 'canceled'],
+    'has one' => ['cs_open', 'pending'],
+]);
+
+it('delivers a paid order when the commission settings are missing (MKT-202)', function () {
+    dealOrder('inv-ref');
+    $activity = referDeal(ServiceOrder::sole(), 'inv-ref');
+
+    (new FulfillInvoiceJob('inv-ref', 40000, 'omr'))->handle();
+
+    expect(statusOf('inv-ref'))->toBe('paid')->and($activity->refresh()->commission_amount)->toEqual(0);
+});
+
+it('tells every admin about a paid order when the first account is not an admin (MSG-206)', function () {
+    dealOrder('inv-note');
+    $admins = User::factory()->count(2)->create(['role' => 'admin']);
+
+    (new FulfillInvoiceJob('inv-note', 40000, 'omr'))->handle();
+
+    expect(Notification::pluck('recipient_id')->all())->toBe($admins->pluck('id')->all())
+        ->and(Notification::distinct()->pluck('sender_id')->all())->toBe([$admins[0]->id]);
 });

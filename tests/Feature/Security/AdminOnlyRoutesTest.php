@@ -13,6 +13,7 @@ dataset('admin-only routes', [
     'dashboard wallet deposit' => ['POST', '/api/dashboard/wallets/user/1/deposit'],
     'list withdraw requests' => ['GET', '/api/dashboard/withdraw-requests'],
     'approve withdraw request' => ['POST', '/api/dashboard/withdraw-requests/1/approve'],
+    'list invoices' => ['GET', '/api/dashboard/invoices'],
     'create currency' => ['POST', '/api/dashboard/currencies'],
     'send SMS' => ['POST', '/api/dashboard/sms'],
     'dashboard numbers' => ['GET', '/api/dashboard/stats'],

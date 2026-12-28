@@ -28,8 +28,6 @@ class ReferralSignupService
         }
 
         $memberType = AccountAccess::type($member);
-        // Commission ratios live in a single settings row.
-        $ratios = PromoterRatio::find(1);
 
         // The referrals table can only point at a user.
         if ($member instanceof User) {
@@ -51,7 +49,7 @@ class ReferralSignupService
             'member_type' => $memberType,
             'activity_type' => 'signup',
             'device_type' => $deviceType,
-            'commission_amount' => $ratios->signup_ratio,
+            'commission_amount' => PromoterRatio::current()->signup_ratio,
             'metadata' => ['user_id' => $member->id, 'account_type' => $memberType],
             'ip_address' => $ip,
             'ref_code' => $refCode,

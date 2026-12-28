@@ -103,7 +103,7 @@ class ProcessServicePayment
 
                 // Prepare notification data for afterCommit
                 $allAdminIds = User::admins()->pluck('id')->toArray();
-                $sender = User::admins()->where('id', 1)->first();
+                $sender = User::notificationSender();
 
                 $notificationData = [
                     'user_ids' => $allAdminIds,

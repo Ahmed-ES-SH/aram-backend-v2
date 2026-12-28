@@ -4,6 +4,7 @@ namespace App\Services\Billing;
 
 use App\Models\Invoice;
 use App\Models\ProvisionalData;
+use App\Models\Transaction;
 use App\Services\Cards\OwnedCardIssuer;
 use App\Support\Http\ApiResponse;
 use Carbon\Carbon;
@@ -61,6 +62,8 @@ class ProcessCardsPaymentService
             }
 
             $invoice->update(['status' => 'paid', 'payment_date' => now()]);
+
+            Transaction::recordCardPurchase($invoice);
 
             $provisionalData->delete();
 

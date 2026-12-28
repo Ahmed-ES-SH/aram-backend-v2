@@ -42,7 +42,7 @@ Of the 114, 98 are ready to fix in groups 1 to 9. The other 16 wait in group 10 
 | Group | Fixes | Branch | Why here | Status |
 | --- | --- | --- | --- | --- |
 | [1 Data loss](#group-1-data-loss) | 7 | `fix/data-loss` | Each day of editing can destroy files or rows | In review |
-| [2 Payments](#group-2-payments) | 12 | `fix/payments` | A buyer can be charged twice | Not started |
+| [2 Payments](#group-2-payments) | 12 | `fix/payments` | A buyer can be charged twice | In review |
 | [3 Accounts and privacy](#group-3-accounts-and-privacy) | 9 | `fix/accounts-privacy` | Lock-outs and leaked details | Not started |
 | [4 Uploads](#group-4-uploads) | 9 | `fix/upload-limits` | Most uploads over 2 MB fail on the server | Not started |
 | [5 Organizations and dates](#group-5-organizations-and-dates) | 12 | `fix/organizations-dates` | Wrong bookings, offers and coupons | Not started |
@@ -93,7 +93,7 @@ Dependencies: 3 before 5 (both change the organization requests), 4 before 8 (fi
 | BILL-104 Medium | No route lists invoices, so `refund_due` and `needs_review` payments show only in the server log. | New admin route `GET /api/dashboard/invoices`, filtered by `status` and `invoice_type`, paginated. It shows, and changes nothing. |
 | CARD-201 Medium | `CartBuilder::cards()` and `CardController::show()` check only the card's own `active`, so a card in a switched-off category can be opened and bought. | Use `Card::onPublicSite()` in both. Admins still see every card. |
 | MKT-202 Medium | `PromotionService::creditPurchase()` runs `PromoterRatio::findOrFail(1)` inside the delivery transaction. A missing settings row stops a paid order from being delivered. `ReferralSignupService` fails on the same missing row. | A missing row means a commission of 0 and a logged error. |
-| MSG-206 Medium | Services look up admin id 1 as the sender. Without that user, `$sender->id` fails, inside the paid transaction in `ProcessServicePayment` and `ProcessServiceDealPayment`. | One helper returns the sender: admin 1, else the first admin, else none. Without a sender, skip the notification and log it. |
+| MSG-206 Medium | Services look up admin id 1 as the sender. Without that user, `$sender->id` fails, inside the paid transaction in `ProcessServicePayment` and `ProcessServiceDealPayment`. | `User::notificationSender()` returns the first admin. The recipients are the admins, so without one there is nobody to notify. |
 | BILL-103 Low | `ProcessCardsPaymentService` records no `Transaction`, while services and bookings do. | Create one for the invoice's owner (`owner_id`, `owner_type`), in the same transaction. |
 | BILL-105 Low | An admin's `GET /api/wallet` for an account that does not exist creates a wallet. | Answer 404 when the named account does not exist. An existing account still gets its wallet on the first read. |
 | BILL-106 Low | The note of a rejected withdrawal is saved on the request only, which the account cannot read. | Save it in the failed transaction's `note` column too, which `GET /api/transactions` returns. |
@@ -112,11 +112,11 @@ Dependencies: 3 before 5 (both change the organization requests), 4 before 8 (fi
 
 **Tests that fail today:** two invoices for one order both pay: expect one `paid`, one `refund_due`, one transaction, one commission, `orders_count` plus 1; run the job again for the second and expect no change; pay with no `promoter_ratios` row and with no admin id 1 and expect delivery; buy a card in a switched-off category and expect 422; pay a deal that has an admin invoice and expect that invoice `canceled`.
 
-**Pin first:** a single deal payment, a repeated webhook, a late webhook for a canceled invoice, an amount mismatch and a booking whose time was taken. `FulfillInvoiceJobTest`, `StripeWebhookTest` and `CheckoutTest` stay unchanged.
+**Pin first:** a single deal payment, a repeated webhook, a late webhook for a canceled invoice, an amount mismatch and a booking whose time was taken. The existing cases of `FulfillInvoiceJobTest`, `StripeWebhookTest` and `CheckoutTest` stay unchanged. One fixture had to change: `checkoutCard()` in `CheckoutTest` made its category switched off, by the column's default, and CARD-201 refuses such a card.
 
 **Frontend:** buyers of cards see a new row in their transactions. A second payment shows the status `refund_due`. Failed withdrawals carry a note. New admin list.
 
-**Damaged data:** a command lists paid `deal_service` invoices of the same owner, service and amount as likely double payments. An invoice does not name its order, so an admin decides. Missing card transactions can be added from paid card invoices, with a `--dry-run`, once per invoice.
+**Damaged data:** `php artisan invoices:report-double-deals` lists paid `deal_service` invoices of the same owner and amount as likely double payments. An invoice does not name its order, so an admin decides. `php artisan transactions:backfill-cards` adds the missing transaction of each paid card invoice, once per invoice; run it with `--dry-run` first.
 
 **Gate:** the double payment test also runs with two real database connections, to prove the lock and the order of the locks. Then one test payment of each kind in Stripe's test mode.
 

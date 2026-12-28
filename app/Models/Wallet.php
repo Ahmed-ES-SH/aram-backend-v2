@@ -10,6 +10,9 @@ class Wallet extends Model
 {
     use HasFactory;
 
+    /** The most a balance column, decimal(10,2), can hold. */
+    public const MAX_BALANCE = 99999999.99;
+
     protected $fillable = ['user_id', 'account_type', 'available_balance', 'pending_balance'];
 
     /**

@@ -212,7 +212,7 @@ No `keywords_count` or `benefits_count` here. An empty catalogue answers `200` w
 
 One card with its benefits, keywords and category, for the card details page.
 
-`{card}` is the card id (digits only). The route is public; send the Bearer token when an admin opens it, because a switched-off card (`active` = 0) is shown only to an admin. A missing or expired token is no error here: the caller counts as a guest. This route checks only the card's own `active`: an active card of a switched-off category still opens here, although the public lists leave it out.
+`{card}` is the card id (digits only). The route is public; send the Bearer token when an admin opens it, because a switched-off card (`active` = 0), or a card of a switched-off category, is shown only to an admin. A missing or expired token is no error here: the caller counts as a guest.
 
 ```http
 GET /api/cards/14

@@ -4,7 +4,6 @@ namespace App\Http\Requests\Content;
 
 use App\Support\Helpers\UploadRules;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rule;
 
 class UpdateAboutContentRequest extends FormRequest
 {
@@ -40,27 +39,17 @@ class UpdateAboutContentRequest extends FormRequest
             'fourth_section_title_ar' => 'string|sometimes',
             'fourth_section_content_ar' => 'sometimes|string',
             'fourth_section_content_en' => 'sometimes|string',
-            'first_section_image' => $this->imageRules('first_section_image'),
-            'second_section_image' => $this->imageRules('second_section_image'),
-            'thired_section_image' => $this->imageRules('thired_section_image'),
-            'fourth_section_image' => $this->imageRules('fourth_section_image'),
+            'first_section_image' => UploadRules::newImage($this->input('first_section_image')),
+            'second_section_image' => UploadRules::newImage($this->input('second_section_image')),
+            'thired_section_image' => UploadRules::newImage($this->input('thired_section_image')),
+            'fourth_section_image' => UploadRules::newImage($this->input('fourth_section_image')),
             'show_map' => 'sometimes|boolean',
             'address' => 'nullable|string|max:255',
             'main_video' => 'nullable|string',
             'link_video' => 'nullable|string',
             // A file, or the link of one hosted elsewhere.
             'cooperation_pdf' => $this->hasFile('cooperation_pdf') ? UploadRules::document() : 'nullable|string|max:2048',
-            'logo' => $this->imageRules('logo'),
+            'logo' => UploadRules::newImage($this->input('logo')),
         ];
-    }
-
-    /**
-     * Only a new file changes an image, and null clears it; the current URL sent back is ignored.
-     *
-     * @return list<mixed>
-     */
-    private function imageRules(string $field): array
-    {
-        return [Rule::excludeIf(is_string($this->input($field))), 'nullable', ...explode('|', UploadRules::image())];
     }
 }

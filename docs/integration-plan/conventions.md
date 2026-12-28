@@ -137,6 +137,8 @@ Some public `GET` routes use `cache.public:{group},{seconds}` (`App\Http\Middlew
 
 - Endpoints that take files expect `multipart/form-data`. Each plan lists the field names, types and size limits from the Form Request.
 - Most image fields use one shared rule: jpg, jpeg, png or webp, up to 5 MB (`App\Support\Helpers\UploadRules::image()`). Documents take pdf, doc, docx, xls, xlsx or those image types up to 5 MB, and videos take mp4, webm or mov up to 40 MB, unless a plan gives a field its own limit. Each plan names the rule of every file field.
+- On an update, an image field changes only with a new file. The saved URL sent back as text is ignored. On a create, text in an image field answers 422.
+- The server takes 40 MB a file, 50 MB a request and 50 files a request (`docker/php/uploads.ini`, `docker/nginx/aram.conf`). A file over the limit answers 422 with `The image failed to upload.` (with the field's own name). A request over 50 MB answers `413`, from Nginx as HTML, so check the total size before sending; save a page with many large images in two steps.
 - PHP only parses `multipart/form-data` bodies on `POST`. Where a plan's route is `PUT` or `PATCH` and you send files, send `POST` with a `_method=PUT` (or `PATCH`) field in the form data; Laravel treats it as that method.
 
 ## Realtime

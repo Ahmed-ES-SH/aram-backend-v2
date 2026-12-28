@@ -31,7 +31,7 @@ class UpdateCardRequest extends FormRequest
             'price_before_discount' => 'nullable|numeric|min:0',
             'price' => 'sometimes|required|numeric|min:0',
             'duration' => 'sometimes|required|integer|min:1',
-            'image' => 'sometimes|'.UploadRules::image(),
+            'image' => UploadRules::newImage($this->input('image'), 'sometimes'),
             'active' => 'sometimes|required|boolean',
             'order' => 'nullable|integer|min:0',
             'category_id' => 'sometimes|required|exists:card_categories,id',

@@ -106,7 +106,7 @@ Other patterns to handle once, in one place:
 - **Server errors.** Every `500` from `ApiResponse::errorResponse` reads `{"message": "Something went wrong. Please try again later."}`, even where the code passes a more specific text.
 - **Numbers and flags.** Decimal columns come as strings (`"confirmation_price": "5.00"`, `"rating": "4.50"`, `"discount_value": "20.00"`). Boolean columns read from the database come as `0` or `1`; the appointment `is_paid` is the exception and is always `true` or `false`. Values the API has just saved from a multipart form come back as the strings you sent (`"1"`, `"5"`).
 - **Times.** Appointment `start_time` and `end_time` are clock times in Oman (`Asia/Muscat`) without a zone, always `Y-m-d H:i:s`. Send them as Oman clock time too. Other timestamps (`created_at`, `confirmed_at` and the like) are ISO 8601 in UTC.
-- **File URLs.** `image`, `logo` and offer `image` are full URLs, for example `https://api.example.com/images/organizations/clinic_6769a1f2c3b4d.jpg`. On an update, send `image` or `logo` only when there is a new file: the saved URL sent back as text answers 422 (`The image must be an image.`).
+- **File URLs.** `image`, `logo` and offer `image` are full URLs, for example `https://api.example.com/images/organizations/clinic_6769a1f2c3b4d.jpg`. On an update, send `image` or `logo` only when there is a new file: the saved URL sent back as text is ignored.
 - **Empty form values.** An empty value in a form or JSON body reaches the rules as `null`. In `multipart/form-data`, send an empty list as the JSON string `[]`.
 - **Dates.** Send offer dates as `Y-m-d`. "Today" in the offer rules is the server's date in UTC, which is a day behind Oman between 00:00 and 04:00 Oman time.
 
@@ -1700,7 +1700,7 @@ Creates an offer. Allowed for the organization named in `organization_id` or an 
 | `organization_id` | integer | required, exists in `organizations.id` | The signed-in organization's own id, unless an admin |
 | `title` | string | required, max 255 | |
 | `description` | string | nullable | |
-| `image` | file | nullable, image, jpg/jpeg/png/webp, max 2048 KB | |
+| `image` | file | nullable, image, jpg/jpeg/png/webp, max 5120 KB | |
 | `discount_type` | string | required, `percentage` or `fixed` | |
 | `discount_value` | number | required, numeric, min 0 | |
 | `usage_limit` | integer | nullable, min 1 | |
@@ -2631,7 +2631,7 @@ Updates an offer. Send JSON, or `multipart/form-data` as `POST` with `_method=PU
 | --- | --- | --- | --- |
 | `title` | string | sometimes, required, max 255 | |
 | `description` | string | sometimes, nullable | |
-| `image` | file | sometimes, nullable, image, jpg/jpeg/png/webp, max 2048 KB | Replaces the old file |
+| `image` | file | sometimes, nullable, image, jpg/jpeg/png/webp, max 5120 KB | Replaces the old file |
 | `discount_type` | string | sometimes, required, `percentage` or `fixed` | |
 | `discount_value` | number | sometimes, required, numeric, min 0 | |
 | `usage_limit` | integer | sometimes, nullable, min 1 | |

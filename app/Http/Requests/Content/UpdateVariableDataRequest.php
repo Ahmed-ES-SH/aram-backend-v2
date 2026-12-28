@@ -5,6 +5,7 @@ namespace App\Http\Requests\Content;
 use App\Models\VariableData;
 use App\Support\Helpers\UploadRules;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Http\UploadedFile;
 
 class UpdateVariableDataRequest extends FormRequest
 {
@@ -41,15 +42,20 @@ class UpdateVariableDataRequest extends FormRequest
     }
 
     /**
+     * A file that failed to upload counts too, so that its rule refuses it. Taken for a missing
+     * value, it would empty the column.
+     *
      * @return list<string> the columns sent as a file
      */
     public function fileColumns(): array
     {
-        return array_values(array_filter($this->columns(), fn (string $column) => $this->hasFile($column)));
+        return array_values(array_filter($this->columns(), fn (string $column) => $this->file($column) instanceof UploadedFile));
     }
 
     public function isVideo(string $column): bool
     {
-        return str_starts_with((string) $this->file($column)?->getMimeType(), 'video/');
+        $file = $this->file($column);
+
+        return $file?->isValid() && str_starts_with((string) $file->getMimeType(), 'video/');
     }
 }

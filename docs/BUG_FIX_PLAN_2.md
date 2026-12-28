@@ -44,7 +44,7 @@ Of the 114, 98 are ready to fix in groups 1 to 9. The other 16 wait in group 10 
 | [1 Data loss](#group-1-data-loss) | 7 | `fix/data-loss` | Each day of editing can destroy files or rows | In review |
 | [2 Payments](#group-2-payments) | 12 | `fix/payments` | A buyer can be charged twice | In review |
 | [3 Accounts and privacy](#group-3-accounts-and-privacy) | 9 | `fix/accounts-privacy` | Lock-outs and leaked details | In review |
-| [4 Uploads](#group-4-uploads) | 9 | `fix/upload-limits` | Most uploads over 2 MB fail on the server | Not started |
+| [4 Uploads](#group-4-uploads) | 9 | `fix/upload-limits` | Most uploads over 2 MB fail on the server | In review |
 | [5 Organizations and dates](#group-5-organizations-and-dates) | 12 | `fix/organizations-dates` | Wrong bookings, offers and coupons | Not started |
 | [6 Search and lists](#group-6-search-and-lists) | 15 | `fix/search-lists` | Shared causes across all domains | Not started |
 | [7 Input limits](#group-7-input-limits) | 10 | `fix/input-limits` | 500 answers that should be 422 | Not started |
@@ -162,7 +162,7 @@ Dependencies: 3 before 5 (both change the organization requests), 4 before 8 (fi
 | BLOG-201 Medium | Article images may be 40 MB, of any image type. | `UploadRules::image()` (5 MB, jpg, png or webp), in the same pull request as USER-101. |
 | CONT-104 Medium | `UpdateVariableDataRequest::fileColumns()` uses `hasFile()`, which is false for a failed upload. The column gets no rule and is emptied. | Treat a failed upload as a file, so its rule answers 422. Read its type only when it is valid. |
 | MSG-104 Medium | `ChatService::sendMessage()` has no transaction: if the attachment cannot be stored, the message stays without it. | Wrap both in a transaction. Delete the stored file if a later step fails. |
-| MSG-106 Medium | The Nginx rule that sends `nosniff` and a sandbox policy for uploaded files covers `images`, `uploads`, `videos` and `storage`, not `attachments`. | Add `attachments`. |
+| MSG-106 Medium | The Nginx rule that sends `nosniff` and a sandbox policy for uploaded files covers `images`, `uploads`, `videos` and `storage`, not `attachments`. | A rule of its own for `attachments`: `nosniff` and no scripts, but no `sandbox`. |
 | USER-201 Low | Profile pictures use their own rule with 4 MB. | `UploadRules::image()`. |
 | ORG-201 Low | Offer images stop at 2 MB. | `UploadRules::image()`. |
 | CONT-201 Low | `video_image` accepts gif and bmp. | `UploadRules::image()`. |
@@ -175,7 +175,7 @@ Dependencies: 3 before 5 (both change the organization requests), 4 before 8 (fi
 - Refusing text in every image field would break a dashboard that sends the saved link back. Ignoring it breaks no one.
 - `UploadRules::image()` refuses gif and bmp, which profile pictures and article images accept today. Saved files stay as they are; only new uploads are checked.
 - Live events are sent after the commit (`ShouldDispatchAfterCommit`), so a transaction in the chat cannot announce a message that was rolled back.
-- The Content Security Policy for `attachments` adds `sandbox`. Check that a PDF and a voice message still open from the chat in the browser.
+- A `sandbox` policy can stop the browser's own PDF viewer, and PDFs are opened from the chat. So `attachments` gets no `sandbox`; the API saves nothing there that a browser would run.
 
 **Tests that fail today:** a failed upload in variable data answers 422 and keeps the old value; an attachment that cannot be stored leaves no message; a 6 MB or gif article image answers 422; a 4.5 MB profile picture is accepted.
 

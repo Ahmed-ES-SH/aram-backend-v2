@@ -43,8 +43,8 @@ class UpdateServicePageRequest extends FormRequest
             'hero_section.watch_btn_en' => 'nullable|string|max:100',
             'hero_section.explore_btn_ar' => 'nullable|string|max:100',
             'hero_section.explore_btn_en' => 'nullable|string|max:100',
-            'hero_image' => 'nullable|'.UploadRules::image(),
-            'hero_background_image' => 'nullable|'.UploadRules::image(),
+            'hero_image' => UploadRules::newImage($this->input('hero_image')),
+            'hero_background_image' => UploadRules::newImage($this->input('hero_background_image')),
 
             // Problem Section
             'problem_section' => 'nullable|array',
@@ -84,7 +84,7 @@ class UpdateServicePageRequest extends FormRequest
 
             // Gallery: each new image is a file, in `gallery_images.N.file` or in `gallery_images_files.N`.
             'gallery_images' => 'nullable|array|max:20',
-            'gallery_images.*.file' => 'nullable|'.UploadRules::image(),
+            'gallery_images.*.file' => Rule::forEach(fn (mixed $value) => UploadRules::newImage($value)),
             'gallery_images.*.alt_ar' => 'nullable|string|max:255',
             'gallery_images.*.alt_en' => 'nullable|string|max:255',
             'gallery_images.*.order' => 'nullable|integer',

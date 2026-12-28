@@ -34,7 +34,7 @@ class UpdateCouponRequest extends BaseFormRequest
             'code' => ['sometimes', 'string', 'max:50', Rule::unique('coupons', 'code')->ignore($coupon)],
             'title' => 'sometimes|string|max:255',
             'description' => 'sometimes|string',
-            'image' => 'nullable|'.UploadRules::image(),
+            'image' => UploadRules::newImage($this->input('image')),
             'type' => 'sometimes|in:user,organization,general',
             'benefit_type' => 'sometimes|in:percentage,fixed,free_card',
             'discount_value' => 'nullable|numeric|min:0',

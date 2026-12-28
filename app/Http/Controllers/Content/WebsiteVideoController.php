@@ -72,7 +72,7 @@ class WebsiteVideoController extends Controller
     {
         $validated = $request->validate([
             'video_id' => 'required|string|max:255',
-            'video_image' => 'nullable|image|max:5120',
+            'video_image' => UploadRules::newImage($this->videoExists($request) ? $request->input('video_image') : null),
             'video' => 'nullable|'.UploadRules::video(),
             // A new video needs a file or a link; an existing one keeps what it has.
             'video_url' => [Rule::requiredIf(fn () => ! $request->hasFile('video') && ! $this->videoExists($request)), 'nullable', 'string', 'url'],

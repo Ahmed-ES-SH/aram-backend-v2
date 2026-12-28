@@ -170,10 +170,7 @@ FAQs (`question`, `answer`), keywords (`title`) and footer list titles (`title`)
 
 Uploads in this domain are saved under the API's `public/` folder, and the stored value is a full URL built from the API host, such as `https://api.example.com/images/categories/health_6769a1f2c3b4d.png` (`App\Services\Media\ImageService::ImageUploaderwithvariable`). Every file field has a type and size rule, given in its section; a file that breaks it answers 422 and nothing is saved. Most image fields share one rule: `jpg`, `jpeg`, `png` or `webp`, at most 5120 KB (5 MB) (`App\Support\Helpers\UploadRules::image`). The saved extension comes from the file's content, not its name (`App\Support\Helpers\UploadExtension`). Seeded rows can hold other values, such as a relative path (`/about.png`) or an external image URL, so treat every image field as a string to put in `src` as is.
 
-The server's own PHP limits can be lower than these rules. The `Dockerfile` sets no `upload_max_filesize` or `post_max_size`, so PHP's defaults apply there: 2 MB a file and 8 MB a request.
-
-- A file over the PHP limit answers 422 with `The image failed to upload.` (with the field's own name), even when it is under the 5 MB rule. Variable data is the exception: it does not notice such a file and can save the column empty.
-- A request over 8 MB, such as one with a longer video, answers `413`. Ask the owner to raise the limits before you build video uploads, or use links.
+The server's own limits, and what happens above them, are in [conventions.md](conventions.md#files).
 
 Every update route here is `PUT`. To send a file, send `POST` with `_method=PUT` in the multipart body ([conventions.md](conventions.md#files)).
 
@@ -293,7 +290,7 @@ Admin. Updates an existing section. Only the fields sent change.
 | --- | --- | --- | --- | --- |
 | `limit_number` | query | integer | optional, 0 to 30 | Read from the URL only. When set, `column_1` up to `column_{limit_number}` are all required (`column_30` never is). It only adds rules; it is not saved |
 | `column_1` … `column_30` | body | string, object or array | required only up to `limit_number` | Text is stored as sent, and `null` empties a column. An object or array (in a JSON body) is stored as JSON. In multipart, send a JSON string such as `"{\"en\":\"Hello\",\"ar\":\"مرحبا\"}"`. `column_30` takes only `swiper` or `video`, and cannot be empty when sent |
-| `image` | body | file | nullable, `jpg`, `jpeg`, `png` or `webp`, max 5120 KB | Replaces the old file. Send it only as a file; a text value answers 422. `null` changes nothing, so an image cannot be removed, only replaced |
+| `image` | body | file | nullable, `jpg`, `jpeg`, `png` or `webp`, max 5120 KB | Replaces the old file. Only a file changes it; a text value is ignored. `null` changes nothing, so an image cannot be removed, only replaced |
 | `video` | body | file or string | nullable | A file (`mp4`, `webm` or `mov`, max 30720 KB) is saved under `videos/homepage`. A string (a link, max 2048 characters) is stored as is. `null` removes the video |
 
 Validation errors use Laravel's default shape. Other body fields are ignored.
@@ -655,7 +652,7 @@ Admin. Creates the video for `video_id`, or updates it when it exists.
 | `video_id` | string | required, max 255 | The key of the video to create or update |
 | `video` | file | nullable, `mp4`, `webm` or `mov`, max 40960 KB | Saved, and its URL becomes `video_url` |
 | `video_url` | string | nullable, a URL; required for a new record sent without a `video` file | A YouTube link. An existing record keeps its link when this is left out. A `video` file in the same request wins over it. |
-| `video_image` | file | nullable, `jpg`, `jpeg`, `png`, `gif`, `bmp` or `webp` (Laravel's `image` rule), max 5120 KB | Cover image; replaces the old one. A text value answers 422 |
+| `video_image` | file | nullable, `jpg`, `jpeg`, `png` or `webp`, max 5120 KB | Cover image; replaces the old one. A text value is ignored when the video exists, and answers 422 when it is new |
 | `aspect_ratio` | string | nullable | For example `16:9` or `9:16` |
 | `video_type` | string | nullable, `file` or `youtube` | The API does not set it from the upload; send it |
 | `is_file` | boolean | nullable, boolean | The API does not set it from the upload; send it |
@@ -1629,7 +1626,7 @@ Admin. Only the fields sent change. Send multipart (`POST` with `_method=PUT`) t
 | `title_ar` | string | optional, max 255 |
 | `bg_color` | string | optional, a hex color: `#` and 3 or 6 hex digits |
 | `icon_name` | string | optional, max 255 |
-| `image` | file | optional, `jpg`, `jpeg`, `png` or `webp`, max 5120 KB. Send it only as a file; a text value or an empty one answers 422 |
+| `image` | file | optional, `jpg`, `jpeg`, `png` or `webp`, max 5120 KB. Only a file changes it; a text value is ignored and an empty one answers 422 |
 
 Validation errors use the `BaseFormRequest` shape.
 
@@ -1696,7 +1693,7 @@ image=<health.webp>
 | Status | Body | When |
 | --- | --- | --- |
 | 422 | `{"errors": {"bg_color": "The bg color format is invalid."}}` | `bg_color` is not a hex color |
-| 422 | `{"errors": {"image": "The image must be an image."}}` | `image` is text, such as the current URL sent back |
+| 422 | `{"errors": {"image": "The image must be an image."}}` | `image` is empty, or not an image file |
 | 404 | `{"message": "No query results for model [App\\Models\\Category] 99"}` | No category has this id |
 
 ### PUT /api/dashboard/categories/{id}/state
@@ -2190,7 +2187,7 @@ Admin. Only the fields sent change. Send multipart (`POST` with `_method=PUT`) t
 | `title_ar` | string | optional, max 255 |
 | `bg_color` | string | optional, a hex color: `#` and 3 or 6 hex digits |
 | `icon_name` | string | optional, max 255 |
-| `image` | file | optional, `jpg`, `jpeg`, `png` or `webp`, max 5120 KB. Send it only as a file; a text value or an empty one answers 422 |
+| `image` | file | optional, `jpg`, `jpeg`, `png` or `webp`, max 5120 KB. Only a file changes it; a text value is ignored and an empty one answers 422 |
 | `parent_id` | integer | optional, must exist in `categories.id` |
 
 Validation errors use the `BaseFormRequest` shape.
@@ -2245,7 +2242,7 @@ image=<dentists.webp>
 | Status | Body | When |
 | --- | --- | --- |
 | 422 | `{"errors": {"parent_id": "The selected parent id is invalid."}}` | No category has this id |
-| 422 | `{"errors": {"image": "The image must be an image."}}` | `image` is text, such as the current URL sent back |
+| 422 | `{"errors": {"image": "The image must be an image."}}` | `image` is empty, or not an image file |
 | 404 | `{"message": "No query results for model [App\\Models\\SubCategory] 99"}` | No sub-category has this id |
 
 ### PUT /api/dashboard/sub-categories/{id}/state
@@ -3377,7 +3374,7 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
 - Several lists answer `404` with an empty object instead of an empty list (category and sub-category lists except `with-sub-categories` and the two dashboard searches, `/api/website-videos`, `/api/dashboard/members`). Treat that 404 as "no items" and show an empty state, not an error page. This may change to `200` with an empty list after the owner decides.
 - The admin screens for categories and sub-categories list rows through the public routes (`/api/categories`, `/api/sub-categories`, `/api/categories/by-state`) with the admin token; the token makes them show inactive rows and skip the guest cache.
 - Deleting a category also deletes its sub-categories, and answers 409 while an offer or a coupon has it as its main category (see [the delete route](#delete-apidashboardcategoriesid)). Show that in the confirm dialog and offer the on/off switch instead.
-- Check every file's size in the browser before sending: 2 MB a file and 8 MB a request with PHP's defaults (see [Files and image URLs](#files-and-image-urls)).
+- Check every file's size in the browser before sending: the limit of its field, and 50 MB for the whole request (see [conventions.md](conventions.md#files)).
 - New categories and sub-categories start inactive unless the create form sends `is_active`. Offer the on/off switch in the create form, or call the state route afterwards.
 - Category and sub-category `bg_color` must be a hex color on create and on update. Use a color picker that sends `#RRGGBB`.
 - For `column_N` fields (home sections and variable data), keep one agreed JSON shape per column. Send it as an object in a JSON body, or as a JSON string in multipart. Every answer, admin writes included, returns the columns decoded.

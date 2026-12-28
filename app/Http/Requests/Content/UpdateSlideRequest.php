@@ -5,7 +5,6 @@ namespace App\Http\Requests\Content;
 use App\Http\Requests\Concerns\DecodesJsonFields;
 use App\Support\Helpers\UploadRules;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rule;
 
 class UpdateSlideRequest extends FormRequest
 {
@@ -33,7 +32,7 @@ class UpdateSlideRequest extends FormRequest
     {
         return [
             // Only a new file changes the image; the current URL sent back is ignored.
-            'image' => [Rule::excludeIf(! $this->hasFile('image')), ...explode('|', UploadRules::image())],
+            'image' => UploadRules::newImage($this->input('image')),
             'title' => 'sometimes|array',
             'description' => 'sometimes|array',
             'circle_1_color' => 'nullable|string|max:20',

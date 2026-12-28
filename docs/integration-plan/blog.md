@@ -78,15 +78,6 @@ An empty string counts as `null` (Laravel's `ConvertEmptyStringsToNull`). On the
 
 These messages are fixed English in every language: `This action is unauthorized.`, `Access denied. Admins only.`, `Article not found.`, `User already reacted with the same type.`, `User has not reacted to this article.`, `Interaction removed successfully.`, `Only user accounts can like comments.` and `Articles retrieved successfully`. Show your own text for them on the Arabic site.
 
-### Image size: the server's own limit
-
-The Form Requests allow 40 MB for an article image and 5 MB for a category image, but PHP refuses a larger upload first. The `Dockerfile` sets no `upload_max_filesize` or `post_max_size`, so PHP's defaults of 2 MB a file and 8 MB a request apply in that setup:
-
-- a file over 2 MB answers `422 {"errors": {"image": "The image failed to upload."}}`
-- a request over 8 MB answers `413`, with no `errors` object
-
-Until the server limit is raised, shrink images below 2 MB in the browser before sending them.
-
 ## Shared shapes
 
 ### The "nothing to show" 404
@@ -1337,7 +1328,7 @@ Create an article. Send `multipart/form-data`, because the image is required.
 | `title_ar` | string | required, max 255 | |
 | `content_en` | string | required | |
 | `content_ar` | string | required | |
-| `image` | file | required, image, max 40960 KB (40 MB) | jpg, jpeg, png, gif, bmp or webp (Laravel's `image` rule; SVG is refused). The server may stop it far below 40 MB, see [Image size](#image-size-the-servers-own-limit) |
+| `image` | file | required, image, jpg, jpeg, png or webp, max 5120 KB (5 MB) | |
 | `status` | string | optional, `draft`, `published` or `archived` | Defaults to `draft` |
 | `category_id` | integer | required, must exist in `article_categories.id` | |
 | `author_id` | integer | required, must exist in `users.id` | Usually the signed-in admin's id. Any user's id is accepted |
@@ -1386,15 +1377,16 @@ There is no field for tags: the API has no route that adds tags to an article.
 | --- | --- | --- |
 | 422 | `{"errors": {"title_en": "The english title field is required."}}` | A required field is missing |
 | 422 | `{"errors": {"image": "The image must be an image."}}` | The file is not one of the image types |
-| 422 | `{"errors": {"image": "The image failed to upload."}}` | Over the server's own limit, see [Image size](#image-size-the-servers-own-limit) |
+| 422 | `{"errors": {"image": "The image failed to upload."}}` | Over the server's own limit, see [conventions.md](conventions.md#files) |
 | 422 | `{"errors": {"status": "The selected status is invalid."}}` | Unknown or empty status |
-| 422 | `{"errors": {"image": "The image may not be greater than 40960 kilobytes."}}` | Over 40 MB |
+| 422 | `{"errors": {"image": "The image must be a file of type: jpg, jpeg, png, webp."}}` | Another image type, such as gif |
+| 422 | `{"errors": {"image": "The image may not be greater than 5120 kilobytes."}}` | Over 5 MB |
 | 422 | `{"errors": {"category_id": "The selected category id is invalid."}}` | Unknown category |
 | 422 | `{"errors": {"author_id": "The selected author id is invalid."}}` | Unknown user |
 
 ### PUT /api/dashboard/articles/{article}
 
-Update an article. Every field is optional, with the same rules as create (`image` optional, image, max 40960 KB). Send only what changed. Do not send the `image` URL back: only a file is accepted. An article's image can be replaced but not removed.
+Update an article. Every field is optional, with the same rules as create (`image` optional). Send only what changed. The `image` URL sent back as text is ignored: only a file changes the image. An article's image can be replaced but not removed.
 
 - Without a new image, send JSON with `PUT`.
 - With a new image, send `multipart/form-data` with `POST` and a `_method=PUT` field ([conventions.md](conventions.md#files)). The old image file is deleted.
@@ -1449,7 +1441,6 @@ An `archived` or `draft` article leaves every public list at once and answers `4
 | --- | --- | --- |
 | 422 | `{"errors": {"status": "The selected status is invalid."}}` | Unknown or empty status |
 | 422 | `{"errors": {"title_en": "The english title must be a string."}}` | A text field sent empty or as `null` |
-| 422 | `{"errors": {"image": "The image must be a file."}}` | `image` sent as text, such as the old URL |
 | 422 | `{"errors": {"category_id": "The selected category id is invalid."}}` | Unknown category. `author_id` answers the same way |
 | 404 | `{"message": "No query results for model [App\\Models\\Article] 999"}` | No article with this id |
 
@@ -1544,7 +1535,7 @@ Create a category. Send `multipart/form-data`.
 | `title_ar` | string | required, max 255 | |
 | `bg_color` | string | required, a hex colour of 3 or 6 digits with a leading `#` (`/^#(?:[0-9a-fA-F]{3}){1,2}$/`) | For example `#FFF3E0` or `#fff` |
 | `icon_name` | string | required, max 255 | An icon name the frontend knows how to draw |
-| `image` | file | required, image, jpg, jpeg, png or webp, max 5120 KB (5 MB) | The server may stop it below 5 MB, see [Image size](#image-size-the-servers-own-limit) |
+| `image` | file | required, image, jpg, jpeg, png or webp, max 5120 KB (5 MB) | |
 | `is_active` | boolean | optional, boolean | Article categories have no such field: it is checked, then ignored, and not returned. Leave it out |
 
 ```http
@@ -1585,7 +1576,7 @@ image=<file nutrition.png>
 | 422 | `{"errors": {"image": "The image must be an image."}}` | Not an image, or an SVG |
 | 422 | `{"errors": {"image": "The image must be a file of type: jpg, jpeg, png, webp."}}` | Another image type, such as gif |
 | 422 | `{"errors": {"image": "The image may not be greater than 5120 kilobytes."}}` | Image over 5 MB |
-| 422 | `{"errors": {"image": "The image failed to upload."}}` | Over the server's own limit, see [Image size](#image-size-the-servers-own-limit) |
+| 422 | `{"errors": {"image": "The image failed to upload."}}` | Over the server's own limit, see [conventions.md](conventions.md#files) |
 
 ### GET /api/dashboard/article-categories/{category}
 
@@ -1674,7 +1665,7 @@ image=<file nutrition-2.png>
 | --- | --- | --- |
 | 422 | `{"errors": {"bg_color": "The bg color format is invalid."}}` | Not a hex colour, or empty |
 | 422 | `{"errors": {"title_en": "The english title must be a string."}}` | A text field sent empty or as `null` |
-| 422 | `{"errors": {"image": "The image must be an image."}}` | `image` is not an image file, or is the old URL. The other image errors are those of create |
+| 422 | `{"errors": {"image": "The image must be an image."}}` | `image` is not an image file. The other image errors are those of create |
 | 404 | `{"message": "No query results for model [App\\Models\\ArticleCategory] 999"}` | No category with this id |
 
 ### DELETE /api/dashboard/article-categories/{category}
@@ -1710,7 +1701,6 @@ The `409` message follows `Accept-Language`. Show it to the admin as it is, or d
 - Treat a `404` with an empty body from a list route as "nothing here yet". `/api/articles/random`, `/api/tags` and `/api/dashboard/article-categories/search` answer `200` with an empty list instead. The empty `404` may change after the owner decides.
 - Do not follow `next_page_url` from a filtered or searched list: it drops the filters. Send your own query plus `page`.
 - Do not build an "edited" label or a "last updated" date from `updated_at`: a counted view changes an article's, and a like changes a comment's.
-- Shrink images below 2 MB before an upload, until the server's PHP limit is raised.
 - Content is bilingual. Pick `title_ar`/`content_ar` or `title_en`/`content_en` by the site language; `Accept-Language` does not change these fields. A comment like or unlike that went through answers in both languages in one answer; its `400` and `404` errors, and the category delete `409`, answer one string in the request's language.
 - `content_en` and `content_ar` are stored as the admin typed them. If the editor saves HTML, sanitize it before rendering.
 - Send the Bearer token on the public article routes when the person is signed in. It counts their view per account, and it lets an admin see drafts and archived articles on `/api/articles/status/{status}` and `/api/articles/{article}`.

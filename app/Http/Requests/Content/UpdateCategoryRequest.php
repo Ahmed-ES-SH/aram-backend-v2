@@ -25,7 +25,7 @@ class UpdateCategoryRequest extends BaseFormRequest
         return [
             'title_en' => 'sometimes|string|max:255',
             'title_ar' => 'sometimes|string|max:255',
-            'image' => 'sometimes|'.UploadRules::image(),
+            'image' => UploadRules::newImage($this->input('image'), 'sometimes'),
             'bg_color' => ['sometimes', 'regex:/^#(?:[0-9a-fA-F]{3}){1,2}$/'],
             'icon_name' => 'sometimes|string|max:255',
         ];

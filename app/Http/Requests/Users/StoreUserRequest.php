@@ -6,6 +6,7 @@ use App\Http\Requests\BaseFormRequest;
 use App\Models\User;
 use App\Support\Auth\AccountAccess;
 use App\Support\Auth\IdNumberHash;
+use App\Support\Helpers\UploadRules;
 
 class StoreUserRequest extends BaseFormRequest
 {
@@ -40,7 +41,7 @@ class StoreUserRequest extends BaseFormRequest
             // organization uses would lock that organization out of its own login.
             'email' => 'required|email|unique:users,email|unique:organizations,email',
             'password' => 'required|string|min:8',
-            'image' => 'nullable|file|image|max:4096',
+            'image' => 'nullable|'.UploadRules::image(),
             'phone' => 'required|string|regex:/^[0-9]{10,15}$/|unique:users,phone|unique:organizations,phone_number',
             'country' => 'nullable|string',
             'gender' => 'required|in:male,female',

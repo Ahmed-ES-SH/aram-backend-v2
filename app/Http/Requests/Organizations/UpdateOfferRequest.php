@@ -5,6 +5,7 @@ namespace App\Http\Requests\Organizations;
 use App\Http\Requests\BaseFormRequest;
 use App\Http\Requests\Concerns\DecodesJsonFields;
 use App\Models\Offer;
+use App\Support\Helpers\UploadRules;
 use Illuminate\Validation\Rule;
 
 class UpdateOfferRequest extends BaseFormRequest
@@ -37,7 +38,7 @@ class UpdateOfferRequest extends BaseFormRequest
         return [
             'title' => 'sometimes|required|string|max:255',
             'description' => 'sometimes|nullable|string',
-            'image' => 'sometimes|nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
+            'image' => UploadRules::newImage($this->input('image')),
 
             'discount_type' => 'sometimes|required|in:percentage,fixed',
             'discount_value' => 'sometimes|required|numeric|min:0',

@@ -6,6 +6,7 @@ use App\Http\Requests\BaseFormRequest;
 use App\Http\Requests\Concerns\ConfirmsCurrentPassword;
 use App\Models\User;
 use App\Support\Auth\AccountAccess;
+use App\Support\Helpers\UploadRules;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Unique;
 
@@ -36,7 +37,7 @@ class UpdateUserRequest extends BaseFormRequest
             'email' => ['sometimes', 'email', $this->uniqueToUser('email'), 'unique:organizations,email'],
             'password' => 'sometimes|string|min:8',
             'current_password' => $this->currentPasswordRules(User::find($this->route('id'))),
-            'image' => 'nullable|file|image|max:4096',
+            'image' => UploadRules::newImage($this->input('image')),
             'phone' => ['nullable', 'string', 'regex:/^[0-9]{10,15}$/', $this->uniqueToUser('phone'), 'unique:organizations,phone_number'],
             'country' => 'nullable|string',
             'gender' => 'sometimes|in:male,female',

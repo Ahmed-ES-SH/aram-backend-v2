@@ -22,7 +22,7 @@ class UpdateHomeSectionRequest extends FormRequest
     {
         $rules = [
             'limit_number' => 'nullable|integer|min:0|max:'.HomePage::CONTENT_COLUMN_COUNT,
-            'image' => 'nullable|'.UploadRules::image(),
+            'image' => UploadRules::newImage($this->input('image')),
             // A file, or the link of a video hosted elsewhere.
             'video' => $this->hasFile('video') ? UploadRules::video(self::MAX_VIDEO_KB) : 'nullable|string|max:2048',
         ];

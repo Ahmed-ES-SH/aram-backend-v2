@@ -49,7 +49,7 @@ Of the 114, 98 are ready to fix in groups 1 to 9. The other 16 wait in group 10 
 | [6 Search and lists](#group-6-search-and-lists) | 15 | `fix/search-lists` | Shared causes across all domains | In review |
 | [7 Input limits](#group-7-input-limits) | 10 | `fix/input-limits` | 500 answers that should be 422 | In review |
 | [8 Service forms and trackings](#group-8-service-forms-and-trackings) | 13 | `fix/service-forms` | Builds on the page saving fixed in group 1 | In review |
-| [9 Small fixes](#group-9-small-fixes) | 11 | `fix/small-bugs` | No dependency | Not started |
+| [9 Small fixes](#group-9-small-fixes) | 11 | `fix/small-bugs` | No dependency | In review |
 | [10 After the choices](#group-10-after-the-choices) | 16 | one branch per choice | Waits for the owner | Waits for the owner's choices |
 
 Dependencies: 3 before 5 (both change the organization requests), 4 before 8 (file rules), 1 before 8 (`ServicePageService`), 2 before the price correction in group 10. The rest are independent, but merge in order so each is tested on top of the last.
@@ -338,7 +338,7 @@ Dependencies: 3 before 5 (both change the organization requests), 4 before 8 (fi
 | CONT-206 | An uploaded website video does not set `video_type` and `is_file`. | Set them from the upload when the client doesn't send them. |
 | MSG-201 | `POST /api/messages` and `POST /api/notifications` leave out `is_read`. | Add it. |
 | MSG-204 | Many Messaging answers are English only. | Move them to `lang/`. |
-| MSG-207 | The sender in a tracking's live event has no `account_type`. | Add it. |
+| MSG-207 | The sender in a tracking's live event has no `account_type`. | Fixed by `User::notificationSender()` (MSG-206, group 2). Here only a test pins it. |
 | MKT-111 | A comment in `StoreServiceOrderService::store()` says the order's `ref_code` is used at checkout. Only the one in the checkout call is. | Correct the comment. |
 | MKT-203 | Admin lists show old promoter totals until the promoter signs in. | Call `PromoterStatsService::refresh()` when a purchase is credited or a sign-up verified. |
 | MKT-204 | The coupon requests' own messages are English only. | Move them to `lang/`. |

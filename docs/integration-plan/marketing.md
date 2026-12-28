@@ -77,7 +77,7 @@ Every Marketing Form Request extends `App\Http\Requests\BaseFormRequest`, so a f
 
 One exception: `POST /api/dashboard/coupons/send` with neither `users` nor `organizations` answers Laravel's default shape, because that check runs in the service after validation (see [Send a coupon to accounts](#post-apidashboardcouponssend)).
 
-Laravel's default validation messages follow `Accept-Language`, and so do the coupon messages of the coupon controller and services (`lang/en/coupons.php`, `lang/ar/coupons.php`); without the header they use `APP_LOCALE`, English by default (see [conventions.md](conventions.md#base-url-and-headers)). The custom messages of the coupon create and update requests, and the promoter, visit and newsletter messages, are fixed English texts and do not follow it. Each error table quotes the English text as the code has it, and the Arabic one where it follows the header.
+Laravel's default validation messages follow `Accept-Language`, and so do the coupon messages, those of the create and update rules included (`lang/en/coupons.php`, `lang/ar/coupons.php`); without the header they use `APP_LOCALE`, English by default (see [conventions.md](conventions.md#base-url-and-headers)). The promoter, visit and newsletter messages are fixed English texts and do not follow it. Each error table quotes the English text as the code has it, and the Arabic one where it follows the header.
 
 ---
 
@@ -274,7 +274,7 @@ The new activity, as saved. `commission_amount` is always `0`; any `commission_a
     "created_at": "2026-12-23T10:12:44.000000Z",
     "id": 319
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -317,7 +317,7 @@ The API reads the `Referer` and `User-Agent` headers the browser sends and store
 The same answer whether the visit was counted or was a repeat within two days:
 
 ```json
-{ "data": { "message": "Visit tracked" }, "message": "Data Founded Successfully" }
+{ "data": { "message": "Visit tracked" }, "message": "Data found successfully." }
 ```
 
 ### Errors
@@ -356,7 +356,7 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
     "referral_code": "MARIAM5",
     "discount_percentage": "5.00"
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -437,7 +437,7 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
       "per_page": 10
     }
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -588,7 +588,7 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
       "usage_count": 0
     }
   ],
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -802,7 +802,7 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
       }
     ]
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -855,7 +855,7 @@ The same without `users` and `organizations`:
       "updated_at": "2026-09-01T08:00:00.000000Z"
     }
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -914,7 +914,7 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
 }
 ```
 
-`404 {}` when there are none. A page past the last one answers `200` with `"data": []`. The totals are the stored ones: `total_purchases` and `total_earnings` are recounted only when the promoter reads `GET /api/auth/me`.
+`404 {}` when there are none. A page past the last one answers `200` with `"data": []`. The totals are the stored ones. They are recounted when a referred member verifies their email, when a referred purchase is paid, and when the promoter reads `GET /api/auth/me`.
 
 ### GET /api/dashboard/promoters/search
 
@@ -1020,7 +1020,7 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
       "id": 12
     }
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -1076,7 +1076,7 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
       "updated_at": "2026-12-23T10:35:00.000000Z"
     }
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -1102,7 +1102,7 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
 200 OK:
 
 ```json
-{ "data": "Promoter deleted successfully.", "message": "Data Founded Successfully" }
+{ "data": "Promoter deleted successfully.", "message": "Data found successfully." }
 ```
 
 An unknown `{promoter}` answers `404 {"message": "No query results for model [App\\Models\\Promoter] 999"}`.
@@ -1278,7 +1278,7 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
     ],
     "total": 23
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -1323,7 +1323,7 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
       "last_purchase_at": "2026-12-20T16:05:00.000000Z"
     }
   ],
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -1370,7 +1370,7 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
     "created_at": "2026-08-26T02:08:14.000000Z",
     "updated_at": "2026-12-23T10:40:00.000000Z"
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -1407,7 +1407,7 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
     "created_at": "2026-08-26T02:08:14.000000Z",
     "updated_at": "2026-12-23T10:42:00.000000Z"
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -1537,7 +1537,7 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
       }
     }
   ],
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -1606,7 +1606,7 @@ image=(file winter.png)
     "id": 5,
     "image": "https://api.example.com/images/coupons/winter_6769b2e4a1c3f.png"
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -1619,7 +1619,7 @@ Multipart values come back as strings (`"3"`); a JSON body keeps its types.
 | 422 | `{"errors": {"category_id": "The category id field is required."}}` | A missing field with no message of its own: `type`, `benefit_type`, `start_date`, `end_date`, `category_id`, `status` |
 | 422 | `{"errors": {"title": "Coupon title is required."}}` | Missing title |
 | 422 | `{"errors": {"description": "Coupon description is required."}}` | Missing description |
-| 422 | `{"errors": {"type": "Coupon type must be either user or organization , general"}}` | Bad `type` |
+| 422 | `{"errors": {"type": "Coupon type must be either user, organization, or general."}}` | Bad `type` |
 | 422 | `{"errors": {"benefit_type": "Benefit type must be one of: percentage, fixed, free_card."}}` | Bad `benefit_type` |
 | 422 | `{"errors": {"discount_value": "Discount value must be numeric."}}` | Not a number |
 | 422 | `{"errors": {"start_date": "Start date must be before or equal to end date."}}` | Dates reversed (`end_date` gets its own message too) |
@@ -1751,7 +1751,7 @@ image=(file winter-2.png)
       }
     ]
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -1832,7 +1832,7 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
       "updated_at": "2026-12-20T09:00:00.000000Z"
     }
   ],
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -1875,7 +1875,7 @@ section_1_image=(file clinics.jpg)
     "id": 4,
     "section_1_image": "https://api.example.com/images/newsletters/clinics_6769c3a1b2d4e.jpg"
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -1913,7 +1913,7 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
     "created_at": "2026-12-20T09:00:00.000000Z",
     "updated_at": "2026-12-20T09:00:00.000000Z"
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -1968,7 +1968,7 @@ section_2_image=(file offers.png)
     "created_at": "2026-12-20T09:00:00.000000Z",
     "updated_at": "2026-12-21T07:30:00.000000Z"
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -1991,7 +1991,7 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
 200 OK:
 
 ```json
-{ "data": null, "message": "Data Founded Successfully" }
+{ "data": null, "message": "Data found successfully." }
 ```
 
 An unknown id answers `404 {"message": "No query results for model [App\\Models\\Newsletter] 999"}`.

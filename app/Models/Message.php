@@ -21,6 +21,9 @@ class Message extends Model
         'is_read',
     ];
 
+    // The column's default, so the answer to a create has it too.
+    protected $attributes = ['is_read' => false];
+
     // Multipart requests send ids as text; every answer and live event has them as numbers.
     protected $casts = [
         'conversation_id' => 'integer',

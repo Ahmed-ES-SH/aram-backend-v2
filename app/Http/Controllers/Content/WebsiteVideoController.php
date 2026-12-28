@@ -117,6 +117,7 @@ class WebsiteVideoController extends Controller
                 $videoFile->move(public_path($storagePath), $filename);
 
                 $data['video_url'] = url('/').'/'.$storagePath.'/'.$filename;
+                $data += ['video_type' => 'file', 'is_file' => true];
             }
 
             /**

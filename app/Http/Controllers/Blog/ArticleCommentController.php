@@ -83,7 +83,8 @@ class ArticleCommentController extends Controller
             // The unique key on (user_id, comment_id) also stops a second like sent at the same moment.
             DB::transaction(function () use ($comment, $request) {
                 $comment->likes()->attach($request->user()->id);
-                $comment->increment('likes_count');
+                // toBase() leaves updated_at alone: a like is not an edit.
+                ArticleComment::whereKey($comment->id)->toBase()->increment('likes_count');
             });
         } catch (UniqueConstraintViolationException) {
             return $this->errorResponse(__('blog.already_liked'), 400);
@@ -107,7 +108,7 @@ class ArticleCommentController extends Controller
         $removed = DB::transaction(function () use ($comment, $request) {
             $detached = $comment->likes()->detach($request->user()->id);
             if ($detached) {
-                $comment->decrement('likes_count');
+                ArticleComment::whereKey($comment->id)->toBase()->decrement('likes_count');
             }
 
             return $detached > 0;

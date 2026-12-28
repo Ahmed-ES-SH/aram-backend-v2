@@ -228,3 +228,22 @@ it('tells every admin about a paid order when the first account is not an admin 
     expect(Notification::pluck('recipient_id')->all())->toBe($admins->pluck('id')->all())
         ->and(Notification::distinct()->pluck('sender_id')->all())->toBe([$admins[0]->id]);
 });
+
+it('shows admins the promoter\'s new totals right after a referred purchase is paid (MKT-203)', function () {
+    PromoterRatio::forceCreate(['id' => 1, 'purchase_ratio' => 2.5]);
+    referDeal(dealOrder('inv-total'), 'inv-total');
+
+    (new FulfillInvoiceJob('inv-total', 40000, 'omr'))->handle();
+
+    expect(Promoter::sole())->total_purchases->toBe(1)->total_earnings->toEqual(2.5);
+});
+
+it('delivers a paid order when the promoter\'s totals cannot be saved (MKT-203)', function () {
+    PromoterRatio::forceCreate(['id' => 1, 'purchase_ratio' => 2.5]);
+    $activity = referDeal(dealOrder('inv-total'), 'inv-total');
+    Promoter::updating(fn () => throw new RuntimeException('totals not saved'));
+
+    (new FulfillInvoiceJob('inv-total', 40000, 'omr'))->handle();
+
+    expect(statusOf('inv-total'))->toBe('paid')->and((bool) $activity->refresh()->is_active)->toBeTrue();
+});

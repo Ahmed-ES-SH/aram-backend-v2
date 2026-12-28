@@ -14,16 +14,16 @@ Writing the frontend integration plans on 2026-12-23 turned up 116 code problems
 
 | Phase | Bugs | Branch | Status |
 | --- | --- | --- | --- |
-| 1 Serious bugs | 12 | `fix/serious-bugs` | In review |
-| 2 Users | 15 | `fix/bugs-users` | In review |
-| 3 Organizations | 12 | `fix/bugs-organizations` | In review |
-| 4 Cards | 8 | `fix/bugs-cards` | In review |
-| 5 Billing | 8 | `fix/bugs-billing` | In review |
-| 6 Marketing | 13 | `fix/bugs-marketing` | In review |
-| 7 Services | 12 | `fix/bugs-services` | In review |
-| 8 Blog | 10 | `fix/bugs-blog` | In review |
-| 9 Messaging | 8 | `fix/bugs-messaging` | In review |
-| 10 Content and Admin | 20 | `fix/bugs-content-admin` | In review |
+| 1 Serious bugs | 12 | `fix/serious-bugs` | Merged |
+| 2 Users | 15 | `fix/bugs-users` | Merged |
+| 3 Organizations | 12 | `fix/bugs-organizations` | Merged |
+| 4 Cards | 8 | `fix/bugs-cards` | Merged |
+| 5 Billing | 8 | `fix/bugs-billing` | Merged |
+| 6 Marketing | 13 | `fix/bugs-marketing` | Merged |
+| 7 Services | 12 | `fix/bugs-services` | Merged |
+| 8 Blog | 10 | `fix/bugs-blog` | Merged |
+| 9 Messaging | 8 | `fix/bugs-messaging` | Merged |
+| 10 Content and Admin | 20 | `fix/bugs-content-admin` | Merged |
 
 ### Phase 1: Serious bugs
 

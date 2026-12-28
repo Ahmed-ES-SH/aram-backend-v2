@@ -1,5 +1,6 @@
 <?php
 
+use App\Events\Messaging\NotificationSent;
 use App\Models\Invoice;
 use App\Models\Organization;
 use App\Models\PendingServiceOrderFile;
@@ -11,6 +12,7 @@ use App\Models\User;
 use App\Services\Billing\PendingOrderFileStore;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
 
@@ -134,3 +136,12 @@ it('says that an order already has an invoice in the caller\'s language', functi
     'English' => ['en', 'This order already has an invoice.'],
     'Arabic' => ['ar', 'يوجد فاتورة لهذا الطلب بالفعل.'],
 ]);
+
+it('names the sender\'s account type in the live event of a new tracking (MSG-207)', function () {
+    Event::fake([NotificationSent::class]);
+    $order = trackedOrder(User::factory()->create(), servicePage());
+
+    trackingAdmin()->postJson('/api/dashboard/service-trackings', trackingBody($order))->assertCreated();
+
+    Event::assertDispatched(NotificationSent::class, fn (NotificationSent $event) => $event->broadcastWith()['sender']['account_type'] === 'user');
+});

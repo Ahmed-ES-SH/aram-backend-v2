@@ -46,7 +46,7 @@ Many Form Requests extend `App\Http\Requests\BaseFormRequest`, which keeps the f
 {
   "errors": {
     "email": "The email field is required.",
-    "password": "The password field must be at least 8 characters."
+    "password": "The password must be at least 8 characters."
   }
 }
 ```
@@ -95,7 +95,7 @@ Server errors answer `{"message": "Something went wrong. Please try again later.
 
 There is no single envelope. The common ones are:
 
-- `ApiResponse::successResponse`: `{"data": ..., "message": "Data Founded Successfully"}`. The message text varies.
+- `ApiResponse::successResponse`: `{"data": ..., "message": "Data found successfully."}`. The message text varies.
 - `ApiResponse::paginationResponse`:
 
   ```json

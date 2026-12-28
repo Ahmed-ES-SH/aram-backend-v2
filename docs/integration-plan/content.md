@@ -186,7 +186,7 @@ Accept: application/json
 200 OK:
 
 ```json
-{ "data": "swiper", "message": "Data Founded Successfully" }
+{ "data": "swiper", "message": "Data found successfully." }
 ```
 
 `data` is `swiper` (show the slides from `/api/slides/active`) or `video` (show the main video from `/api/website-videos/main-page`).
@@ -231,7 +231,7 @@ Accept: application/json
       { "number": "1M+", "en": "Bookings Made", "ar": "عدد الحجوزات" }
     ]
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -266,7 +266,7 @@ Accept: application/json
       "ar": "آرام الخليج المحدودة - بطاقات متميزة ومنصة حجز"
     }
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -341,7 +341,7 @@ image=<hero.jpg>
     "created_at": "2026-12-10T08:00:00.000000Z",
     "updated_at": "2026-12-23T09:30:00.000000Z"
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -385,7 +385,7 @@ Accept: application/json
       { "icon_name": "FaShieldAlt", "text": { "en": "Secure", "ar": "آمن" }, "color": "#10B981" }
     ]
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -486,7 +486,7 @@ Accept: application/json
       }
     }
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -526,7 +526,7 @@ Content-Type: application/json
   "data": {
     "column_2": { "en": "Our Premium Cards", "ar": "بطاقاتنا المميزة" }
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -552,7 +552,7 @@ column_5=<banner.webp>
     "column_2": { "en": "Our Premium Cards", "ar": "بطاقاتنا المميزة" },
     "column_5": "https://api.example.com/images/variablesData/banner_6769a1f2c3b4d.webp"
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -597,7 +597,7 @@ Accept: application/json
     "created_at": "2026-12-10T08:00:00.000000Z",
     "updated_at": "2026-12-20T08:00:00.000000Z"
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -633,7 +633,7 @@ Accept: application/json
     },
     "demo_video": null
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -648,8 +648,8 @@ Admin. Creates the video for `video_id`, or updates it when it exists.
 | `video_url` | string | nullable, a URL; required for a new record sent without a `video` file | A YouTube link. An existing record keeps its link when this is left out. A `video` file in the same request wins over it. |
 | `video_image` | file | nullable, `jpg`, `jpeg`, `png` or `webp`, max 5120 KB | Cover image; replaces the old one. A text value is ignored when the video exists, and answers 422 when it is new |
 | `aspect_ratio` | string | nullable, max 255 | For example `16:9` or `9:16` |
-| `video_type` | string | nullable, `file` or `youtube` | The API does not set it from the upload; send it |
-| `is_file` | boolean | nullable, boolean | The API does not set it from the upload; send it |
+| `video_type` | string | nullable, `file` or `youtube` | With a `video` file it becomes `file` when you leave it out |
+| `is_file` | boolean | nullable, boolean | With a `video` file it becomes `true` when you leave it out |
 
 Validation errors use Laravel's default shape. A field left out, empty or `null` keeps its saved value. When a new `video` or another `video_url` replaces an uploaded video, its file is deleted from the server. Sending back the saved URL changes nothing.
 
@@ -682,7 +682,7 @@ Content-Type: application/json
     "created_at": "2026-12-23T09:30:00.000000Z",
     "id": 2
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -717,7 +717,7 @@ aspect_ratio=16:9
     "created_at": "2026-12-10T08:00:00.000000Z",
     "updated_at": "2026-12-23T09:30:00.000000Z"
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -780,7 +780,7 @@ Accept: application/json
     "created_at": "2026-11-01T08:00:00.000000Z",
     "updated_at": "2026-12-20T08:00:00.000000Z"
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -800,7 +800,7 @@ Accept: application/json
 ```json
 {
   "data": { "id": 1, "logo": "https://api.example.com/images/companydetailes/logo_6769a1f2c3b50.png" },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -818,7 +818,7 @@ Accept: application/json
 ```json
 {
   "data": "https://api.example.com/images/companydetailes/cooperation_6769a1f2c3b4f.pdf",
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -910,7 +910,7 @@ logo=<logo.png>
     "created_at": "2026-11-01T08:00:00.000000Z",
     "updated_at": "2026-12-23T09:30:00.000000Z"
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -944,7 +944,7 @@ Content-Type: application/json
 200 OK:
 
 ```json
-{ "data": "https://files.example.com/aram-cooperation.pdf", "message": "Data Founded Successfully" }
+{ "data": "https://files.example.com/aram-cooperation.pdf", "message": "Data found successfully." }
 ```
 
 | Status | Body | When |
@@ -988,7 +988,7 @@ Accept: application/json
       "updated_at": "2026-11-01T08:00:00.000000Z"
     }
   ],
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -1033,7 +1033,7 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
       "updated_at": "2026-11-01T08:00:00.000000Z"
     }
   ],
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -1065,7 +1065,7 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
     "created_at": "2026-11-01T08:00:00.000000Z",
     "updated_at": "2026-11-01T08:00:00.000000Z"
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -1118,7 +1118,7 @@ status=active
     "created_at": "2026-12-23T09:30:00.000000Z",
     "id": 4
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -1186,7 +1186,7 @@ image=<slide.jpg>
     "created_at": "2026-11-01T08:00:00.000000Z",
     "updated_at": "2026-12-23T09:30:00.000000Z"
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -1364,7 +1364,7 @@ Accept: application/json
       "organizations_count": 14
     }
   ],
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -1443,7 +1443,7 @@ Accept: application/json
       ]
     }
   ],
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -1491,7 +1491,7 @@ is_active=1
     "created_at": "2026-12-23T09:30:00.000000Z",
     "updated_at": "2026-12-23T09:30:00.000000Z"
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -1602,7 +1602,7 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
       }
     ]
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -1680,7 +1680,7 @@ image=<health.webp>
       }
     ]
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -1738,7 +1738,7 @@ Content-Type: application/json
       }
     ]
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -1770,7 +1770,7 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
 ```json
 {
   "data": { "name": "Health" },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -1908,7 +1908,7 @@ Accept: application/json
       "updated_at": "2026-11-02T08:00:00.000000Z"
     }
   ],
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -2018,7 +2018,7 @@ image=<dentists.png>
     "created_at": "2026-12-23T09:30:00.000000Z",
     "updated_at": "2026-12-23T09:30:00.000000Z"
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -2164,7 +2164,7 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
     "created_at": "2026-11-02T08:00:00.000000Z",
     "updated_at": "2026-11-02T08:00:00.000000Z"
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -2230,7 +2230,7 @@ image=<dentists.webp>
     "created_at": "2026-11-02T08:00:00.000000Z",
     "updated_at": "2026-12-23T09:30:00.000000Z"
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -2275,7 +2275,7 @@ Content-Type: application/json
     "created_at": "2026-11-02T08:00:00.000000Z",
     "updated_at": "2026-12-23T09:30:00.000000Z"
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -2310,7 +2310,7 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
     "created_at": "2026-11-02T08:00:00.000000Z",
     "updated_at": "2026-11-02T08:00:00.000000Z"
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -2429,7 +2429,7 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
     "created_at": "2026-12-01T08:00:00.000000Z",
     "updated_at": "2026-12-01T08:00:00.000000Z"
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -2477,7 +2477,7 @@ Content-Type: application/json
     "created_at": "2026-12-23T09:30:00.000000Z",
     "id": 5
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -2509,7 +2509,7 @@ Content-Type: application/json
     "created_at": "2026-12-01T08:00:00.000000Z",
     "updated_at": "2026-12-23T09:30:00.000000Z"
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -2583,7 +2583,7 @@ Accept: application/json
       ]
     }
   ],
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -2631,7 +2631,7 @@ Content-Type: application/json
     "created_at": "2026-12-23T09:30:00.000000Z",
     "id": 16
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -2664,7 +2664,7 @@ Content-Type: application/json
     "created_at": "2026-12-23T09:30:00.000000Z",
     "updated_at": "2026-12-23T10:05:00.000000Z"
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -2697,7 +2697,7 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
     "created_at": "2026-11-01T08:00:00.000000Z",
     "updated_at": "2026-11-01T08:00:00.000000Z"
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -2728,7 +2728,7 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
     "created_at": "2026-11-01T08:00:00.000000Z",
     "updated_at": "2026-11-01T08:00:00.000000Z"
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -2766,7 +2766,7 @@ Accept: application/json
       "updated_at": "2026-11-01T08:00:00.000000Z"
     }
   ],
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -2788,7 +2788,7 @@ Accept: application/json
       "updated_at": "2026-11-01T08:00:00.000000Z"
     }
   ],
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -3000,7 +3000,7 @@ Accept: application/json
     "created_at": "2026-11-01T08:00:00.000000Z",
     "updated_at": "2026-12-20T08:00:00.000000Z"
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -3022,7 +3022,7 @@ Accept: application/json
 ```json
 {
   "data": { "whatsapp_number": "+96891234567" },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -3082,7 +3082,7 @@ Content-Type: application/json
     "created_at": "2026-11-01T08:00:00.000000Z",
     "updated_at": "2026-12-23T09:30:00.000000Z"
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -3120,7 +3120,7 @@ Accept: application/json
   "data": [
     { "id": 2, "title": "dental", "created_at": "2026-11-01T08:00:00.000000Z", "updated_at": "2026-11-01T08:00:00.000000Z" }
   ],
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -3150,7 +3150,7 @@ Content-Type: application/json
 ```json
 {
   "data": { "title": "dental", "updated_at": "2026-12-23T09:30:00.000000Z", "created_at": "2026-12-23T09:30:00.000000Z", "id": 2 },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -3189,7 +3189,7 @@ A double opt-in list: a sign-up gets a confirmation email, and only confirmed me
 Visitor → POST /api/members {email}
         ← 202, and a confirmation email with a signed link (works 7 days)
 Email link → GET /api/members/{member}/confirm?expires=...&signature=...
-        → 302 to {FRONTEND_URL}/?newsletter=confirmed
+        → 302 to {FRONTEND_URL}/?newsletter=confirmed (or invalid, when the member was removed since)
 Newsletter link → GET or POST /api/members/{member}/unsubscribe?signature=...
         → 302 to {FRONTEND_URL}/?newsletter=unsubscribed
 ```
@@ -3247,7 +3247,8 @@ The host is `FRONTEND_URL`.
 | Status | Body | When |
 | --- | --- | --- |
 | 403 | `{"message": "Invalid signature."}` | The link was altered, or is older than 7 days |
-| 404 | `{"message": "No query results for model [App\\Models\\Member] 31"}` | The member was removed since, for example by unsubscribing |
+
+When the member was removed since, for example by unsubscribing, a valid link redirects to `/?newsletter=invalid`.
 
 ### GET or POST /api/members/{member}/unsubscribe
 
@@ -3266,7 +3267,8 @@ Location: https://www.example.com/?newsletter=unsubscribed
 | Status | Body | When |
 | --- | --- | --- |
 | 403 | `{"message": "Invalid signature."}` | The link has no valid signature |
-| 404 | `{"message": "No query results for model [App\\Models\\Member] 31"}` | The member is already gone. Opening the same link a second time shows this JSON in the browser, not a page |
+
+Opening the link again after the member is gone redirects the same way.
 
 ### GET /api/dashboard/members
 
@@ -3334,7 +3336,7 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
 ```json
 {
   "data": ["reader@example.com", "news.fan@example.com"],
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -3365,7 +3367,7 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
 
 ## Frontend notes
 
-- Most success messages here are the fixed text `Data Founded Successfully`. Do not show them to people; use your own texts.
+- Most success messages here are the fixed text `Data found successfully.`. Do not show them to people; use your own texts.
 - Several lists answer `404` with an empty object instead of an empty list (category and sub-category lists except `with-sub-categories` and the two dashboard searches, `/api/website-videos`, `/api/dashboard/members`). Treat that 404 as "no items" and show an empty state, not an error page. This may change to `200` with an empty list after the owner decides.
 - The admin screens for categories and sub-categories list rows through the public routes (`/api/categories`, `/api/sub-categories`, `/api/categories/by-state`) with the admin token; the token makes them show inactive rows and skip the guest cache.
 - Deleting a category also deletes its sub-categories, and answers 409 while an offer or a coupon has it as its main category (see [the delete route](#delete-apidashboardcategoriesid)). Show that in the confirm dialog and offer the on/off switch instead.
@@ -3374,7 +3376,7 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
 - Category and sub-category `bg_color` must be a hex color on create and on update. Use a color picker that sends `#RRGGBB`.
 - For `column_N` fields (home sections and variable data), keep one agreed JSON shape per column. Send it as an object in a JSON body, or as a JSON string in multipart. Every answer, admin writes included, returns the columns decoded.
 - Image fields that already hold a URL (About images, slide `image`) ignore the URL when it is sent back, so an edit form can post every field. Category and sub-category `image`, home section `image` and website video `video_image` refuse a text value with 422: send them only when a new file is picked.
-- The newsletter confirm and unsubscribe links land on the home page with `?newsletter=confirmed` or `?newsletter=unsubscribed`. Show a short notice for each and remove the parameter from the address bar.
+- The newsletter confirm and unsubscribe links land on the home page with `?newsletter=confirmed`, `?newsletter=unsubscribed` or `?newsletter=invalid` (a confirm link of a removed address: offer to sign up again). Show a short notice for each and remove the parameter from the address bar.
 - Every public read in this domain can be served from the guest cache for up to 10 minutes, but any admin edit to Content clears it, so an admin's change shows on the public site at once.
 - These old URLs are deprecated aliases. Do not call them: `/api/all-lists`, `/api/get-variable-data`, `/api/get-main-sections`, `/api/social-contact-info`, `/api/get-whatsapp-number`, `/api/get-video`, `/api/get-main-page-videos`, `/api/get-section/{id}`, `/api/active-hero-section`, `/api/active-slides`, `/api/public-categories`, `/api/all-public-categories`, `/api/categories-by-state`, `/api/categories-with-subcategories`, `/api/sub-categories-by-parent`, `/api/public-sub-categories`, `/api/all-public-sub-categories`, `/api/users-points`, `/api/users-terms`, `/api/details`, `/api/get-logo`, `/api/get-cooperation-file`, `/api/approvedQuestions`, `/api/subscribe`, and the admin ones `/api/update-variable-data`, `/api/update-video`, `/api/update-section/{id}`, `/api/update-social-contact-info`, `/api/update-details`, `/api/update-uploadcooperation-file`, `/api/add-keyword`, `/api/delete-keyword`, `GET /api/slides`, `/api/add-slide`, `/api/get-slide/{id}`, `/api/update-slide/{id}`, `/api/delete-slide/{id}`, `/api/add-category`, `POST /api/categories/search`, `/api/category/{id}`, `/api/update-category/{id}`, `/api/update-category-state/{id}`, `/api/delete-category/{id}`, `/api/add-sub-category`, `POST /api/sub-categories/search`, `/api/sub-categories-by-state`, `/api/sub-category/{id}`, `/api/update-sub-category/{id}`, `/api/update-sub-category-state/{id}`, `/api/delete-sub-category/{id}`, `/api/all-faqs`, `/api/add-faq`, `/api/get-faq/{id}`, `/api/update-faq/{id}`, `/api/delete-faq/{id}`, `/api/add-link`, `/api/get-link/{id}`, `/api/update-link/{id}`, `/api/delete-link/{id}`, `/api/add-user-point`, `/api/update-user-point/{id}`, `/api/user-point/{id}`, `/api/add-user-term`, `/api/update-user-term/{id}`, `/api/user-term/{id}`, `GET /api/members`, `/api/get-members-emails`, `/api/unsubscribe/{id}`.
 

@@ -4,12 +4,29 @@ namespace App\Services\Marketing;
 
 use App\Models\Promoter;
 use App\Models\PromotionActivity;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Keeps a promoter's stored totals in step with their promotion activity log.
  */
 class PromoterStatsService
 {
+    /**
+     * Recounts the totals of the promoter behind an activity that has just become active. It runs
+     * after the caller's transaction, and a failure is only reported: the payment or sign-up that
+     * led here must go through, and the promoter's next sign-in recounts them again.
+     */
+    public function refreshAfterCommit(PromotionActivity $activity): void
+    {
+        DB::afterCommit(fn () => rescue(function () use ($activity) {
+            $promoter = Promoter::where('promoter_id', $activity->promoter_id)->where('promoter_type', $activity->promoter_type)->first();
+
+            if ($promoter !== null) {
+                $this->refresh($promoter, $activity->promoter_type);
+            }
+        }));
+    }
+
     /**
      * Recounts signups, purchases and earnings from the activity log and saves them
      * on the promoter, in one query. An activity is active once the member verified their

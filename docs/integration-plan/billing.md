@@ -52,7 +52,7 @@ Two shapes, depending on the endpoint:
 - `POST /api/payment/create-session` uses `CreateCheckoutRequest`, which extends Laravel's `FormRequest`: Laravel's default 422 shape (`message` plus an array per field). Its business errors (an unavailable card, a time that cannot be booked) use the same shape. See [conventions.md](conventions.md#422-validation-laravels-default).
 - The invoice list, wallet, transaction, withdraw and currency requests (`AccountQueryRequest`, `ListInvoicesRequest`, `AdjustWalletRequest`, `StoreWithdrawRequest`, `ListWithdrawRequestsRequest`, `RejectWithdrawRequest`, `StoreCurrencyRequest`, `UpdateCurrencyRequest`) extend `BaseFormRequest`: `{"errors": {"field": "message"}}`. See [conventions.md](conventions.md#422-validation-from-a-baseformrequest).
 
-Rule messages and the Billing business messages (`lang/{ar,en}/billing.php`, and the booking-time errors) follow `Accept-Language`. The examples below show the `en` texts. Do not match on a message's text; use the status and the field. These stay fixed English texts whatever the language: `Data Founded Successfully`, `Forbidden` on the invoice status, `Invalid signature` on the webhook, `Access denied. Admins only.`, and Laravel's own `Unauthenticated.`, `This action is unauthorized.`, 404 messages and `Too Many Attempts.`.
+Rule messages and the Billing business messages (`lang/{ar,en}/billing.php`, and the booking-time errors) follow `Accept-Language`. The examples below show the `en` texts. Do not match on a message's text; use the status and the field. These stay fixed English texts whatever the language: `Data found successfully.`, `Forbidden` on the invoice status, `Invalid signature` on the webhook, `Access denied. Admins only.`, and Laravel's own `Unauthenticated.`, `This action is unauthorized.`, 404 messages and `Too Many Attempts.`.
 
 ## Errors shared by the endpoints
 
@@ -437,7 +437,7 @@ Authorization: Bearer 3|aB4cD5eF6gH7iJ8kL9mN0oP1qR2sT3uV4wX5
     "updated_at": "2026-12-20T14:03:10.000000Z",
     "total_balance": 50.5
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -456,7 +456,7 @@ Authorization: Bearer 3|aB4cD5eF6gH7iJ8kL9mN0oP1qR2sT3uV4wX5
       "id": 5,
       "total_balance": 0
     },
-    "message": "Data Founded Successfully"
+    "message": "Data found successfully."
   }
   ```
 
@@ -688,7 +688,7 @@ Accept: application/json
       "updated_at": "2026-12-01T10:00:00.000000Z"
     }
   ],
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -1096,7 +1096,7 @@ Authorization: Bearer 3|aB4cD5eF6gH7iJ8kL9mN0oP1qR2sT3uV4wX5
     "created_at": "2026-12-23T10:05:00.000000Z",
     "updated_at": "2026-12-23T10:05:00.000000Z"
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -1124,7 +1124,7 @@ Authorization: Bearer 3|aB4cD5eF6gH7iJ8kL9mN0oP1qR2sT3uV4wX5
     "created_at": "2026-12-23T10:05:00.000000Z",
     "updated_at": "2026-12-23T10:05:00.000000Z"
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -1155,7 +1155,7 @@ Authorization: Bearer 3|aB4cD5eF6gH7iJ8kL9mN0oP1qR2sT3uV4wX5
     "created_at": "2026-12-23T10:05:00.000000Z",
     "updated_at": "2026-12-23T11:30:00.000000Z"
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -1183,7 +1183,7 @@ Authorization: Bearer 3|aB4cD5eF6gH7iJ8kL9mN0oP1qR2sT3uV4wX5
     "created_at": "2026-12-23T10:05:00.000000Z",
     "updated_at": "2026-12-23T11:30:00.000000Z"
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 

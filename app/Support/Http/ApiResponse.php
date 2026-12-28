@@ -9,7 +9,7 @@ trait ApiResponse
     private const SERVER_ERROR_MESSAGE = 'Something went wrong. Please try again later.';
 
     // success response for successful data founded
-    protected function successResponse($data, $status = 200, $message = 'Data Founded Successfully')
+    protected function successResponse($data, $status = 200, $message = 'Data found successfully.')
     {
         return response()->json([
             'data' => $data,

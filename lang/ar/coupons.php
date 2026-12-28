@@ -21,4 +21,18 @@ return [
     'not_held' => 'ليس لديك هذا الكوبون لتوزيعه.',
     'distributed' => 'تم توزيع الكوبون على المستخدم بنجاح.',
     'deleted' => 'تم حذف الكوبون بنجاح.',
+    // The rules of a new or changed coupon, by field and rule.
+    'validation' => [
+        'code.required' => 'رمز الكوبون مطلوب.',
+        'code.unique' => 'رمز الكوبون مستخدم بالفعل.',
+        'title.required' => 'عنوان الكوبون مطلوب.',
+        'description.required' => 'وصف الكوبون مطلوب.',
+        'type.in' => 'نوع الكوبون يجب أن يكون user أو organization أو general.',
+        'benefit_type.in' => 'نوع الميزة يجب أن يكون percentage أو fixed أو free_card.',
+        'discount_value.numeric' => 'قيمة الخصم يجب أن تكون رقما.',
+        'start_date.before_or_equal' => 'تاريخ البداية يجب أن يكون قبل تاريخ النهاية أو مساويا له.',
+        'end_date.after_or_equal' => 'تاريخ النهاية يجب أن يكون بعد تاريخ البداية أو مساويا له.',
+        'category_id.exists' => 'القسم المختار غير موجود.',
+        'status.in' => 'الحالة يجب أن تكون active أو inactive أو expired.',
+    ],
 ];

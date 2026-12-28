@@ -315,3 +315,18 @@ it('deletes a category that only links organizations, and keeps them (CONT-101)'
 
     expect($category->fresh())->toBeNull()->and($organization->fresh())->not->toBeNull();
 });
+
+it('saves an uploaded video as a file, unless the admin says otherwise (CONT-206)', function (array $sent, array $saved) {
+    WebsiteVideo::create(['video_id' => 'main_page', 'video_url' => 'https://www.youtube.com/watch?v=abc', 'video_type' => 'youtube', 'is_file' => false]);
+
+    editorAt()->post('/api/dashboard/website-videos', $sent + [
+        '_method' => 'PUT', 'video_id' => 'main_page', 'video' => UploadedFile::fake()->create('intro.mp4', 10, 'video/mp4'),
+    ])->assertOk();
+
+    $video = WebsiteVideo::sole();
+    File::delete(fileOf($video->video_url));
+    expect($video->video_type)->toBe($saved[0])->and((bool) $video->is_file)->toBe($saved[1]);
+})->with([
+    'nothing sent' => [[], ['file', true]],
+    'a type sent' => [['video_type' => 'youtube', 'is_file' => '0'], ['youtube', false]],
+]);

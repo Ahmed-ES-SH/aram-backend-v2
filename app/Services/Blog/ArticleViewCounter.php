@@ -21,8 +21,8 @@ class ArticleViewCounter
 
         // add() writes only when the key is missing, so the first view in the window wins.
         if (Cache::add("article-view:{$article->id}:{$visitor}", true, self::WINDOW_SECONDS)) {
-            // A query update: a view is not an edit, so updated_at and the list caches stay as they are.
-            Article::whereKey($article->id)->increment('views');
+            // toBase() skips the model: a view is not an edit, so updated_at and the list caches stay as they are.
+            Article::whereKey($article->id)->toBase()->increment('views');
         }
     }
 }

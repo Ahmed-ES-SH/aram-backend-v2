@@ -206,3 +206,32 @@ it('shows a notification\'s recipient only public details of the sender (MSG-10)
             ->and($shown['id'])->toBe($sender->id);
     }
 });
+
+it('answers a new message and a new notification with is_read (MSG-201)', function () {
+    [$sender, $receiver] = User::factory()->count(2)->create();
+    $client = actingAsAccount($sender);
+
+    $client->postJson('/api/messages', [
+        'conversation_id' => chatBetween($sender, $receiver)->id, 'message' => 'hi', 'message_type' => 'text',
+        'sender_type' => 'user', 'sender_id' => $sender->id, 'receiver_type' => 'user', 'receiver_id' => $receiver->id,
+    ])->assertCreated()->assertJsonPath('data.is_read', false);
+    actingAsAccount(User::factory()->create(['role' => 'admin']))->postJson('/api/notifications', [
+        'content' => 'Hello', 'recipient_id' => $receiver->id, 'recipient_type' => 'user', 'sender_id' => $sender->id, 'sender_type' => 'user',
+    ])->assertSuccessful()->assertJsonPath('data.is_read', false);
+});
+
+it('answers in the language of the request (MSG-204)', function (string $language, array $texts) {
+    [$one, $two] = User::factory()->count(2)->create();
+    $conversation = chatBetween($one, $two);
+    $client = actingAsAccount($one);
+    $block = ['conversation_id' => $conversation->id, 'blocked_user' => $two->id];
+
+    $client->postJson('/api/conversation/mark-as-read', ['conversation_id' => $conversation->id], ['Accept-Language' => $language])
+        ->assertOk()->assertJsonPath('message', $texts[0]);
+    $client->postJson("/api/conversations/{$conversation->id}/block", $block, ['Accept-Language' => $language])->assertOk();
+    $client->postJson("/api/conversations/{$conversation->id}/block", $block, ['Accept-Language' => $language])
+        ->assertStatus(400)->assertJsonPath('message', $texts[1]);
+})->with([
+    'English, as before' => ['en', ['No unread messages found.', 'User is already blocked']],
+    'Arabic' => ['ar', ['لا توجد رسائل غير مقروءة.', 'هذا الحساب محظور بالفعل.']],
+]);

@@ -18,8 +18,9 @@ final class AccountAccess
     public const ADMIN_ROLES = ['admin', 'super_admin'];
 
     /**
-     * What one account may see of another in a chat or a notification: users have name and
-     * image, organizations title and logo.
+     * What one account may see of another in a chat or a notification. Users have name and
+     * image, organizations title and logo. A notification an organization sends is loaded with
+     * its title and logo under the names name and image, so image is needed for both.
      */
     public const PUBLIC_FIELDS = ['id', 'name', 'image', 'title', 'logo', 'account_type'];
 

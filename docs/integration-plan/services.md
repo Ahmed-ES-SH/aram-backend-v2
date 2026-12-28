@@ -284,7 +284,7 @@ Accept-Language: en
       "image": "https://api.example.com/images/service-pages/gallery/logo_6769a1f2c3b4d.png"
     }
   ],
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -490,14 +490,14 @@ Accept-Language: en
       ]
     }
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
 ### 200 OK, no active form
 
 ```json
-{ "data": { "has_form": false, "form": null, "fields": [] }, "message": "Data Founded Successfully" }
+{ "data": { "has_form": false, "form": null, "fields": [] }, "message": "Data found successfully." }
 ```
 
 - `fields` are not sorted: sort by `order`.
@@ -574,7 +574,7 @@ The body holds the saved message. `data.message` is the visitor's text; the oute
     "created_at": "2026-12-22T18:00:00.000000Z",
     "updated_at": "2026-12-22T18:00:00.000000Z"
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -636,7 +636,7 @@ Accept: application/json
       "created_at": "2026-11-02T09:58:41.000000Z", "updated_at": "2026-11-02T09:58:41.000000Z"
     }
   ],
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -660,7 +660,7 @@ Accept: application/json
       "created_at": "2026-11-02T09:58:41.000000Z", "updated_at": "2026-11-02T09:58:41.000000Z"
     }
   ],
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -794,7 +794,7 @@ This is the answer to the multipart example. The JSON one has `"service_page_id"
     ],
     "service": { "id": 7, "slug": "logo-design" }
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -999,7 +999,7 @@ An after-deal order that has been paid and is being worked on:
       { "key": "brand_name", "label": "Brand name", "value": "Nakhla Cafe", "type": "text" }
     ]
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -1588,7 +1588,7 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
       "updated_at": "2026-12-23T09:15:02.000000Z"
     }
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -1786,7 +1786,7 @@ Authorization: Bearer 3|aD5mN8qR1tV4xZ7cF0gJ2kL6pS9uW3yB5eH8iO1
       ]
     }
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -1959,7 +1959,7 @@ The page with its sections, `category` and `contact_messages`, without `video` a
     },
     "contact_messages": []
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -2032,7 +2032,7 @@ The page read again from the database, with the same relations as the create ans
     },
     "contact_messages": []
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -2097,7 +2097,7 @@ Content-Type: application/json
     "message": "Can you deliver the logo within a week?", "status": "completed", "service_page_id": 7,
     "created_at": "2026-12-22T18:00:00.000000Z", "updated_at": "2026-12-23T08:30:00.000000Z"
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -2123,7 +2123,7 @@ Authorization: Bearer 3|aD5mN8qR1tV4xZ7cF0gJ2kL6pS9uW3yB5eH8iO1
     "message": "Can you deliver the logo within a week?", "status": "completed", "service_page_id": 7,
     "created_at": "2026-12-22T18:00:00.000000Z", "updated_at": "2026-12-23T08:30:00.000000Z"
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -2169,7 +2169,7 @@ image=(printing.png)
     "image": "https://api.example.com/images/cardcategories/printing_6769c3a1b2c3d.png", "is_active": 0,
     "created_at": "2026-12-23T10:05:00.000000Z", "updated_at": "2026-12-23T10:05:00.000000Z"
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -2220,7 +2220,7 @@ Content-Type: application/json
     "image": "https://api.example.com/images/cardcategories/printing_6769c3a1b2c3d.png", "is_active": 0,
     "created_at": "2026-12-23T10:05:00.000000Z", "updated_at": "2026-12-23T10:20:00.000000Z"
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -2253,7 +2253,7 @@ Content-Type: application/json
     "image": "https://api.example.com/images/cardcategories/printing_6769c3a1b2c3d.png", "is_active": 1,
     "created_at": "2026-12-23T10:05:00.000000Z", "updated_at": "2026-12-23T10:25:00.000000Z"
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -2279,7 +2279,7 @@ Authorization: Bearer 3|aD5mN8qR1tV4xZ7cF0gJ2kL6pS9uW3yB5eH8iO1
     "image": "https://api.example.com/images/cardcategories/design_6769a1f2c3b4d.png", "is_active": 1,
     "created_at": "2026-11-02T09:58:41.000000Z", "updated_at": "2026-11-02T09:58:41.000000Z"
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -2335,7 +2335,7 @@ Authorization: Bearer 3|aD5mN8qR1tV4xZ7cF0gJ2kL6pS9uW3yB5eH8iO1
 ```json
 {
   "data": { "name": "Print and packaging" },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -2436,7 +2436,7 @@ Authorization: Bearer 3|aD5mN8qR1tV4xZ7cF0gJ2kL6pS9uW3yB5eH8iO1
     "subscription_statuses": ["active", "expired"],
     "user_types": ["user", "organization"]
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -2493,7 +2493,7 @@ Content-Type: application/json
     "is_deal": 1, "created_at": "2026-12-23T09:20:11.000000Z",
     "form_data": [{"key": "brand_name", "label": "Brand name", "value": "Nakhla Cafe", "type": "text"}]
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -2514,7 +2514,7 @@ Prices an after-deal order. Laravel default 422 shape.
 | `total_invoice` | number | required, numeric, min 0 | Becomes the order's `price_after_deal` |
 | `before_discount`, `discount` | number | nullable, numeric, min 0 | |
 | `tax_amount` | number | nullable, numeric, min 0 | Saved on the invoice |
-| `ref_code` | string | nullable, must be a promoter `referral_code` | |
+| `ref_code` | string | nullable, must be a promoter `referral_code` | Saved on the invoice. The promoter is credited only from the `ref_code` sent to the checkout |
 | `invoice_type` | string | required, `service` or `deal_service` | Send `deal_service` |
 
 Other fields, such as `invoice_number`, `user_id` or `user_type`, are ignored. The invoice is billed to the account that placed the order. Its number is generated; it is `pending`, `payment_method: "stripe"`, in the Stripe currency (`STRIPE_CURRENCY`, upper case). The order gets this invoice in `invoice_id`, `price_after_deal` and `deal_status: "pending"`.
@@ -2542,7 +2542,7 @@ Content-Type: application/json
     "currency": "OMR", "payment_method": "stripe", "updated_at": "2026-12-23T11:02:40.000000Z",
     "created_at": "2026-12-23T11:02:40.000000Z", "id": 301
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -2698,7 +2698,7 @@ Content-Type: application/json
       }
     ]
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -3114,7 +3114,7 @@ Authorization: Bearer 3|aD5mN8qR1tV4xZ7cF0gJ2kL6pS9uW3yB5eH8iO1
       }
     ]
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -3292,7 +3292,7 @@ Authorization: Bearer 3|aD5mN8qR1tV4xZ7cF0gJ2kL6pS9uW3yB5eH8iO1
       "created_at": "2026-11-03T08:00:00.000000Z", "updated_at": "2026-11-03T08:00:00.000000Z"
     }
   ],
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -3429,7 +3429,7 @@ Authorization: Bearer 3|aD5mN8qR1tV4xZ7cF0gJ2kL6pS9uW3yB5eH8iO1
     "field_types": ["short_text", "long_text", "email", "number", "dropdown", "checkbox", "radio", "file_upload", "image_upload", "url", "date", "multi_select", "phone", "time", "datetime"],
     "visibility_conditions": ["equals", "not_equals", "contains", "not_empty", "empty"]
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -3452,7 +3452,7 @@ Authorization: Bearer 3|aD5mN8qR1tV4xZ7cF0gJ2kL6pS9uW3yB5eH8iO1
     "order": 0, "visibility_logic": null, "is_required": true, "created_at": "2026-11-03T08:00:00.000000Z",
     "updated_at": "2026-11-03T08:00:00.000000Z"
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 
@@ -3573,7 +3573,7 @@ Authorization: Bearer 3|aD5mN8qR1tV4xZ7cF0gJ2kL6pS9uW3yB5eH8iO1
     "total": 9, "pending": 4, "reviewed": 2, "approved": 2, "rejected": 1,
     "by_form": [{"service_form_id": 4, "count": 9, "form": {"id": 4, "name_en": "Logo brief"}}]
   },
-  "message": "Data Founded Successfully"
+  "message": "Data found successfully."
 }
 ```
 

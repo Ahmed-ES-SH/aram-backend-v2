@@ -80,12 +80,20 @@ class MemberController extends Controller
     /**
      * Confirm a newsletter sign-up from the link in the confirmation email.
      *
-     * The link is signed and expires after 7 days. Redirects to the frontend.
+     * The link is signed and expires after 7 days. Redirects to the frontend, with
+     * `newsletter=invalid` when the member was removed since.
      *
      * @unauthenticated
      */
-    public function confirm(Member $member): RedirectResponse
+    public function confirm(int $member): RedirectResponse
     {
+        // Looked up here and not by the route, so that an unsigned link is refused first.
+        $member = Member::find($member);
+
+        if ($member === null) {
+            return $this->toFrontend('invalid');
+        }
+
         if ($member->confirmed_at === null) {
             $member->forceFill(['confirmed_at' => now()])->save();
         }
@@ -96,13 +104,13 @@ class MemberController extends Controller
     /**
      * Unsubscribe from the link in a newsletter, or by a mail app's one-click unsubscribe.
      *
-     * The link is signed and does not expire. Redirects to the frontend.
+     * The link is signed and does not expire. Redirects to the frontend, also when it was used before.
      *
      * @unauthenticated
      */
-    public function unsubscribeByLink(Member $member): RedirectResponse
+    public function unsubscribeByLink(int $member): RedirectResponse
     {
-        $member->delete();
+        Member::destroy($member);
 
         return $this->toFrontend('unsubscribed');
     }

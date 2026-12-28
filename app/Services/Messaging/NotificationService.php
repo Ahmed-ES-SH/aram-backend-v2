@@ -61,7 +61,7 @@ class NotificationService
 
             return [
                 'success' => true,
-                'message' => 'Notifications sent successfully.',
+                'message' => __('messaging.notifications_sent'),
                 'notifications' => $createdNotifications,
             ];
         } catch (\Exception $e) {

@@ -36,7 +36,7 @@ class MessageController extends Controller
         }
 
         if ($conversation->blocks()->exists()) {
-            return $this->errorResponse('This conversation is blocked.', 403);
+            return $this->errorResponse(__('messaging.conversation_blocked'), 403);
         }
 
         $response = $this->chat->sendMessage([
@@ -51,7 +51,7 @@ class MessageController extends Controller
             return $this->errorResponse($response['error'], 500);
         }
 
-        return response()->json(['message' => 'Message sent successfully', 'data' => $response['message']], 201);
+        return response()->json(['message' => __('messaging.message_sent'), 'data' => $response['message']], 201);
     }
 
     /**
@@ -60,7 +60,7 @@ class MessageController extends Controller
     public function destroy(Request $request, Message $message)
     {
         if (! AccountAccess::owns($request->user(), $message->sender_type, $message->sender_id)) {
-            return $this->errorResponse('You can only delete your own messages.', 403);
+            return $this->errorResponse(__('messaging.own_messages_only'), 403);
         }
 
         if (isset($message->attachment)) {
@@ -69,7 +69,7 @@ class MessageController extends Controller
 
         $message->delete();
 
-        return response()->json(['message' => 'Message deleted successfully']);
+        return response()->json(['message' => __('messaging.message_deleted')]);
     }
 
     /**
@@ -89,7 +89,7 @@ class MessageController extends Controller
             ->update(['is_read' => true]);
 
         return response()->json([
-            'message' => $updated ? 'All unread messages marked as read.' : 'No unread messages found.',
+            'message' => $updated ? __('messaging.messages_marked_read') : __('messaging.no_unread_messages'),
             'updated_count' => $updated,
         ]);
     }

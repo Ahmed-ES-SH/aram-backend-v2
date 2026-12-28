@@ -13,6 +13,8 @@ use Illuminate\Support\Facades\DB;
 
 class PromotionService
 {
+    public function __construct(private PromoterStatsService $stats) {}
+
     /**
      * Log a purchase made with a promoter's referral code and link it to the pending payment,
      * so the promoter is credited once the payment is confirmed.
@@ -51,11 +53,18 @@ class PromotionService
      */
     public function creditPurchase(int $activityId): void
     {
-        PromotionActivity::whereKey($activityId)->update([
+        $activity = PromotionActivity::find($activityId);
+
+        if ($activity === null) {
+            return;
+        }
+
+        $activity->update([
             'is_active' => true,
             'commission_amount' => PromoterRatio::current()->purchase_ratio,
             'activity_at' => now(),
         ]);
+        $this->stats->refreshAfterCommit($activity);
     }
 
     /**

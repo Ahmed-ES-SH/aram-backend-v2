@@ -10,6 +10,7 @@ use App\Models\PromotionActivity;
 use App\Models\User;
 use App\Services\Auth\AccountLoginService;
 use App\Services\Auth\EmailVerificationTokenService;
+use App\Services\Marketing\PromoterStatsService;
 use App\Support\Auth\AccountAccess;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -53,7 +54,7 @@ class EmailVerificationController extends Controller
      *
      * @unauthenticated
      */
-    public function verify(Request $request, int $id, EmailVerificationTokenService $tokens): JsonResponse|RedirectResponse
+    public function verify(Request $request, int $id, EmailVerificationTokenService $tokens, PromoterStatsService $promoterStats): JsonResponse|RedirectResponse
     {
         $accountType = $request->query('account_type');
         $account = $accountType === 'user' ? User::find($id) : Organization::find($id);
@@ -71,11 +72,15 @@ class EmailVerificationController extends Controller
         }
 
         // A referred signup only counts for the promoter once the new member verifies.
-        PromotionActivity::where('member_id', $id)
+        $signup = PromotionActivity::where('member_id', $id)
             ->where('member_type', AccountAccess::type($account))
             ->where('activity_type', 'signup')
-            ->first()
-            ?->update(['is_active' => '1']);
+            ->first();
+
+        if ($signup !== null) {
+            $signup->update(['is_active' => true]);
+            $promoterStats->refreshAfterCommit($signup);
+        }
 
         $tokens->markVerified($account);
 

@@ -55,7 +55,7 @@ class NotificationController extends Controller
 
         $sender = $this->senderProfile($data['sender_type'], (int) $data['sender_id']);
         if (! $sender) {
-            return $this->errorResponse('Sender not found.', 404);
+            return $this->errorResponse(__('messaging.sender_not_found'), 404);
         }
 
         $result = $this->notifications->sendMultipleNotifications($data, $sender, $data['recipient_type']);
@@ -126,10 +126,10 @@ class NotificationController extends Controller
             ->update(['is_read' => 1]);
 
         if ($updated === 0) {
-            return $this->errorResponse('No unread notifications found.', 404);
+            return $this->errorResponse(__('messaging.no_unread_notifications'), 404);
         }
 
-        return $this->successResponse('All notifications have been marked as read.', 200);
+        return $this->successResponse(__('messaging.notifications_marked_read'), 200);
     }
 
     /**
@@ -176,6 +176,6 @@ class NotificationController extends Controller
 
     private function forbidden(): JsonResponse
     {
-        return $this->errorResponse('You do not have access to these notifications.', 403);
+        return $this->errorResponse(__('messaging.notifications_forbidden'), 403);
     }
 }

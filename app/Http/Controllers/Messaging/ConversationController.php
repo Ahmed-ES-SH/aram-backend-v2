@@ -34,7 +34,7 @@ class ConversationController extends Controller
         $participantType = $request->input('participant_type') ?: AccountAccess::type($account);
 
         if (! AccountAccess::canManage($account, $participantType, $participantId)) {
-            return $this->errorResponse('You can only list your own conversations.', 403);
+            return $this->errorResponse(__('messaging.own_conversations_only'), 403);
         }
 
         return $this->run(function () use ($participantId, $participantType) {
@@ -53,7 +53,7 @@ class ConversationController extends Controller
     {
         return $this->run(function () use ($request) {
             $result = $this->conversations->store($request->validated());
-            $message = $result['created'] ? 'Conversation created successfully.' : 'Conversation already exists.';
+            $message = $result['created'] ? __('messaging.conversation_created') : __('messaging.conversation_exists');
 
             return $this->successResponse($result['conversation'], 201, $message);
         });
@@ -119,7 +119,7 @@ class ConversationController extends Controller
         $this->conversations->setActive($account->id, $account->account_type, $request->conversation_id);
 
         return response()->json([
-            'message' => 'Conversation marked as active',
+            'message' => __('messaging.conversation_active'),
             'participant' => ['id' => $account->id, 'type' => $account->account_type],
             'conversation_id' => $request->conversation_id,
         ]);
@@ -134,7 +134,7 @@ class ConversationController extends Controller
         $this->conversations->clearActive($account->id, $account->account_type);
 
         return response()->json([
-            'message' => 'Active conversation cleared',
+            'message' => __('messaging.conversation_cleared'),
             'participant' => ['id' => $account->id, 'type' => $account->account_type],
         ]);
     }
@@ -153,7 +153,7 @@ class ConversationController extends Controller
         return $this->run(function () use ($request, $conversation) {
             $this->conversations->block($conversation, $request->user());
 
-            return $this->successResponse('User has been blocked successfully', 200);
+            return $this->successResponse(__('messaging.blocked'), 200);
         });
     }
 
@@ -171,7 +171,7 @@ class ConversationController extends Controller
         return $this->run(function () use ($request, $conversation) {
             $this->conversations->unblock($conversation, $request->user());
 
-            return $this->successResponse('User has been unblocked successfully', 200);
+            return $this->successResponse(__('messaging.unblocked'), 200);
         });
     }
 
@@ -184,7 +184,7 @@ class ConversationController extends Controller
         }
 
         if ($request->filled('blocked_user') && (int) $request->blocked_user !== $other['id']) {
-            return $this->errorResponse('blocked_user must be the other participant of this conversation.', 422);
+            return $this->errorResponse(__('messaging.wrong_blocked_user'), 422);
         }
 
         return null;

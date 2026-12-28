@@ -3,12 +3,15 @@
 namespace App\Http\Requests\Marketing;
 
 use App\Http\Requests\BaseFormRequest;
+use App\Http\Requests\Concerns\ConvertsDates;
 use App\Models\Coupon;
 use App\Support\Helpers\UploadRules;
 use Illuminate\Validation\Rule;
 
 class UpdateCouponRequest extends BaseFormRequest
 {
+    use ConvertsDates;
+
     /**
      * Determine if the user is authorized to make this request.
      */
@@ -51,6 +54,8 @@ class UpdateCouponRequest extends BaseFormRequest
 
     protected function prepareForValidation(): void
     {
+        $this->convertToUtc('start_date', 'end_date');
+
         // Multipart clients send arrays as JSON strings.
         if (is_string($this->input('sub_categories'))) {
             $this->merge(['sub_categories' => json_decode($this->input('sub_categories'), true)]);

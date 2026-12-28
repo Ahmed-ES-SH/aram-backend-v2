@@ -3,13 +3,13 @@
 namespace App\Http\Requests\Organizations;
 
 use App\Http\Requests\BaseFormRequest;
-use App\Http\Requests\Concerns\DecodesJsonFields;
+use App\Http\Requests\Organizations\Concerns\ReadsOrganizationFields;
 use App\Services\Auth\AccountLoginService;
 use App\Support\Helpers\UploadRules;
 
 class StoreOrganizationRequest extends BaseFormRequest
 {
-    use DecodesJsonFields;
+    use ReadsOrganizationFields;
 
     /**
      * Determine if the user is authorized to make this request.
@@ -37,8 +37,8 @@ class StoreOrganizationRequest extends BaseFormRequest
             'phone_number' => ['nullable', 'string', 'regex:'.AccountLoginService::PHONE_PATTERN, 'unique:organizations,phone_number', 'unique:users,phone'],
             'confirmation_price' => 'nullable|numeric',
             'confirmation_status' => 'required|boolean',
-            'open_at' => 'required|string',
-            'close_at' => 'required|string',
+            'open_at' => 'required|date_format:H:i',
+            'close_at' => 'required|date_format:H:i',
             'url' => 'nullable|url',
             'image' => 'required|'.UploadRules::image(),
             'logo' => 'required|'.UploadRules::image(),
@@ -53,6 +53,7 @@ class StoreOrganizationRequest extends BaseFormRequest
             'benefits' => 'nullable|array',
             'benefits.*.title' => 'required|string|max:255',
             'keywords' => 'nullable|array',
+            'keywords.*' => 'integer|exists:keywords,id',
             'categories' => 'nullable|array',
             'categories.*' => 'integer|exists:categories,id',
             'sub_categories' => 'nullable|array',
@@ -63,6 +64,8 @@ class StoreOrganizationRequest extends BaseFormRequest
     protected function prepareForValidation(): void
     {
         $this->decodeJsonFields('benefits', 'sub_categories', 'categories', 'keywords');
+        $this->replaceKeywordsWithIds();
+        $this->dropSecondsFrom('open_at', 'close_at');
     }
 
     public function messages(): array
@@ -84,7 +87,6 @@ class StoreOrganizationRequest extends BaseFormRequest
             'phone_number.regex' => 'رقم الهاتف يجب أن يتكون من 8 إلى 15 رقمًا، ويمكن أن يبدأ بعلامة +.',
             'confirmation_price.numeric' => 'سعر التأكيد يجب أن يكون رقم.',
             'status.in' => 'الحالة يجب أن تكون published أو not_published أو under_review.',
-            'rating.max' => 'التقييم يجب ألا يزيد عن 5.',
             'category_id.required' => 'التصنيف مطلوب.',
             'open_at.required' => 'موعد بدء عمل المركز مطلوب.',
             'close_at.required' => 'موعد غلق المركز  مطلوب.',

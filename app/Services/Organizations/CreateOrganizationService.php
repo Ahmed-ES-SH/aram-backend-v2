@@ -8,6 +8,7 @@ use App\Services\Auth\EmailVerificationTokenService;
 use App\Services\Marketing\ReferralSignupService;
 use App\Services\Media\ImageService;
 use Exception;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Hash;
@@ -52,7 +53,8 @@ class CreateOrganizationService
                 ])
                 ->toArray();
 
-            $offerData = $request->input('offer');
+            // Only the checked fields: a sign-up must not set its offer's status or use counts.
+            $offerData = Arr::except($request->validated('offer'), ['image', 'categories']);
 
             // التعامل مع كلمة المرور
             if ($request['password']) {
@@ -106,15 +108,13 @@ class CreateOrganizationService
 
                 // Update keywords if provided
                 if ($request['keywords']) {
-                    $this->syncKeywords($organization, $request->keywords);
+                    $organization->keywords()->sync($request->keywords);
                 }
 
                 // Create offer linked to this organization
                 $offer = $organization->offers()->create($offerData);
 
-                if (isset($offerData['categories'])) {
-                    $offer->categories()->sync($offerData['categories']);
-                }
+                $offer->categories()->sync($request->validated('offer.categories'));
 
                 // Handle offer image upload directly
                 $offerImageFile = $request->file('offer.image') ?? ($request['offer']['image'] ?? null);
@@ -224,35 +224,12 @@ class CreateOrganizationService
                 $organization->subCategories()->sync($request->sub_categories);
             }
 
-            // 🏷️ Sync keywords (accepts IDs or objects)
+            // 🏷️ Sync keywords
             if ($request->filled('keywords')) {
-                $this->syncKeywords($organization, $request->keywords);
+                $organization->keywords()->sync($request->keywords);
             }
 
             return $organization;
         });
-    }
-
-    // ///////////////////////////////////////////////////////////////////////////////////////////////
-    // ///////////////////////// help functions //////////////////////////////////////////////////////
-    // ///////////////////////////////////////////////////////////////////////////////////////////////
-
-    // Sync Keywords
-    private function syncKeywords(Organization $organization, $keywords)
-    {
-        $keywordIds = collect($keywords)
-            ->map(function ($item) {
-                if (is_array($item) && isset($item['id'])) {
-                    return $item['id'];
-                }
-                if (is_object($item) && isset($item->id)) {
-                    return $item->id;
-                }
-
-                return $item;
-            })
-            ->toArray();
-
-        $organization->keywords()->sync($keywordIds);
     }
 }

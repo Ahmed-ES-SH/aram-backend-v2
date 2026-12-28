@@ -141,7 +141,7 @@ Send `multipart/form-data` when `image` is included, otherwise JSON.
 | `password` | string | required, string, min 8 | No confirmation field; check the match in the frontend |
 | `phone` | string | required, digits only, 10 to 15 (`^[0-9]{10,15}$`), unique in `users.phone` and in `organizations.phone_number` | No `+`, spaces or dashes |
 | `gender` | string | required, `male` or `female` | |
-| `birth_date` | string | required, a date | Send exactly `YYYY-MM-DD`. Other date formats can pass the rule and still be refused by the database with a 500 |
+| `birth_date` | string | required, a date | Send `YYYY-MM-DD`. Another clear form, such as `1 January 2000`, is saved as its date. A time with a zone, such as `toISOString()` gives, answers 422 unless it is midnight, because it can fall on another day |
 | `id_number` | string | optional, max 50, not already registered (whitespace is ignored when comparing) | Stored only as hashes and never returned |
 | `image` | file | optional, jpg, jpeg, png or webp, max 5120 KB (5 MB) | Profile picture |
 | `country` | string | optional | Up to 255 characters; the length is not checked, and a longer value answers 500 |
@@ -468,7 +468,7 @@ An empty string counts as `null`: it clears `phone`, `country` and `location`, a
 | `phone` | string | nullable, digits only, 10 to 15, unique in `users.phone` (own row excluded) and in `organizations.phone_number` | `null` clears it |
 | `country` | string | nullable | `null` clears it. Up to 255 characters; the length is not checked, and a longer value answers 500 |
 | `gender` | string | sometimes, `male` or `female` | |
-| `birth_date` | string | sometimes, a date | Exactly `YYYY-MM-DD`, as for sign-up |
+| `birth_date` | string | sometimes, a date | `YYYY-MM-DD`, as for sign-up |
 | `location` | string | nullable | `null` clears it. Plain text or a JSON string, see [the user object](#the-user-object) |
 | `role` | string | admins only: sometimes, `user`, `admin` or `super_admin` | `super_admin` has the same rights as `admin` for now |
 | `status` | string | admins only: sometimes, `active`, `inactive` or `banned` | |

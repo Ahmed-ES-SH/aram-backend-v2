@@ -38,19 +38,14 @@ class ImageService
                 // Handle single image column
                 $columnName = $variable;
 
-                // Delete old image if exists
-                $old_image = $model->{$columnName};
-                if ($old_image) {
-                    $old_image_name = basename(parse_url($old_image, PHP_URL_PATH));
-                    $file_path = public_path($storagePath.'/'.$old_image_name);
-                    if (File::exists($file_path)) {
-                        File::delete($file_path);
-                    }
-                }
+                $oldImage = $model->{$columnName};
 
                 // Update image column
                 $model->{$columnName} = $fullImagePath;
                 $model->save();
+
+                // A rollback brings the old URL back, so its file must outlive the transaction.
+                DB::afterCommit(fn () => $this->deleteStored([$oldImage], $storagePath));
             }
         } else {
             return 'file not found';

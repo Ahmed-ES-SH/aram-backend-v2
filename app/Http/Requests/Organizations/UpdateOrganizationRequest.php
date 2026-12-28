@@ -4,7 +4,7 @@ namespace App\Http\Requests\Organizations;
 
 use App\Http\Requests\BaseFormRequest;
 use App\Http\Requests\Concerns\ConfirmsCurrentPassword;
-use App\Http\Requests\Concerns\DecodesJsonFields;
+use App\Http\Requests\Organizations\Concerns\ReadsOrganizationFields;
 use App\Models\Organization;
 use App\Services\Auth\AccountLoginService;
 use App\Support\Auth\AccountAccess;
@@ -13,7 +13,7 @@ use Illuminate\Validation\Rule;
 
 class UpdateOrganizationRequest extends BaseFormRequest
 {
-    use ConfirmsCurrentPassword, DecodesJsonFields;
+    use ConfirmsCurrentPassword, ReadsOrganizationFields;
 
     /** Fields only an admin may change. */
     private const ADMIN_ONLY = [
@@ -42,8 +42,8 @@ class UpdateOrganizationRequest extends BaseFormRequest
         $orgId = (int) ($organization->id ?? $organization);
 
         $current = Organization::find($orgId);
-        // A phone saved before this rule may not match it, and must not block changes to other fields.
-        $phoneFormat = $this->input('phone_number') === $current?->phone_number ? [] : ['regex:'.AccountLoginService::PHONE_PATTERN];
+        // A value saved before its format rule may not match it, and must not block changes to other fields.
+        $formatOf = fn (string $field, string $rule): array => $this->input($field) === $current?->{$field} ? [] : [$rule];
 
         $rules = [
             'email' => 'sometimes|required|email|max:255|unique:organizations,email,'.$orgId.'|unique:users,email',
@@ -54,11 +54,11 @@ class UpdateOrganizationRequest extends BaseFormRequest
             'accaptable_message' => 'nullable|string',
             'unaccaptable_message' => 'nullable|string',
             'location' => 'nullable|json',
-            'phone_number' => ['sometimes', 'required', 'string', 'max:20', ...$phoneFormat, Rule::unique('organizations', 'phone_number')->ignore($orgId), 'unique:users,phone'],
+            'phone_number' => ['sometimes', 'required', 'string', 'max:20', ...$formatOf('phone_number', 'regex:'.AccountLoginService::PHONE_PATTERN), Rule::unique('organizations', 'phone_number')->ignore($orgId), 'unique:users,phone'],
             'confirmation_price' => 'nullable|numeric',
             'confirmation_status' => 'nullable|boolean',
-            'open_at' => 'nullable|string',
-            'close_at' => 'nullable|string',
+            'open_at' => ['nullable', 'string', ...$formatOf('open_at', 'date_format:H:i')],
+            'close_at' => ['nullable', 'string', ...$formatOf('close_at', 'date_format:H:i')],
             'url' => 'nullable|url',
             'image' => UploadRules::newImage($this->input('image')),
             'logo' => UploadRules::newImage($this->input('logo')),
@@ -73,6 +73,7 @@ class UpdateOrganizationRequest extends BaseFormRequest
             'benefits' => 'nullable|array',
             'benefits.*.title' => 'required|string|max:255',
             'keywords' => 'nullable|array',
+            'keywords.*' => 'integer|exists:keywords,id',
             'categories' => 'nullable|array',
             'categories.*' => 'integer|exists:categories,id',
             'sub_categories' => 'nullable|array',
@@ -87,6 +88,8 @@ class UpdateOrganizationRequest extends BaseFormRequest
     protected function prepareForValidation(): void
     {
         $this->decodeJsonFields('benefits', 'sub_categories', 'categories', 'keywords');
+        $this->replaceKeywordsWithIds();
+        $this->dropSecondsFrom('open_at', 'close_at');
     }
 
     public function messages(): array
@@ -102,7 +105,6 @@ class UpdateOrganizationRequest extends BaseFormRequest
             'phone_number.regex' => 'رقم الهاتف يجب أن يتكون من 8 إلى 15 رقمًا، ويمكن أن يبدأ بعلامة +.',
             'confirmation_price.numeric' => 'سعر التأكيد يجب أن يكون رقم.',
             'status.in' => 'الحالة يجب أن تكون published أو not_published أو under_review.',
-            'rateing.max' => 'التقييم يجب ألا يزيد عن 5.',
             'category_id.required' => 'التصنيف مطلوب.',
             'category_id.exists' => 'التصنيف غير موجود.',
         ];

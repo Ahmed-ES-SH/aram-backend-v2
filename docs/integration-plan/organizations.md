@@ -108,7 +108,7 @@ Other patterns to handle once, in one place:
 - **Times.** Appointment `start_time` and `end_time` are clock times in Oman (`Asia/Muscat`) without a zone, always `Y-m-d H:i:s`. Send them as Oman clock time too. Other timestamps (`created_at`, `confirmed_at` and the like) are ISO 8601 in UTC.
 - **File URLs.** `image`, `logo` and offer `image` are full URLs, for example `https://api.example.com/images/organizations/clinic_6769a1f2c3b4d.jpg`. On an update, send `image` or `logo` only when there is a new file: the saved URL sent back as text is ignored.
 - **Empty form values.** An empty value in a form or JSON body reaches the rules as `null`. In `multipart/form-data`, send an empty list as the JSON string `[]`.
-- **Dates.** Send offer dates as `Y-m-d`. "Today" in the offer rules is the server's date in UTC, which is a day behind Oman between 00:00 and 04:00 Oman time.
+- **Dates.** Send offer dates as `Y-m-d`. "Today" in the offer rules is the date in Oman. Another clear form, such as `1 January 2027`, is saved as its date; a time with a zone, such as a browser's `toISOString()`, answers 422, because it can fall on another day.
 
 ---
 
@@ -129,7 +129,7 @@ Most routes return organization rows. This is the full row; each route says whic
 | `phone_number` | string or null | Unique among organizations and users |
 | `confirmation_price` | string or null | Decimal. The booking price; copied into each new appointment's `price` |
 | `confirmation_status` | 0, 1 or null | |
-| `open_at`, `close_at` | string or null | Working hours, such as `"09:00"`. Sign-up stores `H:i`; the demo seed data holds `H:i:s` |
+| `open_at`, `close_at` | string or null | Working hours, such as `"09:00"`. Saved as `H:i`; the demo seed data holds `H:i:s` |
 | `url` | string or null | Website |
 | `image`, `logo` | string or null | Full URLs |
 | `active` | 0 or 1 | Shown in the "active" list |
@@ -214,17 +214,17 @@ Send `multipart/form-data`. Validation: `StoreOrganizationWithOfferRequest` (`Ba
 | `logo` | file | required, image, jpg/jpeg/png/webp, max 5120 KB | |
 | `categories` | array of integers | required, each must exist in `categories.id` | `categories[]=2`, or one JSON string `"[2,5]"` |
 | `subcategories` | array of integers | required, each must exist in `sub_categories.id` | Note the spelling: `subcategories` here, `sub_categories` in the update route. Array or JSON string |
-| `keywords` | array | optional, array | Keyword ids, or objects with `id`. The items are not checked, and an id that does not exist answers 500. Array or JSON string |
+| `keywords` | array | optional, array | Keyword ids or objects with `id`. An id that does not exist answers 422 on `keywords.0` (its position). Array or JSON string |
 | `location` | JSON | not validated | A JSON string or an object. Plain text is saved as text |
 | `device_type` | string | optional | Saved with the referral |
 | `ref_code` | string | optional | A promoter's referral code: records a sign-up for that promoter (Marketing plan). An unknown or disabled code is ignored |
 | `category_id` | any | optional | Accepted and not used |
-| `offer[title]` | string | required | Keep it to 255 characters: the column holds no more, and the rule does not check it |
+| `offer[title]` | string | required, max 255 | |
 | `offer[description]` | string | required | |
 | `offer[discount_type]` | string | required, `percentage` or `fixed` | |
-| `offer[discount_value]` | number | required, numeric, min 0 | |
-| `offer[start_date]` | date | required, date | |
-| `offer[end_date]` | date | required, date, after `offer[start_date]` | |
+| `offer[discount_value]` | number | required, numeric, from 0 to 99999999.99 | |
+| `offer[start_date]` | date | required, `Y-m-d` | The offer is public from this day |
+| `offer[end_date]` | date | required, `Y-m-d`, after `offer[start_date]` | |
 | `offer[code]` | string | required, max 255, unique in `offers.code` | |
 | `offer[category_id]` | integer | required, exists in `categories.id` | The offer's main category |
 | `offer[categories]` | array of integers | required, each exists in `categories.id` | `offer[categories][]=2`. A JSON string is refused here, unlike `categories` |
@@ -325,7 +325,7 @@ offer[image]: (file) offer.jpg
 | --- | --- | --- |
 | 422 | `{"errors": {"email": "هذا البريد الإلكتروني مستخدم بالفعل"}}` | A rule failed. Some rules have Arabic-only custom messages (`email.unique`, `password.min`, the `required` rule of most fields, several `offer.*` rules); the others follow `Accept-Language`, for example `{"errors": {"title": "The title has already been taken."}}`. Offer fields are keyed `offer.title`, `offer.code`, `offer.image` and so on |
 | 429 | `{"message": "Too Many Attempts."}` + `Retry-After` | More than 5 sign-ups a minute or 50 a day from one IP address |
-| 500 | `{"message": "Something went wrong. Please try again later."}` | A save failed, for example on a keyword id that does not exist. The database changes are rolled back |
+| 500 | `{"message": "Something went wrong. Please try again later."}` | A save failed. The database changes are rolled back |
 
 ---
 
@@ -876,13 +876,13 @@ Updates an organization. Allowed for the organization itself or an admin (`Updat
 | `phone_number` | string | sometimes, required, max 20, 8 to 15 digits with an optional leading `+`, unique in `organizations.phone_number` (except this one) and `users.phone` | A number saved in another form is accepted unchanged |
 | `confirmation_price` | number | nullable, numeric | |
 | `confirmation_status` | boolean | nullable | |
-| `open_at`, `close_at` | string | nullable | Keep the `H:i` format used at sign-up; the format is not checked. `null` clears the value, and with either one empty the slot routes answer 400 |
+| `open_at`, `close_at` | string | nullable, format `H:i` or `H:i:s` | Saved as `H:i`. A value saved in another form is accepted unchanged. `null` clears the value, and with either one empty the slot routes answer 400 |
 | `url` | string | nullable, url | |
 | `image`, `logo` | file | nullable, image, jpg/jpeg/png/webp, max 5120 KB | Replaces the old file. Empty or missing keeps the old one |
 | `booking_status` | boolean | optional, boolean | Not `null`. Off means no new bookings |
 | `categories` | array of integers | nullable, array; each an integer that exists in `categories.id` | Replaces the categories; `[]` or `null` removes them. Array or JSON string |
 | `sub_categories` | array of integers | nullable, array; each an integer that exists in `sub_categories.id` | Replaces the sub-categories; `[]` or `null` removes them. Array or JSON string |
-| `keywords` | array | nullable, array; the items are not checked | Ids or objects with `id`. Replaces the keywords; `[]` or `null` removes them. An id that does not exist answers 500. Array or JSON string |
+| `keywords` | array | nullable, array | Ids or objects with `id`. An id that does not exist answers 422 on `keywords.0` (its position). Replaces the keywords; `[]` or `null` removes them. Array or JSON string |
 | `benefits` | array of `{"title": "..."}` | nullable, array; each `title` required, string, max 255 | Replaces all benefits; `[]` or `null` removes them. Array or JSON string |
 | `email_verified`, `email_verification_token` | boolean, string | admin only | |
 | `active` | boolean | admin only | |
@@ -965,7 +965,6 @@ Side effects:
 | 403 | `{"message": "This action is unauthorized."}` | The caller is neither this organization nor an admin |
 | 401 | `{"message": "Unauthenticated."}` | No valid token |
 | 404 | Laravel's model message | Unknown id |
-| 500 | `{"message": "Server Error"}` | A keyword id that does not exist. The other fields are already saved by then |
 
 ### POST /api/organizations/{organization}/password-check
 
@@ -1203,7 +1202,7 @@ Side effects: the organization gets a notification (saved, and sent live as `Not
 | Status | Body | When |
 | --- | --- | --- |
 | 422 | `{"message": {"start_time": ["The start time does not match the format Y-m-d H:i."]}}` | A rule failed. Note the field errors sit in `message` |
-| 422 | `{"message": {"ar": "هذا المركز لا يستقبل الحجوزات حاليا.", "en": "This organization is not taking bookings."}}` | The organization's `booking_status` is off |
+| 422 | `{"message": {"ar": "هذا المركز لا يستقبل الحجوزات حاليا.", "en": "This organization is not taking bookings."}}` | The organization's `booking_status` is off, or it is not `published` |
 | 422 | `{"message": {"ar": "لا يمكن الحجز في وقت مضى.", "en": "Selected time has already passed."}}` | `start_time` is before now in Oman |
 | 400 | `{"message": {"ar": "الوقت المحدد خارج ساعات العمل.", "en": "Selected time is outside working hours."}}` | The booking starts before `open_at` or ends after `close_at`, or the organization has no working hours |
 | 409 | `{"message": {"ar": "هذا الموعد محجوز بالفعل.", "en": "This time slot is already booked."}}` | Overlaps a pending or confirmed booking or a blocked time |
@@ -1217,10 +1216,10 @@ Blocks times in the organization's own calendar so users cannot book them. Only 
 | Field | Type | Rules | Notes |
 | --- | --- | --- | --- |
 | `appointments` | array | required, not empty | A list, or the same list as a JSON string |
-| `appointments[].start_time` | string | needed | `"2026-12-24 12:00:00"` |
-| `appointments[].end_time` | string | needed | `"2026-12-24 13:00:00"` |
+| `appointments[].start_time` | string | needed; `Y-m-d H:i:s` or `Y-m-d H:i` | Clock time in Oman, `"2026-12-24 12:00:00"` |
+| `appointments[].end_time` | string | needed; the same formats, after `start_time` | `"2026-12-24 13:00:00"` |
 
-Items without both times are skipped. An item with the same `start_time` and `end_time` as an existing row of this organization is skipped. The times are not otherwise validated; send `Y-m-d H:i:s`.
+Items without both times are skipped. An item with the same `start_time` and `end_time` as an existing row of this organization is skipped. An item whose `end_time` has already passed in Oman is skipped too, so a page may send a whole day.
 
 ```http
 POST /api/organizations/7/blocked-times
@@ -1252,6 +1251,7 @@ To unblock a time, delete its row with `DELETE /api/appointments/{appointment}` 
 | 400 | `{"message": "No appointments provided"}` | No `appointments` field |
 | 400 | `{"message": "Appointments list is empty"}` | Empty list or a string that is not JSON |
 | 409 | `{"message": "No new appointments to insert"}` | Every item was skipped |
+| 422 | Laravel default shape, with the item's position: `{"message": "...", "errors": {"appointments.0.end_time": ["..."]}}` | An item has a time in another format, or ends before it starts. Nothing is saved |
 | 403 | `{"message": {"ar": "غير مصرح لك بتنفيذ هذا الإجراء.", "en": "You are not allowed to do this."}}` | The caller is not this organization |
 | 500 | `{"message": "Something went wrong. Please try again later."}` | A time the database cannot read |
 
@@ -1425,7 +1425,7 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
 
 ## Offers
 
-Offer statuses: `waiting`, `active` (database default), `expired`. The public sees an offer only while it is `active`, its `end_date` is today or later (the server's date, UTC), and its organization is `published` (`Offer::scopePubliclyVisible`). `start_date` is not checked, so an `active` offer shows before it starts: label it "starts on ..." or create it as `waiting`. Nothing changes an offer's `status` by itself when its dates pass.
+Offer statuses: `waiting`, `active` (database default), `expired`. The public sees an offer only while it is `active`, today in Oman is from its `start_date` to its `end_date`, and its organization is `published` (`Offer::scopePubliclyVisible`). An `active` offer that starts later appears on that day by itself. Nothing changes an offer's `status` by itself when its dates pass.
 
 ### Offer row
 
@@ -1530,7 +1530,7 @@ An empty page is `"data": []` with 200.
 
 ### GET /api/organizations/{organization}/offers
 
-One organization's offers that the public may see (active, `end_date` today or later, organization `published`), biggest discount first.
+One organization's offers that the public may see (active, started and not ended, organization `published`), biggest discount first.
 
 | Query | Type | Rules | Notes |
 | --- | --- | --- | --- |
@@ -1702,11 +1702,11 @@ Creates an offer. Allowed for the organization named in `organization_id` or an 
 | `description` | string | nullable | |
 | `image` | file | nullable, image, jpg/jpeg/png/webp, max 5120 KB | |
 | `discount_type` | string | required, `percentage` or `fixed` | |
-| `discount_value` | number | required, numeric, min 0 | |
+| `discount_value` | number | required, numeric, from 0 to 99999999.99 | |
 | `usage_limit` | integer | nullable, min 1 | |
 | `number_of_uses` | integer | optional, integer, min 0 | Not `null` |
-| `start_date` | date | required, date, today (UTC) or later | |
-| `end_date` | date | required, date, on or after `start_date` | |
+| `start_date` | date | required, `Y-m-d`, today in Oman or later | |
+| `end_date` | date | required, `Y-m-d`, on or after `start_date` | |
 | `status` | string | optional, `waiting`, `active` or `expired` | Not `null`. Default `active` |
 | `category_id` | integer | required, exists in `categories.id` | Main category |
 | `categories` | array of integers | required, array; each an integer that exists in `categories.id` | The extra categories. A list (JSON array or `categories[]=2`) or the same list as a JSON string such as `"[2,5]"` |
@@ -1794,7 +1794,7 @@ The object holds the values as sent plus `categories`; fields not sent, such as 
 
 ### GET /api/offers/{offer}
 
-One offer for an edit form. Any signed-in account can read an offer the public may see; an offer that is waiting, expired, past its `end_date` or of an unpublished organization is shown only to that organization and to admins. No query fields.
+One offer for an edit form. Any signed-in account can read an offer the public may see; an offer that is waiting, expired, not started, past its `end_date` or of an unpublished organization is shown only to that organization and to admins. No query fields.
 
 ```http
 GET /api/offers/88
@@ -2324,7 +2324,7 @@ Creates an organization from the dashboard, without an offer and without a verif
 | `phone_number` | string | nullable, 8 to 15 digits with an optional leading `+`, unique in `organizations.phone_number` and `users.phone` | |
 | `confirmation_price` | number | nullable, numeric | |
 | `confirmation_status` | boolean | required | |
-| `open_at`, `close_at` | string | required | Use `H:i` |
+| `open_at`, `close_at` | string | required, format `H:i` or `H:i:s` | Saved as `H:i` |
 | `url` | string | nullable, url | |
 | `image`, `logo` | file | required, image, jpg/jpeg/png/webp, max 5120 KB | |
 | `booking_status` | boolean | required | |
@@ -2335,7 +2335,7 @@ Creates an organization from the dashboard, without an offer and without a verif
 | `account_type` | string | optional, `organization` | |
 | `categories` | array of integers | nullable, array; each an integer that exists in `categories.id` | Array or JSON string |
 | `sub_categories` | array of integers | nullable, array; each an integer that exists in `sub_categories.id` | Array or JSON string |
-| `keywords` | array | nullable, array; the items are not checked | Ids or objects with `id`. An id that does not exist answers 500. Array or JSON string |
+| `keywords` | array | nullable, array | Ids or objects with `id`. An id that does not exist answers 422 on `keywords.0` (its position). Array or JSON string |
 | `benefits` | array of `{"title": "..."}` | nullable, array; each `title` required, string, max 255 | Array or JSON string |
 
 `order` is accepted by the rules but replaced by the next free number. `is_signed`, `features` and `cooperation_file` are ignored. Do not send `email_verification_token`.
@@ -2400,7 +2400,7 @@ location: {"address":"Al Seeb","coordinates":{"lat":23.6703,"lng":58.1891}}
 | Status | Body | When |
 | --- | --- | --- |
 | 422 | `{"errors": {"email": "البريد الإلكتروني مستخدم من قبل."}}` | A rule failed. Several fields have Arabic-only custom messages; the others follow `Accept-Language`, for example `{"errors": {"title": "The title has already been taken."}}` |
-| 500 | `{"message": "Server Error"}` | A save failed after validation, for example on a keyword id that does not exist. The database changes are rolled back |
+| 500 | `{"message": "Server Error"}` | A save failed after validation. The database changes are rolled back |
 
 #### GET /api/dashboard/organizations/table
 
@@ -2633,11 +2633,11 @@ Updates an offer. Send JSON, or `multipart/form-data` as `POST` with `_method=PU
 | `description` | string | sometimes, nullable | |
 | `image` | file | sometimes, nullable, image, jpg/jpeg/png/webp, max 5120 KB | Replaces the old file |
 | `discount_type` | string | sometimes, required, `percentage` or `fixed` | |
-| `discount_value` | number | sometimes, required, numeric, min 0 | |
+| `discount_value` | number | sometimes, required, numeric, from 0 to 99999999.99 | |
 | `usage_limit` | integer | sometimes, nullable, min 1 | |
 | `number_of_uses` | integer | sometimes, integer, min 0 | Not `null` |
-| `start_date` | date | sometimes, required, date; today (UTC) or later, or on or after the saved `start_date` if that is earlier; on or before `end_date` | The saved start of a running offer can be sent back unchanged |
-| `end_date` | date | sometimes, required, date, on or after `start_date` | Not `null` |
+| `start_date` | date | sometimes, required, `Y-m-d`; today in Oman or later, or on or after the saved `start_date` if that is earlier; on or before `end_date` | The saved start of a running offer can be sent back unchanged |
+| `end_date` | date | sometimes, required, `Y-m-d`, on or after `start_date` | Not `null` |
 | `status` | string | sometimes, `waiting`, `active` or `expired` | Not `null` |
 | `organization_id` | integer | sometimes, nullable, exists in `organizations.id` | Moves the offer. `null` leaves it without an organization, and the public no longer sees it |
 | `category_id` | integer | sometimes, required, exists in `categories.id` | |

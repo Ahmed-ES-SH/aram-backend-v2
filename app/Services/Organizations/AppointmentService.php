@@ -150,7 +150,7 @@ class AppointmentService
      */
     public function whyNotOffered(Organization $organization, Carbon $start): ?array
     {
-        if (! $organization->booking_status) {
+        if ($organization->status !== 'published' || ! $organization->booking_status) {
             return self::CLOSED;
         }
 

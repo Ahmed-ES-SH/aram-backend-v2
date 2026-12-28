@@ -33,7 +33,7 @@ class CouponValidationService
             throw new CouponRefused(__('coupons.not_started'), Response::HTTP_BAD_REQUEST);
         }
 
-        if ($coupon->end_date && $coupon->end_date < $now) {
+        if (Coupon::notEnded()->whereKey($coupon->id)->doesntExist()) {
             throw new CouponRefused(__('coupons.expired'), Response::HTTP_BAD_REQUEST);
         }
 

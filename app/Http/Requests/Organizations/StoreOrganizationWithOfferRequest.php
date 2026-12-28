@@ -4,6 +4,7 @@ namespace App\Http\Requests\Organizations;
 
 use App\Http\Requests\BaseFormRequest;
 use App\Http\Requests\Concerns\DecodesJsonFields;
+use App\Services\Auth\AccountLoginService;
 use App\Support\Helpers\UploadRules;
 
 class StoreOrganizationWithOfferRequest extends BaseFormRequest
@@ -31,7 +32,7 @@ class StoreOrganizationWithOfferRequest extends BaseFormRequest
             'password' => 'required|string|min:8',
             'title' => 'required|string|max:255|unique:organizations,title',
             'description' => 'required|string',
-            'phone_number' => 'required|string|unique:organizations,phone_number|unique:users,phone',
+            'phone_number' => ['required', 'string', 'regex:'.AccountLoginService::PHONE_PATTERN, 'unique:organizations,phone_number', 'unique:users,phone'],
             'open_at' => 'required|date_format:H:i',
             'close_at' => 'required|date_format:H:i',
             'confirmation_price' => 'required|numeric|min:0',
@@ -79,6 +80,7 @@ class StoreOrganizationWithOfferRequest extends BaseFormRequest
             'password.min' => 'كلمة المرور يجب أن تحتوي على 8 أحرف على الأقل',
             'title.required' => 'اسم المركز مطلوب',
             'description.required' => 'الوصف مطلوب',
+            'phone_number.regex' => 'رقم الهاتف يجب أن يتكون من 8 إلى 15 رقمًا، ويمكن أن يبدأ بعلامة +.',
             'open_at.required' => 'وقت الفتح مطلوب',
             'close_at.required' => 'وقت الإغلاق مطلوب',
             'confirmation_price.required' => 'سعر التأكيد مطلوب',

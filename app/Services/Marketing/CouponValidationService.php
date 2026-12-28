@@ -7,7 +7,6 @@ use App\Models\CouponOrganization;
 use App\Models\CouponUsage;
 use App\Models\CouponUser;
 use App\Models\User;
-use Exception;
 use Illuminate\Http\Response;
 
 class CouponValidationService
@@ -18,7 +17,7 @@ class CouponValidationService
      *
      * @param  int|null  $distributingOrgId  The organization ID if this coupon was distributed by one.
      *
-     * @throws Exception
+     * @throws CouponRefused
      */
     public function validate(Coupon $coupon, ?int $distributingOrgId = null): void
     {
@@ -26,16 +25,16 @@ class CouponValidationService
 
         // 1. Status Check
         if ($coupon->status !== 'active') {
-            throw new Exception(__('coupons.inactive'), Response::HTTP_BAD_REQUEST);
+            throw new CouponRefused(__('coupons.inactive'), Response::HTTP_BAD_REQUEST);
         }
 
         // 2. Date Checks
         if ($coupon->start_date && $coupon->start_date > $now) {
-            throw new Exception(__('coupons.not_started'), Response::HTTP_BAD_REQUEST);
+            throw new CouponRefused(__('coupons.not_started'), Response::HTTP_BAD_REQUEST);
         }
 
         if ($coupon->end_date && $coupon->end_date < $now) {
-            throw new Exception(__('coupons.expired'), Response::HTTP_BAD_REQUEST);
+            throw new CouponRefused(__('coupons.expired'), Response::HTTP_BAD_REQUEST);
         }
 
         // 3. Global Usage Limit Check
@@ -43,7 +42,7 @@ class CouponValidationService
         if ($coupon->usage_limit) {
             $globalUsageCount = CouponUsage::where('coupon_id', $coupon->id)->count();
             if ($globalUsageCount >= $coupon->usage_limit) {
-                throw new Exception(__('coupons.used_up'), Response::HTTP_BAD_REQUEST);
+                throw new CouponRefused(__('coupons.used_up'), Response::HTTP_BAD_REQUEST);
             }
         }
 
@@ -63,7 +62,7 @@ class CouponValidationService
         $assignment = CouponUser::where('coupon_id', $coupon->id)->where('user_id', $user->id)->first();
 
         if ($assignment?->usage_limit !== null && $assignment->current_usage >= $assignment->usage_limit) {
-            throw new Exception(__('coupons.used_up_by_you'), Response::HTTP_BAD_REQUEST);
+            throw new CouponRefused(__('coupons.used_up_by_you'), Response::HTTP_BAD_REQUEST);
         }
     }
 
@@ -84,7 +83,7 @@ class CouponValidationService
                 ->count();
 
             if ($totalOrgUsage >= $orgRelation->usage_limit) {
-                throw new Exception(__('coupons.used_up_by_organization'), Response::HTTP_BAD_REQUEST);
+                throw new CouponRefused(__('coupons.used_up_by_organization'), Response::HTTP_BAD_REQUEST);
             }
         }
     }

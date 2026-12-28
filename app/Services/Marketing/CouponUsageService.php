@@ -12,7 +12,6 @@ use App\Models\User;
 use App\Services\Cards\OwnedCardIssuer;
 use App\Support\Auth\AccountAccess;
 use Carbon\Carbon;
-use Exception;
 use Illuminate\Support\Facades\DB;
 
 class CouponUsageService
@@ -30,7 +29,7 @@ class CouponUsageService
      * @param  array  $data  Additional data needed for usage (e.g. card_id)
      * @return array Result data
      *
-     * @throws Exception
+     * @throws CouponRefused
      */
     public function apply(User|Organization $account, Coupon $coupon, ?int $distributingOrgId = null, array $data = []): array
     {
@@ -90,11 +89,11 @@ class CouponUsageService
     {
         $cardId = $data['card_id'] ?? null;
         if (! $cardId) {
-            throw new Exception(__('coupons.card_required'), 400);
+            throw new CouponRefused(__('coupons.card_required'), 400);
         }
 
         // Coupons and cards have separate categories, so any card on sale may be chosen.
-        $card = Card::onPublicSite()->find($cardId) ?? throw new Exception(__('coupons.card_unavailable'), 400);
+        $card = Card::onPublicSite()->find($cardId) ?? throw new CouponRefused(__('coupons.card_unavailable'), 400);
 
         // Calculate Duration
         $durationRaw = $card->duration ?? null;

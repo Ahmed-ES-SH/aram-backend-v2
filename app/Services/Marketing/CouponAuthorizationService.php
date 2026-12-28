@@ -7,7 +7,6 @@ use App\Models\CouponOrganization;
 use App\Models\CouponUser;
 use App\Models\Organization;
 use App\Models\User;
-use Exception;
 use Illuminate\Http\Response;
 
 class CouponAuthorizationService
@@ -21,7 +20,7 @@ class CouponAuthorizationService
      *
      * @return int|null Returns the organization_id that distributed this coupon if applicable, or null if direct/org itself.
      *
-     * @throws Exception
+     * @throws CouponRefused
      */
     public function authorize(User|Organization $account, Coupon $coupon): ?int
     {
@@ -43,14 +42,14 @@ class CouponAuthorizationService
             return $this->authorizeOrganizationCoupon($account, $coupon);
         }
 
-        throw new Exception(__('coupons.unknown_type'), Response::HTTP_FORBIDDEN);
+        throw new CouponRefused(__('coupons.unknown_type'), Response::HTTP_FORBIDDEN);
     }
 
     private function authorizeUserCoupon(User|Organization $account, Coupon $coupon): ?int
     {
         // An organization is never in coupon_users, which holds user ids only.
         if ($account instanceof Organization) {
-            throw new Exception(__('coupons.not_given_to_you'), Response::HTTP_FORBIDDEN);
+            throw new CouponRefused(__('coupons.not_given_to_you'), Response::HTTP_FORBIDDEN);
         }
 
         $assignment = CouponUser::where('coupon_id', $coupon->id)
@@ -58,7 +57,7 @@ class CouponAuthorizationService
             ->first();
 
         if (! $assignment) {
-            throw new Exception(__('coupons.not_given_to_you'), Response::HTTP_FORBIDDEN);
+            throw new CouponRefused(__('coupons.not_given_to_you'), Response::HTTP_FORBIDDEN);
         }
 
         // Return the organization_id if this was distributed by an organization
@@ -75,7 +74,7 @@ class CouponAuthorizationService
                 ->exists();
 
             if (! $exists) {
-                throw new Exception(__('coupons.not_given_to_organization'), Response::HTTP_FORBIDDEN);
+                throw new CouponRefused(__('coupons.not_given_to_organization'), Response::HTTP_FORBIDDEN);
             }
 
             // Organization using its own coupon directly
@@ -91,7 +90,7 @@ class CouponAuthorizationService
             ->first();
 
         if (! $assignment || ! $assignment->organization_id) {
-            throw new Exception(__('coupons.not_given_to_you'), Response::HTTP_FORBIDDEN);
+            throw new CouponRefused(__('coupons.not_given_to_you'), Response::HTTP_FORBIDDEN);
         }
 
         return $assignment->organization_id;

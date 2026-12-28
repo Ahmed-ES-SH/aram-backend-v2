@@ -10,8 +10,8 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 
 /**
- * One-time codes that let a user reset a forgotten password. A code is mailed to
- * the user, lives for a few minutes, and is deleted once the password changes.
+ * One-time codes that let a user or an organization reset a forgotten password. A code is
+ * mailed to the account, lives for a few minutes, and is deleted once the password changes.
  */
 class PasswordResetCodeService
 {
@@ -26,15 +26,12 @@ class PasswordResetCodeService
     private const MAX_ATTEMPTS = 5;
 
     /**
-     * Stores a new code for the email, replacing any earlier one, and mails it.
-     */
-    /**
-     * Mails a new code when a user has this email, and does nothing otherwise. The caller
-     * answers the same either way.
+     * Mails a new code, replacing any earlier one, when an account has this email, and does
+     * nothing otherwise. The caller answers the same either way.
      */
     public function send(string $email): void
     {
-        if (! User::where('email', $email)->exists()) {
+        if (AccountLoginService::accountByEmail($email) === null) {
             return;
         }
 
@@ -70,8 +67,8 @@ class PasswordResetCodeService
 
     /**
      * Sets the new password and deletes the code so it cannot be used again. The new
-     * password signs the user out on every device (HasDeviceSessions).
-     * Returns false, and changes nothing, when the code is wrong or expired.
+     * password signs the account out on every device (HasDeviceSessions).
+     * Returns false, and changes nothing, when the code is wrong or expired, or the account is gone.
      */
     public function resetPassword(string $email, string $code, string $password): bool
     {
@@ -79,8 +76,14 @@ class PasswordResetCodeService
             return false;
         }
 
-        // The `hashed` cast on User::$password hashes the new value on save.
-        User::where('email', $email)->firstOrFail()->update(['password' => $password]);
+        $account = AccountLoginService::accountByEmail($email);
+
+        if ($account === null) {
+            return false;
+        }
+
+        // The `hashed` cast on User::$password hashes the new value on save. Organization has no such cast.
+        $account->update(['password' => $account instanceof User ? $password : Hash::make($password)]);
 
         DB::table('password_reset_tokens')->where('email', $email)->delete();
 

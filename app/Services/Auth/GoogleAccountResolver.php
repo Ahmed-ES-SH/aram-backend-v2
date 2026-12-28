@@ -2,6 +2,7 @@
 
 namespace App\Services\Auth;
 
+use App\Models\Organization;
 use App\Models\User;
 use Illuminate\Support\Str;
 use Laravel\Socialite\AbstractUser as GoogleUser;
@@ -19,6 +20,8 @@ class GoogleAccountResolver
 
     public const ERROR_ACCOUNT_EMAIL_UNVERIFIED = 'account_email_unverified';
 
+    public const ERROR_ORGANIZATION_EMAIL = 'organization_email';
+
     public const ERROR_OTHER_GOOGLE_ACCOUNT = 'linked_to_other_google_account';
 
     /**
@@ -35,7 +38,12 @@ class GoogleAccountResolver
             return $linked;
         }
 
-        $existing = User::where('email', $googleUser->getEmail())->first();
+        $existing = AccountLoginService::accountByEmail((string) $googleUser->getEmail());
+
+        // A new user with this email would sign in ahead of the organization and lock it out.
+        if ($existing instanceof Organization) {
+            throw new GoogleSignInRefused(self::ERROR_ORGANIZATION_EMAIL);
+        }
 
         return $existing === null ? $this->create($googleUser) : $this->link($existing, $googleUser);
     }

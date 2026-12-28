@@ -43,7 +43,7 @@ Of the 114, 98 are ready to fix in groups 1 to 9. The other 16 wait in group 10 
 | --- | --- | --- | --- | --- |
 | [1 Data loss](#group-1-data-loss) | 7 | `fix/data-loss` | Each day of editing can destroy files or rows | In review |
 | [2 Payments](#group-2-payments) | 12 | `fix/payments` | A buyer can be charged twice | In review |
-| [3 Accounts and privacy](#group-3-accounts-and-privacy) | 9 | `fix/accounts-privacy` | Lock-outs and leaked details | Not started |
+| [3 Accounts and privacy](#group-3-accounts-and-privacy) | 9 | `fix/accounts-privacy` | Lock-outs and leaked details | In review |
 | [4 Uploads](#group-4-uploads) | 9 | `fix/upload-limits` | Most uploads over 2 MB fail on the server | Not started |
 | [5 Organizations and dates](#group-5-organizations-and-dates) | 12 | `fix/organizations-dates` | Wrong bookings, offers and coupons | Not started |
 | [6 Search and lists](#group-6-search-and-lists) | 15 | `fix/search-lists` | Shared causes across all domains | Not started |
@@ -131,7 +131,7 @@ Dependencies: 3 before 5 (both change the organization requests), 4 before 8 (fi
 | AUTH-104 Medium | Reset codes work for users only. An organization has no way back in. | `send()` and `resetPassword()` look for a user, then an organization: the order sign-in uses. |
 | USER-107 Medium | `ReverifiesChangedEmail` compares emails with case, `ConfirmsCurrentPassword` without. Changing only the case removes the verification without asking for the password. | Compare without case in both places of the trait. |
 | ADM-101 Medium | The `admin` rate limit counts by id without the account type. Organization 1 can use up admin 1's limit. `family-requests` and `reviews` have the same key. | Add `AccountAccess::type()` to the three keys, as the other limiters do. |
-| MKT-104 Medium | `CouponController::check()` returns the message of any exception with 400, so a database error's text can reach the client. | A `CouponRefused` exception for the coupon services' own refusals. Any other error goes through `errorResponse()` as 500. |
+| MKT-104 Medium | `CouponController::check()` returns the message of any exception with 400, so a database error's text can reach the client. | A `CouponRefused` exception for the coupon services' own refusals. Any other error is reported and answered by Laravel as 500 `Server Error`. |
 | MKT-201 Low | `EmailVerificationController` activates the member's first activity of any type. | Only the `signup` activity. |
 
 **What could break, and what prevents it**
@@ -144,13 +144,13 @@ Dependencies: 3 before 5 (both change the organization requests), 4 before 8 (fi
 - Every coupon refusal must keep its status and text. `MarketingFixesTest` and `MarketingIntegrityTest` cover most; add the missing ones before moving them to the new exception.
 - `reset-code/verify` for an unknown email answers with `message` instead of `errors.email`. The frontend must show `message` there, as it does for a wrong code.
 
-**Tests that fail today:** a promoter's activities hold no metadata, IP address or notes, at the new and the old URLs; Google sign-in with an organization's email creates no user; an unknown and a known email get the same answer at both reset steps; an organization resets its password and its old devices are signed out; `Ali@x.com` to `ali@x.com` keeps the verification; 300 calls by organization 1 leave admin 1 free; a forced query error at the coupon check answers 500 with the fixed message.
+**Tests that fail today:** a promoter's activities hold no metadata, IP address or notes, at the new and the old URLs; Google sign-in with an organization's email creates no user; an unknown and a known email get the same answer at both reset steps; an organization resets its password and its old devices are signed out; `Ali@x.com` to `ali@x.com` keeps the verification; 300 calls by organization 1 leave admin 1 free; a forced query error at the coupon check answers 500 without the error's text.
 
 **Pin first:** `AccountTakeoverTest`, `PasswordResetCodeTest`, `PromoterStatsTest`, and the admin's full activity list.
 
 **Frontend:** a new Google error code, fewer fields for promoters, the reset error in `message`, and password reset for organizations.
 
-**Damaged data:** a command lists users whose email belongs to an organization, and organization phones that cannot sign in. It can remove spaces and dashes from a phone when the result is unique among users and organizations. It never deletes an account.
+**Damaged data:** `php artisan accounts:report-sign-in-problems` lists organizations whose email a user also has, and organization phones that cannot sign in. With `--fix-phones` it removes spaces and dashes from a phone when the result is unique among users and organizations. It never deletes an account.
 
 **Gate:** the security tests in `tests/Feature/Security` pass unchanged.
 

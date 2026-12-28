@@ -8,6 +8,7 @@ use App\Http\Requests\Marketing\SearchPromotersRequest;
 use App\Http\Requests\Marketing\ShowPromoterRequest;
 use App\Http\Requests\Marketing\StorePromoterRequest;
 use App\Http\Requests\Marketing\UpdatePromoterRequest;
+use App\Http\Resources\Marketing\OwnPromotionActivityResource;
 use App\Models\Organization;
 use App\Models\Promoter;
 use App\Models\User;
@@ -77,7 +78,7 @@ class PromoterController extends Controller
     /**
      * Show an account's promoter profile, optionally with a page of its activities.
      *
-     * The account itself or an admin may read it.
+     * The account itself or an admin may read it. Only an admin gets the full activity records.
      */
     public function show(ShowPromoterRequest $request, int $accountId)
     {
@@ -97,6 +98,10 @@ class PromoterController extends Controller
         }
 
         $page = $promoter->activities()->paginate(10);
+
+        if (! AccountAccess::isAdmin($request->user())) {
+            $page->through(fn ($activity) => new OwnPromotionActivityResource($activity));
+        }
 
         return $this->successResponse([
             'promoter' => $promoter,

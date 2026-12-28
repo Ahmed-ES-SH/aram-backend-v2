@@ -3,6 +3,7 @@
 use App\Models\Card;
 use App\Models\Category;
 use App\Models\Coupon;
+use App\Models\CouponUsage;
 use App\Models\CouponUser;
 use App\Models\Newsletter;
 use App\Models\Organization;
@@ -155,3 +156,53 @@ it('lets one coupon date change alone, checked against the saved one (MKT-13)', 
     'end before the saved start' => [['end_date' => '2025-01-01'], 422],
     'no category' => [['category_id' => null], 422],
 ]);
+
+it('hides who bought and what they wrote from the promoter, not from admins (MKT-101)', function (string $uri, string $path) {
+    $account = User::factory()->create();
+    fixPromoter($account, 'FRIEND', ['status' => 'active']);
+    PromotionActivity::create([
+        'promoter_id' => $account->id, 'promoter_type' => 'user', 'activity_type' => 'purchase', 'ref_code' => 'FRIEND', 'ip_address' => '203.0.113.9',
+        'member_id' => $account->id, 'member_type' => 'user', 'metadata' => ['data_type' => 'book', 'total_invoice' => 7, 'items' => ['notes' => 'private note']],
+    ]);
+
+    $own = actingAsAccount($account)->getJson(str_replace('{id}', (string) $account->id, $uri))->assertOk();
+
+    expect(array_keys($own->json($path)))->toBe([
+        'id', 'activity_type', 'ref_code', 'country', 'device_type', 'commission_amount', 'is_active', 'activity_at', 'created_at', 'data_type', 'total_invoice',
+    ])->and($own->json($path.'.data_type'))->toBe('book');
+
+    actingAsAccount(User::factory()->create(['role' => 'admin']))->getJson("/api/promoters/{$account->id}?type=user&activities=1")
+        ->assertJsonPath('data.activities.data.0.metadata.items.notes', 'private note');
+})->with([
+    'own list' => ['/api/promoters/me/activities', 'data.0'],
+    'old URL of the own list' => ['/api/promoter-activities', 'data.0'],
+    'profile' => ['/api/promoters/{id}?type=user&activities=1', 'data.activities.data.0'],
+]);
+
+it('says why a coupon is refused', function (array $coupon, bool $given, int $status, string $message) {
+    $user = User::factory()->create();
+    $coupon = fixCoupon($coupon);
+    if ($given) {
+        CouponUser::create(['coupon_id' => $coupon->id, 'user_id' => $user->id, 'current_usage' => 1, 'usage_limit' => 1]);
+    }
+
+    actingAsAccount($user)->postJson('/api/coupons/check', ['code' => $coupon->code])
+        ->assertStatus($status)->assertExactJson(['message' => $message]);
+})->with([
+    'not given' => [[], false, 403, 'You are not allowed to use this coupon.'],
+    'inactive' => [['status' => 'inactive'], true, 400, 'This coupon is not active.'],
+    'not started' => [['start_date' => '2030-01-01'], true, 400, 'This coupon is not valid yet.'],
+    'expired' => [['end_date' => '2026-01-02'], true, 400, 'This coupon has expired.'],
+    'used up by the user' => [[], true, 400, 'You have used this coupon as many times as you may.'],
+    'for organizations' => [['type' => 'organization'], true, 403, 'You are not allowed to use this coupon.'],
+]);
+
+it('does not show a database error at the coupon check (MKT-104)', function () {
+    config(['app.debug' => false]);
+    $user = User::factory()->create();
+    $coupon = fixCoupon();
+    CouponUser::create(['coupon_id' => $coupon->id, 'user_id' => $user->id, 'current_usage' => 0]);
+    CouponUsage::creating(fn () => DB::select('select * from missing_table'));
+
+    actingAsAccount($user)->postJson('/api/coupons/check', ['code' => $coupon->code])->assertStatus(500)->assertExactJson(['message' => 'Server Error']);
+});

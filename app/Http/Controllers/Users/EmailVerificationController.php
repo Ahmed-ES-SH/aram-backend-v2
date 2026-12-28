@@ -8,6 +8,7 @@ use App\Mail\VerifyEmail;
 use App\Models\Organization;
 use App\Models\PromotionActivity;
 use App\Models\User;
+use App\Services\Auth\AccountLoginService;
 use App\Services\Auth\EmailVerificationTokenService;
 use App\Support\Auth\AccountAccess;
 use Illuminate\Http\JsonResponse;
@@ -32,7 +33,7 @@ class EmailVerificationController extends Controller
     public function send(SendEmailVerificationRequest $request, EmailVerificationTokenService $tokens): JsonResponse
     {
         $email = $request->validated('email');
-        $account = User::where('email', $email)->first() ?? Organization::where('email', $email)->first();
+        $account = AccountLoginService::accountByEmail($email);
 
         if ($account !== null && ! $account->email_verified_at) {
             Mail::to($account->email)->send(new VerifyEmail($account, $tokens->issue($account)));
@@ -72,6 +73,7 @@ class EmailVerificationController extends Controller
         // A referred signup only counts for the promoter once the new member verifies.
         PromotionActivity::where('member_id', $id)
             ->where('member_type', AccountAccess::type($account))
+            ->where('activity_type', 'signup')
             ->first()
             ?->update(['is_active' => '1']);
 

@@ -85,7 +85,7 @@ Accept-Language: en
 ```
 
 - Users are checked before organizations, so when a user and an organization share an email or phone number, the user signs in (`AccountLoginService::attempt`).
-- A phone number must match the saved one exactly. Users' numbers are saved as digits only, so `96891234567` signs in and `+96891234567` does not. An organization's number is saved the way it was typed at sign-up, with or without the `+`.
+- A phone number must match the saved one exactly. Users' numbers are saved as digits only, so `96891234567` signs in and `+96891234567` does not. An organization's number is saved the way it was typed at sign-up, with or without the `+`, and holds 8 to 15 digits. One saved before that rule with spaces or dashes cannot sign in until it is changed.
 - Sign-in does not need a verified email. Read `account.email_verified_at` (`null` when not verified) to show a "verify your email" notice, and resend the link with [`POST /api/email-verification`](users.md#post-apiemail-verification).
 
 ### 200 OK, user
@@ -239,7 +239,7 @@ Messages follow `Accept-Language` (`lang/{ar,en}/account_auth.php`).
 
 ## Password reset by code
 
-Three steps, all for user accounts only. The API has no password reset for organizations: an organization's email gets the 200 answer in step 1 but no code, and a 422 on `email` in steps 2 and 3. Say on the form that it is for user accounts.
+Three steps, for users and organizations alike. When a user and an organization share an email, the user's password changes, as the user is the one who signs in with it.
 
 1. Ask for a code: `POST /api/auth/password/reset-code`.
 2. Optional: check the code before showing the new-password form: `POST /api/auth/password/reset-code/verify`.
@@ -284,7 +284,7 @@ A new request replaces the previous code. The email is queued, so it can arrive 
 
 | Field | Type | Rules |
 | --- | --- | --- |
-| `email` | string | required, email, must exist in `users.email` |
+| `email` | string | required, email |
 | `otp` | string | required, exactly 6 characters |
 
 ```http
@@ -305,8 +305,7 @@ Accept-Language: en
 | Status | Body | When |
 | --- | --- | --- |
 | 422 | `{"message": "The otp must be 6 characters.", "errors": {"otp": ["The otp must be 6 characters."]}}` | A rule failed |
-| 422 | `{"message": "The selected email is invalid.", "errors": {"email": ["The selected email is invalid."]}}` | No user has this email |
-| 422 | `{"message": "The code is incorrect."}` | Wrong code, no code was asked for, or the code was deleted after five wrong guesses |
+| 422 | `{"message": "The code is incorrect."}` | Wrong code, no code was asked for, no account has this email, or the code was deleted after five wrong guesses. There is no `errors` key: show `message` |
 | 422 | `{"message": "The code has expired."}` | The right code, more than 5 minutes old; send the person back to step 1 |
 | 429 | `{"message": "Too Many Attempts."}` + `Retry-After` | Limit reached |
 
@@ -314,7 +313,7 @@ Accept-Language: en
 
 | Field | Type | Rules |
 | --- | --- | --- |
-| `email` | string | required, email, must exist in `users.email` |
+| `email` | string | required, email |
 | `otp` | string | required, exactly 6 characters |
 | `password` | string | required, min 8, max 255 |
 
@@ -339,9 +338,8 @@ Accept-Language: en
 
 | Status | Body | When |
 | --- | --- | --- |
-| 400 | `{"status": false, "message": "Invalid or expired OTP"}` | Wrong, expired or deleted code. This route does not say which |
+| 400 | `{"status": false, "message": "Invalid or expired OTP"}` | Wrong, expired or deleted code, or no account has this email. This route does not say which |
 | 422 | `{"message": "The password must be at least 8 characters.", "errors": {"password": ["The password must be at least 8 characters."]}}` | A rule failed. The code is not used up |
-| 422 | `{"message": "The selected email is invalid.", "errors": {"email": ["The selected email is invalid."]}}` | No user has this email |
 | 429 | `{"message": "Too Many Attempts."}` + `Retry-After` | Limit reached |
 
 There is no `password_confirmation` field: check that the two inputs match in the frontend. The reset does not sign the person in, and it signs the account out on every device. Send the person to the sign-in form. Send this request without an `Authorization` header: a password change keeps the caller's own token (`HasDeviceSessions`), so a Bearer token of the same account would stay signed in.
@@ -350,7 +348,7 @@ There is no `password_confirmation` field: check that the two inputs match in th
 
 ## Google sign-in
 
-For user accounts only; it never signs in an organization. Put the Google button on the user sign-in form, not on an organization form: Google sign-in with an organization's email creates a separate user account with that email, and from then on `POST /api/auth/login` with that email finds the user, not the organization.
+For user accounts only; it never signs in an organization. Put the Google button on the user sign-in form, not on an organization form: Google sign-in with an organization's email is refused with `organization_email`.
 
 The API runs the Google side and hands the frontend a one-time code. The frontend trades that code for a token.
 
@@ -404,6 +402,7 @@ https://app.example.com/auth/callback?error=account_email_unverified&state=Zq3v9
 | --- | --- | --- |
 | `google_email_unverified` | Google has not verified this email | Ask the person to verify the email with Google or sign in another way |
 | `account_email_unverified` | An account with this email exists but has not verified it | Ask the person to sign in with their password and verify their email first |
+| `organization_email` | The email belongs to an organization | Ask the person to sign in with the organization's password, or with another Google account for a user account |
 | `linked_to_other_google_account` | The account is already linked to another Google account | Ask the person to use that Google account |
 | `google_login_failed` | Anything else, such as denied consent | A general "Google sign-in failed" message |
 
@@ -761,7 +760,7 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
 - [ ] Token stored and sent as a Bearer header; cleared on 401
 - [ ] App start calls `/api/auth/me` and routes by `type`
 - [ ] "Verify your email" notice when `account.email_verified_at` is `null`
-- [ ] Forgot-password flow for users: email, code (6 digits kept as a string, 5 minutes), "Send a new code", new password with a match check
+- [ ] Forgot-password flow for users and organizations: email, code (6 digits kept as a string, 5 minutes), "Send a new code", new password with a match check
 - [ ] Google button on the user form only, that navigates to `/api/auth/google/redirect` with a stored random `state`
 - [ ] `/auth/callback` page: checks `state`, shows `error` messages, exchanges `code` once
 - [ ] Logout button calling `/api/auth/logout`

@@ -18,7 +18,8 @@ class VerifyPasswordResetCodeRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'email' => ['required', 'email', 'exists:users,email'],
+            // No exists rule: the answer must not tell anyone whether an email is registered.
+            'email' => ['required', 'email'],
             /** The 6-digit code from the email. */
             'otp' => ['required', 'string', 'size:'.PasswordResetCodeService::LENGTH],
         ];

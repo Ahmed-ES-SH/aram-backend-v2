@@ -19,7 +19,7 @@ class UpdateServiceFormRequest extends FormRequest
             'name_en' => 'sometimes|string|max:255',
             'description_ar' => 'nullable|string',
             'description_en' => 'nullable|string',
-            'is_active' => 'nullable|boolean',
+            'is_active' => 'sometimes|boolean',
         ];
     }
 

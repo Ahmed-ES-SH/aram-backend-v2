@@ -2,12 +2,16 @@
 
 namespace App\Http\Requests\Services;
 
+use App\Http\Requests\Concerns\DecodesJsonFields;
+use App\Http\Requests\Services\Concerns\ChecksTrackingOwner;
 use App\Services\Services\TempUploadService;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 class UpdateServiceTrackingRequest extends FormRequest
 {
+    use ChecksTrackingOwner, DecodesJsonFields;
+
     /**
      * Determine if the user is authorized to make this request.
      */
@@ -57,5 +61,10 @@ class UpdateServiceTrackingRequest extends FormRequest
             'current_phase.in' => 'Invalid phase value',
             'end_time.after_or_equal' => 'End time must be after or equal to start time',
         ];
+    }
+
+    protected function prepareForValidation(): void
+    {
+        $this->decodeJsonFields('metadata');
     }
 }

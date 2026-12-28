@@ -126,10 +126,6 @@ class ServiceTrackingController extends Controller
             // Notification only after successful transaction
             $this->notificationService->sendNotification($notificationData, $sender);
 
-            if ($tracking['metadata'] && is_string($tracking['metadata'])) {
-                $tracking['metadata'] = json_decode($tracking['metadata'], true);
-            }
-
             return $this->successResponse($tracking, 201);
         } catch (Exception $e) {
             return $this->errorResponse($e->getMessage(), 500);
@@ -163,14 +159,18 @@ class ServiceTrackingController extends Controller
     }
 
     /**
-     * Update the specified service tracking (Admin).
+     * Update the specified service tracking (Admin). A new order brings its pending files.
      */
     public function update(UpdateServiceTrackingRequest $request, ServiceTracking $serviceTracking): JsonResponse
     {
-        $serviceTracking->update($request->validated());
+        DB::transaction(function () use ($request, $serviceTracking) {
+            $serviceTracking->update($request->validated());
+            $this->handleFileUploads($request, $serviceTracking);
 
-        // Handle file uploads
-        $this->handleFileUploads($request, $serviceTracking);
+            if ($serviceTracking->wasChanged('service_order_id')) {
+                app(PendingOrderFileStore::class)->attachTo($serviceTracking);
+            }
+        });
 
         return response()->json([
             'success' => true,

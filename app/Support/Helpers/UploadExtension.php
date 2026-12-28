@@ -27,9 +27,22 @@ class UploadExtension
 
     public static function for(UploadedFile $file): string
     {
-        $extension = strtolower((string) $file->guessExtension());
+        $extension = self::office($file) ?? strtolower((string) $file->guessExtension());
 
         return in_array($extension, self::SAFE, true) ? $extension : 'bin';
+    }
+
+    /**
+     * The extension of a Word, Excel or PowerPoint file whose content shows only its container.
+     * These files are zip archives, and one saved by LibreOffice reads as a plain zip. Then the
+     * client's extension decides; the worst it can do is name a zip `.docx`, which browsers download.
+     */
+    public static function office(UploadedFile $file): ?string
+    {
+        $extension = strtolower($file->getClientOriginalExtension());
+        $isUnclear = in_array($file->getMimeType(), ['application/zip', 'application/octet-stream'], true);
+
+        return $isUnclear && in_array($extension, ['docx', 'xlsx', 'pptx'], true) ? $extension : null;
     }
 
     /**

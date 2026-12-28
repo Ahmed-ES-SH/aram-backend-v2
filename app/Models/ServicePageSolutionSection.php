@@ -19,7 +19,6 @@ class ServicePageSolutionSection extends Model
         'subtitle_en',
         'cta_text_ar',
         'cta_text_en',
-        'preview_image',
     ];
 
     public function servicePage(): BelongsTo

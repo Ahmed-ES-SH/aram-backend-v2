@@ -2,12 +2,16 @@
 
 namespace App\Http\Requests\Services;
 
+use App\Http\Requests\Services\Concerns\ChecksPageSections;
+use App\Models\ServicePage;
 use App\Support\Helpers\UploadRules;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 class UpdateServicePageRequest extends FormRequest
 {
+    use ChecksPageSections;
+
     public function authorize(): bool
     {
         return true;
@@ -48,10 +52,6 @@ class UpdateServicePageRequest extends FormRequest
 
             // Problem Section
             'problem_section' => 'nullable|array',
-            'problem_section.title_ar' => 'sometimes|required|string|max:255',
-            'problem_section.title_en' => 'sometimes|required|string|max:255',
-            'problem_section.subtitle_ar' => 'sometimes|required|string',
-            'problem_section.subtitle_en' => 'sometimes|required|string',
             'problem_section.items' => 'array|max:10',
             'problem_section.items.*.icon' => 'required|string|max:50',
             'problem_section.items.*.title_ar' => 'required|string|max:255',
@@ -62,13 +62,6 @@ class UpdateServicePageRequest extends FormRequest
 
             // Solution Section
             'solution_section' => 'nullable|array',
-            'solution_section.title_ar' => 'sometimes|required|string|max:255',
-            'solution_section.title_en' => 'sometimes|required|string|max:255',
-            'solution_section.subtitle_ar' => 'sometimes|required|string',
-            'solution_section.subtitle_en' => 'sometimes|required|string',
-            'solution_section.cta_text_ar' => 'sometimes|nullable|string|max:100',
-            'solution_section.cta_text_en' => 'sometimes|nullable|string|max:100',
-            'solution_section.preview_image' => 'nullable|string',
             'solution_section.features' => 'array|max:10',
             // An item keeps its row and image by its id. A new item may carry any temporary id, so the id is not checked here.
             'solution_section.features.*.id' => 'nullable',
@@ -115,6 +108,7 @@ class UpdateServicePageRequest extends FormRequest
 
             // Service Form
             'form' => 'nullable|array',
+            ...$this->sectionTextRules(ServicePage::find($this->route('id'))),
         ];
     }
 
@@ -180,5 +174,7 @@ class UpdateServicePageRequest extends FormRequest
                 'form' => json_decode($this->form, true),
             ]);
         }
+
+        $this->dropBlankNewSections(ServicePage::find($this->route('id')));
     }
 }

@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\ServiceForm;
 use App\Models\ServicePage;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
@@ -167,8 +168,9 @@ it('keeps every file when the save fails (SVC-101)', function () {
     $page = pageWithTwoItems('testimonials', 'avatar', 'images/service-pages/avatars');
     $this->files = $page->testimonials->pluck('avatar')->map(onDisk(...))->all();
 
-    // The section is saved after the testimonials, and its texts can't be null in the database.
-    savePage($page, ['testimonials' => [], 'cta_section' => ['cta_title_en' => 'Only one text']])->assertServerError();
+    // The form is saved after the testimonials.
+    ServiceForm::creating(fn () => throw new RuntimeException('The save stops here.'));
+    savePage($page, ['testimonials' => [], 'form' => ['title' => ['en' => 'Brief']]])->assertServerError();
 
     expect($page->fresh()->testimonials)->toHaveCount(2)
         ->and($this->files[0])->toBeFile()

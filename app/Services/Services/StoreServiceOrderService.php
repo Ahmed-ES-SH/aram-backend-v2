@@ -123,7 +123,7 @@ class StoreServiceOrderService
             $order = ServiceOrder::whereKey($data['order_id'])->lockForUpdate()->firstOrFail();
 
             if ($order->invoice_id) {
-                throw new OrderAlreadyInvoicedException('This order already has an invoice.');
+                throw new OrderAlreadyInvoicedException(__('services.order_already_invoiced'));
             }
 
             $invoice = Invoice::create([

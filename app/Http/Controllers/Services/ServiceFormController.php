@@ -7,6 +7,7 @@ use App\Http\Requests\Services\StoreServiceFormRequest;
 use App\Http\Requests\Services\UpdateServiceFormRequest;
 use App\Models\ServiceForm;
 use App\Models\ServicePage;
+use App\Services\Services\SubmittedFiles;
 use App\Support\Helpers\TextNormalizer;
 use App\Support\Http\ApiResponse;
 use App\Support\Http\PerPage;
@@ -114,12 +115,14 @@ class ServiceFormController extends Controller
     }
 
     /**
-     * Delete a service form (Admin)
+     * Delete a service form with its submissions and their files (Admin)
      */
-    public function destroy(ServiceForm $serviceForm): JsonResponse
+    public function destroy(ServiceForm $serviceForm, SubmittedFiles $submittedFiles): JsonResponse
     {
         try {
+            $answers = $submittedFiles->ofFields($serviceForm->fields()->getQuery());
             $serviceForm->delete();
+            $submittedFiles->delete($answers);
 
             return $this->successResponse([], 200, 'Service form deleted successfully');
         } catch (Exception $e) {

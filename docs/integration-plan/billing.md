@@ -249,6 +249,7 @@ The answer has the same shape for every `data_type`.
 | 422 | `errors.ref_code`: `The selected ref code is invalid.` | No promoter has this code |
 | 422 | `{"message": "One of the cards is not available.", "errors": {"items": ["One of the cards is not available."]}}` | A card is missing, not active, or in a switched-off category |
 | 422 | `errors.organization_id`: `This organization does not take paid bookings.` | Booking is off or the organization has no price |
+| 422 | `errors.start_time`: `This organization is not taking bookings.` | The organization is not `published` |
 | 422 | `errors.start_time`: `Selected time has already passed.` | `start_time` is before now in Oman |
 | 422 | `errors.start_time`: `Selected time is outside working hours.` | The slot is outside `open_at`–`close_at` |
 | 422 | `errors.start_time`: `This time slot is already booked.` | The slot overlaps a pending or confirmed appointment, or a time the organization blocked |

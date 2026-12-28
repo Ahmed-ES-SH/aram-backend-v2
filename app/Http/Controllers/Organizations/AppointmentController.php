@@ -15,6 +15,8 @@ use Carbon\Carbon;
 use Exception;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\ValidationException;
 
 class AppointmentController extends Controller
 {
@@ -185,7 +187,8 @@ class AppointmentController extends Controller
     /**
      * Block times in an organization's calendar, so users cannot book them.
      *
-     * appointments is a list of {start_time, end_time}. Only the organization itself may do this.
+     * appointments is a list of {start_time, end_time}, the clock time in Oman. Times that have
+     * already passed are skipped. Only the organization itself may do this.
      */
     public function blockTimes(Request $request, Organization $organization)
     {
@@ -204,34 +207,23 @@ class AppointmentController extends Controller
                 ? $request->appointments
                 : json_decode($request->appointments, true);
 
-            if (empty($appointments)) {
+            if (empty($appointments) || ! is_array($appointments)) {
                 return $this->errorResponse('Appointments list is empty', 400);
             }
 
             $insertData = [];
             $now = now();
 
-            foreach ($appointments as $appointment) {
-                // التحقق من الحقول الأساسية
-                if (empty($appointment['start_time']) || empty($appointment['end_time'])) {
-                    continue; // تجاهل أي موعد ناقص البيانات الأساسية
-                }
-
+            foreach ($this->upcomingBlocks($appointments) as $block) {
                 // التأكد من عدم وجود موعد بنفس start/end لنفس المركز
-                $exists = Appointment::where('organization_id', $organization->id)
-                    ->where('start_time', $appointment['start_time'])
-                    ->where('end_time', $appointment['end_time'])
-                    ->exists();
-
-                if ($exists) {
+                if (Appointment::where('organization_id', $organization->id)->where($block)->exists()) {
                     continue; // تخطي هذا الموعد لأنه مكرر
                 }
 
                 $insertData[] = [
+                    ...$block,
                     'user_id' => null,
                     'organization_id' => $organization->id,
-                    'start_time' => $appointment['start_time'],
-                    'end_time' => $appointment['end_time'],
                     'price' => null,
                     'is_paid' => 0,
                     'status' => 'cancelled_by_org',
@@ -257,9 +249,41 @@ class AppointmentController extends Controller
                 'message' => 'Appointments added successfully',
                 'inserted_count' => count($insertData),
             ], 200);
+        } catch (ValidationException $e) {
+            throw $e;
         } catch (Exception $e) {
             return $this->errorResponse($e->getMessage(), 500);
         }
+    }
+
+    /**
+     * The complete items that have not ended yet, in the form they are saved in. Incomplete items
+     * and past ones are left out: a page that blocks a whole day may send hours already gone.
+     *
+     * @param  array<int|string, mixed>  $items
+     * @return list<array{start_time: string, end_time: string}>
+     *
+     * @throws ValidationException when a complete item has a time that cannot be read, or ends before it starts
+     */
+    private function upcomingBlocks(array $items): array
+    {
+        $complete = array_filter($items, fn (mixed $item) => ! empty($item['start_time']) && ! empty($item['end_time']));
+        // The clock time in Oman, without a zone.
+        $format = 'date_format:Y-m-d H:i,Y-m-d H:i:s,Y-m-d\TH:i,Y-m-d\TH:i:s';
+
+        Validator::make(['appointments' => $complete], [
+            'appointments.*.start_time' => $format,
+            'appointments.*.end_time' => [$format, 'after:appointments.*.start_time'],
+        ])->validate();
+
+        return collect($complete)
+            ->map(fn (array $item) => [
+                'start_time' => Carbon::parse($item['start_time'])->toDateTimeString(),
+                'end_time' => Carbon::parse($item['end_time'])->toDateTimeString(),
+            ])
+            ->filter(fn (array $block) => $block['end_time'] > AppointmentService::nowInOman()->toDateTimeString())
+            ->values()
+            ->all();
     }
 
     /**

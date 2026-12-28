@@ -126,7 +126,7 @@ function offerFor(App\Models\Organization $organization, array $attributes = [])
 
     return App\Models\Offer::create([
         'title' => 'Ten off', 'discount_type' => 'percentage', 'discount_value' => 10, 'status' => 'active',
-        'start_date' => now()->toDateString(), 'end_date' => now()->addMonth()->toDateString(),
+        'start_date' => now('Asia/Muscat')->toDateString(), 'end_date' => now('Asia/Muscat')->addMonth()->toDateString(),
         'organization_id' => $organization->id, 'category_id' => $category->id, ...$attributes,
     ]);
 }

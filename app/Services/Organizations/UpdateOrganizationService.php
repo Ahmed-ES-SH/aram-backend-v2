@@ -5,6 +5,7 @@ namespace App\Services\Organizations;
 use App\Models\Organization;
 use App\Services\Media\ImageService;
 use App\Support\Http\ApiResponse;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 
 class UpdateOrganizationService
@@ -20,10 +21,20 @@ class UpdateOrganizationService
 
     public function updateOrganization($request, $id)
     {
+        $org = Organization::findOrFail($id);
 
+        // All or nothing: a part that fails must not leave the rest saved.
+        DB::transaction(fn () => $this->saveChanges($request, $org));
+
+        $org->load(['subCategories', 'keywords', 'categories',  'benefits']);
+
+        return $org->fresh();
+    }
+
+    private function saveChanges($request, Organization $org): void
+    {
         // The uploader saves the image and logo itself and deletes the old files, whose URLs it reads from the row.
         $data = $request->safe()->except(['image', 'logo', 'benefits', 'keywords', 'categories', 'sub_categories']);
-        $org = Organization::findOrFail($id);
         // تحديث كلمة المرور بعد التحقق من وجودها
         if ($request->filled('password')) {
             $data['password'] = Hash::make($request->password);
@@ -68,27 +79,7 @@ class UpdateOrganizationService
 
         // Update keywords if provided
         if ($request->has('keywords')) {
-            $keywordIds = collect($request->keywords)
-                ->map(function ($item) {
-                    // If the item is an array or object with an 'id', return it
-                    if (is_array($item) && isset($item['id'])) {
-                        return $item['id'];
-                    }
-
-                    if (is_object($item) && isset($item->id)) {
-                        return $item->id;
-                    }
-
-                    // Otherwise, assume it's already an ID
-                    return $item;
-                })
-                ->toArray();
-
-            $org->keywords()->sync($keywordIds);
+            $org->keywords()->sync($request->keywords ?? []);
         }
-
-        $org->load(['subCategories', 'keywords', 'categories',  'benefits']);
-
-        return $org->fresh();
     }
 }

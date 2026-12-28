@@ -45,7 +45,7 @@ Of the 114, 98 are ready to fix in groups 1 to 9. The other 16 wait in group 10 
 | [2 Payments](#group-2-payments) | 12 | `fix/payments` | A buyer can be charged twice | In review |
 | [3 Accounts and privacy](#group-3-accounts-and-privacy) | 9 | `fix/accounts-privacy` | Lock-outs and leaked details | In review |
 | [4 Uploads](#group-4-uploads) | 9 | `fix/upload-limits` | Most uploads over 2 MB fail on the server | In review |
-| [5 Organizations and dates](#group-5-organizations-and-dates) | 12 | `fix/organizations-dates` | Wrong bookings, offers and coupons | Not started |
+| [5 Organizations and dates](#group-5-organizations-and-dates) | 12 | `fix/organizations-dates` | Wrong bookings, offers and coupons | In review |
 | [6 Search and lists](#group-6-search-and-lists) | 15 | `fix/search-lists` | Shared causes across all domains | Not started |
 | [7 Input limits](#group-7-input-limits) | 10 | `fix/input-limits` | 500 answers that should be 422 | Not started |
 | [8 Service forms and trackings](#group-8-service-forms-and-trackings) | 13 | `fix/service-forms` | Builds on the page saving fixed in group 1 | Not started |
@@ -195,18 +195,18 @@ Dependencies: 3 before 5 (both change the organization requests), 4 before 8 (fi
 | ORG-102 High | `AppointmentService::whyNotOffered()` checks `booking_status` but not `status`, so an unpublished organization takes bookings, paid ones too. | Refuse unless the organization is `published`. |
 | ORG-105 Medium | `Offer::scopePubliclyVisible()` checks only the end date: a future offer is public. | Also require `start_date` to be today or earlier, in Oman. |
 | ORG-202 Medium | Offer dates use the UTC date, a day behind Oman from 00:00 to 04:00. | Use today's date in `app.booking_timezone` in the rules and in the scope. Offer dates are `date` columns too, so convert them like `birth_date` below. |
-| ORG-103 Medium | `open_at` and `close_at` are text, and `FetchOrganizationsData` compares them as text with `H:i:s`. `09:00:00 <= 09:00` is false **(run)**. | Compare with `TIME(column)`. Admin forms accept `H:i` and `H:i:s` and save `H:i`. |
+| ORG-103 Medium | `open_at` and `close_at` are text, and `FetchOrganizationsData` compares them as text with `H:i:s`. `09:00:00 <= 09:00` is false **(run)**. | Compare `TIME(column)` with the bound value itself: inside a prepared statement, `TIME(?)` is empty for `09:00:00` **(run)**. Admin forms accept `H:i` and `H:i:s` and save `H:i`. |
 | ORG-104 Medium | A keyword id that does not exist answers 500. On update the other fields are already saved. | Check the ids in the three requests, whether sent as ids or as objects with an `id`. Save the update in one transaction, and delete replaced files after it. |
 | ORG-203 Medium | `AppointmentController::blockTimes()` does not check its times: a bad one answers 500, and a past one is accepted. | Answer 422 when a complete item has a bad date or ends before it starts. Skip an item that has already ended in Oman. |
 | MKT-102 High | A coupon with the end date `2027-02-28` is stored as midnight, so it ends as its last day begins. | In the check and in the active list, an end time of exactly 00:00:00 lasts to the end of that day in Oman. |
 | MKT-103 Medium | An ISO date ending in `Z` passes the rules, and MySQL refuses it for a `datetime` column with error 1292 **(run)**. | Convert to UTC `Y-m-d H:i:s` before saving. |
 | USER-104 Medium | `birth_date` accepts any format PHP can read. MySQL refuses `01/02/2000`, `1 January 2000` and ISO dates with `Z` **(run)**, so the answer is 500. | Convert to `Y-m-d` before saving. Answer 422 for a value with a time other than midnight. |
 | ORG-108 Low | `offer.title` has no maximum on sign-up, and `offer.discount_value` none anywhere. | `max:255`, and the column's maximum. |
-| ORG-205 Low | `UpdateOrganizationRequest` has a message for `rateing.max`, which matches no rule. | Correct the key. |
+| ORG-205 Low | `UpdateOrganizationRequest` has a message for `rateing.max`, which matches no rule. | Remove it, and the same message in `StoreOrganizationRequest`: neither request takes a rating. |
 
 **What could break, and what prevents it**
 
-- `OrganizationFactory` sets no `status`, so the existing booking tests use unpublished organizations. They would fail with ORG-102. This is the one allowed test change: the factory gets `status => published`, and tests about unpublished organizations set theirs. No assertion changes.
+- `OrganizationFactory` sets no `status`, so the existing booking tests use unpublished organizations. They would fail with ORG-102. The factory gets `status => published`, and tests about unpublished organizations set theirs. The offers in `offerFor()` and `OfferRulesTest` used the UTC date for "today", which fails between 20:00 and 24:00 UTC with ORG-202, so they use Oman's date. No assertion changes.
 - `whyNotOffered()` is also used by the checkout. It is not asked again when the payment arrives, so an organization unpublished in between still gets the paid booking.
 - Without `status` in its data, a sign-up's offer gets the column's default, `active`, as today.
 - Coupons already saved with a midnight end get one more day. No row changes. A coupon with any other end time keeps it. The check and the list use one shared method, so they cannot disagree.
@@ -222,7 +222,7 @@ Dependencies: 3 before 5 (both change the organization requests), 4 before 8 (fi
 
 **Frontend:** future offers leave the public lists until they start. Bookings at unpublished organizations and bad keywords answer 422.
 
-**Damaged data:** list offers whose `usage_limit` or `number_of_uses` came from a sign-up, and opening hours that are not `H:i`.
+**Damaged data:** `php artisan organizations:report-suspect-data` lists offers whose use limit or count may have come from a sign-up, and opening hours that are not `H:i`. It changes nothing.
 
 **Gate:** the date tests run with the clock set to 23:00, 01:00 and 05:00 in Oman.
 

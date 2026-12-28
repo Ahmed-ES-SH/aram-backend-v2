@@ -541,7 +541,7 @@ Limits, all checked when the coupon is used:
 | `type` | string | `user`, `organization` or `general` |
 | `benefit_type` | string | `percentage`, `fixed` or `free_card` |
 | `discount_value` | string (decimal, 2 places) or null | |
-| `start_date`, `end_date` | string or null | `"2026-12-01 00:00:00"` format, in UTC. A coupon stops working at `end_date` itself, so one saved with the date alone ends as that day begins (see [create](#post-apidashboardcoupons)) |
+| `start_date`, `end_date` | string or null | `"2026-12-01 00:00:00"` format, in UTC. A coupon stops working at `end_date`. One saved with the date alone (`00:00:00`) works to the end of that day in Oman (`Coupon::scopeNotEnded`) |
 | `usage_limit` | integer or null | |
 | `status` | string | `active`, `inactive` or `expired` |
 | `category_id` | integer | |
@@ -1557,7 +1557,7 @@ Creates a coupon. Send `multipart/form-data` when it has an image; then send the
 | `benefit_type` | string | required, in: `percentage`, `fixed`, `free_card` | |
 | `discount_value` | number | optional, numeric, min 0 | Not required by the API even for `percentage` and `fixed`; require it in the form |
 | `start_date` | date | required, on or before `end_date` | |
-| `end_date` | date | required, on or after `start_date` | Send the time too, `2027-02-28 23:59:59`. A date alone is saved as `00:00:00`, so the coupon would not work on its last day. Both dates are read as UTC, 4 hours behind Oman, so the end of a day in Oman is `19:59:59`. Send this format, not `toISOString()`: a value ending in `Z` passes the rule, but it goes to MySQL as sent and MySQL can refuse it with a 500 |
+| `end_date` | date | required, on or after `start_date` | A date alone, `2027-02-28`, lasts to the end of that day in Oman. A time without a zone is read as UTC, 4 hours behind Oman. A time with a zone, such as `toISOString()` gives, is converted to UTC |
 | `category_id` | integer | required, must exist in `categories.id` | |
 | `usage_limit` | integer | optional, min 1 | Total uses by everyone |
 | `status` | string | required, in: `active`, `inactive`, `expired` | |
@@ -2045,7 +2045,7 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
 - Paged answers in this domain build `next_page_url` and `prev_page_url` with `page` only. Search and filter queries (`query`, `status`, `account_id` and so on) are not in them; add them yourself.
 - `discount_percentage` on promoter create and update is a number from 0 to 100 with at most 2 decimals; a plain `5` works. A taken `referral_code` answers 422 on that field.
 - The promoter totals count paid purchases only, and `total_earnings` counts sign-ups only once the member verified their email. The top promoters and top buyers reports count paid purchases only.
-- Coupon form: send `end_date` with a time, or the coupon ends as its last day begins. Convert both dates from Oman time to UTC and send them as `YYYY-MM-DD HH:MM:SS`: a last day of 28 February in Oman is `2027-02-28 19:59:59`.
+- Coupon form: send `end_date` as `YYYY-MM-DD` for a whole last day in Oman, or as a time with its zone (`toISOString()`) for an exact end.
 - Edit forms: send an image field only when the person picked a new file. A saved URL sent back is ignored.
 - Decimal fields (`discount_percentage`, `total_earnings`, `commission_amount`, `discount_value`, the ratios) come as strings such as `"5.00"`. Parse before doing math.
 - The old URLs `/api/promotion-visit`, `/api/get-promoter/{accountId}`, `/api/check-promoter-code`, `/api/promoter-activities`, `/api/account-coupons`, `/api/check-coupon`, `/api/distribute-coupon`, `/api/get-coupon/{coupon}`, `/api/newsletters...`, `/api/get-ratios`, `/api/update-ratios`, `/api/promoter-data`, `/api/top-promoters-data`, `/api/promoter-activities-by-type`, `/api/top-referred-buyers`, `/api/promoters` (admin list), `/api/search-for-promoter`, `/api/add-promoter`, `/api/update-promoter/{promoter}`, `/api/delete-promoter/{promoter}`, `/api/dashboard/active-coupons`, `/api/dashboard/add-coupon`, `/api/dashboard/send-coupon`, `/api/dashboard/update-coupon/{coupon}` and `/api/dashboard/delete-coupon/{coupon}` are deprecated aliases. Do not call them.
@@ -2062,5 +2062,5 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
 - [ ] Admin promoters: list (user and organization promoters, `role` only for users), search, create (number `discount_percentage`, 422 on a taken code), enable/disable, delete
 - [ ] Admin promoter reports: activities, activities by type, top promoters (with `trend`), top buyers (`total_commission`)
 - [ ] Admin commission ratios form (signup and purchase are the ones in use)
-- [ ] Admin coupons: filtered list with paging, active list, create/edit with image (jpg, jpeg, png or webp, 5 MB) and sub-categories, either date editable alone, `end_date` sent with its time, send to accounts with a limit, delete
+- [ ] Admin coupons: filtered list with paging, active list, create/edit with image (jpg, jpeg, png or webp, 5 MB) and sub-categories, either date editable alone, `end_date` as a date or a time with its zone, send to accounts with a limit, delete
 - [ ] Admin newsletters: list, create/edit with three illustrated sections, delete, send to confirmed member emails and show `sent`/`skipped`

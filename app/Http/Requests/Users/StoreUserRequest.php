@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Users;
 
 use App\Http\Requests\BaseFormRequest;
+use App\Http\Requests\Concerns\ConvertsDates;
 use App\Models\User;
 use App\Support\Auth\AccountAccess;
 use App\Support\Auth\IdNumberHash;
@@ -10,6 +11,8 @@ use App\Support\Helpers\UploadRules;
 
 class StoreUserRequest extends BaseFormRequest
 {
+    use ConvertsDates;
+
     /**
      * Determine if the user is authorized to make this request.
      */
@@ -45,12 +48,17 @@ class StoreUserRequest extends BaseFormRequest
             'phone' => 'required|string|regex:/^[0-9]{10,15}$/|unique:users,phone|unique:organizations,phone_number',
             'country' => 'nullable|string',
             'gender' => 'required|in:male,female',
-            'birth_date' => 'required|date',
+            'birth_date' => 'required|date|date_format:Y-m-d',
             'device_type' => 'nullable|string',
             'role' => $this->roleRule(),
             'location' => 'nullable|string',
             'ref_code' => 'nullable|string',
         ];
+    }
+
+    protected function prepareForValidation(): void
+    {
+        $this->convertToDate('birth_date');
     }
 
     /**

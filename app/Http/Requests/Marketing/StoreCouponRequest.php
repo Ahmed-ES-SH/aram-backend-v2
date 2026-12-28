@@ -3,10 +3,13 @@
 namespace App\Http\Requests\Marketing;
 
 use App\Http\Requests\BaseFormRequest;
+use App\Http\Requests\Concerns\ConvertsDates;
 use App\Support\Helpers\UploadRules;
 
 class StoreCouponRequest extends BaseFormRequest
 {
+    use ConvertsDates;
+
     /**
      * Determine if the user is authorized to make this request.
      */
@@ -47,6 +50,8 @@ class StoreCouponRequest extends BaseFormRequest
 
     protected function prepareForValidation(): void
     {
+        $this->convertToUtc('start_date', 'end_date');
+
         // Multipart clients send arrays as JSON strings.
         foreach (['sub_categories', 'users', 'organizations'] as $field) {
             if (is_string($this->input($field))) {

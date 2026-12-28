@@ -3,13 +3,15 @@
 namespace App\Http\Requests\Organizations;
 
 use App\Http\Requests\BaseFormRequest;
-use App\Http\Requests\Concerns\DecodesJsonFields;
+use App\Http\Requests\Concerns\ConvertsDates;
+use App\Http\Requests\Organizations\Concerns\ReadsOrganizationFields;
+use App\Models\Offer;
 use App\Services\Auth\AccountLoginService;
 use App\Support\Helpers\UploadRules;
 
 class StoreOrganizationWithOfferRequest extends BaseFormRequest
 {
-    use DecodesJsonFields;
+    use ConvertsDates, ReadsOrganizationFields;
 
     /**
      * Determine if the user is authorized to make this request.
@@ -47,14 +49,15 @@ class StoreOrganizationWithOfferRequest extends BaseFormRequest
             'subcategories.*' => 'integer|exists:sub_categories,id',
             'device_type' => 'nullable|string',
             'keywords' => 'nullable|array',
+            'keywords.*' => 'integer|exists:keywords,id',
 
             // Offer fields
-            'offer.title' => 'required|string',
+            'offer.title' => 'required|string|max:255',
             'offer.description' => 'required|string',
             'offer.discount_type' => 'required|in:percentage,fixed',
-            'offer.discount_value' => 'required|numeric|min:0',
-            'offer.start_date' => 'required|date',
-            'offer.end_date' => 'required|date|after:offer.start_date',
+            'offer.discount_value' => 'required|numeric|min:0|max:'.Offer::MAX_DISCOUNT_VALUE,
+            'offer.start_date' => 'required|date|date_format:Y-m-d',
+            'offer.end_date' => 'required|date|date_format:Y-m-d|after:offer.start_date',
             'offer.code' => 'required|string|max:255|unique:offers,code',
             'offer.category_id' => 'required|integer|exists:categories,id',
             'offer.categories' => 'required|array',
@@ -67,6 +70,8 @@ class StoreOrganizationWithOfferRequest extends BaseFormRequest
     protected function prepareForValidation(): void
     {
         $this->decodeJsonFields('benefits', 'subcategories', 'categories', 'keywords');
+        $this->replaceKeywordsWithIds();
+        $this->convertToDate('offer.start_date', 'offer.end_date');
     }
 
     public function messages(): array

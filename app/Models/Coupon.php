@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
 class Coupon extends Model
@@ -20,6 +21,22 @@ class Coupon extends Model
         'usage_limit',
         'status',
     ];
+
+    /**
+     * Coupons whose end has not passed. An end saved as a date alone is midnight; it lasts to the
+     * end of that day in Oman.
+     */
+    public function scopeNotEnded(Builder $query): Builder
+    {
+        $todayInOman = now(config('app.booking_timezone'))->toDateString();
+
+        return $query->where(fn (Builder $q) => $q
+            ->whereNull('end_date')
+            ->orWhere('end_date', '>=', now())
+            ->orWhere(fn (Builder $wholeDay) => $wholeDay
+                ->whereTime('end_date', '00:00:00')
+                ->whereDate('end_date', '>=', $todayInOman)));
+    }
 
     // Many-to-Many with Users
     public function users()

@@ -14,8 +14,8 @@ function offerForm(Organization $organization, array $changes = []): array
     $categoryId = Category::create(['title_en' => 'Dental', 'title_ar' => 'أسنان', 'bg_color' => '#fff', 'icon_name' => 'tooth', 'image' => 'x.png'])->id;
 
     return [
-        'title' => 'Ten off', 'discount_type' => 'percentage', 'discount_value' => 10, 'start_date' => now()->toDateString(),
-        'end_date' => now()->addMonth()->toDateString(), 'organization_id' => $organization->id,
+        'title' => 'Ten off', 'discount_type' => 'percentage', 'discount_value' => 10, 'start_date' => now('Asia/Muscat')->toDateString(),
+        'end_date' => now('Asia/Muscat')->addMonth()->toDateString(), 'organization_id' => $organization->id,
         'category_id' => $categoryId, 'categories' => [$categoryId], ...$changes,
     ];
 }
@@ -68,8 +68,8 @@ it('lists only current offers of published organizations', function (array $offe
 
     $this->getJson('/api/offers')->assertOk()->assertJsonCount($listed, 'data');
 })->with([
-    'ends today' => [fn () => ['end_date' => now()->toDateString()], 'published', 1],
-    'ended yesterday' => [fn () => ['end_date' => now()->subDay()->toDateString()], 'published', 0],
+    'ends today' => [fn () => ['end_date' => now('Asia/Muscat')->toDateString()], 'published', 1],
+    'ended yesterday' => [fn () => ['end_date' => now('Asia/Muscat')->subDay()->toDateString()], 'published', 0],
     'waiting' => [['status' => 'waiting'], 'published', 0],
     'unpublished organization' => [[], 'not_published', 0],
 ]);

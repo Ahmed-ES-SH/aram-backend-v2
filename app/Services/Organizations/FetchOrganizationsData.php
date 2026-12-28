@@ -342,14 +342,15 @@ class FetchOrganizationsData
             // ✅ Filter by specific time (organization is open at this time)
             if ($request->filled('time')) {
                 $time = $request->input('time');
-                $orgsQuery->where('open_at', '<=', $time)
-                    ->where('close_at', '>=', $time);
+                // The hours are saved as text, such as 09:00, so they are compared as times.
+                $orgsQuery->whereRaw('TIME(open_at) <= ?', [$time])
+                    ->whereRaw('TIME(close_at) >= ?', [$time]);
             }
 
             // ✅ Filter by open/close range
             if ($request->filled('open_time') && $request->filled('close_time')) {
-                $orgsQuery->where('open_at', '>=', $request->open_time)
-                    ->where('close_at', '<=', $request->close_time);
+                $orgsQuery->whereRaw('TIME(open_at) >= ?', [$request->open_time])
+                    ->whereRaw('TIME(close_at) <= ?', [$request->close_time]);
             }
 
             /**

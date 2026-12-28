@@ -3,13 +3,15 @@
 namespace App\Http\Requests\Organizations;
 
 use App\Http\Requests\BaseFormRequest;
+use App\Http\Requests\Concerns\ConvertsDates;
 use App\Http\Requests\Concerns\DecodesJsonFields;
+use App\Models\Offer;
 use App\Support\Auth\AccountAccess;
 use App\Support\Helpers\UploadRules;
 
 class StoreOfferRequest extends BaseFormRequest
 {
-    use DecodesJsonFields;
+    use ConvertsDates, DecodesJsonFields;
 
     /**
      * Determine if the user is authorized to make this request.
@@ -31,11 +33,11 @@ class StoreOfferRequest extends BaseFormRequest
             'description' => 'nullable|string',
             'image' => 'nullable|'.UploadRules::image(),
             'discount_type' => 'required|in:percentage,fixed',
-            'discount_value' => 'required|numeric|min:0',
+            'discount_value' => 'required|numeric|min:0|max:'.Offer::MAX_DISCOUNT_VALUE,
             'usage_limit' => 'nullable|integer|min:1',
             'number_of_uses' => 'sometimes|integer|min:0',
-            'start_date' => 'required|date|after_or_equal:today',
-            'end_date' => 'required|date|after_or_equal:start_date',
+            'start_date' => 'required|date|date_format:Y-m-d|after_or_equal:'.Offer::today(),
+            'end_date' => 'required|date|date_format:Y-m-d|after_or_equal:start_date',
             'status' => 'sometimes|in:waiting,active,expired',
             'organization_id' => 'required|exists:organizations,id',
             'category_id' => 'required|exists:categories,id',
@@ -48,6 +50,7 @@ class StoreOfferRequest extends BaseFormRequest
     protected function prepareForValidation(): void
     {
         $this->decodeJsonFields('categories');
+        $this->convertToDate('start_date', 'end_date');
     }
 
     public function messages(): array

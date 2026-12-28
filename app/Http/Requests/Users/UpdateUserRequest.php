@@ -4,6 +4,7 @@ namespace App\Http\Requests\Users;
 
 use App\Http\Requests\BaseFormRequest;
 use App\Http\Requests\Concerns\ConfirmsCurrentPassword;
+use App\Http\Requests\Concerns\ConvertsDates;
 use App\Models\User;
 use App\Support\Auth\AccountAccess;
 use App\Support\Helpers\UploadRules;
@@ -12,7 +13,7 @@ use Illuminate\Validation\Rules\Unique;
 
 class UpdateUserRequest extends BaseFormRequest
 {
-    use ConfirmsCurrentPassword;
+    use ConfirmsCurrentPassword, ConvertsDates;
 
     /** Fields only an admin may change. */
     private const ADMIN_ONLY = ['role', 'status', 'failed_attempts', 'last_login_at'];
@@ -41,7 +42,7 @@ class UpdateUserRequest extends BaseFormRequest
             'phone' => ['nullable', 'string', 'regex:/^[0-9]{10,15}$/', $this->uniqueToUser('phone'), 'unique:organizations,phone_number'],
             'country' => 'nullable|string',
             'gender' => 'sometimes|in:male,female',
-            'birth_date' => 'sometimes|date',
+            'birth_date' => 'sometimes|date|date_format:Y-m-d',
             'role' => ['sometimes', Rule::in(['user', ...AccountAccess::ADMIN_ROLES])],
             'status' => 'sometimes|in:active,inactive,banned',
             'failed_attempts' => 'sometimes',
@@ -52,6 +53,11 @@ class UpdateUserRequest extends BaseFormRequest
         return AccountAccess::isAdmin($this->user())
             ? $rules
             : array_diff_key($rules, array_flip(self::ADMIN_ONLY));
+    }
+
+    protected function prepareForValidation(): void
+    {
+        $this->convertToDate('birth_date');
     }
 
     /**

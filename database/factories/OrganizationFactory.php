@@ -23,6 +23,7 @@ class OrganizationFactory extends Factory
             'open_at' => '09:00',
             'close_at' => '17:00',
             'booking_status' => true,
+            'status' => 'published',
         ];
     }
 }

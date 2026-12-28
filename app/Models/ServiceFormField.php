@@ -3,10 +3,13 @@
 namespace App\Models;
 
 use App\Models\Concerns\FlushesServicePageCache;
+use App\Rules\FileOfType;
 use App\Support\Helpers\UploadRules;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\Rule;
 
 class ServiceFormField extends Model
 {
@@ -168,9 +171,7 @@ class ServiceFormField extends Model
                 break;
             case 'phone':
                 $rules[] = 'string';
-                if (isset($config['pattern'])) {
-                    $rules[] = 'regex:/'.$config['pattern'].'/';
-                }
+                array_push($rules, ...$this->patternRule());
                 break;
             case 'short_text':
             case 'long_text':
@@ -181,15 +182,13 @@ class ServiceFormField extends Model
                 if (isset($config['max_length'])) {
                     $rules[] = 'max:'.$config['max_length'];
                 }
-                if (isset($config['pattern'])) {
-                    $rules[] = 'regex:/'.$config['pattern'].'/';
-                }
+                array_push($rules, ...$this->patternRule());
                 break;
             case 'dropdown':
             case 'radio':
-                $validValues = array_column($this->options['choices'] ?? [], 'value');
-                if (! empty($validValues)) {
-                    $rules[] = 'in:'.implode(',', $validValues);
+                $values = array_column($this->options['choices'] ?? [], 'value');
+                if ($values !== []) {
+                    $rules[] = Rule::in($values);
                 }
                 break;
             case 'multi_select':
@@ -203,9 +202,7 @@ class ServiceFormField extends Model
                     $rules[] = 'max:'.$config['file_size_kb'];
                 }
                 if (isset($config['mime_types'])) {
-                    $rules[] = 'mimes:'.implode(',', array_map(function ($mime) {
-                        return explode('/', $mime)[1] ?? $mime;
-                    }, $config['mime_types']));
+                    $rules[] = new FileOfType($config['mime_types']);
                 } else {
                     // Without a list from the admin, accept the usual documents and images only.
                     $rules[] = 'mimes:'.($this->field_type === 'image_upload' ? UploadRules::IMAGE_MIMES : UploadRules::DOCUMENT_MIMES);
@@ -217,5 +214,40 @@ class ServiceFormField extends Model
         }
 
         return $rules;
+    }
+
+    /**
+     * A pattern an admin typed, as a regular expression PHP can run. Admins write it as in an HTML
+     * `pattern`, so a `/` in it is a plain character. `u` lets it hold ranges of Arabic letters.
+     */
+    public static function regex(string $pattern): string
+    {
+        return '/'.preg_replace('~\\\\.(*SKIP)(*FAIL)|/~s', '\/', $pattern).'/u';
+    }
+
+    public static function isUsablePattern(string $pattern): bool
+    {
+        return @preg_match(self::regex($pattern), '') !== false;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function patternRule(): array
+    {
+        $pattern = $this->validation_rules['pattern'] ?? null;
+
+        if (! is_string($pattern)) {
+            return [];
+        }
+
+        // Saved before patterns were checked: a mistake in it must not close the form to every buyer.
+        if (! self::isUsablePattern($pattern)) {
+            Log::warning('The pattern of a service form field does not compile, so it is not checked.', ['field_id' => $this->id]);
+
+            return [];
+        }
+
+        return ['regex:'.self::regex($pattern)];
     }
 }

@@ -28,15 +28,12 @@ class ServicePageService
 {
     private const IMAGE_FOLDER = 'images/service-pages';
 
+    private const FORM_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/jpg', 'image/webp'];
+
     /** The hero uploads, and the column each one is saved in. */
     private const HERO_UPLOADS = ['hero_image' => 'hero_image', 'hero_background_image' => 'background_image'];
 
-    protected ImageService $imageService;
-
-    public function __construct(ImageService $imageService)
-    {
-        $this->imageService = $imageService;
-    }
+    public function __construct(private ImageService $imageService, private SubmittedFiles $submittedFiles) {}
 
     /**
      * Create a new service page with all sections
@@ -112,7 +109,8 @@ class ServicePageService
                 'payment_type' => $data['payment_type'] ?? $servicePage->payment_type,
                 'order' => $data['order'] ?? $servicePage->order,
                 'status' => $data['status'] ?? $servicePage->status,
-                'whatsapp_number' => $data['whatsapp_number'] ?? $servicePage->whatsapp_number,
+                // null clears the number; leaving the field out keeps it.
+                'whatsapp_number' => array_key_exists('whatsapp_number', $data) ? $data['whatsapp_number'] : $servicePage->whatsapp_number,
             ]);
 
             // Update sections
@@ -170,12 +168,14 @@ class ServicePageService
             self::IMAGE_FOLDER => [
                 $servicePage->heroSection?->hero_image,
                 $servicePage->heroSection?->background_image,
-                $servicePage->solutionSection?->preview_image,
             ],
             self::IMAGE_FOLDER.'/solutions' => $servicePage->solutionSection?->features->pluck('preview_image') ?? [],
             self::IMAGE_FOLDER.'/gallery' => $servicePage->galleryImages->pluck('path'),
             self::IMAGE_FOLDER.'/avatars' => $servicePage->testimonials->pluck('avatar'),
         ];
+        $answers = $this->submittedFiles->ofFields(
+            ServiceFormField::whereIn('service_form_id', ServiceForm::where('service_page_id', $servicePage->id)->select('id'))
+        );
 
         DB::transaction(function () use ($servicePage) {
             $servicePage->form?->delete();
@@ -185,6 +185,7 @@ class ServicePageService
         foreach ($images as $folder => $urls) {
             $this->imageService->deleteStored($urls, $folder);
         }
+        $this->submittedFiles->delete($answers);
     }
 
     /**
@@ -701,12 +702,13 @@ class ServicePageService
             'version' => $form->version + 1,
         ]);
 
-        // Fields Logic
-        // Get existing fields keyed by field_key
-        $existingFields = $form->fields()->get()->keyBy('field_key');
+        // A form sent without `fields` changes its title only. An empty list deletes every field.
+        if (! isset($formData['fields'])) {
+            return;
+        }
 
-        // Payload fields
-        $incomingFields = $formData['fields'] ?? [];
+        $existingFields = $form->fields()->get()->keyBy('field_key');
+        $incomingFields = $formData['fields'];
         $incomingKeys = [];
 
         foreach ($incomingFields as $index => $fieldData) {
@@ -724,12 +726,10 @@ class ServicePageService
             }
         }
 
-        // Delete removed fields
-        foreach ($existingFields as $key => $field) {
-            if (! in_array($key, $incomingKeys)) {
-                $field->delete();
-            }
-        }
+        $removed = $existingFields->whereNotIn('field_key', $incomingKeys);
+        $answers = $this->submittedFiles->ofFields(ServiceFormField::whereKey($removed->modelKeys()));
+        $removed->each->delete();
+        DB::afterCommit(fn () => $this->submittedFiles->delete($answers));
     }
 
     protected function createServiceFormField(ServiceForm $form, array $fieldData, int $index): void
@@ -739,10 +739,14 @@ class ServicePageService
 
     protected function updateServiceFormField(ServiceFormField $field, array $fieldData, int $index): void
     {
-        $field->update($this->mapFieldData($field->service_form_id, $fieldData, $index));
+        $field->update($this->mapFieldData($field->service_form_id, $fieldData, $index, $field));
     }
 
-    protected function mapFieldData(int $formId, array $data, int $index): array
+    /**
+     * The columns of a field sent with its page. The page editor shows only some of a field's
+     * settings, so what it leaves out keeps the saved value, as long as the field's type is the same.
+     */
+    protected function mapFieldData(int $formId, array $data, int $index, ?ServiceFormField $field = null): array
     {
         $typeMap = [
             'text' => 'short_text',
@@ -756,8 +760,9 @@ class ServicePageService
             'radio' => 'radio',
         ];
 
-        $frontendType = $data['type'] ?? 'text';
-        $backendType = $typeMap[$frontendType] ?? $frontendType;
+        $type = $data['type'] ?? $field?->field_type ?? 'text';
+        $type = $typeMap[$type] ?? $type;
+        $saved = $type === $field?->field_type ? $field : null;
 
         $labels = $data['label'] ?? [];
         if (is_string($labels)) {
@@ -769,25 +774,14 @@ class ServicePageService
             $placeholders = json_decode($placeholders, true) ?? [];
         }
 
-        $options = $data['options'] ?? [];
-        if (is_string($options)) {
-            $options = json_decode($options, true) ?? [];
-        }
-
-        // Build validation rules if needed
-        $validationRules = [];
-        if (($data['type'] ?? '') === 'image') {
-            $validationRules['mime_types'] = ['image/jpeg', 'image/png', 'image/jpg', 'image/webp'];
-            $validationRules['file_size_kb'] = 5120; // 5MB
-        }
-        if (isset($data['accept']) && str_starts_with($data['accept'], 'image/')) {
-            $validationRules['mime_types'] = ['image/jpeg', 'image/png', 'image/jpg', 'image/webp'];
+        if (is_string($data['options'] ?? null)) {
+            $data['options'] = json_decode($data['options'], true) ?? [];
         }
 
         return [
             'service_form_id' => $formId,
             'field_key' => $data['name'] ?? 'field_'.uniqid(),
-            'field_type' => $backendType,
+            'field_type' => $type,
             'label_ar' => $labels['ar'] ?? '',
             'label_en' => $labels['en'] ?? '',
             'placeholder_ar' => $placeholders['ar'] ?? null,
@@ -795,12 +789,35 @@ class ServicePageService
             'is_required' => filter_var($data['required'] ?? false, FILTER_VALIDATE_BOOLEAN),
             'order' => $data['order'] ?? $index,
             'options' => [
-                'choices' => $options,
-                'width' => $data['width'] ?? 'full',
-                'rows' => $data['rows'] ?? null,
-                'accept' => $data['accept'] ?? null,
+                'choices' => $data['options'] ?? $saved?->options['choices'] ?? [],
+                'width' => $data['width'] ?? $saved?->options['width'] ?? 'full',
+                'rows' => $data['rows'] ?? $saved?->options['rows'] ?? null,
+                'accept' => $data['accept'] ?? $saved?->options['accept'] ?? null,
             ],
-            'validation_rules' => ! empty($validationRules) ? $validationRules : null,
+            'validation_rules' => $this->fieldRules($data, $saved) ?: null,
         ];
+    }
+
+    /**
+     * A field's saved rules, with the file types of `accept` when that setting is new or changed.
+     */
+    private function fieldRules(array $data, ?ServiceFormField $saved): array
+    {
+        $rules = $saved?->validation_rules ?? [];
+        $accept = $data['accept'] ?? null;
+
+        if (! $saved && ($data['type'] ?? null) === 'image') {
+            $rules = ['mime_types' => self::FORM_IMAGE_TYPES, 'file_size_kb' => 5120];
+        }
+
+        if ($accept !== null && $accept !== ($saved?->options['accept'] ?? null)) {
+            unset($rules['mime_types']);
+
+            if (str_starts_with($accept, 'image/')) {
+                $rules['mime_types'] = self::FORM_IMAGE_TYPES;
+            }
+        }
+
+        return $rules;
     }
 }

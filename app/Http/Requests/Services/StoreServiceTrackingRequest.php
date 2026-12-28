@@ -2,12 +2,16 @@
 
 namespace App\Http\Requests\Services;
 
+use App\Http\Requests\Concerns\DecodesJsonFields;
+use App\Http\Requests\Services\Concerns\ChecksTrackingOwner;
 use App\Services\Services\TempUploadService;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 class StoreServiceTrackingRequest extends FormRequest
 {
+    use ChecksTrackingOwner, DecodesJsonFields;
+
     /**
      * Determine if the user is authorized to make this request.
      */
@@ -27,8 +31,8 @@ class StoreServiceTrackingRequest extends FormRequest
             'user_type' => ['required', 'string', Rule::in(['user', 'organization'])],
             'service_order_id' => 'nullable|exists:service_orders,id',
             'invoice_id' => 'nullable|exists:invoices,id',
-            'status' => ['nullable', 'string', Rule::in(['pending', 'in_progress', 'completed', 'cancelled'])],
-            'current_phase' => ['nullable', 'string', Rule::in([
+            'status' => ['string', Rule::in(['pending', 'in_progress', 'completed', 'cancelled'])],
+            'current_phase' => ['string', Rule::in([
                 'initiation',
                 'planning',
                 'execution',
@@ -37,7 +41,7 @@ class StoreServiceTrackingRequest extends FormRequest
                 'delivery',
                 'support',
             ])],
-            'metadata' => 'nullable',
+            'metadata' => 'nullable|array',
             'start_time' => 'nullable|date',
             'end_time' => 'nullable|date|after_or_equal:start_time',
             'files' => 'nullable|array',
@@ -67,6 +71,8 @@ class StoreServiceTrackingRequest extends FormRequest
      */
     protected function prepareForValidation(): void
     {
+        $this->decodeJsonFields('metadata');
+
         // Set default status if not provided
         if (! $this->has('status')) {
             $this->merge(['status' => 'pending']);

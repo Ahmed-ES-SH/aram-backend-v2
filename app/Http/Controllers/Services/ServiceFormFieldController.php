@@ -7,6 +7,7 @@ use App\Http\Requests\Services\StoreServiceFormFieldRequest;
 use App\Http\Requests\Services\UpdateServiceFormFieldRequest;
 use App\Models\ServiceForm;
 use App\Models\ServiceFormField;
+use App\Services\Services\SubmittedFiles;
 use App\Support\Http\ApiResponse;
 use Exception;
 use Illuminate\Http\JsonResponse;
@@ -89,13 +90,15 @@ class ServiceFormFieldController extends Controller
     }
 
     /**
-     * Delete a field (Admin)
+     * Delete a field with its answers and their files (Admin)
      */
-    public function destroy(ServiceFormField $serviceFormField): JsonResponse
+    public function destroy(ServiceFormField $serviceFormField, SubmittedFiles $submittedFiles): JsonResponse
     {
         try {
             $form = $serviceFormField->form;
+            $answers = $submittedFiles->ofFields(ServiceFormField::whereKey($serviceFormField->id));
             $serviceFormField->delete();
+            $submittedFiles->delete($answers);
 
             // Increment form version
             $form->incrementVersion();

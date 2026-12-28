@@ -526,7 +526,7 @@ These are the rules `ServiceFormField::getValidationRules` builds for a submissi
 | `phone` | string | `pattern` |
 | `dropdown`, `radio` | one of the choice `value`s | — |
 | `checkbox`, `multi_select` | array | — |
-| `file_upload` | file | `file_size_kb`; `mime_types` (only the part after `/` is used, for example `image/png` → `png`; a type whose second part is not a file extension, such as `application/msword`, refuses every file). Without `mime_types`: `pdf, doc, docx, xls, xlsx, jpg, jpeg, png, webp` |
+| `file_upload` | file | `file_size_kb`; `mime_types`, a list of MIME types (`application/pdf`), groups (`image/*`) or extensions (`pdf`). The type is read from the file's content. Without `mime_types`: `pdf, doc, docx, xls, xlsx, jpg, jpeg, png, webp` |
 | `image_upload` | image file | as `file_upload`. Without `mime_types`: `jpg, jpeg, png, webp` |
 
 ---
@@ -1441,7 +1441,7 @@ Content-Type: application/json
 | 422 | `{"success": false, "message": "Validation failed", "errors": {"fields.brand_name": ["Brand name is required"]}}` | A field failed. A missing required field reads `<label> is required`, with the label in the request's language; other messages are Laravel's defaults |
 | 400 | `{"message": "This form is not available"}` | The form is inactive |
 | 404 | Laravel's model message | No such form |
-| 500 | `{"message": "Something went wrong. Please try again later."}` | Server error. One known cause: a field's `pattern` holds an unescaped `/` |
+| 500 | `{"message": "Something went wrong. Please try again later."}` | Server error |
 
 ### GET /api/form-submissions/mine
 
@@ -1815,7 +1815,7 @@ Main fields:
 | `order` | required, integer, not used by another page | sometimes, integer, not used by another page |
 | `category_id` | required, integer, must exist in `service_categories.id` | sometimes, must exist in `service_categories.id` |
 | `is_active` | boolean, default `true` | boolean |
-| `whatsapp_number` | nullable, string, max 255 | same. `null` or an empty value keeps the old number: it cannot be cleared |
+| `whatsapp_number` | nullable, string, max 255 | same. `null` or an empty value clears it; leaving it out keeps it |
 | `hero_image` | required, image, `jpg, jpeg, png, webp`, max 5120 KB | nullable, same file rules. Replaces the old image |
 | `hero_background_image` | nullable, image, `jpg, jpeg, png, webp`, max 5120 KB | same. Replaces the old image. Shown as `hero.backgroundImage` on the public page |
 
@@ -1824,19 +1824,19 @@ Sections (each is an object or a list; on update, a section that is not sent sta
 | Section | Keys | Rules from the request |
 | --- | --- | --- |
 | `hero_section` | `badge_*`, `title_*`, `subtitle_*`, `description_*`, `watch_btn_*`, `explore_btn_*` | Store: required, with both languages of `badge`, `title`, `subtitle` (max 255) and `description` (string). Update: each of these keys is optional, but cannot be empty when sent. Both: `watch_btn_*` and `explore_btn_*` nullable, max 100. The images are the separate `hero_image` and `hero_background_image` files; on update, either file can be sent without `hero_section`. A page that has no hero section yet needs `hero_image` with its first one (422 on `hero_image`) |
-| `problem_section` | `title_*`, `subtitle_*`, `items[]` of `icon` (max 50), `title_*` (max 255), `description_*`, `order` | Store: the keys are not checked. Update: up to 10 items, each checked (`order` optional, the rest required). On update, sending `items` replaces all items |
+| `problem_section` | `title_*` (max 255), `subtitle_*`, `items[]` of `icon` (max 50), `title_*` (max 255), `description_*`, `order` | Each item is checked (`order` optional, the rest required). Update: up to 10 items. On update, sending `items` replaces all items |
 | `solution_section` | `title_*` (max 255), `subtitle_*`, `cta_text_*` (max 100), `features[]` of `icon` (max 50), `color` (max 50), `title_*` (max 255), `description_*`, `order`, `preview_image` (file or URL), `feature_key` (max 50), `id` | Up to 10 features, each checked (`order`, `preview_image`, `feature_key` and `id` optional, the rest required). On update, `features` is the whole list (see below) |
 | `gallery_images` | list of `{id?, alt_ar, alt_en, order}`, up to 20; the file of item `i` in `gallery_images[i][file]` or `gallery_images_files[i]` (up to 20) | Store and update: alt nullable, max 255; order nullable integer; each file an image, `jpg, jpeg, png, webp`, max 5120 KB. An item with the `id` of one of this page's images updates that image; one without needs a file, and is skipped without an error when it has none. Files without a `gallery_images` item are not saved |
 | `deleted_images` | list of `{id}` | Update only. Deletes those gallery images and their files. Images that are not listed stay. An `id` of another page is ignored |
 | `stats` | list of `{number (max 50), label_ar, label_en (max 100), order}` | Up to 10, each checked (`order` optional). On update, sending `stats` replaces all stats |
 | `testimonials` | list of `{id, name_*, text_*, rating, avatar (file or URL), order}` | Up to 20, each checked: name max 255, text, rating an integer 1 to 5 (optional on store, where it defaults to 5); `id`, `avatar` and `order` optional. On update, `testimonials` is the whole list (see below) |
-| `cta_section` | `testimonial_title_*`, `cta_title_*`, `cta_subtitle_*`, `cta_button1_*`, `cta_button2_*` | An object; the keys are not checked |
+| `cta_section` | `testimonial_title_*`, `cta_title_*` (max 255), `cta_subtitle_*`, `cta_button1_*`, `cta_button2_*` (max 100) | The buttons may be `null` |
 | `form` | `title: {ar, en}`, `fields[]` | See [The `form` section](#the-form-section) |
 
 What the rules do not say:
 
-- **Send every text of a section the first time.** The first `problem_section`, `solution_section` or `cta_section` of a page needs all its texts in both languages, because the columns are required in the database while the rules let them pass. That is `title_*` and `subtitle_*` for the problem and solution sections, `cta_text_*` for the solution section, and `testimonial_title_*`, `cta_title_*` and `cta_subtitle_*` for the CTA section. The same holds on create for every key of a problem item but `order`. A missing one answers `500`, not `422`. Only `cta_button1_*` and `cta_button2_*` (max 100) may be left out.
-- **Do not send `solution_section.preview_image`.** The rules accept it, but the table has no such column, so it answers `500`. Preview images belong to the features.
+- **Send every text of a section the first time.** The request that adds a `problem_section`, `solution_section` or `cta_section` to a page, on create or update, needs all its texts in both languages; a missing one answers 422. That is `title_*` and `subtitle_*` for the problem and solution sections, `cta_text_*` for the solution section, and `testimonial_title_*`, `cta_title_*` and `cta_subtitle_*` for the CTA section. `cta_text_*` may be an empty text in a JSON string. A new section with every text empty is not added. Later updates may send any of the texts, but not `null`.
+- `solution_section.preview_image` is ignored. Preview images belong to the features.
 - **Send every feature and testimonial with its `id` on update.** An item with the `id` of one of the page's own items keeps its row, and its image when `preview_image` or `avatar` is left out or sent back as the saved URL. An item without an `id`, or with one the page does not have (such as a temporary id of the form), is created. Existing items that are not in the list are deleted, with their image files. An image file is deleted only when no item names it any more.
 - `feature_key`, shown as the feature's `id` on the public page, is saved as sent. Left out, a new feature gets `random0`, `random1` and so on, and an existing one keeps its key.
 
@@ -1857,8 +1857,8 @@ To upload a testimonial avatar or a feature preview image as a file, send that s
 | `width`, `rows`, `accept` | Shown on the public page's form block. `width` defaults to `full` |
 
 - On create, and on update when the page has no form, a new active form is made. Otherwise the page's first form is changed and its `version` goes up by 1.
-- On update, fields are matched by `name`: the ones not sent are deleted with their saved answers. Sending `form` without `fields` deletes every field.
-- On update, the `validation_rules` and `options` of every field sent are written again from this body. Rules set through [the field routes](#fields), such as `max_length`, are lost, except the image types and 5 MB size that `type: "image"` sets. Leave `form` out of the page update when the form did not change.
+- On update, fields are matched by `name`: the ones not sent are deleted with their saved answers and submitted files. `form` without `fields` keeps every field; an empty `fields` list deletes them all.
+- On update, a field that keeps its `type` also keeps its saved `validation_rules`, and each of `options`, `width`, `rows` and `accept` that is not sent. A changed `accept` replaces the saved `mime_types`: with `image/...` they become the image types, with anything else the defaults of the field type. A field that changes its `type` starts again from this body.
 
 #### Create: request example
 
@@ -2044,11 +2044,11 @@ The page read again from the database, with the same relations as the create ans
 | 422 | `{"message": "The hero image field is required.", "errors": {"hero_image": ["The hero image field is required."]}}` | Create without `hero_image`. The first hero section of an existing page without it answers the same with `hero_image` in the text |
 | 400 | `{"message": "Another page already has this order number."}` | Another page has this `order`. In the request's language |
 | 404 | Laravel's model message | Update only: no page with this id |
-| 500 | `{"message": "Server Error"}` | Server error, also for the missing section texts and the unknown field type above |
+| 500 | `{"message": "Server Error"}` | Server error, also for the unknown field type above |
 
 ### DELETE /api/dashboard/service-pages/{id}
 
-Deletes a page that has no orders and no trackings, with its sections, its images, its forms and its contact messages. Confirm with the admin first.
+Deletes a page that has no orders and no trackings, with its sections, its images, its forms with their submissions and submitted files, and its contact messages. Confirm with the admin first.
 
 ```http
 DELETE /api/dashboard/service-pages/12
@@ -2549,7 +2549,7 @@ Content-Type: application/json
 | Status | Body | When |
 | --- | --- | --- |
 | 422 | `{"message": "The total invoice field is required.", "errors": {"total_invoice": ["The total invoice field is required."]}}` | A rule failed |
-| 409 | `{"message": "This order already has an invoice."}` | The order already has an invoice. English in both languages |
+| 409 | `{"message": "This order already has an invoice."}` | The order already has an invoice. In the request's language |
 
 - No route changes the price after this. Ask the admin to confirm the amount before sending.
 - The buyer's checkout charges `price_after_deal` with an invoice of its own; this invoice becomes `canceled` once the buyer has paid (see [Step 4](#step-4-placing-the-order)). `tax_amount` and `discount` are saved here only and are not charged, so put the final amount in `total_invoice`.
@@ -2634,19 +2634,19 @@ The owner is only in `user_id` and `user_type` here; the detail route returns th
 | Field | Type | Rules |
 | --- | --- | --- |
 | `service_id` | integer | required, must exist in `service_pages.id` |
-| `user_id` | integer | required. The server does not check that the account exists |
+| `user_id` | integer | required, must exist in `users.id` or `organizations.id`, by `user_type` |
 | `user_type` | string | required, `user` or `organization` |
-| `service_order_id` | integer | nullable, must exist in `service_orders.id`. The order this tracking follows |
+| `service_order_id` | integer | nullable, an order of the same account and service. The order this tracking follows |
 | `invoice_id` | integer | nullable, must exist in `invoices.id` |
-| `status` | string | a tracking status; default `pending`. Leave it out for the default: `null` or an empty value answers `500` |
+| `status` | string | a tracking status; default `pending`. Leave it out for the default: `null` or an empty value answers 422 |
 | `current_phase` | string | a phase; default `initiation`. Leave it out for the default, as `status` |
 | `metadata` | object | nullable |
 | `start_time`, `end_time` | date | nullable; `end_time` after or equal to `start_time`. `start_time` is set to now whatever is sent |
 | `files`, `files.*` | files | nullable array; each file max 10240 KB, the temp-upload MIME types. Saved as tracking files with a public URL |
 
-- Every pending upload of `service_order_id` is published onto the new tracking, beside the `files` sent with it. The server does not check that the order belongs to `user_id` or to `service_id`: take all three from the same order.
+- Every pending upload of `service_order_id` is published onto the new tracking, beside the `files` sent with it. An order of another account or service answers 422 on `service_order_id`, in the request's language.
 - The user named by `user_id`/`user_type` gets a notification.
-- Send `multipart/form-data` when there are files, and send `metadata` there as nested fields (`metadata[note]=...`). A JSON string is accepted but stored as text, so later reads return `metadata` as a string.
+- Send `multipart/form-data` when there are files, and send `metadata` there as nested fields (`metadata[note]=...`) or as a JSON string.
 
 ```http
 POST /api/dashboard/service-trackings
@@ -2730,12 +2730,12 @@ All fields are optional:
 | Field | Type | Rules |
 | --- | --- | --- |
 | `service_id` | integer | must exist in `service_pages.id` |
-| `user_id` | integer | |
+| `user_id` | integer | must exist in `users.id` or `organizations.id`, by `user_type` |
 | `user_type` | string | `user` or `organization` |
-| `service_order_id` | integer | nullable, must exist in `service_orders.id`. A new value does not publish that order's pending uploads |
+| `service_order_id` | integer | nullable, an order of the same account and service. A new value publishes that order's pending uploads onto the tracking |
 | `invoice_id` | integer | nullable, must exist in `invoices.id` |
 | `status`, `current_phase` | string | A tracking status, a phase. Changing `status` here sets no `start_time` or `end_time`; the status route does |
-| `metadata` | object | nullable. Replaces the old object. In multipart, nested fields only: a JSON string answers 422 |
+| `metadata` | object | nullable. Replaces the old object. In multipart, nested fields or a JSON string |
 | `start_time`, `end_time` | date | nullable; `end_time` after or equal to `start_time` when both are sent |
 | `files`, `files.*` | files | nullable array; each file max 10240 KB, the temp-upload MIME types. Added to the tracking with a public URL; old files stay |
 
@@ -3043,7 +3043,7 @@ Authorization: Bearer 3|aD5mN8qR1tV4xZ7cF0gJ2kL6pS9uW3yB5eH8iO1
 | `service_page_id` | required, must exist in `service_pages.id` | sometimes, exists |
 | `name_ar`, `name_en` | required, string, max 255 | sometimes, string, max 255 |
 | `description_ar`, `description_en` | nullable, string | same |
-| `is_active` | boolean; leave it out for the default `true`. `null` passes the rules and answers `500` | boolean, not `null` |
+| `is_active` | boolean; leave it out for the default `true`. `null` answers 422 | boolean, not `null` |
 
 ```http
 POST /api/dashboard/service-forms
@@ -3174,7 +3174,7 @@ Content-Type: application/json
 
 #### DELETE /api/dashboard/service-forms/{serviceForm}
 
-Its fields, submissions and answers are deleted too. Confirm with the admin first.
+Its fields, submissions, answers and submitted files are deleted too. Confirm with the admin first.
 
 ```http
 DELETE /api/dashboard/service-forms/4
@@ -3307,16 +3307,15 @@ A field made by the page editor also has `width`, `rows` and `accept` inside `op
 | `label_ar`, `label_en` | required, string, max 255 |
 | `placeholder_ar`, `placeholder_en` | nullable, string, max 255 |
 | `options` | nullable, object; `options.choices` nullable array of `{value, label_ar, label_en}` (all strings, required when `choices` is sent). Any other key in `options` is dropped |
-| `validation_rules` | nullable, object: `min_length` (integer ≥ 0), `max_length` (integer ≥ 1), `min_value`, `max_value` (numeric), `pattern` (string), `file_size_kb` (integer ≥ 1), `mime_types` (array, for example `["application/pdf", "image/png"]`), `min_date`, `max_date` (date). Any other key is dropped |
+| `validation_rules` | nullable, object: `min_length` (integer ≥ 0), `max_length` (integer ≥ 1), `min_value`, `max_value` (numeric), `pattern` (a regular expression that compiles), `file_size_kb` (integer ≥ 1), `mime_types` (array, for example `["application/pdf", "image/png"]`), `min_date`, `max_date` (date). Any other key is dropped |
 | `order` | nullable, integer ≥ 0. Without it, the field goes last |
 | `visibility_logic` | nullable, object: `depends_on` (string, required with it), `condition` (required with it: `equals`, `not_equals`, `contains`, `not_empty`, `empty`), `value` |
-| `is_required` | boolean; leave it out for the default `false`. `null` passes the rules and answers `500` |
+| `is_required` | boolean; leave it out for the default `false`. `null` answers 422 |
 
 What the submission check does with these values, so the field editor can warn the admin:
 
-- `pattern`: write a `/` as `\/`. With an unescaped one, every submission that answers the field gets a `500`.
-- `mime_types`: the part after `/` must be a file extension, so only types such as `application/pdf`, `image/png`, `image/jpeg` and `image/webp` work. The Word and Excel types refuse every file. For those, leave `mime_types` out.
-- A choice `value` of a `dropdown` or `radio` must not hold a comma: an answer with one is refused.
+- `pattern` is written as in an HTML `pattern`, without delimiters. Add `^` and `$` to match the whole answer. It works on characters, so ranges of Arabic letters are fine.
+- `mime_types` takes MIME types, groups such as `image/*`, and extensions. A Word, Excel or PowerPoint file that reads as a plain zip is accepted by its `.docx`, `.xlsx` or `.pptx` name. A CSV file reads as `text/plain`, so list that type for it.
 
 ```http
 POST /api/dashboard/service-forms/6/fields
@@ -3462,9 +3461,9 @@ Authorization: Bearer 3|aD5mN8qR1tV4xZ7cF0gJ2kL6pS9uW3yB5eH8iO1
 The fields of the store route, all optional, with these differences:
 
 - `field_key` must be unique within the field's own form, this field aside.
-- `validation_rules` and `visibility_logic` are any object: their keys are not checked, and the object sent replaces the old one. `null` clears them.
+- `validation_rules` and `visibility_logic` are any object. Of their keys only a new `pattern` is checked, and the object sent replaces the old one. `null` clears them.
 - `options` keeps `choices` only: `width`, `rows` and `accept` set by the page editor are lost when `options` is sent. `options: null` changes nothing.
-- `order` and `is_required` must not be `null`: that answers `500`.
+- `order` and `is_required` must not be `null`: that answers 422.
 
 ```http
 PUT /api/dashboard/service-form-fields/15
@@ -3500,7 +3499,7 @@ Content-Type: application/json
 
 #### DELETE /api/dashboard/service-form-fields/{serviceFormField}
 
-Saved answers to this field are deleted too. The form `version` goes up by 1.
+Saved answers to this field and their files are deleted too. The form `version` goes up by 1.
 
 ```http
 DELETE /api/dashboard/service-form-fields/15

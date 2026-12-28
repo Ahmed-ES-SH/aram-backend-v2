@@ -38,7 +38,7 @@ class StoreServiceFormFieldRequest extends FormRequest
             'validation_rules.max_length' => 'nullable|integer|min:1',
             'validation_rules.min_value' => 'nullable|numeric',
             'validation_rules.max_value' => 'nullable|numeric',
-            'validation_rules.pattern' => 'nullable|string',
+            'validation_rules.pattern' => ['nullable', 'string', $this->compiles(...)],
             'validation_rules.file_size_kb' => 'nullable|integer|min:1',
             'validation_rules.mime_types' => 'nullable|array',
             'validation_rules.min_date' => 'nullable|date',
@@ -48,8 +48,15 @@ class StoreServiceFormFieldRequest extends FormRequest
             'visibility_logic.depends_on' => 'required_with:visibility_logic|string',
             'visibility_logic.condition' => 'required_with:visibility_logic|string|in:equals,not_equals,contains,not_empty,empty',
             'visibility_logic.value' => 'nullable',
-            'is_required' => 'nullable|boolean',
+            'is_required' => 'sometimes|boolean',
         ];
+    }
+
+    private function compiles(string $attribute, mixed $value, \Closure $fail): void
+    {
+        if (is_string($value) && ! ServiceFormField::isUsablePattern($value)) {
+            $fail('validation.regex')->translate();
+        }
     }
 
     public function messages(): array

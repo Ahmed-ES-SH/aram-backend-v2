@@ -7,6 +7,9 @@ use Illuminate\Support\Facades\Log;
 
 class PromoterRatio extends Model
 {
+    /** The most the ratio columns, decimal(10,2), can hold. */
+    public const MAX_RATIO = 99999999.99;
+
     protected $fillable = [
         'visit_ratio',
         'signup_ratio',

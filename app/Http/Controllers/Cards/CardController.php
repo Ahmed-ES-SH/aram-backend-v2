@@ -132,7 +132,8 @@ class CardController extends Controller
             $card->save();
 
             $this->replaceBenefits($card, $data['benefits'] ?? []);
-            $card->keywords()->attach(array_column($data['keywords'] ?? [], 'id'));
+            // sync(), unlike attach(), takes a keyword sent twice as one.
+            $card->keywords()->sync(array_column($data['keywords'] ?? [], 'id'));
 
             return $card;
         });

@@ -23,8 +23,8 @@ class StoreFooterListLinkRequest extends FormRequest
     {
         return [
             'list_id' => 'required|integer|exists:footer_lists,id',
-            'link_title_en' => 'required|string',
-            'link_title_ar' => 'required|string',
+            'link_title_en' => 'required|string|max:255',
+            'link_title_ar' => 'required|string|max:255',
             'link_url' => 'required|string',
         ];
     }

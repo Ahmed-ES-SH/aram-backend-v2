@@ -47,7 +47,7 @@ Of the 114, 98 are ready to fix in groups 1 to 9. The other 16 wait in group 10 
 | [4 Uploads](#group-4-uploads) | 9 | `fix/upload-limits` | Most uploads over 2 MB fail on the server | In review |
 | [5 Organizations and dates](#group-5-organizations-and-dates) | 12 | `fix/organizations-dates` | Wrong bookings, offers and coupons | In review |
 | [6 Search and lists](#group-6-search-and-lists) | 15 | `fix/search-lists` | Shared causes across all domains | In review |
-| [7 Input limits](#group-7-input-limits) | 10 | `fix/input-limits` | 500 answers that should be 422 | Not started |
+| [7 Input limits](#group-7-input-limits) | 10 | `fix/input-limits` | 500 answers that should be 422 | In review |
 | [8 Service forms and trackings](#group-8-service-forms-and-trackings) | 13 | `fix/service-forms` | Builds on the page saving fixed in group 1 | Not started |
 | [9 Small fixes](#group-9-small-fixes) | 11 | `fix/small-bugs` | No dependency | Not started |
 | [10 After the choices](#group-10-after-the-choices) | 16 | one branch per choice | Waits for the owner | Waits for the owner's choices |

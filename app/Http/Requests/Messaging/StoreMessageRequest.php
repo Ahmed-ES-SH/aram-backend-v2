@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Messaging;
 
 use App\Http\Requests\BaseFormRequest;
+use App\Models\Message;
 
 class StoreMessageRequest extends BaseFormRequest
 {
@@ -21,7 +22,7 @@ class StoreMessageRequest extends BaseFormRequest
     {
         return [
             'conversation_id' => 'required|integer|exists:conversations,id',
-            'message' => 'nullable|string',
+            'message' => 'nullable|string|max:'.Message::MAX_LENGTH,
             'message_type' => 'required|in:text,pdf,image,audio',
             'attachment' => 'nullable|file|mimes:jpg,jpeg,png,mp3,webm,pdf,docx|max:21960',
         ];

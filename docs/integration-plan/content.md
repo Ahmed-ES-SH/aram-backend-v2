@@ -144,9 +144,7 @@ These pass validation and then fail in the database with `500 {"message": "Serve
 
 | Field | Limit |
 | --- | --- |
-| About `*_section_title_*`; footer link `link_title_en` and `link_title_ar`; every social account field except `whatsapp_number`; website video `aspect_ratio` | 255 characters |
 | `column_N` of home sections and variable data; About `*_section_content_*`, `main_video` and `link_video`; FAQ `question` and `answer`; privacy and terms `content_en` and `content_ar`; footer link `link_url`; website video `video_url` | 65,535 bytes. An Arabic letter takes 2 bytes |
-| FAQ `is_visible`; every social account `*_state` | Not `null` or empty, although the rule lets it through. Send `1` or `0`, or leave the field out |
 
 ## Translated fields
 
@@ -649,7 +647,7 @@ Admin. Creates the video for `video_id`, or updates it when it exists.
 | `video` | file | nullable, `mp4`, `webm` or `mov`, max 40960 KB | Saved, and its URL becomes `video_url` |
 | `video_url` | string | nullable, a URL; required for a new record sent without a `video` file | A YouTube link. An existing record keeps its link when this is left out. A `video` file in the same request wins over it. |
 | `video_image` | file | nullable, `jpg`, `jpeg`, `png` or `webp`, max 5120 KB | Cover image; replaces the old one. A text value is ignored when the video exists, and answers 422 when it is new |
-| `aspect_ratio` | string | nullable | For example `16:9` or `9:16` |
+| `aspect_ratio` | string | nullable, max 255 | For example `16:9` or `9:16` |
 | `video_type` | string | nullable, `file` or `youtube` | The API does not set it from the upload; send it |
 | `is_file` | boolean | nullable, boolean | The API does not set it from the upload; send it |
 
@@ -836,8 +834,8 @@ Admin. Updates row 1. Only the fields sent change. Send multipart (`POST` with `
 
 | Field | Type | Rules | Notes |
 | --- | --- | --- | --- |
-| `first_section_title_en`, `first_section_title_ar`, and the same for `second_`, `thired_`, `fourth_` | string | optional, string | An empty value answers 422, so a saved text can be changed but not emptied. Leave out the empty ones |
-| `first_section_content_en`, `first_section_content_ar`, and the same for `second_`, `thired_`, `fourth_` | string | optional, string | An empty value answers 422, so a saved text can be changed but not emptied. Leave out the empty ones |
+| `first_section_title_en`, `first_section_title_ar`, and the same for `second_`, `thired_`, `fourth_` | string | nullable, string, max 255 | `null` or an empty value clears the text |
+| `first_section_content_en`, `first_section_content_ar`, and the same for `second_`, `thired_`, `fourth_` | string | nullable, string | `null` or an empty value clears the text |
 | `first_section_image`, `second_section_image`, `thired_section_image`, `fourth_section_image`, `logo` | file or `null` | nullable, `jpg`, `jpeg`, `png` or `webp`, max 5120 KB | A file replaces the image. `null` (or an empty multipart value) clears it and deletes the file. A string, such as the current URL sent back, is ignored |
 | `cooperation_pdf` | file or string | a file: `pdf`, `doc`, `docx`, `xls`, `xlsx`, `jpg`, `jpeg`, `png` or `webp`, max 5120 KB; a string: nullable, max 2048 | A file replaces the cooperation file. A string (a link) is stored as is, and `null` clears it |
 | `main_video`, `link_video` | string | nullable, string | Send a link as text; these fields do not take file uploads. `null` clears one |
@@ -2448,7 +2446,7 @@ Admin. Both use the same rules, so the update must send `question` and `answer` 
 | `question` | string | required | |
 | `answer` | string | required | |
 | `user_id` | integer | nullable, must exist in `users.id` | `null` clears it |
-| `is_visible` | boolean | boolean | Left out, a new FAQ is visible and an update keeps the saved value. Do not send `null` or an empty value: it answers 500 |
+| `is_visible` | boolean | boolean | Left out, a new FAQ is visible and an update keeps the saved value. `null` or an empty value answers 422 |
 
 Validation errors use the `BaseFormRequest` shape.
 
@@ -2598,8 +2596,8 @@ Admin. Both use the same rules, so the update sends every field again.
 | Field | Type | Rules |
 | --- | --- | --- |
 | `list_id` | integer | required, integer, must exist in `footer_lists.id` |
-| `link_title_en` | string | required. Keep it to 255 characters ([limits](#limits-the-api-does-not-check)) |
-| `link_title_ar` | string | required. Keep it to 255 characters |
+| `link_title_en` | string | required, max 255 |
+| `link_title_ar` | string | required, max 255 |
 | `link_url` | string | required |
 
 Validation errors use Laravel's default shape.
@@ -3039,9 +3037,9 @@ Admin. Only the fields sent change.
 | Field | Type | Rules |
 | --- | --- | --- |
 | `whatsapp_number` | string | nullable, 7 to 16 digits with an optional leading `+`, no spaces |
-| `gmail_account` | string | nullable, an email ending in `@gmail.com` |
-| `official_account`, `facebook_account`, `x_account`, `youtube_account`, `instgram_account`, `snapchat_account`, `tiktok_account` | string | nullable, string (no URL check) |
-| `official_state`, `gmail_state`, `facebook_state`, `x_state`, `youtube_state`, `instgram_state`, `snapchat_state`, `tiktok_state` | boolean | boolean. Do not send `null` or an empty value: it answers 500 |
+| `gmail_account` | string | nullable, max 255, an email ending in `@gmail.com` |
+| `official_account`, `facebook_account`, `x_account`, `youtube_account`, `instgram_account`, `snapchat_account`, `tiktok_account` | string | nullable, string, max 255 (no URL check) |
+| `official_state`, `gmail_state`, `facebook_state`, `x_state`, `youtube_state`, `instgram_state`, `snapchat_state`, `tiktok_state` | boolean | boolean, not `null` or empty |
 
 `null` clears an account. Validation errors use the `BaseFormRequest` shape.
 

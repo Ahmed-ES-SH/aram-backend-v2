@@ -1380,10 +1380,10 @@ Authorization: Bearer 12|kX9pQ2vT8sLmN4rB7wYcZ1aH6jD3fG5eU0iO
 
 | Field | Type | Rules |
 | --- | --- | --- |
-| `signup_ratio` | number | optional, numeric, min 0 |
-| `purchase_ratio` | number | optional, numeric, min 0 |
-| `visit_ratio` | number | optional, numeric, min 0 |
-| `service_ratio` | number | optional, numeric, min 0 |
+| `signup_ratio` | number | optional, numeric, min 0, max 99999999.99 |
+| `purchase_ratio` | number | optional, numeric, min 0, max 99999999.99 |
+| `visit_ratio` | number | optional, numeric, min 0, max 99999999.99 |
+| `service_ratio` | number | optional, numeric, min 0, max 99999999.99 |
 
 ```http
 PUT /api/dashboard/promoter-ratios
@@ -1555,11 +1555,11 @@ Creates a coupon. Send `multipart/form-data` when it has an image; then send the
 | `image` | file | optional, image: jpg, jpeg, png or webp, max 5120 KB (5 MB) | A text value, such as an image URL, answers 422 |
 | `type` | string | required, in: `user`, `organization`, `general` | |
 | `benefit_type` | string | required, in: `percentage`, `fixed`, `free_card` | |
-| `discount_value` | number | optional, numeric, min 0 | Not required by the API even for `percentage` and `fixed`; require it in the form |
+| `discount_value` | number | optional, numeric, min 0, max 100 for `percentage`, else 99999999.99 | Not required by the API even for `percentage` and `fixed`; require it in the form |
 | `start_date` | date | required, on or before `end_date` | |
 | `end_date` | date | required, on or after `start_date` | A date alone, `2027-02-28`, lasts to the end of that day in Oman. A time without a zone is read as UTC, 4 hours behind Oman. A time with a zone, such as `toISOString()` gives, is converted to UTC |
 | `category_id` | integer | required, must exist in `categories.id` | |
-| `usage_limit` | integer | optional, min 1 | Total uses by everyone |
+| `usage_limit` | integer | optional, min 1, max 2147483647 | Total uses by everyone |
 | `status` | string | required, in: `active`, `inactive`, `expired` | |
 | `sub_categories` | array of integers | optional, each must exist in `sub_categories.id` | Array or JSON string |
 | `users` | array of `{id}` | optional, each `id` must exist in `users.id` | Array or JSON string. Gives the coupon to these users |
@@ -1679,11 +1679,11 @@ All fields optional. Send `POST` with `_method=PUT` in multipart form data when 
 | `image` | file | image: jpg, jpeg, png or webp, max 5120 KB (5 MB) | Replaces the old file. Leave it out to keep the current image: its URL sent back as text is ignored, and `null` changes nothing, so an image cannot be removed |
 | `type` | string | in: `user`, `organization`, `general` | |
 | `benefit_type` | string | in: `percentage`, `fixed`, `free_card` | |
-| `discount_value` | number | numeric, min 0 | |
+| `discount_value` | number | numeric, min 0, max 100 for a percentage, else 99999999.99 | Checked against the saved `benefit_type` when that is not sent. Changing the type to `percentage` with a saved value over 100 answers 422 on `discount_value`. A percentage already saved over 100 stays editable |
 | `start_date` | date | on or before `end_date` | Either date can be sent alone: it is then checked against the other, saved date |
 | `end_date` | date | on or after `start_date` | |
 | `category_id` | integer | integer, must exist in `categories.id`; may not be `null` | `null` answers `422 {"errors": {"category_id": "The category id field is required."}}` |
-| `usage_limit` | integer | min 1 | |
+| `usage_limit` | integer | min 1, max 2147483647 | |
 | `status` | string | in: `active`, `inactive`, `expired` | |
 | `sub_categories` | array of integers | each must exist in `sub_categories.id` | Replaces the list when it is not empty. An empty list leaves it as it is |
 

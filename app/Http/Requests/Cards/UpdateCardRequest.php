@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Cards;
 
 use App\Http\Requests\Cards\Concerns\ReadsCardLists;
+use App\Models\Card;
 use App\Support\Helpers\UploadRules;
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -28,12 +29,12 @@ class UpdateCardRequest extends FormRequest
         return [
             'title' => 'sometimes|required|string|max:255',
             'description' => 'sometimes|required|string',
-            'price_before_discount' => 'nullable|numeric|min:0',
-            'price' => 'sometimes|required|numeric|min:0',
+            'price_before_discount' => 'nullable|numeric|min:0|max:'.Card::MAX_PRICE,
+            'price' => 'sometimes|required|numeric|min:0|max:'.Card::MAX_PRICE,
             'duration' => 'sometimes|required|integer|min:1',
             'image' => UploadRules::newImage($this->input('image'), 'sometimes'),
             'active' => 'sometimes|required|boolean',
-            'order' => 'nullable|integer|min:0',
+            'order' => 'nullable|integer|min:0|max:2147483647',
             'category_id' => 'sometimes|required|exists:card_categories,id',
             // Multipart forms send these two lists as JSON strings; prepareForValidation decodes them.
             'benefits' => 'sometimes|array',
